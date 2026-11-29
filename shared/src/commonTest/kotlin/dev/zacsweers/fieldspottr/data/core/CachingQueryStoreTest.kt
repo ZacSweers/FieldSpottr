@@ -4,29 +4,38 @@ package dev.zacsweers.fieldspottr.data.core
 
 import androidx.datastore.core.DataStore
 import assertk.assertThat
+import assertk.assertions.containsExactly
 import assertk.assertions.hasMessage
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isNull
+import assertk.assertions.isTrue
 import dev.zacsweers.fieldspottr.data.core.testing.QueryStoreContract
 import dev.zacsweers.fieldspottr.data.core.testing.TestFetch
 import dev.zacsweers.fieldspottr.data.core.testing.awaitSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.testClock
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScope
+import dev.zacsweers.fieldspottr.data.core.testing.testDataScopeFactory
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.builtins.serializer
 import okio.Path.Companion.toPath
 import okio.fakefilesystem.FakeFileSystem
@@ -194,6 +203,217 @@ class CachingQueryStoreTest {
     assertThat(state.value).isEqualTo(Fetched("c", FETCHED))
     assertThat(saved.last()).isEqualTo("c")
     assertThat(saved).isEqualTo(saved.sortedBy { it })
+  }
+
+  @Test
+  fun `a load that times out starts the cache empty and reports the timeout`() = runTest {
+    val data = testDataScope()
+    val backing =
+      QueryStore.of(
+        flow<Fetched<String>?> { withTimeout(10) { awaitCancellation() } },
+        write = { _, _ -> },
+        clear = {},
+      )
+    val store = backing.cachedIn(data)
+
+    val read = async { store.data.first() }
+    advanceTimeBy(20)
+    runCurrent()
+
+    assertThat(read.isCompleted).isTrue()
+    assertThat(read.await()).isNull()
+    data.actionFailures.assertSingle<TimeoutCancellationException>()
+  }
+
+  @Test
+  fun `a save that times out is reported and the next edit still saves`() = runTest {
+    val data = testDataScope()
+    val backing = CountingStore()
+    backing.before += { withTimeout(10) { awaitCancellation() } }
+    val store = backing.cachedIn(data)
+
+    store.write("a", FETCHED)
+    advanceTimeBy(20)
+    runCurrent()
+    data.actionFailures.assertSingle<TimeoutCancellationException>()
+
+    store.write("b", FETCHED)
+    runCurrent()
+    assertThat(backing.state.value).isEqualTo(Fetched("b", FETCHED))
+  }
+
+  @Test
+  fun `stopping the owner during the load cancels waiting readers and writers`() = runTest {
+    val owner = Job(backgroundScope.coroutineContext[Job])
+    val data = testDataScopeFactory().create(backgroundScope + owner)
+    val loaded = CompletableDeferred<Unit>()
+    val backing =
+      QueryStore.of(
+        flow<Fetched<String>?> {
+          loaded.await()
+          emit(null)
+        },
+        write = { _, _ -> },
+        clear = {},
+      )
+    val store = backing.cachedIn(data)
+
+    val read = backgroundScope.async { store.data.first() }
+    val write = backgroundScope.async { store.write("a", FETCHED) }
+    runCurrent()
+    owner.cancel()
+    runCurrent()
+
+    assertThat(read.isCancelled).isTrue()
+    assertThat(write.isCancelled).isTrue()
+  }
+
+  @Test
+  fun `after the owner stops new reads and writes are cancelled`() = runTest {
+    val owner = Job(backgroundScope.coroutineContext[Job])
+    val data = testDataScopeFactory().create(backgroundScope + owner)
+    val store = CountingStore(Fetched("a", FETCHED)).cachedIn(data)
+    assertThat(store.data.first()).isEqualTo(Fetched("a", FETCHED))
+
+    owner.cancel()
+    val write = backgroundScope.async { store.write("b", FETCHED) }
+    val read = backgroundScope.async { store.data.first() }
+    runCurrent()
+
+    assertThat(write.isCancelled).isTrue()
+    assertThat(read.isCancelled).isTrue()
+    assertThat(store.cached).isEqualTo("a")
+  }
+
+  @Test
+  fun `a clear after a failed load clears the file`() = runTest {
+    fileSystem.createDirectories(path.parent!!)
+    val firstJob = Job(backgroundScope.coroutineContext[Job])
+    val file =
+      fetchedDataStore(
+        backgroundScope + firstJob,
+        { path },
+        String.serializer(),
+        fileSystem = fileSystem,
+      )
+    file.updateData { Fetched("old", FETCHED) }
+    val base = file.asQueryStore()
+    var reads = 0
+    val failsFirstRead =
+      QueryStore.of(
+        flow {
+          if (reads++ == 0) {
+            error("unreadable")
+          }
+          emitAll(base.data)
+        },
+        write = { fetched, keepsStored -> base.writeFetched(fetched, keepsStored) },
+        clear = { keepsStored -> base.clearFetched(keepsStored) },
+        invalidate = { base.invalidate() },
+      )
+    val data = testDataScope()
+    val store = failsFirstRead.cachedIn(data)
+    assertThat(store.data.first()).isNull()
+    data.actionFailures.assertSingle<IllegalStateException>()
+
+    store.clear()
+    runCurrent()
+    assertThat(file.data.first()).isNull()
+    firstJob.cancelAndJoin()
+
+    val reopened =
+      fetchedDataStore(
+        backgroundScope + Job(backgroundScope.coroutineContext[Job]),
+        { path },
+        String.serializer(),
+        fileSystem = fileSystem,
+      )
+    assertThat(reopened.data.first()).isNull()
+  }
+
+  @Test
+  fun `a second clear after a failed clear reaches the backing store`() = runTest {
+    val data = testDataScope()
+    val backing = CountingStore(Fetched("a", FETCHED))
+    backing.before += { error("disk full") }
+    val store = backing.cachedIn(data)
+
+    store.clear()
+    runCurrent()
+    data.actionFailures.assertSingle<IllegalStateException>()
+    store.clear()
+    runCurrent()
+
+    assertThat(backing.clears).isEqualTo(2)
+    assertThat(backing.state.value).isNull()
+  }
+
+  @Test
+  fun `a second write of the same record after a failed save reaches the backing store`() =
+    runTest {
+      val data = testDataScope()
+      val backing = CountingStore()
+      backing.before += { error("disk full") }
+      val store = backing.cachedIn(data)
+      val fetched = Fetched("a", FETCHED)
+
+      store.write(fetched)
+      runCurrent()
+      data.actionFailures.assertSingle<IllegalStateException>()
+      store.write(fetched)
+      runCurrent()
+
+      assertThat(backing.writes).containsExactly(fetched, fetched)
+      assertThat(backing.state.value).isEqualTo(fetched)
+    }
+
+  @Test
+  fun `rejected edits and an invalidate on an empty cache save nothing`() = runTest {
+    val data = testDataScope()
+    val backing = CountingStore()
+    val store = backing.cachedIn(data)
+
+    store.invalidate()
+    runCurrent()
+    store.write("a", FETCHED)
+    runCurrent()
+    store.writeFetched(Fetched("b", FETCHED)) { _, _ -> true }
+    store.clearFetched { _, _ -> true }
+    runCurrent()
+
+    assertThat(backing.writes).containsExactly(Fetched("a", FETCHED))
+    assertThat(backing.clears).isEqualTo(0)
+    data.assertNoFailures()
+  }
+
+  /**
+   * A backing store in memory that records each write and clear. Each block in [before] runs once,
+   * in order, before the next write or clear changes the state, so a test can make a save throw or
+   * time out.
+   */
+  private class CountingStore(initial: Fetched<String>? = null) : QueryStore<String> {
+    val state = MutableStateFlow(initial)
+    val writes = mutableListOf<Fetched<String>>()
+    var clears = 0
+    val before = ArrayDeque<suspend () -> Unit>()
+
+    override val data: Flow<Fetched<String>?> = state
+
+    override suspend fun writeFetched(fetched: Fetched<String>, keepsStored: KeepsStored) {
+      writes += fetched
+      before.removeFirstOrNull()?.invoke()
+      state.value = fetched
+    }
+
+    override suspend fun clearFetched(keepsStored: KeepsStored) {
+      clears++
+      before.removeFirstOrNull()?.invoke()
+      state.value = null
+    }
+
+    override suspend fun invalidate() {
+      error("The cache never invalidates its backing store")
+    }
   }
 
   private companion object {
