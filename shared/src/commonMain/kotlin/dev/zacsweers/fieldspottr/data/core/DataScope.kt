@@ -49,6 +49,13 @@ interface DataScope {
   fun newActionRunner(onFailure: ((Throwable) -> Unit)? = null): ActionRunner
 
   /**
+   * Passes [failure] to the factory's `onFailure` handler, for work over this data scope that has
+   * no handler of its own, like a [CachingQueryStore] save that fails. A throw from the handler
+   * goes where the factory's handler throws go, so it never reaches the caller.
+   */
+  fun reportFailure(failure: Throwable)
+
+  /**
    * A query over [store] that fills it with [fetch]. Its work runs on this scope's dispatcher,
    * usually `Dispatchers.Default`, which suits decoding a response. A fetch that blocks a thread
    * moves that part to an I/O dispatcher with `withContext`.
