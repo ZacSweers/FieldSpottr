@@ -2449,6 +2449,19 @@
     {
       "areaName": "Brooklyn Bridge Park",
       "groupName": "Pier 5",
+      "fieldId": "pier5-field-1",
+      "start": 1796446800000,
+      "end": 1796533200000,
+      "title": "Schedule unavailable",
+      "org": "Brooklyn Bridge Park",
+      "status": "Unknown",
+      "kind": "BBP unavailable",
+      "sourceId": null,
+      "advisory": null
+    },
+    {
+      "areaName": "Brooklyn Bridge Park",
+      "groupName": "Pier 5",
       "fieldId": "pier5-field-2",
       "start": 1788868800000,
       "end": 1788894000000,
@@ -3276,6 +3289,19 @@
       "status": "Open play",
       "kind": "BBP open play",
       "sourceId": "bbp-pier5-turf-2026-09-08-to-2026-12-04",
+      "advisory": null
+    },
+    {
+      "areaName": "Brooklyn Bridge Park",
+      "groupName": "Pier 5",
+      "fieldId": "pier5-field-2",
+      "start": 1796446800000,
+      "end": 1796533200000,
+      "title": "Schedule unavailable",
+      "org": "Brooklyn Bridge Park",
+      "status": "Unknown",
+      "kind": "BBP unavailable",
+      "sourceId": null,
       "advisory": null
     },
     {
@@ -4420,6 +4446,19 @@
       "status": "Open play",
       "kind": "BBP open play",
       "sourceId": "bbp-pier5-turf-2026-09-08-to-2026-12-04",
+      "advisory": null
+    },
+    {
+      "areaName": "Brooklyn Bridge Park",
+      "groupName": "Pier 5",
+      "fieldId": "pier5-field-3",
+      "start": 1796446800000,
+      "end": 1796533200000,
+      "title": "Schedule unavailable",
+      "org": "Brooklyn Bridge Park",
+      "status": "Unknown",
+      "kind": "BBP unavailable",
+      "sourceId": null,
       "advisory": null
     }
   ]
