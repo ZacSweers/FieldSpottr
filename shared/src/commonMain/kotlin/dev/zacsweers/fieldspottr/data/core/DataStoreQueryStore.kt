@@ -49,12 +49,21 @@ fun <T> DataStore<Fetched<T>?>.asQueryStore(): QueryStore<T> =
   )
 
 /**
+ * [asQueryStore] with the record kept in memory, as [CachingQueryStore] describes. Build one per
+ * DataStore and share it.
+ */
+fun <T> DataStore<Fetched<T>?>.asCachingQueryStore(scope: DataScope): CachingQueryStore<T> =
+  asQueryStore().cachedIn(scope)
+
+/**
  * A DataStore file that holds one fetched value, for [asQueryStore] or [QueryStore.inFile]. The
  * value is written as JSON through [json] beside its fetch time and invalidated flag, so the data
- * stays fresh, or stale, across restarts. An unreadable file reads as empty, so the next collect
- * fetches. DataStore allows one active instance per file, so build it once per process, and does
- * its file I/O in [scope], so give it a dispatcher that suits blocking I/O, like the app scope plus
- * an I/O dispatcher. Cancelling [scope] releases the file.
+ * stays fresh, or stale, across restarts. A file that holds only the value, from before the store
+ * kept fetch times, reads as never fetched and stays as it is until the next write. An unreadable
+ * file reads as empty, so the next collect fetches. DataStore allows one active instance per file,
+ * so build it once per process, and does its file I/O in [scope], so give it a dispatcher that
+ * suits blocking I/O, like the app scope plus an I/O dispatcher. Cancelling [scope] releases the
+ * file.
  */
 fun <T> fetchedDataStore(
   scope: CoroutineScope,
@@ -99,10 +108,14 @@ private class FetchedRecord<T>(val fetchedAt: Long?, val value: T, val invalidat
 
 /**
  * Reads and writes a [FetchedRecord] as JSON. A blank file, which a cleared store leaves behind,
- * reads as nothing stored.
+ * reads as nothing stored. A file that holds only the value reads as `Fetched(value, null)`, so the
+ * next freshness check fetches and its write replaces the file with a record. A value whose JSON
+ * also decodes as a record, like an object with its own `value` field, reads as that record.
  */
-private class FetchedSerializer<T>(serializer: KSerializer<T>, private val json: Json) :
-  OkioSerializer<Fetched<T>?> {
+private class FetchedSerializer<T>(
+  private val serializer: KSerializer<T>,
+  private val json: Json,
+) : OkioSerializer<Fetched<T>?> {
   private val record = FetchedRecord.serializer(serializer)
 
   override val defaultValue: Fetched<T>? = null
@@ -116,7 +129,7 @@ private class FetchedSerializer<T>(serializer: KSerializer<T>, private val json:
       try {
         json.decodeFromString(record, text)
       } catch (e: IllegalArgumentException) {
-        throw CorruptionException("Unreadable fetched value", e)
+        return Fetched(readValueOnly(text, recordFailure = e), fetchedAt = null)
       }
     return Fetched(
       stored.value,
@@ -124,6 +137,18 @@ private class FetchedSerializer<T>(serializer: KSerializer<T>, private val json:
       stored.invalidated,
     )
   }
+
+  /**
+   * [text] read as the value alone, as files written before the store kept fetch times hold it.
+   * When that fails too, it throws [CorruptionException], so the file reads as empty.
+   */
+  private fun readValueOnly(text: String, recordFailure: IllegalArgumentException): T =
+    try {
+      json.decodeFromString(serializer, text)
+    } catch (e: IllegalArgumentException) {
+      recordFailure.addSuppressed(e)
+      throw CorruptionException("Unreadable fetched value", recordFailure)
+    }
 
   override suspend fun writeTo(t: Fetched<T>?, sink: BufferedSink) {
     if (t == null) {

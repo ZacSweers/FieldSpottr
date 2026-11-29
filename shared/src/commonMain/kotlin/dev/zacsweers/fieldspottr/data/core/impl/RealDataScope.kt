@@ -343,6 +343,10 @@ private class RealDataScope(
   override fun newActionRunner(onFailure: ((Throwable) -> Unit)?): ActionRunner =
     RealActionRunner(scope, handlerOf(onFailure))
 
+  override fun reportFailure(failure: Throwable) {
+    defaultOnFailure(failure)
+  }
+
   override fun <T> query(
     store: QueryStore<T>,
     freshness: Freshness,
