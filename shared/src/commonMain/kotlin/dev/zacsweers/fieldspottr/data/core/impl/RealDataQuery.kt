@@ -52,6 +52,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
@@ -130,7 +131,7 @@ internal class RealDataQuery<T>(
 
   /** Sets [status], which ends a write phase and drops the write record. */
   private fun setStatus(next: FetchStatus) {
-    progress.value = Progress(next)
+    progress.update { Progress(next, it.updates) }
   }
 
   /** The failure that holds off this query's own fetches now as a status, or `Idle`. */
@@ -793,7 +794,8 @@ internal class RealDataQuery<T>(
           snapshot = it
         }
     }
-    progress.value = Progress(FetchStatus.Idle, wrote = Wrote(snapshot, read))
+    val record = Wrote(snapshot, read)
+    progress.update { Progress(FetchStatus.Idle, it.updates, wrote = record) }
   }
 
   /**
@@ -829,26 +831,7 @@ internal class RealDataQuery<T>(
       if (replaceable != null && !replaceable.commit()) {
         throw CancellationException("Replaced by a forced fetch")
       }
-      val outdated = lastInvalidation.load() > started
-      progress.value =
-        Progress(progress.value.status, writingAt = fetchedAt, writingStale = outdated)
-      // Keeps a newer usable value, like a sent change the server already holds, as
-      // QueryStore.writeFetched describes. An equal time is this fetch's own or as new, so it is
-      // replaced. An outdated fetch is stale itself, so it also keeps a newer invalidated value.
-      // Calls the Fetched overload, which every store implements, so a store that delegates the
-      // other members still sees this write.
-      store.writeFetched(Fetched(value, fetchedAt, invalidated = outdated)) { storedAt, invalidated
-        ->
-        (outdated || !invalidated) &&
-          storedAt != null &&
-          storedAt > fetchedAt &&
-          storedAt <= clock.now()
-      }
-      // Kept data is newer still, so an invalidation requested before this fetch started may skip
-      lastWrite.update { maxOf(it, started) }
-      staleMark.fetchWritten(markToken, fetchedAt, clock.now())
-      holdOff.succeeded(clock.now())
-      settleWrite()
+      writeAnswer(value, fetchedAt, started, markToken)
     } catch (t: Throwable) {
       // Replaced by a forced fetch, whose check sets the status from here on
       if (replaceable != null && !replaceable.commit()) {
@@ -877,6 +860,34 @@ internal class RealDataQuery<T>(
       // The handle settles Failed and the failure reporter hears it
       throw t
     }
+  }
+
+  /**
+   * Writes the [value] that work with start ticket [started] got from the server, as fetched at
+   * [fetchedAt], and settles its write phase. It is the success path of a fetch. [markToken] is the
+   * [StaleMark] token taken when that work started.
+   */
+  private suspend fun writeAnswer(value: T, fetchedAt: Instant, started: Int, markToken: Long) {
+    val outdated = lastInvalidation.load() > started
+    progress.update {
+      Progress(it.status, it.updates, writingAt = fetchedAt, writingStale = outdated)
+    }
+    // Keeps a newer usable value, like a sent change the server already holds, as
+    // QueryStore.writeFetched describes. An equal time is this fetch's own or as new, so it is
+    // replaced. An outdated fetch is stale itself, so it also keeps a newer invalidated value.
+    // Calls the Fetched overload, which every store implements, so a store that delegates the other
+    // members still sees this write.
+    store.writeFetched(Fetched(value, fetchedAt, invalidated = outdated)) { storedAt, invalidated ->
+      (outdated || !invalidated) &&
+        storedAt != null &&
+        storedAt > fetchedAt &&
+        storedAt <= clock.now()
+    }
+    // Kept data is newer still, so an invalidation requested before this fetch started may skip
+    lastWrite.update { maxOf(it, started) }
+    staleMark.fetchWritten(markToken, fetchedAt, clock.now())
+    holdOff.succeeded(clock.now())
+    settleWrite()
   }
 
   /**
@@ -999,10 +1010,18 @@ internal class RealDataQuery<T>(
  */
 private class Progress<T>(
   val status: FetchStatus,
+  /** Updates called and not settled yet, a running one included. */
+  val updates: Int = 0,
   val writingAt: Instant? = null,
   val writingStale: Boolean = false,
+  /** Whether the write in progress stores an update's answer. */
+  val writingUpdate: Boolean = false,
   val wrote: Wrote<T>? = null,
 ) {
+  /** This progress with [by] more updates. */
+  fun counting(by: Int): Progress<T> =
+    Progress(status, updates + by, writingAt, writingStale, writingUpdate, wrote)
+
   /** Whether a successful fetch writes now, as [writingAt] describes. */
   val writing: Boolean
     get() = writingAt != null
