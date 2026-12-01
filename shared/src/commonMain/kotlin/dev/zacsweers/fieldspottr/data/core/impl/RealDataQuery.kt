@@ -537,9 +537,10 @@ internal class RealDataQuery<T>(
    * Joins a forced fetch that has not settled, even behind checks queued after it. Else takes over
    * a started check that has not written yet, as [DataQuery] describes. Else fetches now.
    *
-   * The search walks past queued invalidations too. A takeover across one is safe, since its forced
-   * fetch starts after the invalidate() call, and the invalidation then skips its mark. A forced
-   * request never joins a forced request or takeover made before the newest invalidate() call.
+   * The search walks past queued invalidations too. A takeover across one marks the stored value
+   * before its forced fetch, as [fetchTakenOver] describes. That fetch starts after the
+   * invalidate() call, so the invalidation then skips its own mark. A forced request never joins a
+   * forced request or takeover made before the newest invalidate() call.
    */
   private fun fetchNow(): Operation {
     submissions.update { it + 1 }
@@ -645,10 +646,27 @@ internal class RealDataQuery<T>(
         true
       }
     when {
-      check.isReplaced -> fetchOnce(forced = true)
+      check.isReplaced -> fetchTakenOver()
       fetches -> fetchReplaceable(check)
-      !check.commit() -> fetchOnce(forced = true)
+      !check.commit() -> fetchTakenOver()
     }
+  }
+
+  /**
+   * The forced fetch of a check that a forced request took over. The takeover can pass invalidate()
+   * calls queued behind the check, and their marks then wait for this fetch. So while an
+   * invalidate() call is newer than every fetch that wrote, this marks the stored value first, and
+   * the value shows stale while the fetch runs, as it does when a forced request waits behind an
+   * invalidate() on an idle query. The queued marks keep their turn. A mark that fails here is
+   * reported, and the fetch still runs.
+   */
+  private suspend fun fetchTakenOver() {
+    if (lastInvalidation.load() > lastWrite.load()) {
+      // Set before the mark, so the status shows the forced fetch from the takeover on
+      setStatus(FetchStatus.Fetching(forced = true))
+      runCatchingCancellable { store.invalidate() }.onFailure(onFailure)
+    }
+    fetchOnce(forced = true)
   }
 
   /**
@@ -693,7 +711,7 @@ internal class RealDataQuery<T>(
     check.fetching = true
     // Taken over since runCheck looked, so no unforced fetch starts only to be cancelled
     if (check.isReplaced) {
-      fetchOnce(forced = true)
+      fetchTakenOver()
       return
     }
     setStatus(FetchStatus.Fetching(forced = false))
@@ -720,7 +738,7 @@ internal class RealDataQuery<T>(
       }
     }
     if (check.isReplaced) {
-      fetchOnce(forced = true)
+      fetchTakenOver()
       return
     }
     // Rethrown out here as the same instance, which coroutineScope could copy

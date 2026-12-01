@@ -253,8 +253,9 @@ interface DataQuery<T> {
    * The mark itself runs on the query's key, after the work queued before this call, and marks
    * whatever the store holds then. It skips the mark if a fetch that started after this call has
    * already written, since that fetch read the server after the change. This happens when a forced
-   * request replaces an unforced fetch queued ahead of the invalidation. A fetch that failed or was
-   * cancelled leaves the mark to land as usual.
+   * request replaces an unforced fetch queued ahead of the invalidation. That request marks the
+   * stored value before its own fetch, so the value shows stale while the fetch runs. A fetch that
+   * failed or was cancelled leaves the queued mark to land as usual.
    *
    * These promises cover this query's own fetches. Call this on every query that reads what
    * changed, also when queries share a store. A fetch another query began before the change

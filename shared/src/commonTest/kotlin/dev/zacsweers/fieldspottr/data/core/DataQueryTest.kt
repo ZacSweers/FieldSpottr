@@ -916,6 +916,8 @@ class DataQueryTest {
 
   @Test
   fun `a forced request takes over an unforced fetch across a queued invalidation`() = runTest {
+    val cached = Fetched(0, START - 2.hours)
+    stored.value = cached
     val query = dataQuery()
     fetch.hold()
     val background = query.fetchIfStale()
@@ -927,6 +929,7 @@ class DataQueryTest {
     assertThat(refresh).isSameInstanceAs(background)
     assertThat(query.status.value).isEqualTo(FetchStatus.Fetching(forced = true))
     assertThat(fetch.cancelled).hasSize(1)
+    assertThat(stored.value).isEqualTo(cached.copy(invalidated = true))
     fetch.release()
 
     background.awaitSucceeded()
@@ -957,6 +960,39 @@ class DataQueryTest {
     refresh.awaitFailed<IllegalStateException>()
     invalidation.awaitSucceeded()
     assertThat(stored.value).isEqualTo(Fetched(1, START - 2.hours, invalidated = true))
+  }
+
+  @Test
+  fun `a takeover whose mark fails reports it and still fetches`() = runTest {
+    val data = testDataScope(clock = testClock(START))
+    val notMarked = IllegalStateException("Could not mark stale")
+    val backing = QueryStore.inMemory(Fetched(1, START - 2.hours))
+    val failingInvalidate =
+      QueryStore.of(
+        backing.data,
+        clear = backing::clearFetched,
+        invalidate = { throw notMarked },
+        write = { fetched, keepsStored ->
+          backing.writeFetched(fetched, keepsStored)
+        },
+      )
+    val query = data.query(failingInvalidate, Freshness.staleAfter(1.hours), fetch = fetch)
+    fetch.hold()
+    val background = query.fetchIfStale()
+    testScheduler.runCurrent()
+
+    val invalidation = query.invalidate()
+    val refresh = query.refresh()
+    testScheduler.runCurrent()
+    fetch.release()
+
+    refresh.awaitSucceeded()
+    // The fetch wrote after the call, so the queued mark skips
+    invalidation.awaitSucceeded()
+    assertThat(background).isSameInstanceAs(refresh)
+    assertThat(backing.data.first()).isEqualTo(Fetched(1, START))
+    assertThat(data.actionFailures.take()).containsExactly(notMarked)
+    data.fetchFailures.assertNone()
   }
 
   @Test

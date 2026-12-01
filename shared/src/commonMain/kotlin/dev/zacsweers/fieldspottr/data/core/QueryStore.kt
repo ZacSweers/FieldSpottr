@@ -153,7 +153,8 @@ interface QueryStore<T> {
      *
      * Without [invalidate], invalidating reads the value and writes it back with the invalidated
      * flag set. That is two steps, so a store that other writers share can lose a write between
-     * them. Such a store passes an [invalidate] that sets the flag in one update.
+     * them. Such a store passes an [invalidate] that sets the flag in one update. The read also
+     * waits for [data] to emit, so a [data] that emits only after a fetch needs an [invalidate].
      */
     fun <T> of(
       data: Flow<Fetched<T>?>,
