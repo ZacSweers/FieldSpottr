@@ -6,91 +6,91 @@
       "areaName": "Baruch",
       "areaId": "baruch",
       "path": "availability/areas/baruch.json",
-      "hash": "09e3d85e5f5cae6b8101a66201ed5521fd48c9f759d8dcb5f4d7b4a30aa38027",
+      "hash": "8039bb16621653f67b6725635147b5733d8dc1a74abb435663c2d3b53888b88f",
       "generatedAt": null
     },
     {
       "areaName": "Brooklyn Bridge Park",
       "areaId": "brooklyn-bridge-park",
       "path": "availability/areas/brooklyn-bridge-park.json",
-      "hash": "1f5afc0dc73f33f7d71d602c98ceb148787c79773ea9deb59753ec2cb7f305e1",
+      "hash": "ba26773986b283a4df014c4042038645f3ca3aa51fb9256a43ec15872b7cd670",
       "generatedAt": null
     },
     {
       "areaName": "Bushwick Inlet Park",
       "areaId": "bushwick-inlet-park",
       "path": "availability/areas/bushwick-inlet-park.json",
-      "hash": "f32215acdbf38b149ec4b60e408c96df6d92f38f6a9fdff8648a28e3dae9cc28",
+      "hash": "b9493fa208847cab474db4dd0222155464c03a4597b3b582da5dcfe8734b1fb9",
       "generatedAt": null
     },
     {
       "areaName": "Columbus Park",
       "areaId": "columbus-park",
       "path": "availability/areas/columbus-park.json",
-      "hash": "8f1678c7c501cfdd2cddfcc386ed5017e731d3b7062bba3d8fb876b319cc6d99",
+      "hash": "ab2702a5e300bb73725026170d685c25caa4cfcfc1b8d3e5e73820364a8705a5",
       "generatedAt": null
     },
     {
       "areaName": "Corlears Hook",
       "areaId": "corlears-hook",
       "path": "availability/areas/corlears-hook.json",
-      "hash": "600a9fc9985c9e18ba477d1e0954334caa123f2f70a244a6c3b599b19fee757e",
+      "hash": "2445d3c80ebf35cd67f232218472d3079c026557836cffa70965ef170a23d852",
       "generatedAt": null
     },
     {
       "areaName": "ERP",
       "areaId": "erp",
       "path": "availability/areas/erp.json",
-      "hash": "5c493b93251210e5b9100c2421d3ed59f1e2c97ffee2b0c302d43d08f60942cb",
+      "hash": "5e9451836051a0110631e6894493429d3d0778e3f5932a6103c1726387b4f885",
       "generatedAt": null
     },
     {
       "areaName": "McCarren",
       "areaId": "mccarren",
       "path": "availability/areas/mccarren.json",
-      "hash": "99eccd8403ab5e2e36ddb287a1575fd08fff1d04433d202e7b2c9691707cec9d",
+      "hash": "9c18fc1d251bb641d13be0b5f57c5b0559f9ac22d8bed68a4a126f4db3c5f5b3",
       "generatedAt": null
     },
     {
       "areaName": "Murphy Brothers Playground",
       "areaId": "murphy-brothers-playground",
       "path": "availability/areas/murphy-brothers-playground.json",
-      "hash": "7706d05ec2708b9442790cd6780c4d6c241a34715e0894b087f24fc93aa5dfe0",
+      "hash": "3c11d2d2060c2f06fa6df77d13f12b26f016ba54a2264575e78a0e0a1ea42543",
       "generatedAt": null
     },
     {
       "areaName": "Peter's Field",
       "areaId": "peter-s-field",
       "path": "availability/areas/peter-s-field.json",
-      "hash": "9a2040e2c61b57595e324844e83915d29b0ec286d5f067cc6736e499478c810f",
+      "hash": "67a2e6c828f9edd66a153223e60fe5039bc815152c37488ef0398a37fe192434",
       "generatedAt": null
     },
     {
       "areaName": "Pier 42",
       "areaId": "pier-42",
       "path": "availability/areas/pier-42.json",
-      "hash": "f14216306149f836167e0a02a17bed7ac66d8c07a942371211d767639c3dffda",
+      "hash": "7bf2053d548c5d7443d904900e3c4c2d90a9e8838485b57631de7f308f438d06",
       "generatedAt": null
     },
     {
       "areaName": "Sara D. Roosevelt Park",
       "areaId": "sara-d-roosevelt-park",
       "path": "availability/areas/sara-d-roosevelt-park.json",
-      "hash": "554e0201b597e422438a31c0eacd1ad0e2726e059f06f215a1a112afc767255f",
+      "hash": "572e029764723e13ee2ee7d3529b700d34828b9c6080a0330831b9f81108ab46",
       "generatedAt": null
     },
     {
       "areaName": "St. Vartan Park",
       "areaId": "st-vartan-park",
       "path": "availability/areas/st-vartan-park.json",
-      "hash": "c1a32a71439f7594d02d401a875b58cbdcd2a396acfde17639d54b0150b4160d",
+      "hash": "660d840897653cbd545ec3e1dca09bdea960ba13eda10edec4bcefb4904da0fd",
       "generatedAt": null
     },
     {
       "areaName": "West Side Highway",
       "areaId": "west-side-highway",
       "path": "availability/areas/west-side-highway.json",
-      "hash": "4b9b6baf79c63331c8df9a350d91afd59903c41a66d296ce8c91a68ca3b4c5bb",
+      "hash": "a5785288e29fbcf2b0dbaa9575ceb079f5bf8f94bbd40b99c505634830ff5f82",
       "generatedAt": null
     }
   ]
