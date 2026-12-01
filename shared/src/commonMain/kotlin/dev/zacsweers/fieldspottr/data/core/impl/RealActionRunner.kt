@@ -547,6 +547,8 @@ private open class RunnerOperation(entry: Entry) : Operation {
   override suspend fun await(): OperationState.Terminal {
     // A settled command can no longer be waiting on anything
     (state.value as? OperationState.Terminal)?.let {
+      // A cancelled caller never gets the outcome, as Operation.await describes
+      currentCoroutineContext().ensureActive()
       return it
     }
     entry?.let { requireNotWaitingOnItself(it) }
