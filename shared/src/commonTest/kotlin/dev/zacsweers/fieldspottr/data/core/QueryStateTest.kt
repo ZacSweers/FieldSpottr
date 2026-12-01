@@ -467,6 +467,30 @@ class QueryStateTest {
     assertThat(seen.last()).isEqualTo(QueryState(Fetched(2, START + 5.seconds), Idle))
   }
 
+  @Test
+  fun `state never shows a late mark as idle when it ties with the new value's stamp`() = runTest {
+    val store = LaggingQueryStore<Int>(lag = 1.seconds, writeReturnsAfter = 2.seconds)
+    val cached = Fetched(0, START)
+    store.delegate.update { cached }
+    val query = query(store)
+    val seen = mutableListOf<QueryState<Int>>()
+    backgroundScope.launch { query.state.collect { seen += it } }
+    runCurrent()
+
+    // The refresh fetches at the cached value's time, and the second call marks its write
+    fetch.hold()
+    val refresh = query.invalidateAndRefresh()
+    runCurrent()
+    query.invalidate()
+    runCurrent()
+    fetch.release()
+    refresh.awaitSucceeded()
+    advanceTimeBy(10.seconds)
+
+    assertThat(seen).doesNotContain(QueryState(cached.copy(invalidated = true), Idle))
+    assertThat(seen.last()).isEqualTo(QueryState(Fetched(1, START, invalidated = true), Idle))
+  }
+
   private companion object {
     val START: Instant = Instant.parse("2026-06-10T12:00:00Z")
   }

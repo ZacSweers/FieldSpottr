@@ -146,10 +146,10 @@ internal class RealDataQuery<T>(
    * absent and it queued a check, it shows `Fetching` until the check settles or a fetch or a write
    * shows in [progress]. While a fetch writes, a value that is that write's shows as `Idle` at
    * once, never beside `Fetching`. Such a value has a fetch time other than that of the value
-   * shown, or the running fetch's own time and flag, a first value included. A change of the flag
-   * alone, like an invalidation's mark that the store delivers late, and a change over the same
-   * stored value, like an optimistic change, show with the status as it is, even while the write
-   * waits for the store.
+   * shown, or the running fetch's own time and flag and a value other than the one shown, a first
+   * value included. A change of the flag alone, like an invalidation's mark that the store delivers
+   * late, and a change over the same stored value, like an optimistic change, show with the status
+   * as it is, even while the write waits for the store.
    *
    * Once the write settles, this collector lines up with the write's record from [settleWrite].
    * When its latest value matches the record, it shows that value with the new status. Otherwise
@@ -257,7 +257,8 @@ internal class RealDataQuery<T>(
       val current = progress.value
       if (
         current.writing &&
-          (!sameTime(event.value, shown?.fetched) || current.isWriteOf(event.value))
+          (!sameTime(event.value, shown?.fetched) ||
+            (current.isWriteOf(event.value) && event.value?.value != shown?.fetched?.value))
       ) {
         wroteEarly = true
       }
@@ -627,10 +628,14 @@ internal class RealDataQuery<T>(
     val ticket = tickets.incrementAndFetch()
     lastInvalidation.update { maxOf(it, ticket) }
     return actions.runOrJoin(ordering, Invalidation, joins = { false }) {
-      if (lastWrite.load() < ticket) {
-        store.invalidate()
+      // A mark that failed counts as tried, so no later takeover replays it over newer data
+      try {
+        if (lastWrite.load() < ticket) {
+          store.invalidate()
+        }
+      } finally {
+        lastMarked.update { maxOf(it, ticket) }
       }
-      lastMarked.update { maxOf(it, ticket) }
     }
   }
 
@@ -651,17 +656,17 @@ internal class RealDataQuery<T>(
         true
       }
     when {
-      check.isReplaced -> fetchTakenOver()
+      check.isReplaced -> fetchTakenOver(check)
       fetches -> fetchReplaceable(check)
-      !check.commit() -> fetchTakenOver()
+      !check.commit() -> fetchTakenOver(check)
     }
   }
 
   /** The forced fetch of a check that a forced request took over, after [markPassed]. */
-  private suspend fun fetchTakenOver() {
+  private suspend fun fetchTakenOver(check: Check) {
     // Set before the mark, so the status shows the forced fetch from the takeover on
     setStatus(FetchStatus.Fetching(forced = true))
-    markPassed()
+    markPassed(check)
     fetchOnce(forced = true)
   }
 
@@ -669,13 +674,14 @@ internal class RealDataQuery<T>(
    * Marks the stored value for the invalidate() calls a takeover passed. Their marks are queued
    * behind the check it took over, so they wait for the check's forced fetch. This marks the value
    * at the takeover instead, so it shows stale until that fetch writes, as it does when a forced
-   * request waits behind an invalidate() on an idle query. It marks only while the newest
-   * invalidate() call has had no mark and no later fetch has written, so a value another writer
-   * stored after a mark stays as it is. The queued marks keep their turn. A mark that fails here is
-   * reported, and the fetch still runs.
+   * request waits behind an invalidate() on an idle query. It marks only for an invalidate() call
+   * made before the takeover whose queued mark has not run and that no later fetch has written
+   * past. A call after the takeover keeps its own turn, so a takeover that cut a store read never
+   * waits on that read again, and a value another writer stored after a mark stays as it is. The
+   * queued marks keep their turn. A mark that fails here is reported, and the fetch still runs.
    */
-  private suspend fun markPassed() {
-    val newest = lastInvalidation.load()
+  private suspend fun markPassed(check: Check) {
+    val newest = check.passedInvalidation
     if (newest <= maxOf(lastWrite.load(), lastMarked.load())) {
       return
     }
@@ -725,7 +731,7 @@ internal class RealDataQuery<T>(
     check.fetching = true
     // Taken over since runCheck looked, so no unforced fetch starts only to be cancelled
     if (check.isReplaced) {
-      fetchTakenOver()
+      fetchTakenOver(check)
       return
     }
     setStatus(FetchStatus.Fetching(forced = false))
@@ -749,12 +755,12 @@ internal class RealDataQuery<T>(
       if (check.isReplaced) {
         setStatus(FetchStatus.Fetching(forced = true))
         attempt.cancel()
-        markPassed()
+        markPassed(check)
         attempt.join()
       }
     }
     if (check.isReplaced) {
-      fetchTakenOver()
+      fetchTakenOver(check)
       return
     }
     // Rethrown out here as the same instance, which coroutineScope could copy
@@ -928,6 +934,10 @@ internal class RealDataQuery<T>(
     val isReplaced: Boolean
       get() = state.load() is CheckState.Replaced
 
+    /** The newest invalidate() ticket when a forced request took this check over, else 0. */
+    val passedInvalidation: Int
+      get() = (state.load() as? CheckState.Replaced)?.passed ?: 0
+
     /**
      * Whether an explicit unforced request may share this check's outcome. A check that may still
      * hold off cannot, and a reconnect check holds off after a declined failure.
@@ -945,7 +955,7 @@ internal class RealDataQuery<T>(
       while (true) {
         when (val current = state.load()) {
           CheckState.Open -> {
-            if (state.compareAndSet(current, CheckState.Replaced(nextTicket()))) {
+            if (state.compareAndSet(current, CheckState.Replaced(nextTicket(), lastInvalidation))) {
               woken.complete(Unit)
               return true
             }
@@ -970,8 +980,11 @@ internal class RealDataQuery<T>(
     /** Writing, reporting or done without a fetch, so it keeps its own outcome. */
     data object Committed : CheckState
 
-    /** Taken over by a forced request whose takeover got ticket [at]. */
-    class Replaced(val at: Int) : CheckState
+    /**
+     * Taken over by a forced request whose takeover got ticket [at], when the newest invalidate()
+     * ticket was [passed].
+     */
+    class Replaced(val at: Int, val passed: Int) : CheckState
   }
 
   private class Watching(val observers: Int, val watcher: Job?)

@@ -994,6 +994,47 @@ class DataQueryTest {
   }
 
   @Test
+  fun `a takeover never replays a failed mark over a value stored after it`() = runTest {
+    val data = testDataScope(clock = testClock(START))
+    val notMarked = IllegalStateException("Could not mark stale")
+    var failMarks = true
+    val backing = QueryStore.inMemory(Fetched(1, START - 2.hours))
+    val store =
+      QueryStore.of(
+        backing.data,
+        clear = backing::clearFetched,
+        invalidate = {
+          if (failMarks) {
+            throw notMarked
+          }
+          backing.invalidate()
+        },
+        write = { fetched, keepsStored ->
+          backing.writeFetched(fetched, keepsStored)
+        },
+      )
+    val query = data.query(store, Freshness.staleAfter(1.hours), fetch = fetch)
+    query.invalidate().awaitFailed<IllegalStateException>()
+    data.actionFailures.take()
+    failMarks = false
+    // Another writer stores a value after the failed mark. It is old enough that a check fetches.
+    val answer = Fetched(5, START - 90.minutes)
+    backing.write(answer)
+
+    fetch.hold()
+    val check = query.fetchIfStale()
+    testScheduler.runCurrent()
+    fetch.respond = { error("offline") }
+    val refresh = query.refresh()
+    testScheduler.runCurrent()
+    fetch.release()
+    assertThat(refresh).isSameInstanceAs(check)
+    refresh.awaitFailed<IllegalStateException>()
+
+    assertThat(backing.data.first()).isEqualTo(answer)
+  }
+
+  @Test
   fun `a takeover whose mark fails reports it and still fetches`() = runTest {
     val data = testDataScope(clock = testClock(START))
     val notMarked = IllegalStateException("Could not mark stale")
