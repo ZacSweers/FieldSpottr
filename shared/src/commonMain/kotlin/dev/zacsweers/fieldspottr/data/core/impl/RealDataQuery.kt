@@ -102,6 +102,9 @@ internal class RealDataQuery<T>(
   private val lastInvalidation = AtomicInt(0)
   // The start ticket of the newest fetch that wrote. Only moves forward.
   private val lastWrite = AtomicInt(0)
+  // The ticket of the newest invalidate() request whose mark ran, skipped, or was tried by a
+  // takeover. Only moves forward.
+  private val lastMarked = AtomicInt(0)
   // How many observers collect stateAutoFetch, and the watcher that runs while any do. Updated by
   // compare-and-set only.
   private val watching = AtomicReference(Watching(observers = 0, watcher = null))
@@ -142,9 +145,10 @@ internal class RealDataQuery<T>(
    * It shows the status of [progress], with two exceptions. When its first value was stale or
    * absent and it queued a check, it shows `Fetching` until the check settles or a fetch or a write
    * shows in [progress]. While a fetch writes, a value that is that write's shows as `Idle` at
-   * once, never beside `Fetching`. Such a value has a fetch time or flag other than those of the
-   * value shown, or the running fetch's own time, a first value included. A change over the same
-   * stored value, like an optimistic change, shows with the status as it is, even while the write
+   * once, never beside `Fetching`. Such a value has a fetch time other than that of the value
+   * shown, or the running fetch's own time and flag, a first value included. A change of the flag
+   * alone, like an invalidation's mark that the store delivers late, and a change over the same
+   * stored value, like an optimistic change, show with the status as it is, even while the write
    * waits for the store.
    *
    * Once the write settles, this collector lines up with the write's record from [settleWrite].
@@ -253,7 +257,7 @@ internal class RealDataQuery<T>(
       val current = progress.value
       if (
         current.writing &&
-          (!sameStamp(event.value, shown?.fetched) || current.isWriteOf(event.value))
+          (!sameTime(event.value, shown?.fetched) || current.isWriteOf(event.value))
       ) {
         wroteEarly = true
       }
@@ -538,9 +542,9 @@ internal class RealDataQuery<T>(
    * a started check that has not written yet, as [DataQuery] describes. Else fetches now.
    *
    * The search walks past queued invalidations too. A takeover across one marks the stored value
-   * before its forced fetch, as [fetchTakenOver] describes. That fetch starts after the
-   * invalidate() call, so the invalidation then skips its own mark. A forced request never joins a
-   * forced request or takeover made before the newest invalidate() call.
+   * before its forced fetch, as [markPassed] describes. That fetch starts after the invalidate()
+   * call, so the invalidation then skips its own mark. A forced request never joins a forced
+   * request or takeover made before the newest invalidate() call.
    */
   private fun fetchNow(): Operation {
     submissions.update { it + 1 }
@@ -616,7 +620,7 @@ internal class RealDataQuery<T>(
    * Records its ticket before it queues the mark, so from that moment a fetch that started earlier
    * writes its value already marked stale, as [fetchOnce] describes. The mark skips when a fetch
    * with a later ticket has written, since marking data newer than the change would only cost
-   * another fetch.
+   * another fetch. Either way it then records its ticket in [lastMarked].
    */
   override fun invalidate(): Operation {
     submissions.update { it + 1 }
@@ -626,6 +630,7 @@ internal class RealDataQuery<T>(
       if (lastWrite.load() < ticket) {
         store.invalidate()
       }
+      lastMarked.update { maxOf(it, ticket) }
     }
   }
 
@@ -652,21 +657,30 @@ internal class RealDataQuery<T>(
     }
   }
 
+  /** The forced fetch of a check that a forced request took over, after [markPassed]. */
+  private suspend fun fetchTakenOver() {
+    // Set before the mark, so the status shows the forced fetch from the takeover on
+    setStatus(FetchStatus.Fetching(forced = true))
+    markPassed()
+    fetchOnce(forced = true)
+  }
+
   /**
-   * The forced fetch of a check that a forced request took over. The takeover can pass invalidate()
-   * calls queued behind the check, and their marks then wait for this fetch. So while an
-   * invalidate() call is newer than every fetch that wrote, this marks the stored value first, and
-   * the value shows stale while the fetch runs, as it does when a forced request waits behind an
-   * invalidate() on an idle query. The queued marks keep their turn. A mark that fails here is
+   * Marks the stored value for the invalidate() calls a takeover passed. Their marks are queued
+   * behind the check it took over, so they wait for the check's forced fetch. This marks the value
+   * at the takeover instead, so it shows stale until that fetch writes, as it does when a forced
+   * request waits behind an invalidate() on an idle query. It marks only while the newest
+   * invalidate() call has had no mark and no later fetch has written, so a value another writer
+   * stored after a mark stays as it is. The queued marks keep their turn. A mark that fails here is
    * reported, and the fetch still runs.
    */
-  private suspend fun fetchTakenOver() {
-    if (lastInvalidation.load() > lastWrite.load()) {
-      // Set before the mark, so the status shows the forced fetch from the takeover on
-      setStatus(FetchStatus.Fetching(forced = true))
-      runCatchingCancellable { store.invalidate() }.onFailure(onFailure)
+  private suspend fun markPassed() {
+    val newest = lastInvalidation.load()
+    if (newest <= maxOf(lastWrite.load(), lastMarked.load())) {
+      return
     }
-    fetchOnce(forced = true)
+    runCatchingCancellable { store.invalidate() }.onFailure(onFailure)
+    lastMarked.update { maxOf(it, newest) }
   }
 
   /**
@@ -701,11 +715,11 @@ internal class RealDataQuery<T>(
   /**
    * An unforced fetch that a forced request can replace while it runs. The fetch runs in a child
    * coroutine, so the check can wake on a takeover even while the fetch ignores cancellation. On a
-   * takeover the check shows the forced status at once, cancels the child and waits for it to
-   * finish, and then runs a forced fetch. The child cannot write once replaced, as [fetchOnce]
-   * describes. The check and its child never write [status] at once: the child writes its outcome
-   * only after it commits, and the check writes again only after a takeover, which stops the child
-   * from committing.
+   * takeover the check shows the forced status at once, cancels the child, runs [markPassed], waits
+   * for the child to finish, and then runs a forced fetch. The child cannot write once replaced, as
+   * [fetchOnce] describes, so the mark need not wait for it. The check and its child never write
+   * [status] at once: the child writes its outcome only after it commits, and the check writes
+   * again only after a takeover, which stops the child from committing.
    */
   private suspend fun fetchReplaceable(check: Check) {
     check.fetching = true
@@ -734,7 +748,9 @@ internal class RealDataQuery<T>(
       check.woken.await()
       if (check.isReplaced) {
         setStatus(FetchStatus.Fetching(forced = true))
-        attempt.cancelAndJoin()
+        attempt.cancel()
+        markPassed()
+        attempt.join()
       }
     }
     if (check.isReplaced) {
@@ -1020,12 +1036,12 @@ private class StatusView(private val progress: StateFlow<Progress<*>>) : StateFl
   }
 }
 
-/** Whether [a] and [b] are both absent, or have the same fetch time and invalidated flag. */
-private fun sameStamp(a: Fetched<*>?, b: Fetched<*>?): Boolean =
+/** Whether [a] and [b] are both absent, or have the same fetch time, whatever their flags. */
+private fun sameTime(a: Fetched<*>?, b: Fetched<*>?): Boolean =
   if (a == null || b == null) {
     a == null && b == null
   } else {
-    a.fetchedAt == b.fetchedAt && a.invalidated == b.invalidated
+    a.fetchedAt == b.fetchedAt
   }
 
 /** The first pause before the watcher collects a failed store again. */

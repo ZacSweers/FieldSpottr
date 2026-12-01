@@ -5,6 +5,7 @@ package dev.zacsweers.fieldspottr.data.core
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEqualTo
+import assertk.assertions.isSameInstanceAs
 import assertk.assertions.isTrue
 import dev.zacsweers.fieldspottr.data.core.FetchStatus.Fetching
 import dev.zacsweers.fieldspottr.data.core.FetchStatus.Idle
@@ -12,6 +13,7 @@ import dev.zacsweers.fieldspottr.data.core.testing.HeldStoreReadQueryStore
 import dev.zacsweers.fieldspottr.data.core.testing.HeldStoreReadQueryStore.HeldRead
 import dev.zacsweers.fieldspottr.data.core.testing.TestFetch
 import dev.zacsweers.fieldspottr.data.core.testing.TestKeyedFetch
+import dev.zacsweers.fieldspottr.data.core.testing.awaitFailed
 import dev.zacsweers.fieldspottr.data.core.testing.awaitSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.testClock
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScope
@@ -121,6 +123,31 @@ class HeldStoreReadTest {
         QueryState(Fetched("a0", START), Fetching(forced = true)),
         QueryState(written, Idle),
       )
+  }
+
+  @Test
+  fun `a takeover after an invalidation's mark leaves a newer value unmarked`() = runTest {
+    val backing = QueryStore.inMemory(Fetched(0, START - 2.hours))
+    val store = HeldStoreReadQueryStore(backing)
+    val query = query(store)
+    // The mark lands, and no fetch of this query writes after it
+    query.invalidate().awaitSucceeded()
+    // Another writer stores the server's answer, like an optimistic store's commit
+    val answer = Fetched(5, START)
+    backing.write(answer)
+
+    // A refresh takes over a check during its read, and its fetch fails
+    store.holdNextRead(HeldRead.BeforeSubscribe)
+    val check = query.fetchIfStale()
+    runCurrent()
+    fetch.respond = { error("offline") }
+    val refresh = query.refresh()
+    runCurrent()
+    assertThat(refresh).isSameInstanceAs(check)
+    refresh.awaitFailed<IllegalStateException>()
+
+    // As after the same failed refresh on an idle query
+    assertThat(backing.data.value).isEqualTo(answer)
   }
 
   private companion object {

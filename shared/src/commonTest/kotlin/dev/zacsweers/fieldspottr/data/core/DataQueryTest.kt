@@ -963,6 +963,37 @@ class DataQueryTest {
   }
 
   @Test
+  fun `a takeover marks the value while the fetch it replaced finishes`() = runTest {
+    val cached = Fetched(0, START - 2.hours)
+    val backing = QueryStore.inMemory(cached)
+    val started = CompletableDeferred<Unit>()
+    val release = CompletableDeferred<Unit>()
+    var calls = 0
+    val query =
+      testDataScope(clock = testClock(START)).query(backing, Freshness.staleAfter(1.hours)) {
+        calls++
+        if (calls == 1) {
+          started.complete(Unit)
+          // Like a callback API that finishes whether or not anyone still waits
+          withContext(NonCancellable) { release.await() }
+        }
+        calls
+      }
+    val background = query.fetchIfStale()
+    started.await()
+
+    val refresh = query.invalidateAndRefresh()
+    testScheduler.runCurrent()
+    assertThat(refresh).isSameInstanceAs(background)
+    assertThat(query.status.value).isEqualTo(FetchStatus.Fetching(forced = true))
+    assertThat(backing.data.value).isEqualTo(cached.copy(invalidated = true))
+
+    release.complete(Unit)
+    background.awaitSucceeded()
+    assertThat(backing.data.value).isEqualTo(Fetched(2, START))
+  }
+
+  @Test
   fun `a takeover whose mark fails reports it and still fetches`() = runTest {
     val data = testDataScope(clock = testClock(START))
     val notMarked = IllegalStateException("Could not mark stale")
