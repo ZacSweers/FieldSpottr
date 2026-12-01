@@ -7,6 +7,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -56,9 +58,15 @@ interface Operation {
    * throwing, so callers branch with `when` and cannot forget the failure case. Called from inside
    * a command, it throws [IllegalStateException] at once when the handle is that command's own, or
    * belongs to a command queued behind it on the same key, since that wait would never end.
+   *
+   * A caller whose coroutine is cancelled gets a `CancellationException`, also when the work has
+   * already settled. So a screen that closed after its work finished never acts on the outcome,
+   * like by navigating away. Every override keeps this rule.
    */
-  suspend fun await(): OperationState.Terminal =
-    state.filterIsInstance<OperationState.Terminal>().first()
+  suspend fun await(): OperationState.Terminal {
+    currentCoroutineContext().ensureActive()
+    return state.filterIsInstance<OperationState.Terminal>().first()
+  }
 
   companion object {
     /** Already succeeded. What a call returns when there is nothing to do. */
