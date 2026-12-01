@@ -621,11 +621,16 @@ internal fun Operation.Companion.of(source: StateFlow<OperationState>): Operatio
 /**
  * Runs [handler] once this handle's command has finished, also when it was cancelled before it
  * started. [handler] must be quick and must not throw. Only handles from [ActionRunner] know when
- * their command finishes, so any other handle fails here.
+ * their command finishes. Any other handle must have settled already, like the failed handle of a
+ * rejected call, and then [handler] runs at once.
  */
 internal fun Operation.invokeOnSettled(handler: () -> Unit) {
   val settled = (this as? RunnerOperation)?.settled
-  requireNotNull(settled) { "$this does not come from ActionRunner" }
+  if (settled == null) {
+    require(state.value is OperationState.Terminal) { "$this does not come from ActionRunner" }
+    handler()
+    return
+  }
   settled.invokeOnCompletion { handler() }
 }
 

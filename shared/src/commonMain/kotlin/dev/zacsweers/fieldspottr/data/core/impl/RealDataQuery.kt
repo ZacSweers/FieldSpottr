@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.fieldspottr.data.core.impl
 
+import dev.zacsweers.fieldspottr.data.core.CancellableAdmission
 import dev.zacsweers.fieldspottr.data.core.DataQuery
 import dev.zacsweers.fieldspottr.data.core.DelicateDataLayerApi
 import dev.zacsweers.fieldspottr.data.core.FetchStatus
@@ -18,6 +19,7 @@ import dev.zacsweers.fieldspottr.data.core.runCatchingCancellable
 import dev.zacsweers.fieldspottr.data.core.sameFetched
 import dev.zacsweers.fieldspottr.data.core.sameState
 import kotlin.concurrent.Volatile
+import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
@@ -109,9 +111,10 @@ internal class RealDataQuery<T>(
   // How many observers collect stateAutoFetch, and the watcher that runs while any do. Updated by
   // compare-and-set only.
   private val watching = AtomicReference(Watching(observers = 0, watcher = null))
-  // Only commands on this query's key change it. It starts as the failure that still holds off this
-  // query's own fetches, if any, since a keyed set's record of that outlives each query it builds
-  // for the key, and a new query would otherwise neither fetch nor show why.
+  // Commands on this query's key change it, and update() also counts its call in and out from other
+  // threads, so every change is an update of the newest value. It starts as the failure that still
+  // holds off this query's own fetches, if any, since a keyed set's record of that outlives each
+  // query it builds for the key, and a new query would otherwise neither fetch nor show why.
   private val progress = MutableStateFlow(Progress<T>(heldFailure()))
 
   override val stateAutoFetch: Flow<QueryState<T>> = flow {
@@ -371,7 +374,15 @@ internal class RealDataQuery<T>(
           speculative && current.status !is FetchStatus.Fetching -> FetchStatus.Fetching(false)
           else -> current.status
         }
-      val next = QueryState(fetched, status)
+      // A collector that shows an update's answer early shows that update as done
+      val answered = current.writing && wroteEarly && current.writingUpdate
+      val updating =
+        if (answered) {
+          current.updates > 1
+        } else {
+          current.updates > 0
+        }
+      val next = QueryState(fetched, status, updating)
       val last = shown
       if (last != null && sameState(last, next)) {
         return
@@ -641,6 +652,50 @@ internal class RealDataQuery<T>(
   }
 
   /**
+   * Counts the update in before its command can start, so collectors show it from the call on.
+   * Whichever comes first counts it out: the write record of its answer, in [settleWrite], or its
+   * handle settling without an answer, like after a failure, a stop or a rejection.
+   */
+  override fun update(admission: CancellableAdmission, write: suspend () -> T): Operation {
+    submissions.update { it + 1 }
+    val counted = AtomicBoolean(true)
+    progress.update { it.counting(1) }
+    val handle = actions.run(ordering, admission) { updateOnce(write, counted) }
+    handle.invokeOnSettled {
+      if (counted.compareAndSet(true, false)) {
+        progress.update { it.counting(-1) }
+      }
+    }
+    return handle
+  }
+
+  /**
+   * Runs an update's [write] and stores its answer as a fetch's, as [DataQuery.update] describes.
+   * [counted] is the update's count, which the answer's write record takes out. A failure while the
+   * owner runs marks the stored value stale, since the server may hold the write.
+   */
+  private suspend fun updateOnce(write: suspend () -> T, counted: AtomicBoolean) {
+    val started = tickets.incrementAndFetch()
+    val markToken = staleMark.fetchStarted()
+    val fetchedAt = clock.now()
+    try {
+      val value = write()
+      // A write that ignored cancellation stores nothing once the owner stopped
+      currentCoroutineContext().ensureActive()
+      writeAnswer(value, fetchedAt, started, markToken, counted)
+    } catch (t: Throwable) {
+      // A failed store write ends its write phase, and the status stays as it was
+      if (progress.value.writing) {
+        setStatus(status.value)
+      }
+      if (currentCoroutineContext().isActive) {
+        runCatchingCancellable { store.invalidate() }.onFailure(onFailure)
+      }
+      throw t
+    }
+  }
+
+  /**
    * Runs [check] on this query's key, so it never races a fetch. A forced request can take the
    * check over until it writes or decides not to fetch. A check taken over runs a forced fetch.
    */
@@ -782,9 +837,10 @@ internal class RealDataQuery<T>(
    * Ends a successful fetch's write phase. Sets `Idle` with a record of the write for each
    * [StateObserver] to line up with. While any observer is counted, the record holds what the store
    * shows right after the write. With no observer counted, or when that read fails, collectors read
-   * again on their own.
+   * again on their own. For an update's answer, [counted] is the update's count, which this takes
+   * out in the same change as the record, so collectors line both up.
    */
-  private suspend fun settleWrite() {
+  private suspend fun settleWrite(counted: AtomicBoolean? = null) {
     var read = false
     var snapshot: Fetched<T>? = null
     if (watching.load().observers > 0) {
@@ -795,7 +851,13 @@ internal class RealDataQuery<T>(
         }
     }
     val record = Wrote(snapshot, read)
-    progress.update { Progress(FetchStatus.Idle, it.updates, wrote = record) }
+    val answered =
+      if (counted?.compareAndSet(true, false) == true) {
+        1
+      } else {
+        0
+      }
+    progress.update { Progress(FetchStatus.Idle, it.updates - answered, wrote = record) }
   }
 
   /**
@@ -864,13 +926,25 @@ internal class RealDataQuery<T>(
 
   /**
    * Writes the [value] that work with start ticket [started] got from the server, as fetched at
-   * [fetchedAt], and settles its write phase. It is the success path of a fetch. [markToken] is the
-   * [StaleMark] token taken when that work started.
+   * [fetchedAt], and settles its write phase. It is the success path of a fetch and of an update,
+   * whose count is [counted]. [markToken] is the [StaleMark] token taken when that work started.
    */
-  private suspend fun writeAnswer(value: T, fetchedAt: Instant, started: Int, markToken: Long) {
+  private suspend fun writeAnswer(
+    value: T,
+    fetchedAt: Instant,
+    started: Int,
+    markToken: Long,
+    counted: AtomicBoolean? = null,
+  ) {
     val outdated = lastInvalidation.load() > started
     progress.update {
-      Progress(it.status, it.updates, writingAt = fetchedAt, writingStale = outdated)
+      Progress(
+        it.status,
+        it.updates,
+        writingAt = fetchedAt,
+        writingStale = outdated,
+        writingUpdate = counted != null,
+      )
     }
     // Keeps a newer usable value, like a sent change the server already holds, as
     // QueryStore.writeFetched describes. An equal time is this fetch's own or as new, so it is
@@ -887,7 +961,7 @@ internal class RealDataQuery<T>(
     lastWrite.update { maxOf(it, started) }
     staleMark.fetchWritten(markToken, fetchedAt, clock.now())
     holdOff.succeeded(clock.now())
-    settleWrite()
+    settleWrite(counted)
   }
 
   /**

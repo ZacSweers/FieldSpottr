@@ -27,10 +27,11 @@ import kotlinx.serialization.Serializable
  * ```
  *
  * Before the server confirms a change, its entry is its only write. The truth changes only when a
- * fetch lands or a sent change is committed, so it always holds something the server said. After a
- * restart, the store shows the truth plus the entries that still wait. An entry that the sender
- * sent before this store existed, like in a background drain, keeps showing until the store commits
- * it, which happens once the store is built and a send in flight on the same key has finished.
+ * fetch or a [DataQuery.update] lands or a sent change is committed, so it always holds something
+ * the server said. After a restart, the store shows the truth plus the entries that still wait. An
+ * entry that the sender sent before this store existed, like in a background drain, keeps showing
+ * until the store commits it, which happens once the store is built and a send in flight on the
+ * same key has finished.
  *
  * `apply` runs on the data scope's dispatcher each time the truth or the entries change. Keep it
  * cheap and pure, and idempotent where [DataScope.optimisticStore] asks. The first commits check

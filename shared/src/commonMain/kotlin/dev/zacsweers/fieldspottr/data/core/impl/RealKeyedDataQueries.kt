@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.fieldspottr.data.core.impl
 
+import dev.zacsweers.fieldspottr.data.core.CancellableAdmission
 import dev.zacsweers.fieldspottr.data.core.DelicateDataLayerApi
 import dev.zacsweers.fieldspottr.data.core.FetchStatus
 import dev.zacsweers.fieldspottr.data.core.Fetched
@@ -104,6 +105,12 @@ internal class RealKeyedDataQueries<K : Any, T>(
     command(key) { it.requestFetch(force) }
 
   override fun invalidate(key: K): Operation = command(key) { it.invalidate() }
+
+  override fun update(
+    key: K,
+    admission: CancellableAdmission,
+    write: suspend () -> T,
+  ): Operation = command(key) { it.update(admission, write) }
 
   /** Collects the flow [select] picks from [key]'s query, holding its entry while collected. */
   private fun <R> heldFlow(key: K, select: (RealDataQuery<T>) -> Flow<R>): Flow<R> = flow {
