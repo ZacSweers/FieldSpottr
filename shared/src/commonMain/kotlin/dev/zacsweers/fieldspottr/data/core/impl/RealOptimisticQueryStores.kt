@@ -1133,10 +1133,19 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
               }
             }
           }
+          // The base store decides again, and its last check counts, since another writer that
+          // shares it can store a value after the read above
+          var kept = false
+          val tracked: KeepsStored = { at, invalidated ->
+            keepsStored(at, invalidated).also { kept = it }
+          }
           if (next == null) {
-            truth.clearFetched(keepsStored)
+            truth.clearFetched(tracked)
           } else {
-            truth.writeFetched(next, keepsStored)
+            truth.writeFetched(next, tracked)
+          }
+          if (saved && kept) {
+            truth.invalidate()
           }
         } else if (saved) {
           // The kept value is newer than the save's start, like a server answer that overlapped it,

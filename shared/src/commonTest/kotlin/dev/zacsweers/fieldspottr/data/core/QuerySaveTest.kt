@@ -27,9 +27,11 @@ import dev.zacsweers.fieldspottr.data.core.testing.TestSend
 import dev.zacsweers.fieldspottr.data.core.testing.addOnce
 import dev.zacsweers.fieldspottr.data.core.testing.awaitFailed
 import dev.zacsweers.fieldspottr.data.core.testing.awaitSucceeded
+import dev.zacsweers.fieldspottr.data.core.testing.clearFetched
 import dev.zacsweers.fieldspottr.data.core.testing.testClock
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScopeFactory
+import dev.zacsweers.fieldspottr.data.core.testing.writeFetched
 import kotlin.concurrent.Volatile
 import kotlin.test.Test
 import kotlin.time.Duration
@@ -43,7 +45,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -609,6 +613,37 @@ class QuerySaveTest {
   }
 
   @Test
+  fun `a newer value another writer stores during a save's write ends stale`() = runTest {
+    val row = MutableStateFlow<Fetched<Int>?>(Fetched(0, START))
+    val writing = CompletableDeferred<Unit>()
+    val finish = CompletableDeferred<Unit>()
+    // A base store that another writer shares, whose write of the save's answer pauses after the
+    // view read the truth
+    val base =
+      QueryStore.of(
+        row,
+        write = { fetched, keepsStored ->
+          if (fetched.value == 10) {
+            writing.complete(Unit)
+            finish.await()
+          }
+          row.writeFetched(fetched, keepsStored)
+        },
+        clear = row::clearFetched,
+        invalidate = { row.update { it?.copy(invalidated = true) } },
+      )
+    val (_, query) = counterOver(base) { it }
+    val save = query.save { 10 }
+    writing.await()
+
+    advanceTimeBy(1.seconds)
+    row.value = Fetched(11, START + 1.minutes + 1.seconds)
+    finish.complete(Unit)
+    save.awaitSucceeded()
+    assertThat(row.value).isEqualTo(Fetched(11, START + 1.minutes + 1.seconds, invalidated = true))
+  }
+
+  @Test
   fun `a change sent after a save landed commits its answer fresh`() = runTest {
     var server = 0
     val (store, query, truth) =
@@ -792,6 +827,15 @@ class QuerySaveTest {
     base: FlakyStore<Int> = FlakyStore(QueryStore.inMemory(Fetched(0, START))),
     send: suspend (delta: Int) -> Int,
   ): Triple<OptimisticQueryStore<Int, Int>, DataQuery<Int>, InMemoryQueryStore<Int>> {
+    val (store, query) = counterOver(base, send)
+    return Triple(store, query, base.delegate)
+  }
+
+  /** [counter] over any [base] store. */
+  private fun TestScope.counterOver(
+    base: QueryStore<Int>,
+    send: suspend (delta: Int) -> Int,
+  ): Pair<OptimisticQueryStore<Int, Int>, DataQuery<Int>> {
     optimisticData =
       testDataScope(
         clock = testClock(START),
@@ -805,7 +849,7 @@ class QuerySaveTest {
       )
     val query = optimisticData.query(store, Freshness.staleAfter(1.hours)) { error("unused") }
     advanceTimeBy(1.minutes)
-    return Triple(store, query, base.delegate)
+    return store to query
   }
 
   /** A store whose next [failWrites] writes throw before they reach [delegate]. */
