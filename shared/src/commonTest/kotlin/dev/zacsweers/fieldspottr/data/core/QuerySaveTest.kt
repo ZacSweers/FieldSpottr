@@ -269,6 +269,81 @@ class QuerySaveTest {
     }
 
   @Test
+  fun `a collector that opens during a fetch's write under a waiting change shows it idle`() =
+    runTest {
+      val send = TestSend<Add>()
+      send.hold(Add("b"))
+      val data =
+        testDataScope(
+          clock = testClock(START),
+          senders = setOf(SaveTags.sender { add, id -> send(add, id) }),
+        )
+      val cache = QueryStore.inMemory(Fetched(listOf("a"), START))
+      val returns = CompletableDeferred<Unit>()
+      // The base write returns after the fetch's value shows
+      val base =
+        QueryStore.of(
+          cache.data,
+          write = { fetched, keepsStored ->
+            cache.writeFetched(fetched, keepsStored)
+            returns.await()
+          },
+          clear = cache::clearFetched,
+        )
+      val store = data.optimisticStore<List<String>, Add>(SaveTags, base = base, apply = ::addOnce)
+      val query = data.query(store, Freshness.staleAfter(1.hours)) { listOf("a", "z") }
+      advanceTimeBy(1.minutes)
+      store.mutate(Add("b"))
+      runCurrent()
+
+      val refresh = query.refresh()
+      runCurrent()
+      // The view shows the change on top, so its value is not the one the fetch wrote
+      val reopened = query.state.first()
+      returns.complete(Unit)
+      refresh.awaitSucceeded()
+      assertThat(reopened)
+        .isEqualTo(
+          QueryState(Fetched(listOf("a", "z", "b"), START + 1.minutes), Idle, isSaving = true)
+        )
+      send.release(Add("b"))
+    }
+
+  @Test
+  fun `a collector that opens as a store that rounds the value finishes a save shows it saved`() =
+    runTest {
+      val data = testDataScope(clock = testClock(START))
+      val cache = QueryStore.inMemory(Fetched(Note("a", START), START))
+      val returns = CompletableDeferred<Unit>()
+      // Keeps the note's edit time to the millisecond, like a SQLite column, and returns after the
+      // answer shows
+      val store =
+        QueryStore.of(
+          cache.data,
+          write = { fetched, keepsStored ->
+            val note = fetched.value
+            val editedAt = Instant.fromEpochMilliseconds(note.editedAt.toEpochMilliseconds())
+            cache.writeFetched(fetched.copy(value = note.copy(editedAt = editedAt)), keepsStored)
+            returns.await()
+          },
+          clear = cache::clearFetched,
+        )
+      val query = data.query(store, Freshness.staleAfter(1.hours)) { error("unused") }
+      advanceTimeBy(1.minutes)
+      val save = query.save { Note("b", START + 1.minutes + 500.microseconds) }
+      runCurrent()
+
+      val reopened = query.state.first()
+      returns.complete(Unit)
+      save.awaitSucceeded()
+      assertThat(reopened)
+        .isEqualTo(QueryState(Fetched(Note("b", START + 1.minutes), START + 1.minutes), Idle))
+    }
+
+  /** A value with a time inside it, which a store may keep only to the millisecond. */
+  private data class Note(val text: String, val editedAt: Instant)
+
+  @Test
   fun `a save that fails with a fetch's exception reports to the action handler`() = runTest {
     val offline = IllegalStateException("offline")
     val query = query(QueryStore.inMemory())

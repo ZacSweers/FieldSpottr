@@ -971,6 +971,8 @@ internal class RealDataQuery<T>(
     // Keeps the record of the write before, which only a save can find here, since a fetch sets
     // its status first. A collector that has not lined up with that record then does so before it
     // takes a value as this write's.
+    // Set once the store checks the keep rule, in the update that stores the answer
+    val landed = AtomicBoolean(false)
     progress.update {
       Progress(
         it.status,
@@ -978,6 +980,7 @@ internal class RealDataQuery<T>(
         writingFetched = answer,
         writingSave = counted != null,
         it.wrote,
+        writingLanded = landed,
       )
     }
     // Keeps a newer usable value, like a sent change the server already holds, as
@@ -987,6 +990,7 @@ internal class RealDataQuery<T>(
     // members still sees this write. An optimistic store takes a save's answer apart, since the
     // server may order it either way against a change in flight.
     val keepsStored: KeepsStored = { storedAt, invalidated ->
+      landed.store(true)
       (outdated || !invalidated) &&
         storedAt != null &&
         storedAt > fetchedAt &&
@@ -1125,6 +1129,7 @@ internal class RealDataQuery<T>(
  * last settled write, kept without its snapshot once [status] changes, or null before any write.
  * Each instance is new, so a state flow of it emits every change.
  */
+@OptIn(ExperimentalAtomicApi::class)
 private class Progress<T>(
   val status: FetchStatus,
   /** Saves called and not settled yet, a running one included. */
@@ -1133,10 +1138,12 @@ private class Progress<T>(
   /** Whether the write in progress stores a save's answer. */
   val writingSave: Boolean = false,
   val wrote: Wrote<T>? = null,
+  /** Set once the store checked the keep rule of the write in progress. */
+  val writingLanded: AtomicBoolean? = null,
 ) {
   /** This progress with [by] more saves. */
   fun counting(by: Int): Progress<T> =
-    Progress(status, saves + by, writingFetched, writingSave, wrote)
+    Progress(status, saves + by, writingFetched, writingSave, wrote, writingLanded)
 
   /** The time of the write in progress, or null when none runs. */
   val writingAt: Instant?
@@ -1160,18 +1167,23 @@ private class Progress<T>(
   }
 
   /**
-   * Whether [value] is the one the write in progress stores: the same value and flag, and the same
-   * time to the millisecond, since a durable store can keep the time only that far. A store that
-   * merges the write into another value never matches, so its collectors wait for the write to
-   * settle before they show `Idle`.
+   * Whether [value] is the one the write in progress stores: the same flag, and the same time to
+   * the millisecond, since a durable store can keep the time only that far. Once the store checked
+   * the write's keep rule, that is enough, since the store's value may differ from the written one,
+   * like an optimistic store's with changes on top or a store that rounds the value. Before that,
+   * the value must be the written one too, so an older value with the same time does not count.
    */
   fun isWriteOf(value: Fetched<*>?): Boolean {
     val written = writingFetched ?: return false
     val writtenAt = written.fetchedAt ?: return false
-    return value != null &&
-      value.invalidated == written.invalidated &&
-      value.value == written.value &&
-      value.fetchedAt?.toEpochMilliseconds() == writtenAt.toEpochMilliseconds()
+    if (
+      value == null ||
+        value.invalidated != written.invalidated ||
+        value.fetchedAt?.toEpochMilliseconds() != writtenAt.toEpochMilliseconds()
+    ) {
+      return false
+    }
+    return writingLanded?.load() == true || value.value == written.value
   }
 }
 
