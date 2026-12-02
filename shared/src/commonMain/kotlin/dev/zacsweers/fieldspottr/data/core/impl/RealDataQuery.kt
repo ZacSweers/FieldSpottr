@@ -691,16 +691,39 @@ internal class RealDataQuery<T>(
   }
 
   /**
+   * Runs a save's [write] in a scope of its own, so a coroutine it starts that fails throws here
+   * while the owner still runs, in place of cancelling the save. What [write] throws itself is
+   * rethrown as the same instance, which `coroutineScope` could copy.
+   */
+  private suspend fun runWrite(write: suspend () -> T): T {
+    var thrown: Throwable? = null
+    try {
+      return coroutineScope {
+        try {
+          write()
+        } catch (t: Throwable) {
+          thrown = t
+          throw t
+        }
+      }
+    } catch (t: Throwable) {
+      // A cancellation from a failed child gives way to the child's failure
+      throw thrown?.takeIf { it !is CancellationException } ?: t
+    }
+  }
+
+  /**
    * Runs a save's [write] and stores its answer as a fetch's, as [DataQuery.save] describes.
    * [counted] is the save's count, which the answer's write record takes out. A failure while the
-   * owner runs marks the stored value stale, since the server may hold the write.
+   * owner runs marks the stored value stale, since the server may hold the write, as does a
+   * coroutine [write] starts that fails, as [runWrite] describes.
    */
   private suspend fun saveOnce(write: suspend () -> T, counted: AtomicBoolean) {
     val started = tickets.incrementAndFetch()
     val markToken = staleMark.fetchStarted()
     val fetchedAt = clock.now()
     try {
-      val value = write()
+      val value = runWrite(write)
       // A write that ignored cancellation stores nothing once the owner stopped
       currentCoroutineContext().ensureActive()
       writeAnswer(value, fetchedAt, started, markToken, counted)

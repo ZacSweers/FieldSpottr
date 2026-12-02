@@ -43,7 +43,9 @@ import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -342,6 +344,26 @@ class QuerySaveTest {
 
   /** A value with a time inside it, which a store may keep only to the millisecond. */
   private data class Note(val text: String, val editedAt: Instant)
+
+  @Test
+  fun `a save whose child coroutine fails reports it as an action and marks the value stale`() =
+    runTest {
+      val offline = object : IllegalStateException("offline") {}
+      val query = query(QueryStore.inMemory(Fetched(1, START)))
+      fetch.respond = { throw offline }
+      query.refresh().awaitFailed<IllegalStateException>()
+
+      // A coroutine the block starts in its own context fails, which cancels the block
+      query
+        .save {
+          launch(currentCoroutineContext()) { throw offline }
+          awaitCancellation()
+        }
+        .awaitFailed<IllegalStateException>()
+      assertThat(data.fetchFailures.take()).containsExactly(offline)
+      assertThat(data.actionFailures.take()).containsExactly(offline)
+      assertThat(query.data.first()?.invalidated).isEqualTo(true)
+    }
 
   @Test
   fun `a save that fails with a fetch's exception reports to the action handler`() = runTest {

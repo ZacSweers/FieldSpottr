@@ -320,7 +320,10 @@ interface DataQuery<T> {
    *
    * [state] and [stateAutoFetch] show [QueryState.isSaving] from this call until the answer shows
    * or the save ends without one. They never show the value before the answer as not saving, and
-   * never show the answer as saving.
+   * never show the answer as saving. A collector that starts while the store writes the answer
+   * tells the two apart by the answer's fetch time and the store's keep rule. So for a moment it
+   * can show the flag wrong when the old value has that exact time, or when an empty store stores a
+   * value that differs from the answer.
    *
    * [admission] applies among this query's saves. [Admission.Reject] rejects a call while a save
    * with an equal key has not settled. A rejected call runs nothing, reports nothing and returns a
