@@ -312,8 +312,8 @@ interface DataQuery<T> {
    *
    * When [write] or the store write fails, the handle fails and the query's failure handler hears
    * it. Nothing retries it. The stored value stays, marked stale, since the server may hold the
-   * write, like after a timeout. [status] stays as it was. When the owner stops, nothing is stored
-   * or marked, and the handle settles `Cancelled`.
+   * write, like after a timeout. [status] stays as it was. When the owner stops, the handle settles
+   * `Cancelled`, and nothing is stored or marked unless the store write already ran.
    *
    * [state] and [stateAutoFetch] show [QueryState.isUpdating] from this call until the answer shows
    * or the update ends without one. They never show the value before the answer as not updating,
@@ -325,9 +325,11 @@ interface DataQuery<T> {
    * [QueryState.isUpdating] for a moment.
    *
    * Awaiting a request of this query made inside [write] throws [IllegalStateException], since that
-   * request runs after this update. Queries that share the store need their own [invalidate]. The
-   * update lives in memory, so a stop after [write] returned and before the store write stores
-   * nothing. For a change that shows at once and survives a restart, use
+   * request runs after this update. Queries that share the store need their own [invalidate]. Over
+   * an [OptimisticQueryStore] whose sender answers with a value, a change whose answer arrives
+   * after an update began replaces the update's answer, since the store cannot tell which one the
+   * server applied last. The update lives in memory, so a stop after [write] returned and before
+   * the store write stores nothing. For a change that shows at once and survives a restart, use
    * [OptimisticQueryStore.mutate] with an `exchangingSender`.
    */
   fun update(admission: CancellableAdmission = Admission.Queue, write: suspend () -> T): Operation

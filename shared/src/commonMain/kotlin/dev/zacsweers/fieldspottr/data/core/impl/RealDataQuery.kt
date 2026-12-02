@@ -149,11 +149,11 @@ internal class RealDataQuery<T>(
    * It shows the status of [progress], with two exceptions. When its first value was stale or
    * absent and it queued a check, it shows `Fetching` until the check settles or a fetch or a write
    * shows in [progress]. While a fetch writes, a value that is that write's shows as `Idle` at
-   * once, never beside `Fetching`. Such a value has a fetch time other than that of the value
-   * shown, or the running fetch's own time and flag and a value other than the one shown, a first
-   * value included. A change of the flag alone, like an invalidation's mark that the store delivers
-   * late, and a change over the same stored value, like an optimistic change, show with the status
-   * as it is, even while the write waits for the store.
+   * once, never beside `Fetching`. Such a value has a fetch time other than that of the value shown
+   * and not before the write's own, or the running fetch's own time and flag and a value other than
+   * the one shown, a first value included. A change of the flag alone, like an invalidation's mark
+   * that the store delivers late, and a change over the same stored value, like an optimistic
+   * change, show with the status as it is, even while the write waits for the store.
    *
    * Once the write settles, this collector lines up with the write's record from [settleWrite].
    * When its latest value matches the record, it shows that value with the new status. Otherwise
@@ -261,6 +261,7 @@ internal class RealDataQuery<T>(
       val current = progress.value
       if (
         current.writing &&
+          !current.predates(event.value) &&
           (!sameTime(event.value, shown?.fetched) ||
             (current.isWriteOf(event.value) && event.value?.value != shown?.fetched?.value))
       ) {
@@ -937,6 +938,9 @@ internal class RealDataQuery<T>(
     counted: AtomicBoolean? = null,
   ) {
     val outdated = lastInvalidation.load() > started
+    // Keeps the record of the write before, which only an update can find here, since a fetch sets
+    // its status first. A collector that has not lined up with that record then does so before it
+    // takes a value as this write's.
     progress.update {
       Progress(
         it.status,
@@ -944,6 +948,7 @@ internal class RealDataQuery<T>(
         writingAt = fetchedAt,
         writingStale = outdated,
         writingUpdate = counted != null,
+        wrote = it.wrote,
       )
     }
     // Keeps a newer usable value, like a sent change the server already holds, as
@@ -1099,6 +1104,16 @@ private class Progress<T>(
   /** Whether a successful fetch writes now, as [writingAt] describes. */
   val writing: Boolean
     get() = writingAt != null
+
+  /**
+   * Whether [value] was fetched before the write in progress began, like one a lagging read
+   * delivers late, so it cannot be that write's value.
+   */
+  fun predates(value: Fetched<*>?): Boolean {
+    val at = writingAt
+    val fetchedAt = value?.fetchedAt
+    return at != null && fetchedAt != null && fetchedAt < at
+  }
 
   /**
    * Whether [value] carries the time and flag of the fetch that writes now, so it is that write's

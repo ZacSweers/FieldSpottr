@@ -9,11 +9,14 @@ import assertk.assertions.isFalse
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isNotEmpty
 import assertk.assertions.isSameInstanceAs
+import assertk.assertions.isTrue
 import dev.zacsweers.fieldspottr.data.core.FetchStatus.Failed
 import dev.zacsweers.fieldspottr.data.core.FetchStatus.Fetching
 import dev.zacsweers.fieldspottr.data.core.FetchStatus.Idle
 import dev.zacsweers.fieldspottr.data.core.impl.keysHeld
 import dev.zacsweers.fieldspottr.data.core.testing.Add
+import dev.zacsweers.fieldspottr.data.core.testing.HeldStoreReadQueryStore
+import dev.zacsweers.fieldspottr.data.core.testing.HeldStoreReadQueryStore.HeldRead
 import dev.zacsweers.fieldspottr.data.core.testing.LaggingQueryStore
 import dev.zacsweers.fieldspottr.data.core.testing.TestDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.TestFetch
@@ -98,6 +101,85 @@ class QueryUpdateTest {
         assertUpdateShownInOrder(lagging(writeReturnsAfter = 1.seconds), states)
       }
     }
+
+  @Test
+  fun `two updates in a row never show the first answer as not updating`() = runTest {
+    val query = query(lagging(writeReturnsAfter = 1.seconds))
+    advanceTimeBy(1.minutes)
+    val seen = collectDispatched(query.state)
+    val before = seen.size
+    write.hold()
+    val first = query.update { write() }
+    // Returns without suspending, so the collector sees no change between the two writes
+    val second = query.update { 6 }
+    runCurrent()
+
+    write.release()
+    first.awaitSucceeded()
+    second.awaitSucceeded()
+    advanceTimeBy(5.seconds)
+    assertUpdateShown(seen.drop(before), answer = Fetched(6, START + 1.minutes + 1.seconds))
+  }
+
+  @Test
+  fun `an update behind a fetch never shows the old value as idle`() = runTest {
+    val store = HeldStoreReadQueryStore(QueryStore.inMemory(Fetched(1, START)))
+    val query = query(store)
+    advanceTimeBy(1.minutes)
+    val seen = collectDispatched(query.stateAutoFetch)
+    fetch.hold()
+    val refresh = query.refresh()
+    runCurrent()
+    val before = seen.size
+    // Holds the read back of its answer, so its write phase lasts
+    val update = query.update {
+      store.holdNextRead(HeldRead.BeforeSubscribe)
+      5
+    }
+    runCurrent()
+    advanceTimeBy(1.minutes)
+
+    fetch.release()
+    refresh.awaitSucceeded()
+    runCurrent()
+    store.release()
+    update.awaitSucceeded()
+    runCurrent()
+    val shown = seen.drop(before)
+    // The fetch's 101 shows before its Idle does
+    assertThat(shown.none { it.value == 1 && it.status == Idle }).isTrue()
+    assertUpdateShown(shown, answer = Fetched(5, START + 2.minutes))
+  }
+
+  @Test
+  fun `a late read of an older value during an update's write is not its answer`() = runTest {
+    val lagging = LaggingQueryStore<Int>(lag = 10.seconds, writeReturnsAfter = 1.seconds)
+    lagging.delegate.update { Fetched(1, START) }
+    val store = HeldStoreReadQueryStore(lagging)
+    val query = query(store)
+    advanceTimeBy(1.minutes)
+    val seen = collect(query.state)
+    fetch.hold()
+    val refresh = query.refresh()
+    runCurrent()
+    val before = seen.size
+    val update = query.update { write() }
+    runCurrent()
+    advanceTimeBy(1.minutes)
+
+    // Holds the read that the fetch's write record starts, so it delivers 101 during the update
+    store.holdNextRead(HeldRead.AfterFirstValue)
+    fetch.release()
+    runCurrent()
+    advanceTimeBy(1.seconds)
+    runCurrent()
+    store.release()
+    runCurrent()
+    refresh.awaitSucceeded()
+    update.awaitSucceeded()
+    advanceTimeBy(30.seconds)
+    assertUpdateShown(seen.drop(before), answer = Fetched(5, START + 2.minutes + 1.seconds))
+  }
 
   @Test
   fun `a collector that arrives during an update shows it and skips the fetch`() = runTest {
@@ -435,6 +517,17 @@ class QueryUpdateTest {
     backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
       states.collect { seen += it }
     }
+    runCurrent()
+    return seen
+  }
+
+  /**
+   * Collects [states] in the background on the test's own dispatcher, like a UI collector on the
+   * main thread, so it can miss changes that follow each other at once.
+   */
+  private fun TestScope.collectDispatched(states: Flow<QueryState<Int>>): List<QueryState<Int>> {
+    val seen = mutableListOf<QueryState<Int>>()
+    backgroundScope.launch { states.collect { seen += it } }
     runCurrent()
     return seen
   }
