@@ -169,12 +169,13 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
   // goes once the row is done: when the engine marks it committed, when the list showed the row and
   // then lacks it, or when a commit finds the row done or gone. Updated by compare-and-set only.
   private val landed = AtomicReference(persistentHashMapOf<EntryId, Boolean>())
-  // The changes that had not committed when a save's answer landed on their key, each with when it
-  // landed. The server may apply such a change before or after the save, so its commit writes the
-  // truth marked stale, with a server answer or without. An entry goes when its change commits, or
-  // once it is older than RECORD_LIFETIME at the next save, far past any send that was in flight.
-  // Updated by compare-and-set only.
-  private val savedOver = AtomicReference(persistentHashMapOf<EntryId, Instant>())
+  // The changes that had not committed when a save's answer landed on their key, or a save failed
+  // there, each with that key. The server may apply such a change before or after the save, so its
+  // commit writes the truth marked stale, with a server answer or without. An entry has no expiry,
+  // since a change can retry for any time. It goes when its change commits, or at the next save on
+  // its key once the store shows no row of it that can still commit. Updated by compare-and-set
+  // only.
+  private val savedOver = AtomicReference(persistentHashMapOf<EntryId, K>())
 
   // Runs the shared row subscription and the watchers that follow handles. It has no job of the
   // data scope's, so views keep reading the rows after that scope stops.
@@ -611,8 +612,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
       }
       // A save's answer landed while this change could still reach the server, so the order of the
       // two is unknown
-      val overlapsSave =
-        savedOver.load()[change]?.let { clock.now() < it + RECORD_LIFETIME } == true
+      val overlapsSave = change in savedOver.load()
       // A landed commit owes only its row write, which the engine repeats
       if (change in landed.load()) {
         return
@@ -1043,16 +1043,12 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
 
     /**
      * [invalidate] after a failed save, which the server may still hold, so this key's changes that
-     * have not committed are marked as [markSavedOver] describes too. Each step runs when the other
-     * throws, so one store failure leaves the other mark in place.
+     * have not committed are marked as [markSavedOver] describes too.
      */
     override suspend fun saveFailed() {
       base.lock.withLock {
-        try {
-          invalidateHeld()
-        } finally {
-          markSavedOver()
-        }
+        markSavedOver()
+        invalidateHeld()
       }
     }
 
@@ -1167,25 +1163,32 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
      * [savedOver] describes. It runs on the key's lock, so no commit of this key runs meanwhile.
      *
      * The rows come from the store itself, since the shared list may not hold them yet, like a row
-     * from an earlier process that sends before anything collects. A store read that fails throws
-     * and marks nothing.
+     * from an earlier process that sends before anything collects. The store's rows show every
+     * change of this key that can still commit, so the key's other entries go. A store read that
+     * fails is reported, and the shared list stands in for it and drops nothing, so the save still
+     * lands.
      */
     private suspend fun markSavedOver() {
-      val stored = rows.entries().first().filter { it.payload.key == key }
-      val now = clock.now()
+      val stored = runCatchingCancellable {
+        rows.entries().first()
+      }.onFailure(onFailure).getOrNull()
+      val waiting =
+        (stored ?: state.value.rows.orEmpty()).filter { it.payload.key == key && !it.isDone }
       val known = state.value.slice(key)?.known?.keys.orEmpty()
       savedOver.update { current ->
         var next = current
-        for ((change, at) in current) {
-          if (now >= at + RECORD_LIFETIME) {
-            next = next.removing(change)
+        if (stored != null) {
+          for ((change, of) in current) {
+            if (of == key) {
+              next = next.removing(change)
+            }
           }
         }
-        for (row in stored) {
-          next = next.putting(row.id, now)
+        for (row in waiting) {
+          next = next.putting(row.id, key)
         }
         for (change in known) {
-          next = next.putting(change, now)
+          next = next.putting(change, key)
         }
         next
       }

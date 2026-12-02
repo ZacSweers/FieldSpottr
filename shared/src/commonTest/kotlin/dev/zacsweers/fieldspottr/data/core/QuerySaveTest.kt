@@ -20,8 +20,10 @@ import dev.zacsweers.fieldspottr.data.core.testing.HeldStoreReadQueryStore
 import dev.zacsweers.fieldspottr.data.core.testing.HeldStoreReadQueryStore.HeldRead
 import dev.zacsweers.fieldspottr.data.core.testing.LaggingQueryStore
 import dev.zacsweers.fieldspottr.data.core.testing.MillisQueryStore
+import dev.zacsweers.fieldspottr.data.core.testing.RowListFailureOutboxStores
 import dev.zacsweers.fieldspottr.data.core.testing.TestDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.TestDataScopeFactory
+import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
 import dev.zacsweers.fieldspottr.data.core.testing.TestFetch
 import dev.zacsweers.fieldspottr.data.core.testing.TestKeyedFetch
 import dev.zacsweers.fieldspottr.data.core.testing.TestSend
@@ -950,6 +952,109 @@ class QuerySaveTest {
     reply.complete(Unit)
     runCurrent()
     assertThat(server).isEqualTo(10)
+    assertThat(truth.data.value).isEqualTo(Fetched(1, START + 1.minutes, invalidated = true))
+  }
+
+  @Test
+  fun `a change that retries long after a save it overlapped commits marked stale`() = runTest {
+    var server = listOf("a")
+    var attempts = 0
+    val firstAnswer = CompletableDeferred<Unit>()
+    val data =
+      testDataScope(
+        clock = testClock(START),
+        senders =
+          setOf(
+            SaveTags.sender { add, _ ->
+              attempts++
+              if (attempts == 1) {
+                // The server applies the change, and its answer is lost
+                server = addOnce(server, add)
+                firstAnswer.await()
+                throw IllegalStateException("Connection reset")
+              }
+              // The retry carries the same id, so the server applies nothing again
+            }
+          ),
+      )
+    val truth = QueryStore.inMemory(Fetched(listOf("a"), START))
+    val store = data.optimisticStore(SaveTags, base = truth, apply = ::addOnce)
+    val query = data.query(store, Freshness.staleAfter(1.hours)) { server }
+    advanceTimeBy(1.minutes)
+    val change = store.mutate(Add("b"))
+    runCurrent()
+    // The server applied the change, and then the save replaced the whole list
+    query
+      .save {
+        server = listOf("a", "z")
+        server
+      }
+      .awaitSucceeded()
+
+    // The attempt fails, and the device stays offline for longer than any record lasts
+    data.online.value = false
+    firstAnswer.complete(Unit)
+    runCurrent()
+    advanceTimeBy(1.hours)
+    data.online.value = true
+    change.awaitSucceeded()
+    runCurrent()
+    assertThat(attempts).isEqualTo(2)
+    assertThat(truth.data.value)
+      .isEqualTo(Fetched(listOf("a", "z", "b"), START + 1.minutes, invalidated = true))
+  }
+
+  @Test
+  fun `a save that lands while the row list fails marks the changes it overlapped`() = runTest {
+    val stores = RowListFailureOutboxStores()
+    val failures = TestFailures()
+    var server = 0
+    val reply = CompletableDeferred<Unit>()
+    val data =
+      DataScope.Factory(
+          onFailure = failures,
+          online = MutableStateFlow(true),
+          stores = stores,
+          clock = testClock(START),
+        )
+        .create(
+          backgroundScope,
+          setOf(
+            SaveCounter.exchangingSender { delta, _ ->
+              server += delta
+              val answer = server
+              reply.await()
+              answer
+            }
+          ),
+        )
+    val truth = QueryStore.inMemory(Fetched(0, START))
+    val store =
+      data.optimisticStore(
+        SaveCounter,
+        base = truth,
+        apply = { value: Int?, delta: Int -> (value ?: 0) + delta },
+      )
+    val query = data.query(store, Freshness.staleAfter(1.hours)) { server }
+    advanceTimeBy(1.minutes)
+    val change = store.mutate(1)
+    runCurrent()
+
+    // The server applied the change, and then the save, while the change's reply is slow
+    stores.failRowLists = true
+    query
+      .save {
+        server = 10
+        10
+      }
+      .awaitSucceeded()
+    stores.failRowLists = false
+    assertThat(failures.take().map { it.message }).containsExactly("Disk error")
+    assertThat(truth.data.value).isEqualTo(Fetched(10, START + 1.minutes))
+
+    reply.complete(Unit)
+    change.awaitSucceeded()
+    runCurrent()
     assertThat(truth.data.value).isEqualTo(Fetched(1, START + 1.minutes, invalidated = true))
   }
 
