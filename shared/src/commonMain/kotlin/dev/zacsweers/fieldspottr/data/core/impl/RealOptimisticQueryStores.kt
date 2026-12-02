@@ -1037,6 +1037,17 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
       land(fetched, keepsStored, saved = true)
     }
 
+    /**
+     * [invalidate] after a failed save, which the server may still hold, so this key's changes that
+     * have not committed are marked as [markSavedOver] describes too.
+     */
+    override suspend fun saveFailed() {
+      base.lock.withLock {
+        markSavedOver()
+        invalidateHeld()
+      }
+    }
+
     /** [writeFetched] for a value that is gone. */
     override suspend fun clearFetched(keepsStored: KeepsStored) {
       land(null, keepsStored)
@@ -1055,9 +1066,10 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
      * unknown answer, since its value may be an estimate.
      *
      * A [saved] value is a save's answer, a write of its own on the server. A server answer sent
-     * since the save began can be newer or older than it, so the truth then lands marked stale. The
-     * changes of this key that have not committed are marked as [markSavedOver] describes, since
-     * the server may order them either way against the save.
+     * since the save began can be newer or older than it, so the truth then ends marked stale,
+     * whether the save's answer lands or a newer kept value stays, and so does the answer's record.
+     * The changes of this key that have not committed are marked as [markSavedOver] describes,
+     * since the server may order them either way against the save.
      *
      * After a [fetched] value, it prunes on the key's lock, so the confirmation of an earlier fetch
      * never applies after a later write.
@@ -1069,8 +1081,20 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     ) {
       awaitStored(key)
       base.lock.withLock {
+        val since = fetched?.fetchedAt
         if (saved) {
           markSavedOver()
+          // A server answer sent since the save began may be newer or older than it, so its record
+          // is stale too, and a commit of it that runs again writes it stale
+          edit { s ->
+            s.updatingRecords(key) {
+              if (since == null || it.sentAt >= since) {
+                it.invalidated()
+              } else {
+                it
+              }
+            }
+          }
         }
         val stored = truth.data.first()
         if (stored == null || !keepsStored(stored.fetchedAt, stored.invalidated)) {
@@ -1114,6 +1138,10 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
           } else {
             truth.writeFetched(next, keepsStored)
           }
+        } else if (saved) {
+          // The kept value is newer than the save's start, like a server answer that overlapped it,
+          // so the order of the two is unknown
+          truth.invalidate()
         }
         pruneAfter(fetched)
       }
@@ -1215,10 +1243,13 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
      * send, like while its commit's write is still owed, so it takes the mark too.
      */
     override suspend fun invalidate() {
-      base.lock.withLock {
-        truth.invalidate()
-        edit { s -> s.updatingRecords(key) { it.invalidated() } }
-      }
+      base.lock.withLock { invalidateHeld() }
+    }
+
+    /** [invalidate] for a caller that holds the key's lock. */
+    private suspend fun invalidateHeld() {
+      truth.invalidate()
+      edit { s -> s.updatingRecords(key) { it.invalidated() } }
     }
 
     override fun mutate(

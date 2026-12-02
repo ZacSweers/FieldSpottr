@@ -30,6 +30,7 @@ import dev.zacsweers.fieldspottr.data.core.testing.awaitSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.testClock
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScopeFactory
+import kotlin.concurrent.Volatile
 import kotlin.test.Test
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
@@ -524,6 +525,90 @@ class QuerySaveTest {
   }
 
   @Test
+  fun `a save that lands after a reply sent later than its start lands marked stale`() = runTest {
+    var server = 0
+    val (store, query, truth) =
+      counter { delta ->
+        server += delta
+        server
+      }
+    val answer = CompletableDeferred<Unit>()
+    val save = query.save {
+      answer.await()
+      server = 10
+      10
+    }
+    runCurrent()
+    // Time passes between the save's start and the change's send, so the reply is the newer value
+    advanceTimeBy(1.seconds)
+    store.mutate(1).awaitSucceeded()
+
+    answer.complete(Unit)
+    save.awaitSucceeded()
+    assertThat(truth.data.value)
+      .isEqualTo(Fetched(1, START + 1.minutes + 1.seconds, invalidated = true))
+  }
+
+  @Test
+  fun `a commit that runs again after a save landed writes its answer stale`() = runTest {
+    var server = 0
+    val base = FlakyStore(QueryStore.inMemory(Fetched(0, START)))
+    val (store, query, truth) =
+      counter(base) { delta ->
+        server += delta
+        server
+      }
+    val answer = CompletableDeferred<Unit>()
+    val save = query.save {
+      answer.await()
+      server = 10
+      10
+    }
+    runCurrent()
+    advanceTimeBy(1.seconds)
+    // The live commit's truth write fails, so the change's commit runs again later
+    base.failWrites = 1
+    store.mutate(1).awaitSucceeded()
+    runCurrent()
+    optimisticData.actionFailures.take()
+
+    answer.complete(Unit)
+    save.awaitSucceeded()
+    advanceTimeBy(5.seconds)
+    runCurrent()
+    assertThat(truth.data.value)
+      .isEqualTo(Fetched(1, START + 1.minutes + 1.seconds, invalidated = true))
+  }
+
+  @Test
+  fun `a reply that arrives after a failed save keeps the value stale`() = runTest {
+    var server = 0
+    val reply = CompletableDeferred<Unit>()
+    val (store, query, truth) =
+      counter { delta ->
+        server += delta
+        val answer = server
+        reply.await()
+        answer
+      }
+    val change = store.mutate(1)
+    runCurrent()
+    // The server applied the save, and its answer timed out
+    query
+      .save {
+        server = 10
+        throw IllegalStateException("Timed out")
+      }
+      .awaitFailed<IllegalStateException>()
+    optimisticData.actionFailures.take()
+
+    reply.complete(Unit)
+    change.awaitSucceeded()
+    runCurrent()
+    assertThat(truth.data.value).isEqualTo(Fetched(1, START + 1.minutes, invalidated = true))
+  }
+
+  @Test
   fun `a change sent after a save landed commits its answer fresh`() = runTest {
     var server = 0
     val (store, query, truth) =
@@ -704,23 +789,42 @@ class QuerySaveTest {
    * minute after [START].
    */
   private fun TestScope.counter(
-    send: suspend (delta: Int) -> Int
+    base: FlakyStore<Int> = FlakyStore(QueryStore.inMemory(Fetched(0, START))),
+    send: suspend (delta: Int) -> Int,
   ): Triple<OptimisticQueryStore<Int, Int>, DataQuery<Int>, InMemoryQueryStore<Int>> {
     optimisticData =
       testDataScope(
         clock = testClock(START),
         senders = setOf(SaveCounter.exchangingSender { delta, _ -> send(delta) }),
       )
-    val truth = QueryStore.inMemory(Fetched(0, START))
     val store =
       optimisticData.optimisticStore(
         SaveCounter,
-        base = truth,
+        base = base,
         apply = { value: Int?, delta: Int -> (value ?: 0) + delta },
       )
     val query = optimisticData.query(store, Freshness.staleAfter(1.hours)) { error("unused") }
     advanceTimeBy(1.minutes)
-    return Triple(store, query, truth)
+    return Triple(store, query, base.delegate)
+  }
+
+  /** A store whose next [failWrites] writes throw before they reach [delegate]. */
+  private class FlakyStore<T>(val delegate: InMemoryQueryStore<T>) : QueryStore<T> {
+    @Volatile var failWrites = 0
+
+    override val data: Flow<Fetched<T>?> = delegate.data
+
+    override suspend fun writeFetched(fetched: Fetched<T>, keepsStored: KeepsStored) {
+      if (failWrites > 0) {
+        failWrites--
+        error("The disk is full")
+      }
+      delegate.writeFetched(fetched, keepsStored)
+    }
+
+    override suspend fun clearFetched(keepsStored: KeepsStored) = delegate.clearFetched(keepsStored)
+
+    override suspend fun invalidate() = delegate.invalidate()
   }
 
   /** Collects a tag list query's [states] in the background, unconfined, into the returned list. */

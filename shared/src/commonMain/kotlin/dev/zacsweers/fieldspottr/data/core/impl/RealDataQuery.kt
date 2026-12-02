@@ -703,7 +703,15 @@ internal class RealDataQuery<T>(
         setStatus(status.value)
       }
       if (currentCoroutineContext().isActive) {
-        runCatchingCancellable { store.invalidate() }.onFailure(onFailure)
+        runCatchingCancellable {
+            val view = store as? OptimisticView<T>
+            if (view != null) {
+              view.saveFailed()
+            } else {
+              store.invalidate()
+            }
+          }
+          .onFailure(onFailure)
       }
       throw t
     }
