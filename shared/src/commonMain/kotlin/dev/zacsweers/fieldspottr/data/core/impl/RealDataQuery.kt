@@ -968,11 +968,11 @@ internal class RealDataQuery<T>(
   ) {
     val outdated = lastInvalidation.load() > started
     val answer = Fetched(value, fetchedAt, invalidated = outdated)
+    // Set once the store checks the keep rule, in the update that stores the answer
+    val landed = AtomicBoolean(false)
     // Keeps the record of the write before, which only a save can find here, since a fetch sets
     // its status first. A collector that has not lined up with that record then does so before it
     // takes a value as this write's.
-    // Set once the store checks the keep rule, in the update that stores the answer
-    val landed = AtomicBoolean(false)
     progress.update {
       Progress(
         it.status,
