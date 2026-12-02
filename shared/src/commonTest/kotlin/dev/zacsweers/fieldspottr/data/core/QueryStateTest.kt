@@ -14,6 +14,7 @@ import dev.zacsweers.fieldspottr.data.core.impl.keysHeld
 import dev.zacsweers.fieldspottr.data.core.testing.HeldStoreReadQueryStore
 import dev.zacsweers.fieldspottr.data.core.testing.HeldStoreReadQueryStore.HeldRead
 import dev.zacsweers.fieldspottr.data.core.testing.LaggingQueryStore
+import dev.zacsweers.fieldspottr.data.core.testing.MillisQueryStore
 import dev.zacsweers.fieldspottr.data.core.testing.RecordingQueryStore
 import dev.zacsweers.fieldspottr.data.core.testing.TestDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.TestFetch
@@ -24,6 +25,7 @@ import dev.zacsweers.fieldspottr.data.core.testing.testClock
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScope
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.microseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -31,6 +33,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -489,6 +492,35 @@ class QueryStateTest {
 
     assertThat(seen).doesNotContain(QueryState(cached.copy(invalidated = true), Idle))
     assertThat(seen.last()).isEqualTo(QueryState(Fetched(1, START, invalidated = true), Idle))
+  }
+
+  @Test
+  fun `a fetch over a store that keeps milliseconds never shows its value as fetching`() = runTest {
+    val clock = testClock(START)
+    // Finer than a millisecond, like Clock.System on the JVM or iOS
+    clock.shift(500.microseconds)
+    data = testDataScope(clock = clock)
+    val query =
+      data.query(MillisQueryStore(Fetched(1, START)), Freshness.staleAfter(1.hours), fetch = fetch)
+    advanceTimeBy(1.minutes)
+    val seen = mutableListOf<QueryState<Int>>()
+    backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+      query.state.collect { seen += it }
+    }
+    runCurrent()
+
+    fetch.hold()
+    val refresh = query.refresh()
+    runCurrent()
+    fetch.release()
+    refresh.awaitSucceeded()
+    runCurrent()
+    assertThat(seen)
+      .containsExactly(
+        QueryState(Fetched(1, START), Idle),
+        QueryState(Fetched(1, START), Fetching(forced = true)),
+        QueryState(Fetched(1, START + 1.minutes), Idle),
+      )
   }
 
   private companion object {

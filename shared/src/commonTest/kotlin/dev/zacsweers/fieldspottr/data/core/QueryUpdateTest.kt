@@ -19,6 +19,7 @@ import dev.zacsweers.fieldspottr.data.core.testing.Add
 import dev.zacsweers.fieldspottr.data.core.testing.HeldStoreReadQueryStore
 import dev.zacsweers.fieldspottr.data.core.testing.HeldStoreReadQueryStore.HeldRead
 import dev.zacsweers.fieldspottr.data.core.testing.LaggingQueryStore
+import dev.zacsweers.fieldspottr.data.core.testing.MillisQueryStore
 import dev.zacsweers.fieldspottr.data.core.testing.TestDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.TestFetch
 import dev.zacsweers.fieldspottr.data.core.testing.TestKeyedFetch
@@ -32,6 +33,7 @@ import dev.zacsweers.fieldspottr.data.core.testing.testDataScopeFactory
 import kotlin.test.Test
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.microseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -202,6 +204,36 @@ class QueryUpdateTest {
     // Its check ran after the update and found the answer fresh
     assertThat(fetch.callCount).isEqualTo(0)
   }
+
+  @Test
+  fun `an update over a store that keeps milliseconds never shows its answer as updating`() =
+    runTest {
+      val clock = testClock(START)
+      // Finer than a millisecond, like Clock.System on the JVM or iOS
+      clock.shift(500.microseconds)
+      data = testDataScope(clock = clock)
+      val query =
+        data.query(
+          MillisQueryStore(Fetched(1, START)),
+          Freshness.staleAfter(1.hours),
+          fetch = fetch,
+        )
+      advanceTimeBy(1.minutes)
+      val seen = collect(query.state)
+
+      write.hold()
+      val update = query.update { write() }
+      runCurrent()
+      write.release()
+      update.awaitSucceeded()
+      runCurrent()
+      assertThat(seen)
+        .containsExactly(
+          QueryState(Fetched(1, START), Idle),
+          QueryState(Fetched(1, START), Idle, isUpdating = true),
+          QueryState(Fetched(5, START + 1.minutes), Idle),
+        )
+    }
 
   @Test
   fun `an update shows as updating while it waits behind a fetch`() = runTest {

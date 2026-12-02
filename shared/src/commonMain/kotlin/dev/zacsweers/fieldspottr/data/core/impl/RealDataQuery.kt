@@ -1119,12 +1119,15 @@ private class Progress<T>(
 
   /**
    * Whether [value] was fetched before the write in progress began, like one a lagging read
-   * delivers late, so it cannot be that write's value.
+   * delivers late, so it cannot be that write's value. It compares whole milliseconds, since a
+   * durable store, like a SQLite row, can keep the write's own time only to the millisecond.
    */
   fun predates(value: Fetched<*>?): Boolean {
     val at = writingAt
     val fetchedAt = value?.fetchedAt
-    return at != null && fetchedAt != null && fetchedAt < at
+    return at != null &&
+      fetchedAt != null &&
+      fetchedAt.toEpochMilliseconds() < at.toEpochMilliseconds()
   }
 
   /**
