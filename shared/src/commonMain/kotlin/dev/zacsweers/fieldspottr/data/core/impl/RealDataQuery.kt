@@ -106,6 +106,9 @@ internal class RealDataQuery<T>(
   private val lastInvalidation = AtomicInt(0)
   // The start ticket of the newest fetch that wrote. Only moves forward.
   private val lastWrite = AtomicInt(0)
+  // The failure of the save whose command is settling, for report(). Only a save on this query's
+  // key sets it, and the runner reports before the next command on the key starts.
+  @Volatile private var failedSave: Throwable? = null
   // The ticket of the newest invalidate() request whose mark ran, skipped, or was tried by a
   // takeover. Only moves forward.
   private val lastMarked = AtomicInt(0)
@@ -140,9 +143,13 @@ internal class RealDataQuery<T>(
   private fun shownValues(): Flow<ShownValue<T>> =
     (store as? OptimisticView<T>)?.shown ?: store.data.map { ShownValue(it, unconfirmed = false) }
 
-  /** Sets [status], which ends a write phase and drops the write record. */
+  /**
+   * Sets [status], which ends a write phase. It keeps the record of the last write without its
+   * snapshot, so a collector that has not lined up with that write reads the store again before it
+   * shows the new status, and the query keeps no copy of the value.
+   */
   private fun setStatus(next: FetchStatus) {
-    progress.update { Progress(next, it.saves) }
+    progress.update { Progress(next, it.saves, wrote = it.wrote?.released()) }
   }
 
   /** The failure that holds off this query's own fetches now as a status, or `Idle`. */
@@ -178,9 +185,9 @@ internal class RealDataQuery<T>(
     // Read before the store, so a quiet key at both ends means no command ran around the read
     private val submitted = submissions.load()
     private val idle = actions.isIdle(ordering)
-    // The newest write record this collector has lined up with. One that settled before its first
-    // read began is in that read.
-    private var handled: Wrote<T>? = progress.value.wrote
+    // The id of the newest write record this collector has lined up with. One that settled before
+    // its first read began is in that read.
+    private var handled: Any? = progress.value.wrote?.id
     // Bumped to start the store read again. Values from an earlier read are dropped.
     private val reads = MutableStateFlow(0)
     // This collector's first check, set when its first status shows Fetching on its behalf
@@ -344,7 +351,7 @@ internal class RealDataQuery<T>(
     private suspend fun update(current: Progress<T>, out: FlowCollector<QueryState<T>>) {
       val wrote = current.wrote
       when {
-        wrote != null && wrote !== handled -> settle(wrote, current, out)
+        wrote != null && wrote.id !== handled -> settle(wrote, current, out)
         // The new read's first value shows the status then
         rereading -> Unit
         else -> show(latest, current, out)
@@ -357,7 +364,7 @@ internal class RealDataQuery<T>(
       current: Progress<T>,
       out: FlowCollector<QueryState<T>>,
     ) {
-      handled = wrote
+      handled = wrote.id
       speculative = false
       wroteEarly = false
       when {
@@ -703,6 +710,7 @@ internal class RealDataQuery<T>(
         setStatus(status.value)
       }
       if (currentCoroutineContext().isActive) {
+        failedSave = t
         runCatchingCancellable {
             val view = store as? OptimisticView<T>
             if (view != null) {
@@ -959,6 +967,7 @@ internal class RealDataQuery<T>(
     counted: AtomicBoolean? = null,
   ) {
     val outdated = lastInvalidation.load() > started
+    val answer = Fetched(value, fetchedAt, invalidated = outdated)
     // Keeps the record of the write before, which only a save can find here, since a fetch sets
     // its status first. A collector that has not lined up with that record then does so before it
     // takes a value as this write's.
@@ -966,10 +975,9 @@ internal class RealDataQuery<T>(
       Progress(
         it.status,
         it.saves,
-        writingAt = fetchedAt,
-        writingStale = outdated,
+        writingFetched = answer,
         writingSave = counted != null,
-        wrote = it.wrote,
+        it.wrote,
       )
     }
     // Keeps a newer usable value, like a sent change the server already holds, as
@@ -978,7 +986,6 @@ internal class RealDataQuery<T>(
     // Calls the Fetched overload, which every store implements, so a store that delegates the other
     // members still sees this write. An optimistic store takes a save's answer apart, since the
     // server may order it either way against a change in flight.
-    val answer = Fetched(value, fetchedAt, invalidated = outdated)
     val keepsStored: KeepsStored = { storedAt, invalidated ->
       (outdated || !invalidated) &&
         storedAt != null &&
@@ -1002,13 +1009,16 @@ internal class RealDataQuery<T>(
    * Sends a failed command's [cause] to [onFetchFailure] when a fetch threw it, and to [onFailure]
    * otherwise. A failed fetch sets [status] to its failure before its command settles, and no other
    * command on this query's key starts before then, so the status still names it when the runner
-   * reports.
+   * reports. A failed save keeps the status it found, which can name the same instance, so
+   * [failedSave] tells the two apart.
    */
   private fun report(cause: Throwable) {
-    if ((status.value as? FetchStatus.Failed)?.cause === cause) {
-      onFetchFailure(cause)
-    } else {
-      onFailure(cause)
+    val save = failedSave
+    failedSave = null
+    when {
+      save === cause -> onFailure(cause)
+      (status.value as? FetchStatus.Failed)?.cause === cause -> onFetchFailure(cause)
+      else -> onFailure(cause)
     }
   }
 
@@ -1110,29 +1120,31 @@ internal class RealDataQuery<T>(
 }
 
 /**
- * What a query's fetches are doing. [writingAt] is the time of a successful fetch while it writes
- * and reads back what it wrote, or null otherwise, and [writingStale] is whether it writes its
- * value marked stale. [wrote] is the record of the write that settled the last fetch, or null when
- * the last change to [status] was something else. Each instance is new, so a state flow of it emits
- * every change.
+ * What a query's fetches are doing. [writingFetched] is what a successful fetch or save writes,
+ * while it writes and reads back what it wrote, or null otherwise. [wrote] is the record of the
+ * last settled write, kept without its snapshot once [status] changes, or null before any write.
+ * Each instance is new, so a state flow of it emits every change.
  */
 private class Progress<T>(
   val status: FetchStatus,
   /** Saves called and not settled yet, a running one included. */
   val saves: Int = 0,
-  val writingAt: Instant? = null,
-  val writingStale: Boolean = false,
+  val writingFetched: Fetched<T>? = null,
   /** Whether the write in progress stores a save's answer. */
   val writingSave: Boolean = false,
   val wrote: Wrote<T>? = null,
 ) {
   /** This progress with [by] more saves. */
   fun counting(by: Int): Progress<T> =
-    Progress(status, saves + by, writingAt, writingStale, writingSave, wrote)
+    Progress(status, saves + by, writingFetched, writingSave, wrote)
 
-  /** Whether a successful fetch writes now, as [writingAt] describes. */
+  /** The time of the write in progress, or null when none runs. */
+  val writingAt: Instant?
+    get() = writingFetched?.fetchedAt
+
+  /** Whether a successful fetch writes now, as [writingFetched] describes. */
   val writing: Boolean
-    get() = writingAt != null
+    get() = writingFetched != null
 
   /**
    * Whether [value] was fetched before the write in progress began, like one a lagging read
@@ -1148,19 +1160,41 @@ private class Progress<T>(
   }
 
   /**
-   * Whether [value] carries the time and flag of the fetch that writes now, so it is that write's
-   * value.
+   * Whether [value] is the one the write in progress stores: the same value and flag, and the same
+   * time to the millisecond, since a durable store can keep the time only that far. A store that
+   * merges the write into another value never matches, so its collectors wait for the write to
+   * settle before they show `Idle`.
    */
-  fun isWriteOf(value: Fetched<*>?): Boolean =
-    writing && value != null && value.invalidated == writingStale && value.fetchedAt == writingAt
+  fun isWriteOf(value: Fetched<*>?): Boolean {
+    val written = writingFetched ?: return false
+    val writtenAt = written.fetchedAt ?: return false
+    return value != null &&
+      value.invalidated == written.invalidated &&
+      value.value == written.value &&
+      value.fetchedAt?.toEpochMilliseconds() == writtenAt.toEpochMilliseconds()
+  }
 }
 
 /**
  * A fetch's write, settled. [snapshot] is what the store showed right after it, and [unconfirmed]
  * whether it showed changes the server has not confirmed, when [read] is true, as
- * [RealDataQuery.settleWrite] describes.
+ * [RealDataQuery.settleWrite] describes. [id] stays the same in a [released] copy, so a collector
+ * lines up with each write once.
  */
-private class Wrote<T>(val snapshot: Fetched<T>?, val unconfirmed: Boolean, val read: Boolean)
+private class Wrote<T>(
+  val snapshot: Fetched<T>?,
+  val unconfirmed: Boolean,
+  val read: Boolean,
+  val id: Any = Any(),
+) {
+  /** This record without its snapshot, so a collector that lines up with it reads the store. */
+  fun released(): Wrote<T> =
+    if (read) {
+      Wrote(null, unconfirmed = false, read = false, id)
+    } else {
+      this
+    }
+}
 
 /** What one collector of [DataQuery.stateAutoFetch] or [DataQuery.state] reacts to. */
 private sealed interface StateEvent<out T> {

@@ -190,6 +190,97 @@ class QuerySaveTest {
   }
 
   @Test
+  fun `a refresh queued behind a save shows the saved value while it fetches`() = runTest {
+    val scope = testDataScope(eager = true, clock = testClock(START))
+    val query = scope.query(lagging(lag = 1.seconds), Freshness.NeverStale, fetch = fetch)
+    val seen = collectDispatched(query.state)
+    fetch.hold()
+    write.hold()
+    val save = query.save { write() }
+    val refresh = query.refresh()
+
+    // The refresh starts before the collector sees the save's write
+    write.release()
+    save.awaitSucceeded()
+    runCurrent()
+    val whileFetching = seen.last()
+    fetch.release()
+    refresh.awaitSucceeded()
+    assertThat(whileFetching).isEqualTo(QueryState(Fetched(5, START), Fetching(forced = true)))
+  }
+
+  @Test
+  fun `a collector that opens during a save whose answer ties the old time shows it saving`() =
+    runTest {
+      val old = Fetched(1, START)
+      val cache = QueryStore.inMemory(old)
+      val publish = CompletableDeferred<Unit>()
+      // Pauses before the answer replaces the old value, which has the answer's own fetch time
+      val query =
+        query(
+          QueryStore.of(
+            data = cache.data,
+            write = { fetched, keepsStored ->
+              publish.await()
+              cache.writeFetched(fetched, keepsStored)
+            },
+            clear = cache::clearFetched,
+          )
+        )
+      val save = query.save { 2 }
+      runCurrent()
+
+      val reopened = query.state.first()
+      publish.complete(Unit)
+      save.awaitSucceeded()
+      assertThat(reopened).isEqualTo(QueryState(old, Idle, isSaving = true))
+    }
+
+  @Test
+  fun `a collector that opens as a millisecond store finishes a save shows the answer saved`() =
+    runTest {
+      val clock = testClock(START)
+      // Finer than a millisecond, like Clock.System on the JVM or iOS
+      clock.shift(500.microseconds)
+      data = testDataScope(clock = clock)
+      val cache = QueryStore.inMemory(Fetched(1, START))
+      val returns = CompletableDeferred<Unit>()
+      // Keeps whole milliseconds, and its write returns after the answer shows
+      val store =
+        QueryStore.of(
+          cache.data,
+          write = { fetched, keepsStored ->
+            val millis =
+              fetched.fetchedAt?.let { Instant.fromEpochMilliseconds(it.toEpochMilliseconds()) }
+            cache.writeFetched(fetched.copy(fetchedAt = millis), keepsStored)
+            returns.await()
+          },
+          clear = cache::clearFetched,
+        )
+      val query = data.query(store, Freshness.staleAfter(1.hours), fetch = fetch)
+      advanceTimeBy(1.minutes)
+      val save = query.save { 5 }
+      runCurrent()
+
+      val reopened = query.state.first()
+      returns.complete(Unit)
+      save.awaitSucceeded()
+      assertThat(reopened).isEqualTo(QueryState(Fetched(5, START + 1.minutes), Idle))
+    }
+
+  @Test
+  fun `a save that fails with a fetch's exception reports to the action handler`() = runTest {
+    val offline = IllegalStateException("offline")
+    val query = query(QueryStore.inMemory())
+    fetch.respond = { throw offline }
+    query.refresh().awaitFailed<IllegalStateException>()
+
+    query.save { throw offline }.awaitFailed<IllegalStateException>()
+    assertThat(data.fetchFailures.take()).containsExactly(offline)
+    assertThat(data.actionFailures.take()).containsExactly(offline)
+  }
+
+  @Test
   fun `a collector that arrives during a save shows it and skips the fetch`() = runTest {
     val stale = Fetched(1, START - 2.hours)
     val query = query(QueryStore.inMemory(stale))
