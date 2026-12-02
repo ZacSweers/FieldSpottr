@@ -43,6 +43,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.awaitCancellation
@@ -392,6 +393,28 @@ class QuerySaveTest {
       .awaitFailed<TimeoutCancellationException>()
     assertThat(data.actionFailures.take().single()).isInstanceOf<TimeoutCancellationException>()
     assertThat(query.data.first()?.invalidated).isEqualTo(true)
+  }
+
+  @Test
+  fun `a save whose write times out keeps the timeout when a child's cleanup fails`() = runTest {
+    val query = query(QueryStore.inMemory(Fetched(1, START)))
+
+    val cause =
+      query
+        .save {
+          launch(currentCoroutineContext(), start = CoroutineStart.UNDISPATCHED) {
+            try {
+              awaitCancellation()
+            } finally {
+              error("cleanup failed")
+            }
+          }
+          withTimeout(1.seconds) { awaitCancellation() }
+        }
+        .awaitFailed<TimeoutCancellationException>()
+    assertThat(data.actionFailures.take().single()).isSameInstanceAs(cause)
+    // The child's failure crosses a coroutine boundary, so stack trace recovery may copy it
+    assertThat(cause.suppressedExceptions.single().message).isEqualTo("cleanup failed")
   }
 
   @Test

@@ -694,10 +694,10 @@ internal class RealDataQuery<T>(
   /**
    * Runs a save's [write] in a scope of its own, so a coroutine it starts that fails throws here
    * while the owner still runs, in place of cancelling the save. What [write] throws itself is
-   * rethrown as the same instance, which `coroutineScope` could copy. A [write] that cancels its
-   * own scope cancels the save, which settles `Cancelled` without a report, as a command that
-   * cancels itself does. A cancellation from something [write] called, like a timeout, is a
-   * failure.
+   * rethrown as the same instance, which `coroutineScope` could copy. A child whose cleanup throws
+   * something else adds it as suppressed, as a command's child does. A [write] that cancels its own
+   * scope cancels the save, which settles `Cancelled` without a report, as a command that cancels
+   * itself does. A cancellation from something [write] called, like a timeout, is a failure.
    */
   private suspend fun runWrite(write: suspend () -> T): T {
     var thrown: Throwable? = null
@@ -715,7 +715,12 @@ internal class RealDataQuery<T>(
     } catch (t: Throwable) {
       val failure = thrown
       when {
-        failure != null -> throw failure
+        failure != null -> {
+          if (t !== failure && t !is CancellationException) {
+            failure.addSuppressed(t)
+          }
+          throw failure
+        }
         t is CancellationException -> {
           currentCoroutineContext().cancel()
           throw t
