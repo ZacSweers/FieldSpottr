@@ -304,8 +304,9 @@ interface DataQuery<T> {
    *
    * It runs on the query's key after the work queued before it, so it waits for a fetch in flight.
    * Requests and checks made after this call run after it and never join it, so they read its
-   * answer and fetch only when that is stale. A forced request never stops it. Saves run in call
-   * order, and [write] may read [data] to see the answers of the saves before it.
+   * answer and fetch only when that is stale. A forced request never stops it or the fetch it waits
+   * for. Saves run in call order, and [write] may read [data] to see the answers of the saves
+   * before it.
    *
    * The answer is stored as a fetch's value, fetched at the clock time just before [write], under
    * the rule [QueryStore.writeFetched] describes. So a value another writer stored later stays, and
@@ -333,11 +334,11 @@ interface DataQuery<T> {
    *
    * Awaiting a request of this query made inside [write] throws [IllegalStateException], since that
    * request runs after this save. Queries that share the store need their own [invalidate]. Over an
-   * [OptimisticQueryStore] whose sender answers with a value, the server may apply a change in
-   * flight before or after a save. When the two overlap, the value is stored marked stale, so the
-   * next check fetches the server's. The save lives in memory, so a stop after [write] returned and
-   * before the store write stores nothing. For a change that shows at once and survives a restart,
-   * use [OptimisticQueryStore.mutate] with an `exchangingSender`.
+   * [OptimisticQueryStore], the server may apply a change in flight before or after a save. When
+   * the two overlap, the value is stored marked stale, so the next check fetches the server's. The
+   * save lives in memory, so a stop after [write] returned and before the store write stores
+   * nothing. For a change that shows at once and survives a restart, use
+   * [OptimisticQueryStore.mutate] with an `exchangingSender`.
    */
   fun save(admission: CancellableAdmission = Admission.Queue, write: suspend () -> T): Operation
 }
@@ -354,10 +355,10 @@ fun <T> DataQuery<T>.fetchIfStale(): Operation = requestFetch(force = false)
  * the fetch writes.
  *
  * A later [invalidateAndRefresh], or any forced request after a later [DataQuery.invalidate], stops
- * this call's fetch. This call's handle then settles `Cancelled`, and the later fetch brings the
- * data. When this call took over a running check, the later call waits for this call's fetch
- * instead. The data stays marked stale, that fetch writes its value marked stale, and this call's
- * handle follows that fetch.
+ * this call's fetch, unless a [DataQuery.save] queued between them waits for it. This call's handle
+ * then settles `Cancelled`, and the later fetch brings the data. When this call took over a running
+ * check, the later call waits for this call's fetch instead. The data stays marked stale, that
+ * fetch writes its value marked stale, and this call's handle follows that fetch.
  */
 fun <T> DataQuery<T>.invalidateAndRefresh(): Operation {
   // The mark's handle is dropped. A mark that fails is reported, and the fetch replaces it.

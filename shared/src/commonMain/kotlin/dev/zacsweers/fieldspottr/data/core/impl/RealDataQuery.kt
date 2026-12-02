@@ -580,6 +580,10 @@ internal class RealDataQuery<T>(
    * before its forced fetch, as [markPassed] describes. That fetch starts after the invalidate()
    * call, so the invalidation then skips its own mark. A forced request never joins a forced
    * request or takeover made before the newest invalidate() call.
+   *
+   * A forced request that joins nothing replaces or cancels an older forced fetch only across the
+   * checks and invalidations queued between them. So a fetch that a queued save waits for keeps
+   * running, and the save reads its value.
    */
   private fun fetchNow(): Operation {
     submissions.update { it + 1 }

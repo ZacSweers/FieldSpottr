@@ -86,7 +86,16 @@ internal class RealActionRunner(
         { it.tag == joinKey }
       }
     val entry =
-      submit(ordering, joinKey, joins, passes = { false }, cancellable = false, rejectKey, block)
+      submit(
+        ordering,
+        joinKey,
+        joins,
+        passes = { false },
+        cancelsPast = { true },
+        cancellable = false,
+        rejectKey,
+        block,
+      )
     // A settled plain handle, so no cast on it reaches a cancel
     return entry?.handle ?: Operation.failed(CommandRejectedException(checkNotNull(rejectKey)))
   }
@@ -104,6 +113,7 @@ internal class RealActionRunner(
         tag = null,
         joins = { false },
         passes = { false },
+        cancelsPast = { true },
         cancellable = true,
         rejectKey,
         block,
@@ -120,6 +130,10 @@ internal class RealActionRunner(
    * a query's invalidation, lines up behind every handle returned before it. The handle cannot
    * cancel the command, so a handle that other callers may join, like a query's fetch, is safe to
    * share.
+   *
+   * A new [OnPrevious.Cancel] command walks past only the commands of other modes that [passes]
+   * accepts when it looks for the ones it replaces or cancels. So it never cancels the work that a
+   * queued command it cannot pass waits for, like the fetch whose value a queued save reads.
    */
   internal fun runOrJoin(
     ordering: Ordering,
@@ -128,13 +142,25 @@ internal class RealActionRunner(
     passes: (Entry) -> Boolean = { false },
     block: suspend () -> Unit,
   ): Operation {
-    val entry = submit(ordering, tag, joins, passes, cancellable = false, rejectKey = null, block)
+    val entry =
+      submit(
+        ordering,
+        tag,
+        joins,
+        passes,
+        cancelsPast = passes,
+        cancellable = false,
+        rejectKey = null,
+        block,
+      )
     return checkNotNull(entry) { "A command without a reject key was rejected" }.handle
   }
 
   /**
    * The entry [runOrJoin] describes: the command it joined, or a new one it started. Only a new
-   * entry built with [cancellable] true has a [Entry.cancellableHandle].
+   * entry built with [cancellable] true has a [Entry.cancellableHandle]. A new entry replaces or
+   * cancels what is ahead of it as [claimPredecessors] describes, past the commands of other modes
+   * that [cancelsPast] accepts.
    *
    * Returns null when [rejectKey] rejects the call: a command accepted under an equal key has not
    * settled. The join is tried first, since a joined call adds no command. One compare-and-set
@@ -146,6 +172,7 @@ internal class RealActionRunner(
     tag: Any?,
     joins: (Entry) -> Boolean,
     passes: (Entry) -> Boolean,
+    cancelsPast: (Entry) -> Boolean,
     cancellable: Boolean,
     rejectKey: Any?,
     block: suspend () -> Unit,
@@ -186,7 +213,7 @@ internal class RealActionRunner(
       }
     }
     val started = entry ?: newEntry(ordering, tag, cancellable, block)
-    startLinked(started, key, reject)
+    startLinked(started, key, reject, cancelsPast)
     return started
   }
 
@@ -212,7 +239,12 @@ internal class RealActionRunner(
   /**
    * Starts [entry] once it is linked on [key] and holds [reject], or at once when it has neither.
    */
-  private fun startLinked(entry: Entry, key: ChainKey?, reject: RejectSlot?) {
+  private fun startLinked(
+    entry: Entry,
+    key: ChainKey?,
+    reject: RejectSlot?,
+    cancelsPast: (Entry) -> Boolean,
+  ) {
     // Registered once linked, so it also runs for a job that ended before then, like one whose
     // scope was already cancelled
     if (key != null) {
@@ -221,7 +253,7 @@ internal class RealActionRunner(
     if (reject != null) {
       entry.settled.invokeOnCompletion { releaseRejectKey(reject, entry) }
     }
-    claimPredecessors(entry)
+    claimPredecessors(entry, cancelsPast)
     entry.job?.start()
   }
 
@@ -352,8 +384,10 @@ internal class RealActionRunner(
    * Replaces what [entry] replaces as soon as it joins its key, so a queued block it replaces never
    * starts, even one dispatched before it. Every entry links to the one ahead before it is
    * published, so this walk reaches each one it replaces before the newer command's submit returns.
+   * A Cancel command walks past the queued commands of other modes that [cancelsPast] accepts, and
+   * stops at the first one it does not.
    */
-  private fun claimPredecessors(entry: Entry) {
+  private fun claimPredecessors(entry: Entry, cancelsPast: (Entry) -> Boolean) {
     val mode = entry.mode
     if (mode == OnPrevious.Wait || entry.claim.load() != Claim.Undecided) {
       return
@@ -364,9 +398,10 @@ internal class RealActionRunner(
       val claim = target.claim.load()
       when {
         claim == Claim.Superseded -> Unit
-        // Cancel walks past other modes. A run of Supersedes ends at the first one.
+        // Cancel walks past other modes that cancelsPast accepts. A run of Supersedes ends at the
+        // first one.
         target.mode != mode && claim == Claim.Undecided ->
-          if (mode == OnPrevious.Supersede) {
+          if (mode == OnPrevious.Supersede || !cancelsPast(target)) {
             return
           }
         claim == Claim.Undecided && target.claim.compareAndSet(Claim.Undecided, Claim.Superseded) ->

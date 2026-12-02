@@ -21,6 +21,7 @@ import dev.zacsweers.fieldspottr.data.core.testing.HeldStoreReadQueryStore.HeldR
 import dev.zacsweers.fieldspottr.data.core.testing.LaggingQueryStore
 import dev.zacsweers.fieldspottr.data.core.testing.MillisQueryStore
 import dev.zacsweers.fieldspottr.data.core.testing.TestDataScope
+import dev.zacsweers.fieldspottr.data.core.testing.TestDataScopeFactory
 import dev.zacsweers.fieldspottr.data.core.testing.TestFetch
 import dev.zacsweers.fieldspottr.data.core.testing.TestKeyedFetch
 import dev.zacsweers.fieldspottr.data.core.testing.TestSend
@@ -29,6 +30,7 @@ import dev.zacsweers.fieldspottr.data.core.testing.awaitCancelled
 import dev.zacsweers.fieldspottr.data.core.testing.awaitFailed
 import dev.zacsweers.fieldspottr.data.core.testing.awaitSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.clearFetched
+import dev.zacsweers.fieldspottr.data.core.testing.insertNew
 import dev.zacsweers.fieldspottr.data.core.testing.testClock
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScopeFactory
@@ -521,6 +523,30 @@ class QuerySaveTest {
   }
 
   @Test
+  fun `a second forced request leaves running the fetch that a queued save reads`() = runTest {
+    val store = QueryStore.inMemory<Int>()
+    val query = query(store)
+    fetch.hold()
+    val read = query.refresh()
+    runCurrent()
+    var readBySave: Int? = null
+    val save = query.save {
+      val value = checkNotNull(query.data.first()).value
+      readBySave = value
+      value + 1
+    }
+    val refresh = query.refresh()
+    fetch.release()
+
+    read.awaitSucceeded()
+    save.awaitSucceeded()
+    refresh.awaitSucceeded()
+    assertThat(fetch.cancelled).isEmpty()
+    assertThat(readBySave).isEqualTo(101)
+    assertThat(store.data.value?.value).isEqualTo(102)
+  }
+
+  @Test
   fun `an unforced request during a save reads its answer and skips the fetch`() = runTest {
     val store = QueryStore.inMemory(Fetched(1, START - 2.hours))
     val query = query(store)
@@ -746,6 +772,53 @@ class QuerySaveTest {
   }
 
   @Test
+  fun `an acknowledgement that arrives after a save landed commits marked stale`() = runTest {
+    var server = 0
+    val ack = CompletableDeferred<Unit>()
+    val (store, query, truth) =
+      ackCounter { delta ->
+        server += delta
+        ack.await()
+      }
+    val change = store.mutate(1)
+    runCurrent()
+    // The server applied the change, and then the save, while the acknowledgement was slow
+    query
+      .save {
+        server = 10
+        10
+      }
+      .awaitSucceeded()
+
+    ack.complete(Unit)
+    change.awaitSucceeded()
+    runCurrent()
+    // The server holds 10, and the store cannot tell, so the next check fetches
+    assertThat(truth.data.value).isEqualTo(Fetched(11, START + 1.minutes, invalidated = true))
+  }
+
+  @Test
+  fun `a save that lands after an acknowledged change it overlapped lands marked stale`() =
+    runTest {
+      var server = 0
+      val (store, query, truth) = ackCounter { delta -> server += delta }
+      val answer = CompletableDeferred<Unit>()
+      val save = query.save {
+        answer.await()
+        server = 10
+        10
+      }
+      runCurrent()
+      // The change sends and commits while the save waits for its answer
+      store.mutate(1).awaitSucceeded()
+
+      answer.complete(Unit)
+      save.awaitSucceeded()
+      // The server holds 10, and the store cannot tell, so the next check fetches
+      assertThat(truth.data.value).isEqualTo(Fetched(11, START + 1.minutes, invalidated = true))
+    }
+
+  @Test
   fun `a save that lands after a reply it overlapped lands marked stale`() = runTest {
     var server = 0
     val (store, query, truth) =
@@ -849,6 +922,34 @@ class QuerySaveTest {
     reply.complete(Unit)
     change.awaitSucceeded()
     runCurrent()
+    assertThat(truth.data.value).isEqualTo(Fetched(1, START + 1.minutes, invalidated = true))
+  }
+
+  @Test
+  fun `a reply to a stored row that arrives after a save landed commits marked stale`() = runTest {
+    var server = 0
+    val reply = CompletableDeferred<Unit>()
+    val factory = testDataScopeFactory(clock = testClock(START))
+    // A change an earlier process stored. It sends before anything reads the row list.
+    factory.outboxStore<Int>(SaveCounter.name).insertNew("", 1)
+    val (_, query, truth) =
+      counter(factory = factory) { delta ->
+        server += delta
+        val answer = server
+        reply.await()
+        answer
+      }
+    runCurrent()
+    query
+      .save {
+        server = 10
+        10
+      }
+      .awaitSucceeded()
+
+    reply.complete(Unit)
+    runCurrent()
+    assertThat(server).isEqualTo(10)
     assertThat(truth.data.value).isEqualTo(Fetched(1, START + 1.minutes, invalidated = true))
   }
 
@@ -1065,25 +1166,42 @@ class QuerySaveTest {
    */
   private fun TestScope.counter(
     base: FlakyStore<Int> = FlakyStore(QueryStore.inMemory(Fetched(0, START))),
+    factory: TestDataScopeFactory = testDataScopeFactory(clock = testClock(START)),
     send: suspend (delta: Int) -> Int,
   ): Triple<OptimisticQueryStore<Int, Int>, DataQuery<Int>, InMemoryQueryStore<Int>> {
-    val (store, query) = counterOver(base, send)
+    val sender = SaveCounter.exchangingSender { delta, _ -> send(delta) }
+    val (store, query) = counterOver(base, SaveCounter, sender, factory)
     return Triple(store, query, base.delegate)
+  }
+
+  /** [counter] with a sender that answers with no value once [send] returns. */
+  private fun TestScope.ackCounter(
+    send: suspend (delta: Int) -> Unit
+  ): Triple<OptimisticQueryStore<Int, Int>, DataQuery<Int>, InMemoryQueryStore<Int>> {
+    val base = QueryStore.inMemory(Fetched(0, START))
+    val sender = SaveAckCounter.sender { delta, _ -> send(delta) }
+    val (store, query) = counterOver(base, SaveAckCounter, sender)
+    return Triple(store, query, base)
   }
 
   /** [counter] over any [base] store. */
   private fun TestScope.counterOver(
     base: QueryStore<Int>,
     send: suspend (delta: Int) -> Int,
+  ): Pair<OptimisticQueryStore<Int, Int>, DataQuery<Int>> =
+    counterOver(base, SaveCounter, SaveCounter.exchangingSender { delta, _ -> send(delta) })
+
+  /** [counter] over any [base] store, on the outbox of [key], which [sender] sends. */
+  private fun TestScope.counterOver(
+    base: QueryStore<Int>,
+    key: OutboxKey<Int, out Int>,
+    sender: OutboxSender<Int>,
+    factory: TestDataScopeFactory = testDataScopeFactory(clock = testClock(START)),
   ): Pair<OptimisticQueryStore<Int, Int>, DataQuery<Int>> {
-    optimisticData =
-      testDataScope(
-        clock = testClock(START),
-        senders = setOf(SaveCounter.exchangingSender { delta, _ -> send(delta) }),
-      )
+    optimisticData = factory.create(backgroundScope, setOf(sender))
     val store =
       optimisticData.optimisticStore(
-        SaveCounter,
+        key,
         base = base,
         apply = { value: Int?, delta: Int -> (value ?: 0) + delta },
       )
@@ -1249,3 +1367,5 @@ private val SaveTags = OutboxKey<Add>("saveTags")
 private val ReplyingSaveTags = OutboxKey.replying<Add, List<String>>("replyingSaveTags")
 
 private val SaveCounter = OutboxKey.replying<Int, Int>("saveCounter")
+
+private val SaveAckCounter = OutboxKey<Int>("saveAckCounter")
