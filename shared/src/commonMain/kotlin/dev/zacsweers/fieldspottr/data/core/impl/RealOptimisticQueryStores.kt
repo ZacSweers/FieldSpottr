@@ -866,7 +866,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     // An answer after this one gave up its value to a newer answer that has since gone, which
     // leaves its change to apply again like a send's
     for (record in missing.drop(answer + 1)) {
-      changes += Planned(record.change, record.mutation)
+      changes += Planned(record.change, record.mutation, waits = !record.answerUnknown)
     }
     return Plan(start, changes)
   }
@@ -969,8 +969,9 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     OptimisticQueryStore<T, M>, ShowsUnconfirmed<T> {
     private val truth = base.store
 
-    // A value is unconfirmed while its plan applies a change on top of the truth: one that waits,
-    // sends, or was sent and waits for its commit
+    // A value is unconfirmed while its plan applies a change on top of the truth that waits, sends,
+    // or was sent and is not in the truth yet. A change committed with an unknown answer is not: it
+    // shows as an estimate on a truth marked stale, which only a fetch replaces.
     override val shown: Flow<ShownValue<T>> = flow {
       // What this collection's last overlay was given and planned. The overlay reads only the
       // truth and the key's slice, so the same truth and slice instance give the last value again,
@@ -1002,7 +1003,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
             return@combineTransform
           }
           lastPlan = plan
-          emit(ShownValue(run(plan), unconfirmed = plan.changes.isNotEmpty()))
+          emit(ShownValue(run(plan), unconfirmed = plan.changes.any { it.waits }))
         }
       emitAll(views)
     }
@@ -1853,8 +1854,11 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     override fun hashCode(): Int = changes.hashCode()
   }
 
-  /** One change a [Plan] applies: its row id and its mutation. */
-  private data class Planned<M>(val change: EntryId, val mutation: M)
+  /**
+   * One change a [Plan] applies: its row id and its mutation. [waits] is false for a change whose
+   * commit ran with an unknown answer, so the server has it and only the estimate shows it.
+   */
+  private data class Planned<M>(val change: EntryId, val mutation: M, val waits: Boolean = true)
 }
 
 /**

@@ -10,9 +10,10 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * A query's stored value with the fetch status that applies to it, from [DataQuery.state].
  * [fetched] is null while nothing is stored. [isUpdating] is true while a [DataQuery.update] has
- * not shown its answer or ended, as [DataQuery.update] describes, and while [fetched] shows a
- * change of an [OptimisticQueryStore] that the server has not confirmed. Each value comes with its
- * own flag, so a confirmed answer never shows as updating.
+ * not shown its answer or ended, as [DataQuery.update] describes, and while [fetched] shows an
+ * [OptimisticQueryStore] change on top of the server's last value: one that waits, sends, or was
+ * sent and is not in that value yet. Each value comes with its own flag, so a confirmed answer
+ * never shows as updating.
  */
 data class QueryState<out T>(
   val fetched: Fetched<T>?,

@@ -13,8 +13,10 @@ import kotlinx.serialization.Serializable
  * change that waits. It shows the truth with the waiting changes applied on top. A change shows at
  * once, stays on top of a fetch that lands while it waits, and drops out when the server rejects
  * it. A query over this store sees a plain [QueryStore], and its [QueryState.isUpdating] is true
- * while the value shows a change that waits, sends, or waits for its commit. [data] emits its first
- * value once the outbox's entries have been read, and a failed read is reported and retried.
+ * while the value shows a change on top of the truth: one that waits, sends, or was sent and is not
+ * in the truth yet. A change whose answer could not be read shows as an estimate on a truth marked
+ * stale, and not as updating. [data] emits its first value once the outbox's entries have been
+ * read, and a failed read is reported and retried.
  *
  * ```
  * mutate(m2)                 data = apply(apply(truth, m1), m2)
