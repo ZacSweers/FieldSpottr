@@ -9,16 +9,16 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * A query's stored value with the fetch status that applies to it, from [DataQuery.state].
- * [fetched] is null while nothing is stored. [isUpdating] is true while a [DataQuery.update] has
- * not shown its answer or ended, as [DataQuery.update] describes, and while [fetched] shows an
+ * [fetched] is null while nothing is stored. [isSaving] is true while a [DataQuery.save] has not
+ * shown its answer or ended, as [DataQuery.save] describes, and while [fetched] shows an
  * [OptimisticQueryStore] change on top of the server's last value: one that waits, sends, or was
  * sent and is not in that value yet. Each value comes with its own flag, so a confirmed answer
- * never shows as updating.
+ * never shows as saving.
  */
 data class QueryState<out T>(
   val fetched: Fetched<T>?,
   val status: FetchStatus,
-  val isUpdating: Boolean = false,
+  val isSaving: Boolean = false,
 ) {
   /** The stored value, or null while nothing is stored. */
   val value: T?
@@ -34,20 +34,20 @@ inline fun <T, R> QueryState<T>.map(transform: (T) -> R): QueryState<R> =
   QueryState(
     fetched?.let { Fetched(transform(it.value), it.fetchedAt, it.invalidated) },
     status,
-    isUpdating,
+    isSaving,
   )
 
 /**
- * Whether [a] and [b] show the same thing: the same status and updating flag, and the same value by
+ * Whether [a] and [b] show the same thing: the same status and saving flag, and the same value by
  * [sameFetched].
  */
 internal fun sameState(a: QueryState<*>, b: QueryState<*>): Boolean =
-  a.status == b.status && a.isUpdating == b.isUpdating && sameFetched(a.fetched, b.fetched)
+  a.status == b.status && a.isSaving == b.isSaving && sameFetched(a.fetched, b.fetched)
 
 /** What a query's fetches are doing, from [DataQuery.status]. */
 sealed interface FetchStatus {
   /**
-   * No fetch is running, and the last one, if any, succeeded, or a [DataQuery.update] stored an
+   * No fetch is running, and the last one, if any, succeeded, or a [DataQuery.save] stored an
    * answer since.
    */
   data object Idle : FetchStatus
@@ -56,7 +56,7 @@ sealed interface FetchStatus {
   data class Fetching(val forced: Boolean) : FetchStatus
 
   /**
-   * The last fetch threw [cause], and no [DataQuery.update] stored an answer since. The core passes
+   * The last fetch threw [cause], and no [DataQuery.save] stored an answer since. The core passes
    * it through unchanged, so a fetch that maps transport errors, like an HTTP 404, to domain errors
    * makes [cause] a domain error.
    */
@@ -130,7 +130,7 @@ private class DynamicFreshness(private val rule: (fetchedAt: Instant, now: Insta
  *   fetch                           +--> status: Fetching, then Idle or Failed ----------+
  * ```
  *
- * Checks, fetches, invalidations and updates run one at a time on the query's own key, so a check
+ * Checks, fetches, invalidations and saves run one at a time on the query's own key, so a check
  * never races a fetch. `fetchedAt` is the clock time just before the fetch. A fetch keeps a newer
  * stored value, like one another writer stored while it ran, as [QueryStore.writeFetched]
  * describes.
@@ -170,7 +170,7 @@ interface DataQuery<T> {
    * after a fetch writes.
    *
    * It emits only when the value, its fetch time, its invalidated flag, the status or
-   * [QueryState.isUpdating] changes. Two values count as the same when their fetch times and flags
+   * [QueryState.isSaving] changes. Two values count as the same when their fetch times and flags
    * match and the values are equal by `==`. So a store that emits equal values again, like a
    * database, emits nothing new here.
    */
@@ -193,11 +193,11 @@ interface DataQuery<T> {
    * off for a window. Those are fetches for a collector and the recheck after the stored value goes
    * away. Requests a caller makes with [requestFetch] never widen the window and never hold off.
    * The query's [RetryPolicy] sets the window: after the nth failure in a row it is `delayAfter(n,
-   * failure)`, cut to the policy's `maxDelay`. A zero wait holds off nothing. A success, also an
-   * [update]'s, clears the window. Nothing retries when the window ends, so the next collector
-   * after it fetches. The count of failures in a row lasts until the policy's `maxDelay` has passed
-   * since the window ended, or 1 hour when that has no bound. A failure after that counts as the
-   * first again.
+   * failure)`, cut to the policy's `maxDelay`. A zero wait holds off nothing. A success, also a
+   * [save]'s, clears the window. Nothing retries when the window ends, so the next collector after
+   * it fetches. The count of failures in a row lasts until the policy's `maxDelay` has passed since
+   * the window ended, or 1 hour when that has no bound. A failure after that counts as the first
+   * again.
    *
    * A policy that throws an [Exception] is reported to the failure handler, and the query holds off
    * for the policy's `maxDelay`, or for 1 hour when that has no bound or throws. A policy that
@@ -206,7 +206,7 @@ interface DataQuery<T> {
    * Error fails the fetch's handle and goes to the handler for other failures.
    *
    * When the policy declines a failure by returning null, no collector, recheck or reconnect
-   * fetches until a [requestFetch] or an [update] succeeds, like one from a retry button. [status]
+   * fetches until a [requestFetch] or a [save] succeeds, like one from a retry button. [status]
    * keeps showing the failure for such a button. In a keyed set, this also holds for a key whose
    * query was dropped and built again meanwhile. A key's query built again while its window or
    * decline still holds off starts with [FetchStatus.Failed] as its [status], with the cause that
@@ -249,9 +249,9 @@ interface DataQuery<T> {
    * data, like a pull to refresh. Forced requests made at the same time share one fetch. A forced
    * request never joins an unforced fetch, since that fetch may have read the server before a write
    * the caller just made. It replaces one instead, as [DataQuery] describes. An unforced request
-   * joins a fetch in flight, so it never fetches fresh data twice. No request joins across an
-   * [update] called before it. The handle follows the fetch this request ran or joined, and
-   * [status] shows `Fetching` while it runs.
+   * joins a fetch in flight, so it never fetches fresh data twice. No request joins across a [save]
+   * called before it. The handle follows the fetch this request ran or joined, and [status] shows
+   * `Fetching` while it runs.
    *
    * While the store has emitted no value, an unforced request waits for one, and so does a handle
    * queued behind it, like one from [invalidate]. A forced request does not wait.
@@ -261,9 +261,9 @@ interface DataQuery<T> {
   /**
    * Marks the stored data stale without fetching, so the next collector fetches. Call it once
    * something changed what the query reads, like after a write to the server. A write whose answer
-   * is the complete value runs as an [update] instead. A write that stores another answer gives it
-   * the current time as its fetch time, then calls this, so a fetch from before the write keeps
-   * that value. When the data is on screen, use [invalidateAndRefresh].
+   * is the complete value runs as a [save] instead. A write that stores another answer gives it the
+   * current time as its fetch time, then calls this, so a fetch from before the write keeps that
+   * value. When the data is on screen, use [invalidateAndRefresh].
    *
    * These hold from the moment the call returns, before the mark itself is stored:
    * - A fetch that started before the call stores its value already marked stale, in its one write,
@@ -304,8 +304,8 @@ interface DataQuery<T> {
    *
    * It runs on the query's key after the work queued before it, so it waits for a fetch in flight.
    * Requests and checks made after this call run after it and never join it, so they read its
-   * answer and fetch only when that is stale. A forced request never stops it. Updates run in call
-   * order, and [write] may read [data] to see the answers of the updates before it.
+   * answer and fetch only when that is stale. A forced request never stops it. Saves run in call
+   * order, and [write] may read [data] to see the answers of the saves before it.
    *
    * The answer is stored as a fetch's value, fetched at the clock time just before [write], under
    * the rule [QueryStore.writeFetched] describes. So a value another writer stored later stays, and
@@ -318,24 +318,24 @@ interface DataQuery<T> {
    * write, like after a timeout. [status] stays as it was. When the owner stops, the handle settles
    * `Cancelled`, and nothing is stored or marked unless the store write already ran.
    *
-   * [state] and [stateAutoFetch] show [QueryState.isUpdating] from this call until the answer shows
-   * or the update ends without one. They never show the value before the answer as not updating,
-   * and never show the answer as updating.
+   * [state] and [stateAutoFetch] show [QueryState.isSaving] from this call until the answer shows
+   * or the save ends without one. They never show the value before the answer as not saving, and
+   * never show the answer as saving.
    *
-   * [admission] applies among this query's updates. [Admission.Reject] rejects a call while an
-   * update with an equal key has not settled. A rejected call runs nothing, reports nothing and
-   * returns a handle already failed with [CommandRejectedException]. It can show
-   * [QueryState.isUpdating] for a moment.
+   * [admission] applies among this query's saves. [Admission.Reject] rejects a call while a save
+   * with an equal key has not settled. A rejected call runs nothing, reports nothing and returns a
+   * handle already failed with [CommandRejectedException]. It can show [QueryState.isSaving] for a
+   * moment.
    *
    * Awaiting a request of this query made inside [write] throws [IllegalStateException], since that
-   * request runs after this update. Queries that share the store need their own [invalidate]. Over
-   * an [OptimisticQueryStore] whose sender answers with a value, a change whose answer arrives
-   * after an update began replaces the update's answer, since the store cannot tell which one the
-   * server applied last. The update lives in memory, so a stop after [write] returned and before
-   * the store write stores nothing. For a change that shows at once and survives a restart, use
+   * request runs after this save. Queries that share the store need their own [invalidate]. Over an
+   * [OptimisticQueryStore] whose sender answers with a value, a change whose answer arrives after a
+   * save began replaces the save's answer, since the store cannot tell which one the server applied
+   * last. The save lives in memory, so a stop after [write] returned and before the store write
+   * stores nothing. For a change that shows at once and survives a restart, use
    * [OptimisticQueryStore.mutate] with an `exchangingSender`.
    */
-  fun update(admission: CancellableAdmission = Admission.Queue, write: suspend () -> T): Operation
+  fun save(admission: CancellableAdmission = Admission.Queue, write: suspend () -> T): Operation
 }
 
 /** [DataQuery.requestFetch] with `force = true`: fetches now, as a pull to refresh asks. */

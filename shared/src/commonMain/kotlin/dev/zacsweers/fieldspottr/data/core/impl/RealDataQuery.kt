@@ -111,7 +111,7 @@ internal class RealDataQuery<T>(
   // How many observers collect stateAutoFetch, and the watcher that runs while any do. Updated by
   // compare-and-set only.
   private val watching = AtomicReference(Watching(observers = 0, watcher = null))
-  // Commands on this query's key change it, and update() also counts its call in and out from other
+  // Commands on this query's key change it, and save() also counts its call in and out from other
   // threads, so every change is an update of the newest value. It starts as the failure that still
   // holds off this query's own fetches, if any, since a keyed set's record of that outlives each
   // query it builds for the key, and a new query would otherwise neither fetch nor show why.
@@ -141,7 +141,7 @@ internal class RealDataQuery<T>(
 
   /** Sets [status], which ends a write phase and drops the write record. */
   private fun setStatus(next: FetchStatus) {
-    progress.update { Progress(next, it.updates) }
+    progress.update { Progress(next, it.saves) }
   }
 
   /** The failure that holds off this query's own fetches now as a status, or `Idle`. */
@@ -386,16 +386,16 @@ internal class RealDataQuery<T>(
           speculative && current.status !is FetchStatus.Fetching -> FetchStatus.Fetching(false)
           else -> current.status
         }
-      // A collector that shows an update's answer early shows that update as done
-      val answered = current.writing && wroteEarly && current.writingUpdate
-      val updating =
+      // A collector that shows a save's answer early shows that save as done
+      val answered = current.writing && wroteEarly && current.writingSave
+      val saving =
         latestUnconfirmed ||
           if (answered) {
-            current.updates > 1
+            current.saves > 1
           } else {
-            current.updates > 0
+            current.saves > 0
           }
-      val next = QueryState(fetched, status, updating)
+      val next = QueryState(fetched, status, saving)
       val last = shown
       if (last != null && sameState(last, next)) {
         return
@@ -665,15 +665,15 @@ internal class RealDataQuery<T>(
   }
 
   /**
-   * Counts the update in before its command can start, so collectors show it from the call on.
+   * Counts the save in before its command can start, so collectors show it from the call on.
    * Whichever comes first counts it out: the write record of its answer, in [settleWrite], or its
    * handle settling without an answer, like after a failure, a stop or a rejection.
    */
-  override fun update(admission: CancellableAdmission, write: suspend () -> T): Operation {
+  override fun save(admission: CancellableAdmission, write: suspend () -> T): Operation {
     submissions.update { it + 1 }
     val counted = AtomicBoolean(true)
     progress.update { it.counting(1) }
-    val handle = actions.run(ordering, admission) { updateOnce(write, counted) }
+    val handle = actions.run(ordering, admission) { saveOnce(write, counted) }
     handle.invokeOnSettled {
       if (counted.compareAndSet(true, false)) {
         progress.update { it.counting(-1) }
@@ -683,11 +683,11 @@ internal class RealDataQuery<T>(
   }
 
   /**
-   * Runs an update's [write] and stores its answer as a fetch's, as [DataQuery.update] describes.
-   * [counted] is the update's count, which the answer's write record takes out. A failure while the
+   * Runs a save's [write] and stores its answer as a fetch's, as [DataQuery.save] describes.
+   * [counted] is the save's count, which the answer's write record takes out. A failure while the
    * owner runs marks the stored value stale, since the server may hold the write.
    */
-  private suspend fun updateOnce(write: suspend () -> T, counted: AtomicBoolean) {
+  private suspend fun saveOnce(write: suspend () -> T, counted: AtomicBoolean) {
     val started = tickets.incrementAndFetch()
     val markToken = staleMark.fetchStarted()
     val fetchedAt = clock.now()
@@ -850,8 +850,8 @@ internal class RealDataQuery<T>(
    * Ends a successful fetch's write phase. Sets `Idle` with a record of the write for each
    * [StateObserver] to line up with. While any observer is counted, the record holds what the store
    * shows right after the write. With no observer counted, or when that read fails, collectors read
-   * again on their own. For an update's answer, [counted] is the update's count, which this takes
-   * out in the same change as the record, so collectors line both up.
+   * again on their own. For a save's answer, [counted] is the save's count, which this takes out in
+   * the same change as the record, so collectors line both up.
    */
   private suspend fun settleWrite(counted: AtomicBoolean? = null) {
     var read = false
@@ -870,7 +870,7 @@ internal class RealDataQuery<T>(
       } else {
         0
       }
-    progress.update { Progress(FetchStatus.Idle, it.updates - answered, wrote = record) }
+    progress.update { Progress(FetchStatus.Idle, it.saves - answered, wrote = record) }
   }
 
   /**
@@ -939,7 +939,7 @@ internal class RealDataQuery<T>(
 
   /**
    * Writes the [value] that work with start ticket [started] got from the server, as fetched at
-   * [fetchedAt], and settles its write phase. It is the success path of a fetch and of an update,
+   * [fetchedAt], and settles its write phase. It is the success path of a fetch and of a save,
    * whose count is [counted]. [markToken] is the [StaleMark] token taken when that work started.
    */
   private suspend fun writeAnswer(
@@ -950,16 +950,16 @@ internal class RealDataQuery<T>(
     counted: AtomicBoolean? = null,
   ) {
     val outdated = lastInvalidation.load() > started
-    // Keeps the record of the write before, which only an update can find here, since a fetch sets
+    // Keeps the record of the write before, which only a save can find here, since a fetch sets
     // its status first. A collector that has not lined up with that record then does so before it
     // takes a value as this write's.
     progress.update {
       Progress(
         it.status,
-        it.updates,
+        it.saves,
         writingAt = fetchedAt,
         writingStale = outdated,
-        writingUpdate = counted != null,
+        writingSave = counted != null,
         wrote = it.wrote,
       )
     }
@@ -1101,17 +1101,17 @@ internal class RealDataQuery<T>(
  */
 private class Progress<T>(
   val status: FetchStatus,
-  /** Updates called and not settled yet, a running one included. */
-  val updates: Int = 0,
+  /** Saves called and not settled yet, a running one included. */
+  val saves: Int = 0,
   val writingAt: Instant? = null,
   val writingStale: Boolean = false,
-  /** Whether the write in progress stores an update's answer. */
-  val writingUpdate: Boolean = false,
+  /** Whether the write in progress stores a save's answer. */
+  val writingSave: Boolean = false,
   val wrote: Wrote<T>? = null,
 ) {
-  /** This progress with [by] more updates. */
+  /** This progress with [by] more saves. */
   fun counting(by: Int): Progress<T> =
-    Progress(status, updates + by, writingAt, writingStale, writingUpdate, wrote)
+    Progress(status, saves + by, writingAt, writingStale, writingSave, wrote)
 
   /** Whether a successful fetch writes now, as [writingAt] describes. */
   val writing: Boolean

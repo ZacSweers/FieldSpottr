@@ -12,11 +12,11 @@ import kotlinx.serialization.Serializable
  * The store keeps the truth, which is the last value the server sent, and a durable entry for each
  * change that waits. It shows the truth with the waiting changes applied on top. A change shows at
  * once, stays on top of a fetch that lands while it waits, and drops out when the server rejects
- * it. A query over this store sees a plain [QueryStore], and its [QueryState.isUpdating] is true
+ * it. A query over this store sees a plain [QueryStore], and its [QueryState.isSaving] is true
  * while the value shows a change on top of the truth: one that waits, sends, or was sent and is not
  * in the truth yet. A change whose answer could not be read shows as an estimate on a truth marked
- * stale, and not as updating. [data] emits its first value once the outbox's entries have been
- * read, and a failed read is reported and retried.
+ * stale, and not as saving. [data] emits its first value once the outbox's entries have been read,
+ * and a failed read is reported and retried.
  *
  * ```
  * mutate(m2)                 data = apply(apply(truth, m1), m2)
@@ -30,8 +30,8 @@ import kotlinx.serialization.Serializable
  * ```
  *
  * Before the server confirms a change, its entry is its only write. The truth changes only when a
- * fetch or a [DataQuery.update] lands or a sent change is committed, so it always holds something
- * the server said. After a restart, the store shows the truth plus the entries that still wait. An
+ * fetch or a [DataQuery.save] lands or a sent change is committed, so it always holds something the
+ * server said. After a restart, the store shows the truth plus the entries that still wait. An
  * entry that the sender sent before this store existed, like in a background drain, keeps showing
  * until the store commits it, which happens once the store is built and a send in flight on the
  * same key has finished.

@@ -94,11 +94,11 @@ interface ActionRunner {
  * What a call to [ActionRunner.run] or [ActionRunner.runCancellable] does when a matching command
  * has not settled, as [ActionRunner.run] describes.
  *
- * [DataQuery.update] takes [Queue] and [Reject] among a query's updates, with a runner command's
- * rules. [Outbox.enqueue] and [OptimisticQueryStore.mutate] take [Queue] and [Reject] too. There a
- * reject key holds while its entry is Queued, Sending or Failed, and frees once it is Sent or
- * Discarded. A command frees its key when it settles, also when it failed. A Failed entry keeps its
- * key, since a retry can still send it.
+ * [DataQuery.save] takes [Queue] and [Reject] among a query's saves, with a runner command's rules.
+ * [Outbox.enqueue] and [OptimisticQueryStore.mutate] take [Queue] and [Reject] too. There a reject
+ * key holds while its entry is Queued, Sending or Failed, and frees once it is Sent or Discarded. A
+ * command frees its key when it settles, also when it failed. A Failed entry keeps its key, since a
+ * retry can still send it.
  */
 sealed interface Admission {
   /** Starts a new command, which lines up as its ordering says. The default. */
@@ -129,7 +129,7 @@ sealed interface CancellableAdmission : Admission
 /**
  * Why a command never ran: when it was submitted, another command with an equal reject [key] had
  * not settled on its runner. It is the cause of the Failed handle that [ActionRunner.run],
- * [ActionRunner.runCancellable] and [DataQuery.update] return for a call that [Admission.Reject]
+ * [ActionRunner.runCancellable] and [DataQuery.save] return for a call that [Admission.Reject]
  * rejected, so a caller can tell a rejection from a command that ran and failed.
  *
  * For [Outbox.enqueue] and [OptimisticQueryStore.mutate], it means an entry with an equal reject

@@ -78,11 +78,11 @@ interface KeyedDataQueries<K : Any, T> {
   fun invalidate(key: K): Operation
 
   /**
-   * [DataQuery.update] on [key]'s query, which stays built until the update settles. [admission]
-   * applies among [key]'s updates, so a reject key on one key never rejects another key's update.
-   * `maxFetches` does not limit updates.
+   * [DataQuery.save] on [key]'s query, which stays built until the save settles. [admission]
+   * applies among [key]'s saves, so a reject key on one key never rejects another key's save.
+   * `maxFetches` does not limit saves.
    */
-  fun update(
+  fun save(
     key: K,
     admission: CancellableAdmission = Admission.Queue,
     write: suspend () -> T,

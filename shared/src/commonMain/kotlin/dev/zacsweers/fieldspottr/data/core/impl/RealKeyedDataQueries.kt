@@ -106,11 +106,11 @@ internal class RealKeyedDataQueries<K : Any, T>(
 
   override fun invalidate(key: K): Operation = command(key) { it.invalidate() }
 
-  override fun update(
+  override fun save(
     key: K,
     admission: CancellableAdmission,
     write: suspend () -> T,
-  ): Operation = command(key) { it.update(admission, write) }
+  ): Operation = command(key) { it.save(admission, write) }
 
   /** Collects the flow [select] picks from [key]'s query, holding its entry while collected. */
   private fun <R> heldFlow(key: K, select: (RealDataQuery<T>) -> Flow<R>): Flow<R> = flow {
