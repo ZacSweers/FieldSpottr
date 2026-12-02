@@ -25,6 +25,7 @@ import dev.zacsweers.fieldspottr.data.core.testing.TestFetch
 import dev.zacsweers.fieldspottr.data.core.testing.TestKeyedFetch
 import dev.zacsweers.fieldspottr.data.core.testing.TestSend
 import dev.zacsweers.fieldspottr.data.core.testing.addOnce
+import dev.zacsweers.fieldspottr.data.core.testing.awaitCancelled
 import dev.zacsweers.fieldspottr.data.core.testing.awaitFailed
 import dev.zacsweers.fieldspottr.data.core.testing.awaitSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.clearFetched
@@ -43,6 +44,7 @@ import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
@@ -57,6 +59,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 
 /** [DataQuery.save] and [KeyedDataQueries.save]: a write whose answer replaces the value. */
 class QuerySaveTest {
@@ -364,6 +367,32 @@ class QuerySaveTest {
       assertThat(data.actionFailures.take()).containsExactly(offline)
       assertThat(query.data.first()?.invalidated).isEqualTo(true)
     }
+
+  @Test
+  fun `a save that cancels its own coroutine settles cancelled without a report`() = runTest {
+    val query = query(QueryStore.inMemory(Fetched(1, START)))
+
+    query
+      .save {
+        currentCoroutineContext().cancel()
+        2
+      }
+      .awaitCancelled()
+    data.actionFailures.assertNone()
+    assertThat(query.data.first()).isEqualTo(Fetched(1, START))
+    assertThat(query.state.first().isSaving).isFalse()
+  }
+
+  @Test
+  fun `a save whose write times out fails and marks the value stale`() = runTest {
+    val query = query(QueryStore.inMemory(Fetched(1, START)))
+
+    query
+      .save { withTimeout(1.seconds) { awaitCancellation() } }
+      .awaitFailed<TimeoutCancellationException>()
+    assertThat(data.actionFailures.take().single()).isInstanceOf<TimeoutCancellationException>()
+    assertThat(query.data.first()?.invalidated).isEqualTo(true)
+  }
 
   @Test
   fun `a save that fails with a fetch's exception reports to the action handler`() = runTest {

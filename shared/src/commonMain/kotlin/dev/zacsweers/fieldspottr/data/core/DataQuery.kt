@@ -315,8 +315,9 @@ interface DataQuery<T> {
    *
    * When [write] or the store write fails, the handle fails and the query's failure handler hears
    * it. Nothing retries it. The stored value stays, marked stale, since the server may hold the
-   * write, like after a timeout. [status] stays as it was. When the owner stops, the handle settles
-   * `Cancelled`, and nothing is stored or marked unless the store write already ran.
+   * write, like after a timeout. [status] stays as it was. When the owner stops or [write] cancels
+   * its own coroutine, the handle settles `Cancelled`, no handler hears it, and nothing is stored
+   * or marked unless the store write already ran.
    *
    * [state] and [stateAutoFetch] show [QueryState.isSaving] from this call until the answer shows
    * or the save ends without one. They never show the value before the answer as not saving, and

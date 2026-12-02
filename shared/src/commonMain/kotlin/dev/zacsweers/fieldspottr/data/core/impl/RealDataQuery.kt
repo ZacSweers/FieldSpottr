@@ -38,6 +38,7 @@ import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -693,7 +694,10 @@ internal class RealDataQuery<T>(
   /**
    * Runs a save's [write] in a scope of its own, so a coroutine it starts that fails throws here
    * while the owner still runs, in place of cancelling the save. What [write] throws itself is
-   * rethrown as the same instance, which `coroutineScope` could copy.
+   * rethrown as the same instance, which `coroutineScope` could copy. A [write] that cancels its
+   * own scope cancels the save, which settles `Cancelled` without a report, as a command that
+   * cancels itself does. A cancellation from something [write] called, like a timeout, is a
+   * failure.
    */
   private suspend fun runWrite(write: suspend () -> T): T {
     var thrown: Throwable? = null
@@ -702,13 +706,23 @@ internal class RealDataQuery<T>(
         try {
           write()
         } catch (t: Throwable) {
+          // This scope was cancelled, by a failed child or by the write itself
+          ensureActive()
           thrown = t
           throw t
         }
       }
     } catch (t: Throwable) {
-      // A cancellation from a failed child gives way to the child's failure
-      throw thrown?.takeIf { it !is CancellationException } ?: t
+      val failure = thrown
+      when {
+        failure != null -> throw failure
+        t is CancellationException -> {
+          currentCoroutineContext().cancel()
+          throw t
+        }
+        // A child that failed
+        else -> throw t
+      }
     }
   }
 
