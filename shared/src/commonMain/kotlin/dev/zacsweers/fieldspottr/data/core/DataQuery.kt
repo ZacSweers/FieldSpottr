@@ -329,11 +329,11 @@ interface DataQuery<T> {
    *
    * Awaiting a request of this query made inside [write] throws [IllegalStateException], since that
    * request runs after this save. Queries that share the store need their own [invalidate]. Over an
-   * [OptimisticQueryStore] whose sender answers with a value, a change whose answer arrives after a
-   * save began replaces the save's answer, since the store cannot tell which one the server applied
-   * last. The save lives in memory, so a stop after [write] returned and before the store write
-   * stores nothing. For a change that shows at once and survives a restart, use
-   * [OptimisticQueryStore.mutate] with an `exchangingSender`.
+   * [OptimisticQueryStore] whose sender answers with a value, the server may apply a change in
+   * flight before or after a save. When the two overlap, the value is stored marked stale, so the
+   * next check fetches the server's. The save lives in memory, so a stop after [write] returned and
+   * before the store write stores nothing. For a change that shows at once and survives a restart,
+   * use [OptimisticQueryStore.mutate] with an `exchangingSender`.
    */
   fun save(admission: CancellableAdmission = Admission.Queue, write: suspend () -> T): Operation
 }

@@ -8,6 +8,7 @@ import dev.zacsweers.fieldspottr.data.core.DelicateDataLayerApi
 import dev.zacsweers.fieldspottr.data.core.FetchStatus
 import dev.zacsweers.fieldspottr.data.core.Fetched
 import dev.zacsweers.fieldspottr.data.core.Freshness
+import dev.zacsweers.fieldspottr.data.core.KeepsStored
 import dev.zacsweers.fieldspottr.data.core.OnPrevious
 import dev.zacsweers.fieldspottr.data.core.Operation
 import dev.zacsweers.fieldspottr.data.core.OperationState
@@ -134,10 +135,10 @@ internal class RealDataQuery<T>(
 
   /**
    * The store's values, each with whether it shows changes the server has not confirmed. Only a
-   * store that is a [ShowsUnconfirmed] knows that, and every other store's values are confirmed.
+   * store that is an [OptimisticView] knows that, and every other store's values are confirmed.
    */
   private fun shownValues(): Flow<ShownValue<T>> =
-    (store as? ShowsUnconfirmed<T>)?.shown ?: store.data.map { ShownValue(it, unconfirmed = false) }
+    (store as? OptimisticView<T>)?.shown ?: store.data.map { ShownValue(it, unconfirmed = false) }
 
   /** Sets [status], which ends a write phase and drops the write record. */
   private fun setStatus(next: FetchStatus) {
@@ -967,12 +968,20 @@ internal class RealDataQuery<T>(
     // QueryStore.writeFetched describes. An equal time is this fetch's own or as new, so it is
     // replaced. An outdated fetch is stale itself, so it also keeps a newer invalidated value.
     // Calls the Fetched overload, which every store implements, so a store that delegates the other
-    // members still sees this write.
-    store.writeFetched(Fetched(value, fetchedAt, invalidated = outdated)) { storedAt, invalidated ->
+    // members still sees this write. An optimistic store takes a save's answer apart, since the
+    // server may order it either way against a change in flight.
+    val answer = Fetched(value, fetchedAt, invalidated = outdated)
+    val keepsStored: KeepsStored = { storedAt, invalidated ->
       (outdated || !invalidated) &&
         storedAt != null &&
         storedAt > fetchedAt &&
         storedAt <= clock.now()
+    }
+    val view = store as? OptimisticView<T>
+    if (counted != null && view != null) {
+      view.writeSaved(answer, keepsStored)
+    } else {
+      store.writeFetched(answer, keepsStored)
     }
     // Kept data is newer still, so an invalidation requested before this fetch started may skip
     lastWrite.update { maxOf(it, started) }

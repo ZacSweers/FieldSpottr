@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.fieldspottr.data.core.impl
 
+import dev.zacsweers.fieldspottr.data.core.DataQuery
 import dev.zacsweers.fieldspottr.data.core.Fetched
+import dev.zacsweers.fieldspottr.data.core.KeepsStored
 import dev.zacsweers.fieldspottr.data.core.QueryStore
 import kotlinx.coroutines.flow.Flow
 
@@ -10,12 +12,17 @@ import kotlinx.coroutines.flow.Flow
 internal data class ShownValue<out T>(val fetched: Fetched<T>?, val unconfirmed: Boolean)
 
 /**
- * A store whose values can show changes the server has not confirmed, like a key of an optimistic
- * store. [shown] emits each value of the store's data with its own flag, so a query never pairs a
- * value with the flag of another. It is internal on purpose: a store that wraps another, like one
- * that delegates with `by` and overrides its data, does not implement it, so a query over it reads
- * that store's own data and shows every value as confirmed.
+ * A key of an optimistic store, as a query sees it. [shown] emits each value of the store's data
+ * with whether it shows changes the server has not confirmed, so a query never pairs a value with
+ * the flag of another. [writeSaved] is [writeFetched] for the answer of a [DataQuery.save], which
+ * is a write the server may order either way against a change in flight.
+ *
+ * It is internal on purpose: a store that wraps another, like one that delegates with `by` and
+ * overrides its data, does not implement it, so a query over it reads that store's own data, shows
+ * every value as confirmed, and writes a save's answer as a fetch's.
  */
-internal interface ShowsUnconfirmed<T> : QueryStore<T> {
+internal interface OptimisticView<T> : QueryStore<T> {
   val shown: Flow<ShownValue<T>>
+
+  suspend fun writeSaved(fetched: Fetched<T>, keepsStored: KeepsStored)
 }

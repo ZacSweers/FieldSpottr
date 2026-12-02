@@ -37,6 +37,7 @@ import kotlin.time.Duration.Companion.microseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -472,6 +473,76 @@ class QuerySaveTest {
   }
 
   @Test
+  fun `a reply that arrives after a save landed commits marked stale`() = runTest {
+    var server = 0
+    val reply = CompletableDeferred<Unit>()
+    val (store, query, truth) =
+      counter { delta ->
+        server += delta
+        val answer = server
+        reply.await()
+        answer
+      }
+    val change = store.mutate(1)
+    runCurrent()
+    // The server applied the change, and then the save, while the change's reply was slow
+    query
+      .save {
+        server = 10
+        10
+      }
+      .awaitSucceeded()
+
+    reply.complete(Unit)
+    change.awaitSucceeded()
+    runCurrent()
+    // The store cannot tell which one the server applied last, so the next check fetches
+    assertThat(truth.data.value).isEqualTo(Fetched(1, START + 1.minutes, invalidated = true))
+  }
+
+  @Test
+  fun `a save that lands after a reply it overlapped lands marked stale`() = runTest {
+    var server = 0
+    val (store, query, truth) =
+      counter { delta ->
+        server += delta
+        server
+      }
+    val answer = CompletableDeferred<Unit>()
+    val save = query.save {
+      answer.await()
+      server = 10
+      10
+    }
+    runCurrent()
+    // The change sends and commits while the save waits for its answer
+    store.mutate(1).awaitSucceeded()
+
+    answer.complete(Unit)
+    save.awaitSucceeded()
+    assertThat(truth.data.value?.invalidated).isEqualTo(true)
+  }
+
+  @Test
+  fun `a change sent after a save landed commits its answer fresh`() = runTest {
+    var server = 0
+    val (store, query, truth) =
+      counter { delta ->
+        server += delta
+        server
+      }
+    query
+      .save {
+        server = 10
+        10
+      }
+      .awaitSucceeded()
+
+    store.mutate(1).awaitSucceeded()
+    assertThat(truth.data.value).isEqualTo(Fetched(11, START + 1.minutes))
+  }
+
+  @Test
   fun `a waiting change shows as saving until its commit lands`() = runTest {
     val send = TestSend<Add>()
     send.hold(Add("b"))
@@ -627,6 +698,31 @@ class QuerySaveTest {
     return store to query
   }
 
+  /**
+   * A counter query over an optimistic store whose sender answers each change with the server's
+   * count from [send], and the base store that holds its truth, 0 to start. The clock stands one
+   * minute after [START].
+   */
+  private fun TestScope.counter(
+    send: suspend (delta: Int) -> Int
+  ): Triple<OptimisticQueryStore<Int, Int>, DataQuery<Int>, InMemoryQueryStore<Int>> {
+    optimisticData =
+      testDataScope(
+        clock = testClock(START),
+        senders = setOf(SaveCounter.exchangingSender { delta, _ -> send(delta) }),
+      )
+    val truth = QueryStore.inMemory(Fetched(0, START))
+    val store =
+      optimisticData.optimisticStore(
+        SaveCounter,
+        base = truth,
+        apply = { value: Int?, delta: Int -> (value ?: 0) + delta },
+      )
+    val query = optimisticData.query(store, Freshness.staleAfter(1.hours)) { error("unused") }
+    advanceTimeBy(1.minutes)
+    return Triple(store, query, truth)
+  }
+
   /** Collects a tag list query's [states] in the background, unconfined, into the returned list. */
   private fun TestScope.collectTags(
     states: Flow<QueryState<List<String>>>
@@ -763,3 +859,5 @@ class QuerySaveTest {
 private val SaveTags = OutboxKey<Add>("saveTags")
 
 private val ReplyingSaveTags = OutboxKey.replying<Add, List<String>>("replyingSaveTags")
+
+private val SaveCounter = OutboxKey.replying<Int, Int>("saveCounter")
