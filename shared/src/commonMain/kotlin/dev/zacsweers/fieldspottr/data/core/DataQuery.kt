@@ -352,8 +352,8 @@ fun <T> DataQuery<T>.fetchIfStale(): Operation = requestFetch(force = false)
  * A later [invalidateAndRefresh], or any forced request after a later [DataQuery.invalidate], stops
  * this call's fetch. This call's handle then settles `Cancelled`, and the later fetch brings the
  * data. When this call took over a running check, the later call waits for this call's fetch
- * instead. That fetch writes its value marked stale, the data shows unmarked until then, and this
- * call's handle follows that fetch.
+ * instead. The data stays marked stale, that fetch writes its value marked stale, and this call's
+ * handle follows that fetch.
  */
 fun <T> DataQuery<T>.invalidateAndRefresh(): Operation {
   // The mark's handle is dropped. A mark that fails is reported, and the fetch replaces it.
