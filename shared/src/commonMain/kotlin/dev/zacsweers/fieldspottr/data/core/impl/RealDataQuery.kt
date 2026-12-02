@@ -132,6 +132,13 @@ internal class RealDataQuery<T>(
 
   override val status: StateFlow<FetchStatus> = StatusView(progress)
 
+  /**
+   * The store's values, each with whether it shows changes the server has not confirmed. Only a
+   * store that is a [ShowsUnconfirmed] knows that, and every other store's values are confirmed.
+   */
+  private fun shownValues(): Flow<ShownValue<T>> =
+    (store as? ShowsUnconfirmed<T>)?.shown ?: store.data.map { ShownValue(it, unconfirmed = false) }
+
   /** Sets [status], which ends a write phase and drops the write record. */
   private fun setStatus(next: FetchStatus) {
     progress.update { Progress(next, it.updates) }
@@ -186,6 +193,8 @@ internal class RealDataQuery<T>(
     private var rereading = false
     // The newest value from the current read, which may not be shown yet
     private var latest: Fetched<T>? = null
+    // Whether the store showed [latest] with changes the server has not confirmed
+    private var latestUnconfirmed = false
     private var shown: QueryState<T>? = null
 
     suspend fun observe(out: FlowCollector<QueryState<T>>) {
@@ -234,8 +243,8 @@ internal class RealDataQuery<T>(
         previous = launch {
           try {
             var first = true
-            store.data.collect { value ->
-              send(StateEvent.Value(value, read))
+            shownValues().collect { value ->
+              send(StateEvent.Value(value.fetched, value.unconfirmed, read))
               if (first) {
                 first = false
                 before?.cancel()
@@ -253,6 +262,7 @@ internal class RealDataQuery<T>(
         return
       }
       latest = event.value
+      latestUnconfirmed = event.unconfirmed
       if (!started) {
         first(event.value, out)
         return
@@ -357,6 +367,7 @@ internal class RealDataQuery<T>(
         sameFetched(latest, wrote.snapshot) -> show(latest, current, out)
         else -> {
           latest = wrote.snapshot
+          latestUnconfirmed = wrote.unconfirmed
           show(latest, current, out)
           reads.value += 1
         }
@@ -378,11 +389,12 @@ internal class RealDataQuery<T>(
       // A collector that shows an update's answer early shows that update as done
       val answered = current.writing && wroteEarly && current.writingUpdate
       val updating =
-        if (answered) {
-          current.updates > 1
-        } else {
-          current.updates > 0
-        }
+        latestUnconfirmed ||
+          if (answered) {
+            current.updates > 1
+          } else {
+            current.updates > 0
+          }
       val next = QueryState(fetched, status, updating)
       val last = shown
       if (last != null && sameState(last, next)) {
@@ -843,15 +855,15 @@ internal class RealDataQuery<T>(
    */
   private suspend fun settleWrite(counted: AtomicBoolean? = null) {
     var read = false
-    var snapshot: Fetched<T>? = null
+    var snapshot: ShownValue<T>? = null
     if (watching.load().observers > 0) {
-      runCatchingCancellable { store.data.first() }
+      runCatchingCancellable { shownValues().first() }
         .onSuccess {
           read = true
           snapshot = it
         }
     }
-    val record = Wrote(snapshot, read)
+    val record = Wrote(snapshot?.fetched, snapshot?.unconfirmed == true, read)
     val answered =
       if (counted?.compareAndSet(true, false) == true) {
         1
@@ -1124,15 +1136,19 @@ private class Progress<T>(
 }
 
 /**
- * A fetch's write, settled. [snapshot] is what the store showed right after it, when [read] is
- * true, as [RealDataQuery.settleWrite] describes.
+ * A fetch's write, settled. [snapshot] is what the store showed right after it, and [unconfirmed]
+ * whether it showed changes the server has not confirmed, when [read] is true, as
+ * [RealDataQuery.settleWrite] describes.
  */
-private class Wrote<T>(val snapshot: Fetched<T>?, val read: Boolean)
+private class Wrote<T>(val snapshot: Fetched<T>?, val unconfirmed: Boolean, val read: Boolean)
 
 /** What one collector of [DataQuery.stateAutoFetch] or [DataQuery.state] reacts to. */
 private sealed interface StateEvent<out T> {
-  /** A value from the collector's read number [read] of the store. */
-  class Value<T>(val value: Fetched<T>?, val read: Int) : StateEvent<T>
+  /**
+   * A value from the collector's read number [read] of the store, and whether it shows changes the
+   * server has not confirmed.
+   */
+  class Value<T>(val value: Fetched<T>?, val unconfirmed: Boolean, val read: Int) : StateEvent<T>
 
   /** The query's progress changed. The collector reads the newest. */
   data object Progressed : StateEvent<Nothing>

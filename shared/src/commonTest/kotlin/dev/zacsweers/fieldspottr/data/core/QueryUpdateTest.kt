@@ -4,6 +4,7 @@ package dev.zacsweers.fieldspottr.data.core
 
 import assertk.assertThat
 import assertk.assertions.containsExactly
+import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isInstanceOf
@@ -442,6 +443,101 @@ class QueryUpdateTest {
   }
 
   @Test
+  fun `a waiting change shows as updating until its commit lands`() = runTest {
+    val send = TestSend<Add>()
+    send.hold(Add("b"))
+    val (store, query) = optimistic(UpdateTags, UpdateTags.sender { add, id -> send(add, id) })
+    val seen = collectTags(query.state)
+
+    val change = store.mutate(Add("b"))
+    runCurrent()
+    send.release(Add("b"))
+    change.awaitSucceeded()
+    runCurrent()
+    assertThat(seen)
+      .containsExactly(
+        QueryState(Fetched(listOf("a"), START), Idle),
+        QueryState(Fetched(listOf("a", "b"), START), Idle, isUpdating = true),
+        QueryState(Fetched(listOf("a", "b"), START), Idle),
+      )
+  }
+
+  @Test
+  fun `a commit that replaces the truth shows the answer as confirmed at once`() = runTest {
+    val send = TestSend<Add>()
+    send.hold(Add("b"))
+    val (store, query) =
+      optimistic(
+        ReplyingUpdateTags,
+        ReplyingUpdateTags.exchangingSender { add, id ->
+          send(add, id)
+          listOf("a", add.tag.uppercase())
+        },
+      )
+    val seen = collectTags(query.state)
+
+    val change = store.mutate(Add("b"))
+    runCurrent()
+    send.release(Add("b"))
+    change.awaitSucceeded()
+    runCurrent()
+    assertThat(seen.map { it.value to it.isUpdating })
+      .containsExactly(
+        listOf("a") to false,
+        listOf("a", "b") to true,
+        listOf("a", "B") to false,
+      )
+  }
+
+  @Test
+  fun `a change that fails for good stops showing as updating`() = runTest {
+    val (store, query) =
+      optimistic(UpdateTags, UpdateTags.sender { _, _ -> throw PermanentFailure("No") })
+    val seen = collectTags(query.state)
+
+    store.mutate(Add("b")).awaitFailed<PermanentFailure>()
+    runCurrent()
+    assertThat(seen.last()).isEqualTo(QueryState(Fetched(listOf("a"), START), Idle))
+    assertThat(seen.map { it.isUpdating }).containsExactly(false, true, false)
+    optimisticData.actionFailures.take()
+  }
+
+  @Test
+  fun `a discarded change stops showing as updating`() = runTest {
+    val send = TestSend<Add>()
+    val (store, query) =
+      optimistic(UpdateTags, UpdateTags.sender { add, id -> send(add, id) }, online = false)
+    val seen = collectTags(query.state)
+
+    store.mutate(Add("b"))
+    runCurrent()
+    assertThat(seen.last().isUpdating).isTrue()
+    store.discard(store.pending.first().single().id).awaitSucceeded()
+    runCurrent()
+    assertThat(seen.last()).isEqualTo(QueryState(Fetched(listOf("a"), START), Idle))
+    assertThat(send.sent).isEmpty()
+  }
+
+  @Test
+  fun `a fetch that lands under a waiting change keeps showing it as updating`() = runTest {
+    val send = TestSend<Add>()
+    send.hold(Add("b"))
+    val (store, query) = optimistic(UpdateTags, UpdateTags.sender { add, id -> send(add, id) })
+    val seen = collectTags(query.state)
+    val change = store.mutate(Add("b"))
+    runCurrent()
+
+    query.refresh().awaitSucceeded()
+    runCurrent()
+    assertThat(seen.last())
+      .isEqualTo(QueryState(Fetched(listOf("a", "z", "b"), START), Idle, isUpdating = true))
+    send.release(Add("b"))
+    change.awaitSucceeded()
+    runCurrent()
+    assertThat(seen.last()).isEqualTo(QueryState(Fetched(listOf("a", "z", "b"), START), Idle))
+  }
+
+  @Test
   fun `a key's update keeps its query built until it settles`() = runTest {
     val stores = QueryStore.inMemoryByKey<String, Int>()
     val values = keyed(stores)
@@ -481,6 +577,37 @@ class QueryUpdateTest {
     a.awaitSucceeded()
     b.awaitSucceeded()
     assertThat(write.callCount).isEqualTo(2)
+  }
+
+  private lateinit var optimisticData: TestDataScope
+
+  /**
+   * A tag list query over an optimistic store of [key] whose truth holds `[a]`, sending through
+   * [sender]. Its fetch returns `[a, z]`.
+   */
+  private fun TestScope.optimistic(
+    key: OutboxKey<Add, out List<String>>,
+    sender: OutboxSender<Add>,
+    online: Boolean = true,
+  ): Pair<OptimisticQueryStore<List<String>, Add>, DataQuery<List<String>>> {
+    optimisticData =
+      testDataScope(clock = testClock(START), online = online, senders = setOf(sender))
+    val truth = QueryStore.inMemory(Fetched(listOf("a"), START))
+    val store = optimisticData.optimisticStore(key, base = truth, apply = ::addOnce)
+    val query = optimisticData.query(store, Freshness.staleAfter(1.hours)) { listOf("a", "z") }
+    return store to query
+  }
+
+  /** Collects a tag list query's [states] in the background, unconfined, into the returned list. */
+  private fun TestScope.collectTags(
+    states: Flow<QueryState<List<String>>>
+  ): List<QueryState<List<String>>> {
+    val seen = mutableListOf<QueryState<List<String>>>()
+    backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+      states.collect { seen += it }
+    }
+    runCurrent()
+    return seen
   }
 
   /** The two flows that show [QueryState.isUpdating]. */
@@ -605,3 +732,5 @@ class QueryUpdateTest {
 }
 
 private val UpdateTags = OutboxKey<Add>("updateTags")
+
+private val ReplyingUpdateTags = OutboxKey.replying<Add, List<String>>("replyingUpdateTags")

@@ -966,10 +966,12 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
 
   /** [key]'s view: the truth with the key's sent, stored and local changes on top. */
   private inner class KeyStore(private val key: K, private val base: Base<T>) :
-    OptimisticQueryStore<T, M> {
+    OptimisticQueryStore<T, M>, ShowsUnconfirmed<T> {
     private val truth = base.store
 
-    override val data: Flow<Fetched<T>?> = flow {
+    // A value is unconfirmed while its plan applies a change on top of the truth: one that waits,
+    // sends, or was sent and waits for its commit
+    override val shown: Flow<ShownValue<T>> = flow {
       // What this collection's last overlay was given and planned. The overlay reads only the
       // truth and the key's slice, so the same truth and slice instance give the last value again,
       // or a value that the next truth replaces, and are skipped by an identity check. A slice
@@ -1000,12 +1002,14 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
             return@combineTransform
           }
           lastPlan = plan
-          emit(run(plan))
+          emit(ShownValue(run(plan), unconfirmed = plan.changes.isNotEmpty()))
         }
       emitAll(views)
     }
       .distinctUntilChanged()
       .flowOn(context)
+
+    override val data: Flow<Fetched<T>?> = shown.map { it.fetched }.distinctUntilChanged()
 
     /** The query's fetch write, as [land] describes. */
     override suspend fun writeFetched(fetched: Fetched<T>, keepsStored: KeepsStored) {
