@@ -40,6 +40,7 @@ import kotlin.uuid.Uuid
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentHashMapOf
+import kotlinx.collections.immutable.persistentHashSetOf
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toPersistentList
@@ -176,6 +177,11 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
   // its key once the store shows no row of it that can still commit. Updated by compare-and-set
   // only.
   private val savedOver = AtomicReference(persistentHashMapOf<EntryId, K>())
+  // The changes that this set's mutate made in this process and whose rows are not done. Any other
+  // change, like one from an earlier process, may have overlapped a save there that this set never
+  // saw, so its commit writes the truth marked stale, as savedOver describes. Each goes once its
+  // row is done, was never stored, or is discarded. Updated by compare-and-set only.
+  private val mutatedHere = AtomicReference(persistentHashSetOf<EntryId>())
 
   // Runs the shared row subscription and the watchers that follow handles. It has no job of the
   // data scope's, so views keep reading the rows after that scope stops.
@@ -251,6 +257,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
 
     override fun committed(id: EntryId) {
       landed.update { it.removing(id) }
+      mutatedHere.update { it.removing(id) }
     }
 
     /**
@@ -260,6 +267,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     override fun superseded(id: EntryId, payload: KeyedMutation<K, M>) {
       val now = clock.now()
       edit { it.dropping(id, payload, now) }
+      mutatedHere.update { it.removing(id) }
     }
   }
 
@@ -346,6 +354,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     val payload = KeyedMutation(key, mutation)
     val write = Storing(key)
     storing.update { it.adding(write) }
+    mutatedHere.update { it.adding(id) }
     edit { it.knowing(id, Known(Kind.Pending, payload)) }
     val handle =
       try {
@@ -355,6 +364,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
         write.started.complete(Operation.failed(e))
         storing.update { it.remove(write) }
         edit { it.forgetting(id) }
+        mutatedHere.update { it.removing(id) }
         throw e
       }
     write.started.complete(handle.stored)
@@ -364,6 +374,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
       if (stored != OperationState.Succeeded) {
         // No row exists, so nothing can show it later
         edit { it.forgetting(id) }
+        mutatedHere.update { it.removing(id) }
       } else {
         // Only while the change is still this call's Pending. Anything else this set did wins.
         settle(id, handle.await().kindAfter(), mark = null) { it.settled == Kind.Pending }
@@ -527,6 +538,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
       sharing.launch {
         if (operation.await() == OperationState.Succeeded) {
           settle(change, Kind.Dropped, mark)
+          mutatedHere.update { it.removing(change) }
         } else {
           edit { it.unmarking(change, mark) }
         }
@@ -572,9 +584,10 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
    * A server answer replaces the truth as fresh data. Otherwise the change is applied to the truth
    * with the earlier sent changes a fetch may have dropped put back, and the truth keeps its fetch
    * time. Either write is marked stale when a save's answer landed on the key while the change
-   * could still reach the server. A truth fetched after the send already holds the change, so it
-   * stays as it is, and the record keeps no value, since that truth may lack another line's change
-   * whose write is owed.
+   * could still reach the server, or when this set did not make the change in this process, since a
+   * save may have landed where it was made. A truth fetched after the send already holds the
+   * change, so it stays as it is, and the record keeps no value, since that truth may lack another
+   * line's change whose write is owed.
    *
    * Two failures end the commit without the change written, since a retry cannot fix them, and both
    * mark the truth stale, so the next fetch brings the server's value with the change in it. An
@@ -608,11 +621,13 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
       ) {
         landed.update { it.removing(change) }
         savedOver.update { it.removing(change) }
+        mutatedHere.update { it.removing(change) }
         return
       }
       // A save's answer landed while this change could still reach the server, so the order of the
-      // two is unknown
-      val overlapsSave = change in savedOver.load()
+      // two is unknown. A change this set did not make in this process may have overlapped a save
+      // that it never saw, like one in an earlier process.
+      val overlapsSave = change in savedOver.load() || change !in mutatedHere.load()
       // A landed commit owes only its row write, which the engine repeats
       if (change in landed.load()) {
         return
@@ -1236,6 +1251,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
               next.dropping(change, row.payload, now)
             }
           }
+          mutatedHere.update { it.removingAll(discarded.keys) }
           throw e
         }
         val now = clock.now()
@@ -1255,6 +1271,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
           }
           next
         }
+        mutatedHere.update { it.removingAll(discarded.keys) }
         truth.clear()
       }
     }

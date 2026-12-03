@@ -658,7 +658,7 @@ class OptimisticQueryStoreTest {
   }
 
   @Test
-  fun `a change sent again after a restart leaves a truth that already holds it alone`() = runTest {
+  fun `a change sent again after a restart applies once to a truth that holds it`() = runTest {
     val scopes = testDataScopeFactory(clock = testClock(START))
     // What a process that died between the truth write and the row's status leaves behind: the
     // change in the truth, and its row still Sending
@@ -684,10 +684,11 @@ class OptimisticQueryStoreTest {
       store.pending.first { it.isEmpty() }
       expectNoEvents()
     }
-    // The next owner sent the row again with its id, and the truth took the change once
+    // The next owner sent the row again with its id, and the truth took the change once. The row
+    // came from an earlier process, which may have saved over it, so the truth is marked stale.
     assertThat(send.sent).containsExactly(Add("b"))
     assertThat(sentIds).containsExactly(row.id)
-    assertThat(truth.data.value).isEqualTo(Fetched(listOf("a", "b"), START))
+    assertThat(truth.data.value).isEqualTo(Fetched(listOf("a", "b"), START, invalidated = true))
     data.assertNoFailures()
   }
 
@@ -917,10 +918,12 @@ class OptimisticQueryStoreTest {
       runCurrent()
       expectNoEvents()
 
-      // Both rows send in order, and the view never leaves the newer edit
+      // Both rows send in order, and the view never leaves the newer edit. The rows came from the
+      // earlier owner, which may have saved over them, so the truth is marked stale.
       scopes.online.value = true
       after.pending.first { it.isEmpty() }
       runCurrent()
+      assertThat(awaitItem()).isEqualTo(Fetched("second", START, invalidated = true))
       expectNoEvents()
     }
     assertThat(note.data.value?.value).isEqualTo("second")

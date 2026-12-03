@@ -291,6 +291,9 @@ interface DataQuery<T> {
    *   waits for the mark.
    * - The mark is [QueryStore.invalidate]. A store that sets its flag in one update never loses a
    *   value another writer stores at the same time. [QueryStore.of] says what its default does.
+   * - When the mark fails, the handle fails. This query still reads the data as stale until one of
+   *   its fetches or saves writes, also when a keyed set builds the key's query again. Other
+   *   queries and the next process read the stored value as it is.
    *
    * While the store has emitted no value, the mark can wait behind an unforced request, as
    * [requestFetch] describes.
@@ -316,9 +319,10 @@ interface DataQuery<T> {
    *
    * When [write] or the store write fails, the handle fails and the query's failure handler hears
    * it. Nothing retries it. The stored value stays, marked stale, since the server may hold the
-   * write, like after a timeout. [status] stays as it was. When the owner stops or [write] cancels
-   * its own coroutine, the handle settles `Cancelled`, no handler hears it, and nothing is stored
-   * or marked unless the store write already ran.
+   * write, like after a timeout. A mark that fails leaves the data stale for this query, as
+   * [invalidate] describes. [status] stays as it was. When the owner stops or [write] cancels its
+   * own coroutine, the handle settles `Cancelled`, no handler hears it, and nothing is stored or
+   * marked unless the store write already ran.
    *
    * [state] and [stateAutoFetch] show [QueryState.isSaving] from this call until the answer shows
    * or the save ends without one. They never show the value before the answer as not saving, and

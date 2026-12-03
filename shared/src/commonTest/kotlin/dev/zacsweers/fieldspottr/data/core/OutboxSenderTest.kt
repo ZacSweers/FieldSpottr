@@ -244,7 +244,8 @@ class OutboxSenderTest {
       )
     rows.entries().first { it.isEmpty() }
 
-    assertThat(truth.data.first()).isEqualTo(Fetched(listOf("a", "C"), START))
+    // Marked stale, since the row came from an earlier process, which may have saved over it
+    assertThat(truth.data.first()).isEqualTo(Fetched(listOf("a", "C"), START, invalidated = true))
     val committed = checkNotNull(rows.entry(id).first())
     assertThat(committed.committed).isTrue()
     assertThat(committed.reply).isNull()
@@ -301,7 +302,8 @@ class OutboxSenderTest {
     rows.entries().first { list -> list.all { it.status == OutboxStatus.Sent } }
     stores.failCommittedWrite = true
     firstData.optimisticStore(Tags, base = truth, apply = ::addOnce)
-    truth.data.first { it == Fetched(listOf("a", "C"), START) }
+    // The row came from no handle of this process, so its commit marks the truth stale
+    truth.data.first { it == Fetched(listOf("a", "C"), START, invalidated = true) }
     first.coroutineContext.job.cancelAndJoin()
     // A fetch from after the send lands before the next process commits again
     truth.write(listOf("a", "C", "z"), START + 1.minutes)

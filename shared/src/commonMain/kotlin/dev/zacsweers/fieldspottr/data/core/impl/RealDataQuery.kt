@@ -89,8 +89,11 @@ internal class RealDataQuery<T>(
    * When automatic fetches may run again after failures, as [DataQuery.stateAutoFetch] describes.
    */
   private val holdOff: FetchHoldOff = FetchHoldOff.inMemory(),
-  /** A staleness rule the query's owner adds, like a keyed set's invalidateAll(). */
-  private val staleMark: StaleMark = StaleMark.None,
+  /**
+   * A staleness rule the query's owner adds, like a keyed set's invalidateAll(), which also keeps a
+   * stale mark that the store failed to write, as [markStale] describes.
+   */
+  private val staleMark: StaleMark = StaleMark.inMemory(),
   private val holds: QueryHolds = QueryHolds.None,
 ) : DataQuery<T> {
   private val actions = RealActionRunner(scope, ::report)
@@ -639,6 +642,21 @@ internal class RealDataQuery<T>(
   private fun autoCheck(): Operation = submitCheck(CheckKind.Automatic) { it.tag is Request }
 
   /**
+   * Runs [mark], which marks the stored value stale, and rethrows what it throws. A mark that
+   * throws may not have reached the store, so [staleMark] then reads this query's data as stale
+   * until its next fetch or save writes, and a check fetches meanwhile. In a keyed set that record
+   * outlives the key's query.
+   */
+  private inline fun markStale(mark: () -> Unit) {
+    try {
+      mark()
+    } catch (t: Throwable) {
+      staleMark.markFailed()
+      throw t
+    }
+  }
+
+  /**
    * Checks the stored time once the work already queued is done. It joins only a check that has not
    * started, which reads the store later anyway, and never work that may have read it already.
    */
@@ -666,10 +684,11 @@ internal class RealDataQuery<T>(
     val ticket = tickets.incrementAndFetch()
     lastInvalidation.update { maxOf(it, ticket) }
     return actions.runOrJoin(ordering, Invalidation, joins = { false }) {
-      // A mark that failed counts as tried, so no later takeover replays it over newer data
+      // A mark that failed counts as tried, so no later takeover replays it over newer data. The
+      // query still reads its data as stale, as markStale describes.
       try {
         if (lastWrite.load() < ticket) {
-          store.invalidate()
+          markStale { store.invalidate() }
         }
       } finally {
         lastMarked.update { maxOf(it, ticket) }
@@ -739,7 +758,8 @@ internal class RealDataQuery<T>(
    * Runs a save's [write] and stores its answer as a fetch's, as [DataQuery.save] describes.
    * [counted] is the save's count, which the answer's write record takes out. A failure while the
    * owner runs marks the stored value stale, since the server may hold the write, as does a
-   * coroutine [write] starts that fails, as [runWrite] describes.
+   * coroutine [write] starts that fails, as [runWrite] describes. A mark that fails is reported,
+   * and [markStale] keeps the value stale for this query's checks.
    */
   private suspend fun saveOnce(write: suspend () -> T, counted: AtomicBoolean) {
     val started = tickets.incrementAndFetch()
@@ -758,11 +778,13 @@ internal class RealDataQuery<T>(
       if (currentCoroutineContext().isActive) {
         failedSave = t
         runCatchingCancellable {
-            val view = store as? OptimisticView<T>
-            if (view != null) {
-              view.saveFailed()
-            } else {
-              store.invalidate()
+            markStale {
+              val view = store as? OptimisticView<T>
+              if (view != null) {
+                view.saveFailed()
+              } else {
+                store.invalidate()
+              }
             }
           }
           .onFailure(onFailure)
@@ -817,7 +839,7 @@ internal class RealDataQuery<T>(
     if (newest <= maxOf(lastWrite.load(), lastMarked.load())) {
       return
     }
-    runCatchingCancellable { store.invalidate() }.onFailure(onFailure)
+    runCatchingCancellable { markStale { store.invalidate() } }.onFailure(onFailure)
     lastMarked.update { maxOf(it, newest) }
   }
 

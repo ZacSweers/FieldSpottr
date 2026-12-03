@@ -599,7 +599,7 @@ private class RealDataScope(
     retry: RetryPolicy?,
     onFailure: ((Throwable) -> Unit)?,
     holdOff: FetchHoldOff = FetchHoldOff.inMemory(),
-    staleMark: StaleMark = StaleMark.None,
+    staleMark: StaleMark = StaleMark.inMemory(),
     holds: QueryHolds = QueryHolds.None,
   ) =
     RealDataQuery(

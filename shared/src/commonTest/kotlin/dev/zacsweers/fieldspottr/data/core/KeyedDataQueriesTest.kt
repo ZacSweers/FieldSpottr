@@ -11,9 +11,11 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isSameInstanceAs
 import dev.zacsweers.fieldspottr.data.core.impl.MAX_DECLINED_HOLD_OFFS
+import dev.zacsweers.fieldspottr.data.core.impl.MAX_OWED_MARKS
 import dev.zacsweers.fieldspottr.data.core.impl.MAX_REMEMBERED_KEYS
 import dev.zacsweers.fieldspottr.data.core.impl.holdOffsHeld
 import dev.zacsweers.fieldspottr.data.core.impl.keysHeld
+import dev.zacsweers.fieldspottr.data.core.impl.keysOwingMarks
 import dev.zacsweers.fieldspottr.data.core.impl.keysRemembered
 import dev.zacsweers.fieldspottr.data.core.testing.TestDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.TestKeyedFetch
@@ -595,6 +597,51 @@ class KeyedDataQueriesTest {
     assertThat(values.status("a").first()).isEqualTo(FetchStatus.Idle)
     assertThat(values.stateAutoFetch("a").first())
       .isEqualTo(QueryState(Fetched("a#2", START + 30.days), FetchStatus.Idle))
+  }
+
+  @Test
+  fun `a save whose answer and stale mark both fail leaves its key owing a fetch after eviction`() =
+    runTest {
+      val store =
+        object : QueryStore<String> by QueryStore.inMemory(Fetched("old", START)) {
+          override suspend fun invalidate() = error("disk full")
+        }
+      val values = values(store = { store })
+      values.save("a") { error("response lost") }.await()
+      testScheduler.runCurrent()
+      assertThat(values.keysHeld).isEqualTo(0)
+
+      // The first check fetches, since the server may hold the save, and the second reuses its
+      // value
+      repeat(2) { values.requestFetch("a", force = false).awaitSucceeded() }
+      assertThat(values.data("a").first()?.value).isEqualTo("a#1")
+    }
+
+  @Test
+  fun `owed stale marks past the cap leave every key owing a fetch`() = runTest {
+    val stores = HashMap<String, QueryStore<String>>()
+    val values =
+      values(
+        store = { key ->
+          stores.getOrPut(key) {
+            object : QueryStore<String> by QueryStore.inMemory(Fetched("old", START)) {
+              override suspend fun invalidate() = error("disk full")
+            }
+          }
+        }
+      )
+    val keys = (0..MAX_OWED_MARKS).map { "k$it" }
+    for (key in keys) {
+      values.save(key) { error("response lost") }.await()
+    }
+    testScheduler.runCurrent()
+    assertThat(values.keysOwingMarks).isEqualTo(0)
+
+    // The set forgot each key's own mark and read every key's data as stale in their place
+    for (key in listOf(keys.first(), keys.last())) {
+      values.requestFetch(key, force = false).awaitSucceeded()
+      assertThat(fetch.callCount(key)).isEqualTo(1)
+    }
   }
 
   @Test

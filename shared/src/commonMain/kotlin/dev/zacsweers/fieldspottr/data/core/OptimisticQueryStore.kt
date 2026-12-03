@@ -34,7 +34,9 @@ import kotlinx.serialization.Serializable
  * server said. After a restart, the store shows the truth plus the entries that still wait. An
  * entry that the sender sent before this store existed, like in a background drain, keeps showing
  * until the store commits it, which happens once the store is built and a send in flight on the
- * same key has finished.
+ * same key has finished. A change this store did not make in this process, like one from before a
+ * restart, commits marked stale, since a [DataQuery.save] there may have overlapped it. So the next
+ * check fetches the server's value.
  *
  * `apply` runs on the data scope's dispatcher each time the truth or the entries change. Keep it
  * cheap and pure, and idempotent where [DataScope.optimisticStore] asks. The first commits check

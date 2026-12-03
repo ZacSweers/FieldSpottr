@@ -65,6 +65,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.serializer
 
 /** [DataQuery.save] and [KeyedDataQueries.save]: a write whose answer replaces the value. */
 class QuerySaveTest {
@@ -1059,6 +1060,130 @@ class QuerySaveTest {
   }
 
   @Test
+  fun `a restored change that a save overlapped commits its old reply marked stale`() = runTest {
+    // The two records an earlier process left: a change whose reply was lost, and a save's answer
+    // that landed marked stale since the change overlapped it
+    val factory = testDataScopeFactory(clock = testClock(START))
+    val rows = factory.outboxStore<Int>(SaveCounter.name)
+    val id = rows.insertNew("", 1)
+    val row = checkNotNull(rows.entry(id).first())
+    rows.update(
+      row.copy(status = OutboxStatus.Failed("lost reply"), attempts = 1),
+      expected = OutboxStatus.Queued,
+    )
+    val base = FlakyStore(QueryStore.inMemory(Fetched(10, START, invalidated = true)))
+
+    // The server knows the change's id, so it answers the retry with its first reply
+    val (store, _, truth) = counter(base, factory) { 1 }
+    store.retry(id).awaitSucceeded()
+    runCurrent()
+    assertThat(truth.data.value?.invalidated).isEqualTo(true)
+  }
+
+  @Test
+  fun `a restored change commits its old reply marked stale over a save it overlapped there`() =
+    runTest {
+      // The save landed fresh, since the change had no answer when it did
+      val truth = retryRestored(saved = Fetched(10, START))
+      assertThat(truth).isEqualTo(Fetched(1, START + 1.minutes, invalidated = true))
+    }
+
+  @Test
+  fun `a restored change commits its old reply marked stale after a fetch since the restart`() =
+    runTest {
+      val truth =
+        retryRestored(saved = Fetched(10, START)) { store ->
+          store.writeFetched(Fetched(11, START + 1.minutes)) { _, _ -> false }
+        }
+      assertThat(truth).isEqualTo(Fetched(1, START + 1.minutes, invalidated = true))
+    }
+
+  @Test
+  fun `a stored row whose save landed while the row list failed commits marked stale`() = runTest {
+    val stores = RowListFailureOutboxStores()
+    val failures = TestFailures()
+    var server = 0
+    val reply = CompletableDeferred<Unit>()
+    // A change an earlier process stored. It sends before anything reads the row list.
+    stores.delegate.open(SaveCounter.name, serializer<Int>()).insertNew("", 1)
+    val data =
+      DataScope.Factory(
+          onFailure = failures,
+          online = MutableStateFlow(true),
+          stores = stores,
+          clock = testClock(START),
+        )
+        .create(
+          backgroundScope,
+          setOf(
+            SaveCounter.exchangingSender { delta, _ ->
+              server += delta
+              val answer = server
+              reply.await()
+              answer
+            }
+          ),
+        )
+    val truth = QueryStore.inMemory(Fetched(0, START))
+    val store =
+      data.optimisticStore(
+        SaveCounter,
+        base = truth,
+        apply = { value: Int?, delta: Int -> (value ?: 0) + delta },
+      )
+    val query = data.query(store, Freshness.staleAfter(1.hours)) { server }
+    advanceTimeBy(1.minutes)
+    runCurrent()
+
+    // The save cannot list the stored row, and nothing has collected the row list yet
+    stores.failRowLists = true
+    query
+      .save {
+        server = 10
+        10
+      }
+      .awaitSucceeded()
+    stores.failRowLists = false
+    assertThat(failures.take().map { it.message }).containsExactly("Disk error")
+
+    reply.complete(Unit)
+    runCurrent()
+    assertThat(truth.data.value).isEqualTo(Fetched(1, START + 1.minutes, invalidated = true))
+  }
+
+  @Test
+  fun `a reply an earlier process stored commits marked stale when the store attaches`() = runTest {
+    val factory = testDataScopeFactory(clock = testClock(START))
+    val rows = factory.outboxStore<Int>(SaveCounter.name)
+    val id = rows.insertNew("", 1)
+    val row = checkNotNull(rows.entry(id).first())
+    rows.update(
+      row.copy(status = OutboxStatus.Sent, sentAt = START, reply = "1"),
+      expected = OutboxStatus.Queued,
+    )
+
+    val (_, _, truth) = counter(factory = factory) { error("unused") }
+    runCurrent()
+    assertThat(truth.data.value).isEqualTo(Fetched(1, START, invalidated = true))
+  }
+
+  @Test
+  fun `a save whose answer and stale mark both fail leaves the query owing a fetch`() = runTest {
+    val data = testDataScope(clock = testClock(START))
+    val store =
+      object : QueryStore<Int> by QueryStore.inMemory(Fetched(1, START)) {
+        override suspend fun invalidate() = error("disk full")
+      }
+    var fetches = 0
+    val query = data.query(store, Freshness.staleAfter(1.hours)) { ++fetches }
+    query.save { error("response lost") }.awaitFailed<IllegalStateException>()
+
+    // The first check fetches, since the server may hold the save, and the second reuses its value
+    repeat(2) { query.fetchIfStale().awaitSucceeded() }
+    assertThat(fetches).isEqualTo(1)
+  }
+
+  @Test
   fun `a newer value another writer stores during a save's write ends stale`() = runTest {
     val row = MutableStateFlow<Fetched<Int>?>(Fetched(0, START))
     val writing = CompletableDeferred<Unit>()
@@ -1313,6 +1438,31 @@ class QuerySaveTest {
     val query = optimisticData.query(store, Freshness.staleAfter(1.hours)) { error("unused") }
     advanceTimeBy(1.minutes)
     return store to query
+  }
+
+  /**
+   * Retries a change an earlier process left Failed after its reply was lost, over the truth that a
+   * save there stored as [saved]. The server knows the change's id, so it answers the retry with
+   * its first reply, 1. [beforeRetry] runs once the store is built. Returns the truth after the
+   * commit.
+   */
+  private suspend fun TestScope.retryRestored(
+    saved: Fetched<Int>,
+    beforeRetry: suspend (OptimisticQueryStore<Int, Int>) -> Unit = {},
+  ): Fetched<Int>? {
+    val factory = testDataScopeFactory(clock = testClock(START))
+    val rows = factory.outboxStore<Int>(SaveCounter.name)
+    val id = rows.insertNew("", 1)
+    val row = checkNotNull(rows.entry(id).first())
+    rows.update(
+      row.copy(status = OutboxStatus.Failed("lost reply"), attempts = 1),
+      expected = OutboxStatus.Queued,
+    )
+    val (store, _, truth) = counter(FlakyStore(QueryStore.inMemory(saved)), factory) { 1 }
+    beforeRetry(store)
+    store.retry(id).awaitSucceeded()
+    runCurrent()
+    return truth.data.value
   }
 
   /** A store whose next [failWrites] writes throw before they reach [delegate]. */
