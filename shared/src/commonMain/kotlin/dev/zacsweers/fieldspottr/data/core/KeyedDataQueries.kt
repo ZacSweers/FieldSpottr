@@ -77,6 +77,17 @@ interface KeyedDataQueries<K : Any, T> {
    */
   fun invalidate(key: K): Operation
 
+  /**
+   * [DataQuery.save] on [key]'s query, which stays built until the save settles. [admission]
+   * applies among [key]'s saves, so a reject key on one key never rejects another key's save.
+   * `maxFetches` does not limit saves.
+   */
+  fun save(
+    key: K,
+    admission: CancellableAdmission = Admission.Queue,
+    write: suspend () -> T,
+  ): Operation
+
   /** Marks every key's stored data stale without fetching. */
   fun invalidate(keys: Collection<K>): Operation =
     Operation.all(keys.distinct().map { invalidate(it) })

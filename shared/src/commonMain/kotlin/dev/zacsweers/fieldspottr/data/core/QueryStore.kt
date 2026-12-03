@@ -29,8 +29,8 @@ data class Fetched<out T>(
    */
   val fetchedAt: Instant?,
   /**
-   * Set by invalidate(), and by the write of a fetch that started before an invalidate() call. The
-   * next fetch's write clears it.
+   * Set by invalidate(), by the write of a fetch or [DataQuery.save] that started before an
+   * invalidate() call, and by a failed save. The next fetch's or save's write clears it.
    */
   val invalidated: Boolean = false,
 )
@@ -212,8 +212,9 @@ sealed class InMemoryQueryStore<T> : QueryStore<T> {
   /**
    * Changes the stored value in place, such as for an optimistic edit. [transform] may run more
    * than once, as with [MutableStateFlow.update]. The change skips the query's ordering, so a fetch
-   * already in flight can replace it. In a store from [QueryStore.inMemoryByKey], a change that
-   * stores a value counts toward the cap, like a write.
+   * already in flight can replace it. Inside a [DataQuery.save] block it runs in the query's order,
+   * so an estimate stored there shows until the save's answer replaces it. In a store from
+   * [QueryStore.inMemoryByKey], a change that stores a value counts toward the cap, like a write.
    */
   abstract fun update(transform: (Fetched<T>?) -> Fetched<T>?)
 

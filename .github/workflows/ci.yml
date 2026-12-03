@@ -7,9 +7,8 @@ on:
       - main
     paths-ignore:
       - '**/*.md'
-  # Always run on PRs
+  # Always run on PRs, including stacked PRs whose base is another PR's branch
   pull_request:
-    branches: [ main ]
   merge_group:
 
 concurrency:

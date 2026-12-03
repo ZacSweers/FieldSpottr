@@ -133,7 +133,9 @@ class OptimisticQueryStoreRestartTest {
 
     assertThat(send.sent).containsExactly(Add("b"), Add("c"))
     assertThat(sentIds).isEqualTo(waiting.map { it.id })
-    assertThat(truth.data.value).isEqualTo(Fetched(listOf("a", "b", "c"), START))
+    // The rows came from an earlier process, which may have saved over them
+    assertThat(truth.data.value)
+      .isEqualTo(Fetched(listOf("a", "b", "c"), START, invalidated = true))
     assertThat(after.data.first()?.value).isEqualTo(listOf("a", "b", "c"))
   }
 
@@ -165,8 +167,10 @@ class OptimisticQueryStoreRestartTest {
     reopened.entries().first { it.isEmpty() }
 
     // The newest answer replaces the truth, and nothing was sent again. c sent while b was owed at
-    // the same instant, so c's send time is one millisecond later.
-    assertThat(truth.data.value).isEqualTo(Fetched(listOf("a", "C"), START + 1.milliseconds))
+    // the same instant, so c's send time is one millisecond later. The rows came from an earlier
+    // process, which may have saved over them, so the truth is marked stale.
+    assertThat(truth.data.value)
+      .isEqualTo(Fetched(listOf("a", "C"), START + 1.milliseconds, invalidated = true))
     assertThat(replies.value).isEqualTo(2)
     for (id in ids) {
       val committed = checkNotNull(reopened.entry(id).first())
@@ -197,8 +201,9 @@ class OptimisticQueryStoreRestartTest {
       .optimisticStore(NullableNote, base = note, apply = { _, add -> add.tag })
     reopened.entries().first { it.isEmpty() }
 
-    // The decoded null replaced the truth as a stored value, and nothing was sent again
-    assertThat(note.data.value).isEqualTo(Fetched(null, START))
+    // The decoded null replaced the truth as a stored value, marked stale since an earlier process
+    // sent it, and nothing was sent again
+    assertThat(note.data.value).isEqualTo(Fetched(null, START, invalidated = true))
     assertThat(replies.value).isEqualTo(1)
   }
 
@@ -252,7 +257,8 @@ class OptimisticQueryStoreRestartTest {
     assertThat(send.sent).containsExactly(Add("b"))
     assertThat(sentIds).containsExactly(sending.id, sending.id)
     assertThat(after.data.first()?.value).isEqualTo(listOf("a", "b"))
-    assertThat(truth.data.value).isEqualTo(Fetched(listOf("a", "b"), START))
+    // The row came from an earlier process, which may have saved over it
+    assertThat(truth.data.value).isEqualTo(Fetched(listOf("a", "b"), START, invalidated = true))
   }
 
   @Test

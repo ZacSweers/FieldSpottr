@@ -10,6 +10,7 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isTrue
+import dev.zacsweers.fieldspottr.data.core.FetchStatus.Idle
 import dev.zacsweers.fieldspottr.data.core.impl.UNKNOWN_REPLY
 import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
 import dev.zacsweers.fieldspottr.data.core.testing.insertNew
@@ -19,9 +20,12 @@ import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.BinaryFormat
@@ -71,6 +75,36 @@ class OutboxReplyEncodingTest {
     assertThat(truth.data.first()?.value).isEqualTo(listOf("a"))
     assertThat(store.data.first()?.value).isEqualTo(listOf("a", "b"))
     own.assertNone()
+    factory.assertNoFailures()
+  }
+
+  @Test
+  fun `a change committed with an unknown answer does not show as updating`() = runTest {
+    val factory = testDataScopeFactory(clock = testClock(START))
+    val rows = factory.outboxStore<String>(Unencodable.name)
+    rows.insertNew("", "b")
+    // Sent with no store attached, and its answer cannot be stored, so it commits as unknown
+    val data =
+      factory.create(
+        backgroundScope,
+        setOf(Unencodable.exchangingSender { _, _ -> listOf("a", "b") }),
+      )
+    runCurrent()
+    factory.actionFailures.take()
+
+    val truth = QueryStore.inMemory(Fetched(listOf("a"), START - 1.minutes))
+    val store = data.optimisticStore(Unencodable, base = truth, apply = ::addOnce)
+    val query = data.query(store, Freshness.staleAfter(1.hours)) { listOf("a", "b") }
+    val seen = mutableListOf<QueryState<List<String>>>()
+    backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+      query.state.collect { seen += it }
+    }
+    rows.entries().first { entries -> entries.all { it.isDone } }
+    runCurrent()
+
+    // The estimate shows on a truth marked stale, with nothing left to wait for
+    assertThat(seen.last())
+      .isEqualTo(QueryState(Fetched(listOf("a", "b"), START - 1.minutes, invalidated = true), Idle))
     factory.assertNoFailures()
   }
 

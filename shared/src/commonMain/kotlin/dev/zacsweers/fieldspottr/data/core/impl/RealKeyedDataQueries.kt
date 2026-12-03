@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.fieldspottr.data.core.impl
 
+import dev.zacsweers.fieldspottr.data.core.CancellableAdmission
 import dev.zacsweers.fieldspottr.data.core.DelicateDataLayerApi
 import dev.zacsweers.fieldspottr.data.core.FetchStatus
 import dev.zacsweers.fieldspottr.data.core.Fetched
@@ -38,9 +39,14 @@ internal val KeyedDataQueries<*, *>.holdOffsHeld: Int
 internal val KeyedDataQueries<*, *>.keysRemembered: Int
   get() = (this as RealKeyedDataQueries<*, *>).keysRemembered
 
+/** How many keys owe a stale mark that failed. For tests, which cannot see the set. */
+internal val KeyedDataQueries<*, *>.keysOwingMarks: Int
+  get() = (this as RealKeyedDataQueries<*, *>).keysOwingMarks
+
 /**
- * What a key's query gets from its set, beside the holds on its entry: the hold-off record and the
- * [KeyedDataQueries.invalidateAll] rule, which both outlive the query.
+ * What a key's query gets from its set, beside the holds on its entry: the hold-off record, and the
+ * stale mark rule of [KeyedDataQueries.invalidateAll] and of a failed stale mark. Both outlive the
+ * query.
  */
 internal class KeyContext(
   val holds: QueryHolds,
@@ -80,6 +86,9 @@ internal class RealKeyedDataQueries<K : Any, T>(
   private val allInvalidated = AtomicReference<AllInvalidated<K>?>(null)
   // Orders invalidateAll() calls and fetch starts across keys, since clock times can tie
   private val tickets = AtomicLong(0)
+  // Each key whose query's stale mark failed and has not written since, oldest first. It outlives
+  // the key's query, so a query rebuilt for the key still fetches. Updated by compare-and-set only.
+  private val marksOwed = AtomicReference(persistentSetOf<K>())
 
   val keysHeld: Int
     get() = entries.load().size
@@ -91,6 +100,10 @@ internal class RealKeyedDataQueries<K : Any, T>(
   /** How many keys the newest invalidateAll() remembers. For tests, which check the set's bound. */
   val keysRemembered: Int
     get() = allInvalidated.load()?.refreshed?.size ?: 0
+
+  /** How many keys owe a stale mark that failed. For tests, which check the set's bound. */
+  val keysOwingMarks: Int
+    get() = marksOwed.load().size
 
   override fun state(key: K): Flow<QueryState<T>> = heldFlow(key) { it.state }
 
@@ -104,6 +117,12 @@ internal class RealKeyedDataQueries<K : Any, T>(
     command(key) { it.requestFetch(force) }
 
   override fun invalidate(key: K): Operation = command(key) { it.invalidate() }
+
+  override fun save(
+    key: K,
+    admission: CancellableAdmission,
+    write: suspend () -> T,
+  ): Operation = command(key) { it.save(admission, write) }
 
   /** Collects the flow [select] picks from [key]'s query, holding its entry while collected. */
   private fun <R> heldFlow(key: K, select: (RealDataQuery<T>) -> Flow<R>): Flow<R> = flow {
@@ -127,11 +146,20 @@ internal class RealKeyedDataQueries<K : Any, T>(
 
   /**
    * Records the call first, so a key whose query is built or dropped while the keys in use are
-   * listed is covered either way. A new record forgets which keys fetched since the last call. The
-   * record with the higher ticket wins, so an older call on another thread that stores last never
-   * undoes a newer one.
+   * listed is covered either way.
    */
   override fun invalidateAll(): Operation {
+    markAllStale()
+    return invalidate(entries.load().keys)
+  }
+
+  /**
+   * Records an invalidateAll() call in [allInvalidated], which makes every key's data stale until a
+   * later fetch, as [KeyStaleMark] describes. A new record forgets which keys fetched since the
+   * last call. The record with the higher ticket wins, so an older call on another thread that
+   * stores last never undoes a newer one.
+   */
+  private fun markAllStale() {
     val ticket = tickets.incrementAndFetch()
     val record = AllInvalidated<K>(clock.now(), ticket, persistentSetOf())
     allInvalidated.update { current ->
@@ -141,7 +169,6 @@ internal class RealKeyedDataQueries<K : Any, T>(
         record
       }
     }
-    return invalidate(entries.load().keys)
   }
 
   override fun requestFetchAll(force: Boolean): Operation = requestFetch(entries.load().keys, force)
@@ -184,6 +211,12 @@ internal class RealKeyedDataQueries<K : Any, T>(
    * forgets the key remembered longest ago, and the time rule applies to that key again. So its
    * data counts as stale and its next check fetches once more. The cap costs an extra fetch, never
    * stale data shown as fresh.
+   *
+   * A failed stale mark puts the key in [marksOwed], and its data counts as stale until its query
+   * writes. The set keeps at most [MAX_OWED_MARKS] such keys. When a new one would pass that cap,
+   * it records an invalidateAll() call before it forgets them, so every key's data counts as stale
+   * in their place. That cap costs fetches. As with invalidateAll(), data fetched before a clock
+   * set back can still read as fresh.
    */
   private inner class KeyStaleMark(private val key: K) : StaleMark {
     override fun fetchStarted(): Long =
@@ -194,6 +227,7 @@ internal class RealKeyedDataQueries<K : Any, T>(
       }
 
     override fun fetchWritten(started: Long, fetchedAt: Instant, now: Instant) {
+      marksOwed.update { it.removing(key) }
       allInvalidated.update { current ->
         val remembers =
           current != null &&
@@ -213,7 +247,24 @@ internal class RealKeyedDataQueries<K : Any, T>(
       }
     }
 
+    override fun markFailed() {
+      marksOwed.update { owed ->
+        val next = owed.adding(key)
+        if (next.size > MAX_OWED_MARKS) {
+          // Recorded before the keys go, so none of them reads as fresh in between. An update that
+          // runs again records again, which only costs fetches.
+          markAllStale()
+          persistentSetOf()
+        } else {
+          next
+        }
+      }
+    }
+
     override fun isStale(fetchedAt: Instant, now: Instant): Boolean {
+      if (key in marksOwed.load()) {
+        return true
+      }
       val current = allInvalidated.load() ?: return false
       if (key in current.refreshed) {
         return false
@@ -310,6 +361,12 @@ internal const val MAX_DECLINED_HOLD_OFFS = 1024
  * set's stale mark describes. A key it forgets counts as stale again.
  */
 internal const val MAX_REMEMBERED_KEYS = 1024
+
+/**
+ * The most keys a keyed set remembers as owing a stale mark that failed, as its stale mark
+ * describes. Past it, every key's data counts as stale.
+ */
+internal const val MAX_OWED_MARKS = 1024
 
 /**
  * A key's query and what holds it: each caller from acquire to release, the query's watcher while

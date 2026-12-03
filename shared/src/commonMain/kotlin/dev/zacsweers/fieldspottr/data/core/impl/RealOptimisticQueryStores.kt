@@ -169,6 +169,14 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
   // goes once the row is done: when the engine marks it committed, when the list showed the row and
   // then lacks it, or when a commit finds the row done or gone. Updated by compare-and-set only.
   private val landed = AtomicReference(persistentHashMapOf<EntryId, Boolean>())
+  // The changes that this set's mutate made in this process and whose rows are not done, each with
+  // its key and whether a save's answer landed on that key, or a save failed there, since. The
+  // server may apply such a change before or after the save, so its commit writes the truth marked
+  // stale, with a server answer or without. Any other change, like one from an earlier process, may
+  // have overlapped a save this set never saw, so its commit writes the truth marked stale too. An
+  // entry goes once its row is done, was never stored, or is discarded, so a change that retries
+  // for any time keeps its mark. Updated by compare-and-set only.
+  private val mutatedHere = AtomicReference(persistentHashMapOf<EntryId, MadeHere<K>>())
 
   // Runs the shared row subscription and the watchers that follow handles. It has no job of the
   // data scope's, so views keep reading the rows after that scope stops.
@@ -244,6 +252,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
 
     override fun committed(id: EntryId) {
       landed.update { it.removing(id) }
+      mutatedHere.update { it.removing(id) }
     }
 
     /**
@@ -253,6 +262,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     override fun superseded(id: EntryId, payload: KeyedMutation<K, M>) {
       val now = clock.now()
       edit { it.dropping(id, payload, now) }
+      mutatedHere.update { it.removing(id) }
     }
   }
 
@@ -339,6 +349,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     val payload = KeyedMutation(key, mutation)
     val write = Storing(key)
     storing.update { it.adding(write) }
+    mutatedHere.update { it.putting(id, MadeHere(key)) }
     edit { it.knowing(id, Known(Kind.Pending, payload)) }
     val handle =
       try {
@@ -348,6 +359,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
         write.started.complete(Operation.failed(e))
         storing.update { it.remove(write) }
         edit { it.forgetting(id) }
+        mutatedHere.update { it.removing(id) }
         throw e
       }
     write.started.complete(handle.stored)
@@ -357,6 +369,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
       if (stored != OperationState.Succeeded) {
         // No row exists, so nothing can show it later
         edit { it.forgetting(id) }
+        mutatedHere.update { it.removing(id) }
       } else {
         // Only while the change is still this call's Pending. Anything else this set did wins.
         settle(id, handle.await().kindAfter(), mark = null) { it.settled == Kind.Pending }
@@ -520,6 +533,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
       sharing.launch {
         if (operation.await() == OperationState.Succeeded) {
           settle(change, Kind.Dropped, mark)
+          mutatedHere.update { it.removing(change) }
         } else {
           edit { it.unmarking(change, mark) }
         }
@@ -564,8 +578,11 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
    *
    * A server answer replaces the truth as fresh data. Otherwise the change is applied to the truth
    * with the earlier sent changes a fetch may have dropped put back, and the truth keeps its fetch
-   * time. A truth fetched after the send already holds the change, so it stays as it is, and the
-   * record keeps no value, since that truth may lack another line's change whose write is owed.
+   * time. Either write is marked stale when a save's answer landed on the key while the change
+   * could still reach the server, or when this set did not make the change in this process, since a
+   * save may have landed where it was made. A truth fetched after the send already holds the
+   * change, so it stays as it is, and the record keeps no value, since that truth may lack another
+   * line's change whose write is owed.
    *
    * Two failures end the commit without the change written, since a retry cannot fix them, and both
    * mark the truth stale, so the next fetch brings the server's value with the change in it. An
@@ -598,8 +615,13 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
         row == null || row.status != expected || (expected == OutboxStatus.Sent && row.committed)
       ) {
         landed.update { it.removing(change) }
+        mutatedHere.update { it.removing(change) }
         return
       }
+      // A save's answer landed while this change could still reach the server, so the order of the
+      // two is unknown. A change this set did not make in this process may have overlapped a save
+      // that it never saw, like one in an earlier process.
+      val overlapsSave = mutatedHere.load()[change]?.savedOver != false
       // A landed commit owes only its row write, which the engine repeats
       if (change in landed.load()) {
         return
@@ -638,7 +660,8 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
         }
       val next =
         when {
-          result is Delivery.Replaced -> Fetched(result.value, sentAt, invalidated = stale)
+          result is Delivery.Replaced ->
+            Fetched(result.value, sentAt, invalidated = stale || overlapsSave)
           // The record keeps no value. The stored truth may lack a change of another line whose
           // commit write is still owed, and a record with a value tells views that the truth holds
           // every record before it. Without one, views judge the other records as they did before
@@ -660,7 +683,11 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
                 return
               }
             checkIdempotent(folded, payload.mutation, change)
-            folded
+            if (overlapsSave && folded != null && !folded.invalidated) {
+              folded.copy(invalidated = true)
+            } else {
+              folded
+            }
           }
         }
       val record =
@@ -866,7 +893,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     // An answer after this one gave up its value to a newer answer that has since gone, which
     // leaves its change to apply again like a send's
     for (record in missing.drop(answer + 1)) {
-      changes += Planned(record.change, record.mutation)
+      changes += Planned(record.change, record.mutation, waits = !record.answerUnknown)
     }
     return Plan(start, changes)
   }
@@ -966,10 +993,13 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
 
   /** [key]'s view: the truth with the key's sent, stored and local changes on top. */
   private inner class KeyStore(private val key: K, private val base: Base<T>) :
-    OptimisticQueryStore<T, M> {
+    OptimisticQueryStore<T, M>, OptimisticView<T> {
     private val truth = base.store
 
-    override val data: Flow<Fetched<T>?> = flow {
+    // A value is unconfirmed while its plan applies a change on top of the truth that waits, sends,
+    // or was sent and is not in the truth yet. A change committed with an unknown answer is not: it
+    // shows as an estimate on a truth marked stale, which only a fetch replaces.
+    override val shown: Flow<ShownValue<T>> = flow {
       // What this collection's last overlay was given and planned. The overlay reads only the
       // truth and the key's slice, so the same truth and slice instance give the last value again,
       // or a value that the next truth replaces, and are skipped by an identity check. A slice
@@ -1000,16 +1030,34 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
             return@combineTransform
           }
           lastPlan = plan
-          emit(run(plan))
+          emit(ShownValue(run(plan), unconfirmed = plan.changes.any { it.waits }))
         }
       emitAll(views)
     }
       .distinctUntilChanged()
       .flowOn(context)
 
+    override val data: Flow<Fetched<T>?> = shown.map { it.fetched }.distinctUntilChanged()
+
     /** The query's fetch write, as [land] describes. */
     override suspend fun writeFetched(fetched: Fetched<T>, keepsStored: KeepsStored) {
       land(fetched, keepsStored)
+    }
+
+    /** The answer of a query's save, as [land] describes. */
+    override suspend fun writeSaved(fetched: Fetched<T>, keepsStored: KeepsStored) {
+      land(fetched, keepsStored, saved = true)
+    }
+
+    /**
+     * [invalidate] after a failed save, which the server may still hold, so this key's changes that
+     * have not committed are marked as [markSavedOver] describes too.
+     */
+    override suspend fun saveFailed() {
+      base.lock.withLock {
+        markSavedOver()
+        invalidateHeld()
+      }
     }
 
     /** [writeFetched] for a value that is gone. */
@@ -1029,12 +1077,37 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
      * changes do to its value. So does one that lands while a change sent since its fetch has an
      * unknown answer, since its value may be an estimate.
      *
+     * A [saved] value is a save's answer, a write of its own on the server. A change sent since the
+     * save began can reach the server before or after it, so the truth then ends marked stale,
+     * whether the save's answer lands or a newer kept value stays, and so does the change's record.
+     * The changes of this key that have not committed are marked as [markSavedOver] describes,
+     * since the server may order them either way against the save.
+     *
      * After a [fetched] value, it prunes on the key's lock, so the confirmation of an earlier fetch
      * never applies after a later write.
      */
-    private suspend fun land(fetched: Fetched<T>?, keepsStored: KeepsStored) {
+    private suspend fun land(
+      fetched: Fetched<T>?,
+      keepsStored: KeepsStored,
+      saved: Boolean = false,
+    ) {
       awaitStored(key)
       base.lock.withLock {
+        val since = fetched?.fetchedAt
+        if (saved) {
+          markSavedOver()
+          // A server answer sent since the save began may be newer or older than it, so its record
+          // is stale too, and a commit of it that runs again writes it stale
+          edit { s ->
+            s.updatingRecords(key) {
+              if (since == null || it.sentAt >= since) {
+                it.invalidated()
+              } else {
+                it
+              }
+            }
+          }
+        }
         val stored = truth.data.first()
         if (stored == null || !keepsStored(stored.fetchedAt, stored.invalidated)) {
           // A value that is gone or never fetched counts as older than every send
@@ -1047,7 +1120,9 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
           // stale. A write marked stale stays stale all the same. So does a write while a change
           // sent since its fetch has an unknown answer, so the truth never holds an estimate as
           // fresh.
-          val stale = fetched?.invalidated == true || sentSince.any { it.answerUnknown }
+          // A save's answer can be newer or older than a change sent since it began, so with one
+          // on record the truth is stale too
+          val stale = fetched?.invalidated == true || sentSince.any { saved || it.answerUnknown }
           val next =
             if (stale && folded != null && !folded.invalidated) {
               folded.copy(invalidated = true)
@@ -1068,13 +1143,43 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
               }
             }
           }
-          if (next == null) {
-            truth.clearFetched(keepsStored)
-          } else {
-            truth.writeFetched(next, keepsStored)
+          // The base store decides again, and its last check counts, since another writer that
+          // shares it can store a value after the read above
+          var kept = false
+          val tracked: KeepsStored = { at, invalidated ->
+            keepsStored(at, invalidated).also { kept = it }
           }
+          if (next == null) {
+            truth.clearFetched(tracked)
+          } else {
+            truth.writeFetched(next, tracked)
+          }
+          if (saved && kept) {
+            truth.invalidate()
+          }
+        } else if (saved) {
+          // The kept value is newer than the save's start, like a server answer that overlapped it,
+          // so the order of the two is unknown
+          truth.invalidate()
         }
         pruneAfter(fetched)
+      }
+    }
+
+    /**
+     * Marks each change of this key in [mutatedHere] as one that a save overlapped. It runs on the
+     * key's lock, so no commit of this key runs meanwhile. A change from elsewhere counts as
+     * overlapped already.
+     */
+    private fun markSavedOver() {
+      mutatedHere.update { current ->
+        var next = current
+        for ((change, made) in current) {
+          if (made.key == key && !made.savedOver) {
+            next = next.putting(change, MadeHere(key, savedOver = true))
+          }
+        }
+        next
       }
     }
 
@@ -1121,6 +1226,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
               next.dropping(change, row.payload, now)
             }
           }
+          mutatedHere.update { discarded.keys.fold(it) { next, id -> next.removing(id) } }
           throw e
         }
         val now = clock.now()
@@ -1140,6 +1246,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
           }
           next
         }
+        mutatedHere.update { discarded.keys.fold(it) { next, id -> next.removing(id) } }
         truth.clear()
       }
     }
@@ -1150,10 +1257,13 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
      * send, like while its commit's write is still owed, so it takes the mark too.
      */
     override suspend fun invalidate() {
-      base.lock.withLock {
-        truth.invalidate()
-        edit { s -> s.updatingRecords(key) { it.invalidated() } }
-      }
+      base.lock.withLock { invalidateHeld() }
+    }
+
+    /** [invalidate] for a caller that holds the key's lock. */
+    private suspend fun invalidateHeld() {
+      truth.invalidate()
+      edit { s -> s.updatingRecords(key) { it.invalidated() } }
     }
 
     override fun mutate(
@@ -1813,6 +1923,9 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     val lock = Mutex()
   }
 
+  /** A change [mutate] made on [key] in this process, and whether a save overlapped it since. */
+  private class MadeHere<K>(val key: K, val savedOver: Boolean = false)
+
   /**
    * A change requested for [key]. [started] gets the handle of its row write once the outbox took
    * the row, and that handle settles once the row is in the store or failed to be.
@@ -1849,8 +1962,11 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     override fun hashCode(): Int = changes.hashCode()
   }
 
-  /** One change a [Plan] applies: its row id and its mutation. */
-  private data class Planned<M>(val change: EntryId, val mutation: M)
+  /**
+   * One change a [Plan] applies: its row id and its mutation. [waits] is false for a change whose
+   * commit ran with an unknown answer, so the server has it and only the estimate shows it.
+   */
+  private data class Planned<M>(val change: EntryId, val mutation: M, val waits: Boolean = true)
 }
 
 /**

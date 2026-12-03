@@ -801,6 +801,29 @@ class DataQueryTest {
   }
 
   @Test
+  fun `an invalidate whose mark fails leaves the query owing a fetch`() = runTest {
+    val data = testDataScope(clock = testClock(START))
+    val notMarked = IllegalStateException("Could not mark stale")
+    val backing = QueryStore.inMemory(Fetched(1, START))
+    val failingInvalidate =
+      QueryStore.of(
+        backing.data,
+        clear = backing::clearFetched,
+        invalidate = { throw notMarked },
+        write = { fetched, keepsStored ->
+          backing.writeFetched(fetched, keepsStored)
+        },
+      )
+    val query = data.query(failingInvalidate, Freshness.staleAfter(1.hours), fetch = fetch)
+    query.invalidate().awaitFailed<IllegalStateException>()
+    assertThat(data.actionFailures.take()).containsExactly(notMarked)
+
+    // The first check fetches, and the second reuses its value
+    repeat(2) { query.fetchIfStale().awaitSucceeded() }
+    assertThat(fetch.callCount).isEqualTo(1)
+  }
+
+  @Test
   fun `a store that fails under the watcher is reported and watched again`() = runTest {
     val state = MutableStateFlow<Fetched<Int>?>(Fetched(1, START))
     val broken = IllegalStateException("store failed")
