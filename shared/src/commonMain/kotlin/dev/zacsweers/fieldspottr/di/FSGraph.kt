@@ -11,6 +11,7 @@ import com.slack.circuit.runtime.presenter.Presenter
 import com.slack.circuit.runtime.ui.Ui
 import com.slack.circuit.serialization.CircuitSerializerRegistration
 import com.slack.circuit.serialization.SerializableCircuitSaver
+import com.slack.circuitx.gesturenavigation.GestureNavigationDecorationFactory
 import dev.zacsweers.fieldspottr.BuildConfig
 import dev.zacsweers.fieldspottr.FSDatabase
 import dev.zacsweers.fieldspottr.FieldSpottrApp
@@ -155,6 +156,7 @@ interface FSGraph {
   ): Circuit {
     CircuitRetainedSettings.useFirstParty = true
     return Circuit.Builder()
+      .setAnimatedNavDecoratorFactory(GestureNavigationDecorationFactory())
       .addUiFactories(uiFactories)
       .addPresenterFactories(presenterFactories)
       .setCircuitSaver(SerializableCircuitSaver(serializerRegistrations))

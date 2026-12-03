@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -38,7 +37,6 @@ import com.slack.circuit.foundation.Circuit
 import com.slack.circuit.foundation.CircuitCompositionLocals
 import com.slack.circuit.foundation.LocalRecordLifecycle
 import com.slack.circuit.foundation.NavigableCircuitContent
-import com.slack.circuit.foundation.animation.AnimatedNavDecoration
 import com.slack.circuit.foundation.rememberCircuitNavigator
 import com.slack.circuit.runtime.CircuitUiState
 import com.slack.circuit.runtime.ExperimentalCircuitApi
@@ -47,6 +45,14 @@ import com.slack.circuit.runtime.presenter.presenterOf
 import com.slack.circuit.runtime.screen.Screen
 import com.slack.circuit.runtime.ui.ui
 import com.slack.circuit.sharedelements.SharedElementTransitionLayout
+import com.slack.circuitx.adaptive.LocalPaneRole
+import com.slack.circuitx.adaptive.PaneHost
+import com.slack.circuitx.adaptive.PaneNavDecoration
+import com.slack.circuitx.adaptive.PaneRole
+import com.slack.circuitx.adaptive.PaneScreen
+import com.slack.circuitx.adaptive.PaneStyle
+import com.slack.circuitx.adaptive.PaneWindow
+import com.slack.circuitx.adaptive.rememberPaneNavigation
 import com.slack.circuitx.gesturenavigation.GestureNavigationDecorationFactory
 import kotlin.test.Test
 
@@ -64,12 +70,12 @@ class PaneNavDecorationTest {
 
   private data class Detail(val id: Int) : PaneScreen {
     override val paneStyle: PaneStyle
-      get() = PaneStyle.LIST_DETAIL
+      get() = PaneStyle.ListDetail
   }
 
   private data class Supporting(val id: Int) : PaneScreen {
     override val paneStyle: PaneStyle
-      get() = PaneStyle.SUPPORTING
+      get() = PaneStyle.Supporting
   }
 
   /** A screen opened from a detail, so it stacks in the right pane. */
@@ -85,6 +91,7 @@ class PaneNavDecorationTest {
 
   private val circuit =
     Circuit.Builder()
+      .setAnimatedNavDecoratorFactory(GestureNavigationDecorationFactory())
       .addPresenterFactory { screen, _, _ -> presenterOf { TestState(screen) } }
       .addUiFactory { _, _ -> ui<TestState> { state, modifier -> TestUi(state.screen, modifier) } }
       .build()
@@ -110,22 +117,9 @@ class PaneNavDecorationTest {
                 }
               }
             }
-            navigator =
-              remember(circuitNavigator) {
-                PaneAwareNavigator(circuitNavigator) { host.layout.isSplit }
-              }
-            val decoration = remember {
-              PaneNavDecoration(
-                host,
-                AnimatedNavDecoration(
-                  emptyMap(),
-                  PaneAnimatedNavDecoratorFactory(GestureNavigationDecorationFactory()),
-                ),
-              )
-            }
-            CompositionLocalProvider(LocalPaneHost provides host) {
-              NavigableCircuitContent(navigator, backStack, decoration = decoration)
-            }
+            val panes = rememberPaneNavigation(circuitNavigator, host = host)
+            navigator = panes.navigator
+            NavigableCircuitContent(navigator, backStack, decoration = panes.decoration)
           }
         }
       }
@@ -142,7 +136,7 @@ class PaneNavDecorationTest {
     setNavContent(Root)
     runOnIdle { navigator.goTo(Detail(1)) }
 
-    assertLabel("detail1", PaneRole.SINGLE, taps = 0)
+    assertLabel("detail1", PaneRole.Single, taps = 0)
     onAllNodesWithTag("root").assertCountEquals(0)
   }
 
@@ -152,11 +146,11 @@ class PaneNavDecorationTest {
     setNavContent(Root)
     runOnIdle { navigator.goTo(Detail(1)) }
 
-    assertLabel("root", PaneRole.PRIMARY, taps = 0)
-    assertLabel("detail1", PaneRole.DETAIL_ROOT, taps = 0)
+    assertLabel("root", PaneRole.Primary, taps = 0)
+    assertLabel("detail1", PaneRole.DetailRoot, taps = 0)
 
     runOnIdle { navigator.goTo(Stacked(1)) }
-    assertLabel("stacked1", PaneRole.DETAIL_STACKED, taps = 0)
+    assertLabel("stacked1", PaneRole.DetailStacked, taps = 0)
     onAllNodesWithTag("root").assertCountEquals(1)
   }
 
@@ -164,16 +158,19 @@ class PaneNavDecorationTest {
   fun narrowWindowKeepsThePhoneLayoutUntilWidened() = runComposeUiTest {
     windowSize = narrowTablet
     setNavContent(ReservingRoot)
-    assertLabel("root", PaneRole.SINGLE, taps = 0)
+    assertLabel("root", PaneRole.Single, taps = 0)
     onAllNodesWithText("Pick one").assertCountEquals(0)
 
     runOnIdle { navigator.goTo(Supporting(1)) }
-    assertLabel("supporting1", PaneRole.SINGLE, taps = 0)
+    assertLabel("supporting1", PaneRole.Single, taps = 0)
     onAllNodesWithTag("root").assertCountEquals(0)
 
     windowSize = tablet
-    assertLabel("root", PaneRole.PRIMARY, taps = 0)
-    assertLabel("supporting1", PaneRole.DETAIL_ROOT, taps = 0)
+    assertLabel("root", PaneRole.Primary, taps = 0)
+    assertLabel("supporting1", PaneRole.DetailRoot, taps = 0)
+
+    windowSize = DpSize(800.dp, 479.dp)
+    assertLabel("supporting1", PaneRole.Single, taps = 0)
   }
 
   @Test
@@ -183,7 +180,7 @@ class PaneNavDecorationTest {
     onNodeWithText("Pick one").assertExists()
 
     runOnIdle { navigator.goTo(Detail(1)) }
-    assertLabel("detail1", PaneRole.DETAIL_ROOT, taps = 0)
+    assertLabel("detail1", PaneRole.DetailRoot, taps = 0)
     onAllNodesWithText("Pick one").assertCountEquals(0)
 
     runOnIdle { navigator.pop() }
@@ -194,7 +191,7 @@ class PaneNavDecorationTest {
   fun rootWithoutReservationFillsWideWindow() = runComposeUiTest {
     windowSize = tablet
     setNavContent(Root)
-    assertLabel("root", PaneRole.PRIMARY, taps = 0)
+    assertLabel("root", PaneRole.Primary, taps = 0)
     onNodeWithTag("root-container").assertWidthIsEqualTo(tablet.width)
   }
 
@@ -203,7 +200,7 @@ class PaneNavDecorationTest {
     windowSize = tablet
     setNavContent(ReservingRoot)
     // No window insets in tests
-    onNodeWithTag("root-container").assertWidthIsEqualTo(expectedListPaneWidth())
+    onNodeWithTag("root-container").assertWidthIsEqualTo(PaneWindow(tablet).preferredPaneWidth)
   }
 
   @Test
@@ -212,7 +209,7 @@ class PaneNavDecorationTest {
     mainClock.autoAdvance = false
     setNavContent(ReservingRoot)
     mainClock.advanceTimeByFrame()
-    onNodeWithTag("root-container").assertWidthIsEqualTo(expectedListPaneWidth())
+    onNodeWithTag("root-container").assertWidthIsEqualTo(PaneWindow(tablet).preferredPaneWidth)
   }
 
   @Test
@@ -220,15 +217,15 @@ class PaneNavDecorationTest {
     windowSize = tablet
     setNavContent(ReservingRoot)
     runOnIdle { navigator.goTo(Detail(1)) }
-    assertLabel("detail1", PaneRole.DETAIL_ROOT, taps = 0)
+    assertLabel("detail1", PaneRole.DetailRoot, taps = 0)
 
     mainClock.autoAdvance = false
     runOnIdle { navigator.goTo(Detail(2)) }
     mainClock.advanceTimeByFrame()
     mainClock.advanceTimeByFrame()
     // Both are composed mid-transition, and the leaving one hasn't become a stacked screen
-    onNodeWithTag("detail1").assertTextContains("role=DETAIL_ROOT", substring = true)
-    onNodeWithTag("detail2").assertTextContains("role=DETAIL_ROOT", substring = true)
+    onNodeWithTag("detail1").assertTextContains("role=${PaneRole.DetailRoot}", substring = true)
+    onNodeWithTag("detail2").assertTextContains("role=${PaneRole.DetailRoot}", substring = true)
   }
 
   @Test
@@ -237,25 +234,25 @@ class PaneNavDecorationTest {
     setNavContent(ReservingRoot)
     onNodeWithTag("root-tap").performClick()
     onNodeWithTag("root-tap").performClick()
-    assertLabel("root", PaneRole.PRIMARY, taps = 2)
+    assertLabel("root", PaneRole.Primary, taps = 2)
 
     windowSize = phone
-    assertLabel("root", PaneRole.SINGLE, taps = 2)
+    assertLabel("root", PaneRole.Single, taps = 2)
 
     windowSize = tablet
-    assertLabel("root", PaneRole.PRIMARY, taps = 2)
+    assertLabel("root", PaneRole.Primary, taps = 2)
 
     runOnIdle { navigator.goTo(Detail(1)) }
     onNodeWithTag("detail1-tap").performClick()
-    assertLabel("detail1", PaneRole.DETAIL_ROOT, taps = 1)
+    assertLabel("detail1", PaneRole.DetailRoot, taps = 1)
 
     windowSize = phone
-    assertLabel("detail1", PaneRole.SINGLE, taps = 1)
+    assertLabel("detail1", PaneRole.Single, taps = 1)
     onAllNodesWithTag("root").assertCountEquals(0)
 
     windowSize = tablet
-    assertLabel("detail1", PaneRole.DETAIL_ROOT, taps = 1)
-    assertLabel("root", PaneRole.PRIMARY, taps = 2)
+    assertLabel("detail1", PaneRole.DetailRoot, taps = 1)
+    assertLabel("root", PaneRole.Primary, taps = 2)
   }
 
   @Test
@@ -266,14 +263,12 @@ class PaneNavDecorationTest {
       navigator.goTo(Detail(1))
       navigator.goTo(Detail(2))
     }
-    assertLabel("detail2", PaneRole.DETAIL_ROOT, taps = 0)
+    assertLabel("detail2", PaneRole.DetailRoot, taps = 0)
     onAllNodesWithTag("detail1").assertCountEquals(0)
 
     runOnIdle { navigator.pop() }
     onNodeWithText("Pick one").assertExists()
   }
-
-  private fun expectedListPaneWidth() = paneLayout(tablet, firstAboveRoot = null).listPaneWidth
 
   @Composable
   private fun TestUi(screen: Screen, modifier: Modifier) {

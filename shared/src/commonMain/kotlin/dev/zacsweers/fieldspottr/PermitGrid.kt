@@ -66,6 +66,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.times
 import com.slack.circuit.sharedelements.SharedElementTransitionScope
 import com.slack.circuit.sharedelements.SharedElementTransitionScope.AnimatedScope.Navigation
+import com.slack.circuitx.adaptive.LocalPaneRole
+import com.slack.circuitx.adaptive.PaneRole
 import dev.zacsweers.fieldspottr.PermitState.FieldState
 import dev.zacsweers.fieldspottr.PermitState.FieldState.Reserved
 import dev.zacsweers.fieldspottr.data.Areas
@@ -76,8 +78,6 @@ import dev.zacsweers.fieldspottr.data.LivePermitAdvisory
 import dev.zacsweers.fieldspottr.data.LivePermitBlock
 import dev.zacsweers.fieldspottr.data.WeatherForecast
 import dev.zacsweers.fieldspottr.data.withOverlapsFrom
-import dev.zacsweers.fieldspottr.panes.LocalPaneRole
-import dev.zacsweers.fieldspottr.panes.PaneRole
 import dev.zacsweers.fieldspottr.ui.WeatherGlyph
 import dev.zacsweers.fieldspottr.ui.formatTime12
 import dev.zacsweers.fieldspottr.util.AutoMeasureText
@@ -870,7 +870,7 @@ fun PermitEvent(
   var orgVisible by remember { mutableStateOf(false) }
   // Only the phone layout grows the block into its details. With panes side by side the block stays
   // visible, and swapping details in a pane has no real hero to follow.
-  val sharesElements = isClickable && LocalPaneRole.current == PaneRole.SINGLE
+  val sharesElements = isClickable && LocalPaneRole.current == PaneRole.Single
   val sharedBoundsModifier =
     if (sharesElements) {
       val sharedBoundsKey =

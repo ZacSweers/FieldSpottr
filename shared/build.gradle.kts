@@ -29,6 +29,7 @@ metro {
 @OptIn(ExperimentalKotlinGradlePluginApi::class)
 kotlin {
   compilerOptions {
+    optIn.add("com.slack.circuitx.adaptive.ExperimentalCircuitAdaptiveApi")
     optIn.add("kotlinx.coroutines.ExperimentalCoroutinesApi")
   }
   android {
@@ -49,6 +50,7 @@ kotlin {
       dependencies {
         // API for klib reasons
         api(libs.calf.ui)
+        api(libs.circuitx.adaptive)
         implementation(libs.compose.components.resources)
         implementation(libs.compose.runtime.retain)
         implementation(project.dependencies.platform(libs.kotlin.bom))
@@ -69,7 +71,6 @@ kotlin {
         implementation(libs.sqldelight.async)
         implementation(libs.sqldelight.coroutines)
         implementation(libs.compose.material.material3)
-        implementation(libs.compose.material3.adaptive)
         implementation(libs.androidx.window.core)
         implementation(libs.compose.material.icons)
         implementation(libs.ktor.client)

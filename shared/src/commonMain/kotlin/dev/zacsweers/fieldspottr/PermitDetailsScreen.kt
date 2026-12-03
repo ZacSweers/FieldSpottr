@@ -69,11 +69,11 @@ import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.serialization.CircuitSerializable
 import com.slack.circuit.sharedelements.SharedElementTransitionScope
 import com.slack.circuit.sharedelements.SharedElementTransitionScope.AnimatedScope.Navigation
+import com.slack.circuitx.adaptive.LocalPaneRole
+import com.slack.circuitx.adaptive.PaneRole
+import com.slack.circuitx.adaptive.PaneScreen
+import com.slack.circuitx.adaptive.PaneStyle
 import dev.zacsweers.fieldspottr.data.PermitRepository
-import dev.zacsweers.fieldspottr.panes.LocalPaneRole
-import dev.zacsweers.fieldspottr.panes.PaneRole
-import dev.zacsweers.fieldspottr.panes.PaneScreen
-import dev.zacsweers.fieldspottr.panes.PaneStyle
 import dev.zacsweers.fieldspottr.ui.Group
 import dev.zacsweers.fieldspottr.ui.LocalBottomBarPadding
 import dev.zacsweers.fieldspottr.ui.Schedule
@@ -103,7 +103,7 @@ data class PermitDetailsScreen(
   // Expanded windows open a permit's details beside the Areas grid. Over a Find a Field grid, it
   // opens in that grid's pane.
   override val paneStyle: PaneStyle
-    get() = PaneStyle.SUPPORTING
+    get() = PaneStyle.Supporting
 
   data class State(
     val fieldName: String,
@@ -202,10 +202,10 @@ fun PermitDetails(state: PermitDetailsScreen.State, modifier: Modifier = Modifie
     val headerTextColor = MaterialTheme.colorScheme.onSecondaryContainer
     val role = LocalPaneRole.current
     // Beside the Areas grid, closing replaces going back
-    val isBesideGrid = role == PaneRole.DETAIL_ROOT
+    val isBesideGrid = role == PaneRole.DetailRoot
     // Only the phone layout grows the card out of the tapped block. With panes side by side the
     // block stays visible, and swapping details in a pane has no real hero to follow.
-    val sharesElements = role == PaneRole.SINGLE
+    val sharesElements = role == PaneRole.Single
     val reflowKey =
       if (sharesElements) {
         "permit-${state.fieldName}-${state.index}"
@@ -213,7 +213,7 @@ fun PermitDetails(state: PermitDetailsScreen.State, modifier: Modifier = Modifie
         null
       }
 
-    DragToDismiss(onDismiss = state.onBack, enabled = role == PaneRole.SINGLE) {
+    DragToDismiss(onDismiss = state.onBack, enabled = role == PaneRole.Single) {
       // Non-hero elements exit quickly — fully gone by 35% of the transition progress.
       // With predictive back this is gesture-driven, so we use easing rather than duration.
       val earlyEasing = Easing { (it / 0.35f).coerceAtMost(1f) }
