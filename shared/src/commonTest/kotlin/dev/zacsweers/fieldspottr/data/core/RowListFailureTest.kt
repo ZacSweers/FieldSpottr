@@ -157,6 +157,8 @@ class RowListFailureTest {
     runCurrent()
     check.assertRunning()
     val forced = query.refresh()
+    // Made after the takeover, so its mark keeps its turn and never waits on the cut read
+    query.invalidate()
     runCurrent()
 
     forced.assertSucceeded()

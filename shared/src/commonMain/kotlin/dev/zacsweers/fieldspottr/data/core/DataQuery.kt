@@ -253,8 +253,9 @@ interface DataQuery<T> {
    * The mark itself runs on the query's key, after the work queued before this call, and marks
    * whatever the store holds then. It skips the mark if a fetch that started after this call has
    * already written, since that fetch read the server after the change. This happens when a forced
-   * request replaces an unforced fetch queued ahead of the invalidation. A fetch that failed or was
-   * cancelled leaves the mark to land as usual.
+   * request replaces an unforced fetch queued ahead of the invalidation. That request marks the
+   * stored value when it takes over, so the value shows stale until its own fetch writes. A fetch
+   * that failed or was cancelled leaves the queued mark to land as usual.
    *
    * These promises cover this query's own fetches. Call this on every query that reads what
    * changed, also when queries share a store. A fetch another query began before the change
@@ -287,7 +288,9 @@ fun <T> DataQuery<T>.fetchIfStale(): Operation = requestFetch(force = false)
  *
  * A later [invalidateAndRefresh], or any forced request after a later [DataQuery.invalidate], stops
  * this call's fetch. This call's handle then settles `Cancelled`, and the later fetch brings the
- * data.
+ * data. When this call took over a running check, the later call waits for this call's fetch
+ * instead. That fetch writes its value marked stale, the data shows unmarked until then, and this
+ * call's handle follows that fetch.
  */
 fun <T> DataQuery<T>.invalidateAndRefresh(): Operation {
   // The mark's handle is dropped. A mark that fails is reported, and the fetch replaces it.

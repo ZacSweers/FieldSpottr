@@ -916,6 +916,8 @@ class DataQueryTest {
 
   @Test
   fun `a forced request takes over an unforced fetch across a queued invalidation`() = runTest {
+    val cached = Fetched(0, START - 2.hours)
+    stored.value = cached
     val query = dataQuery()
     fetch.hold()
     val background = query.fetchIfStale()
@@ -927,6 +929,7 @@ class DataQueryTest {
     assertThat(refresh).isSameInstanceAs(background)
     assertThat(query.status.value).isEqualTo(FetchStatus.Fetching(forced = true))
     assertThat(fetch.cancelled).hasSize(1)
+    assertThat(stored.value).isEqualTo(cached.copy(invalidated = true))
     fetch.release()
 
     background.awaitSucceeded()
@@ -957,6 +960,111 @@ class DataQueryTest {
     refresh.awaitFailed<IllegalStateException>()
     invalidation.awaitSucceeded()
     assertThat(stored.value).isEqualTo(Fetched(1, START - 2.hours, invalidated = true))
+  }
+
+  @Test
+  fun `a takeover marks the value while the fetch it replaced finishes`() = runTest {
+    val cached = Fetched(0, START - 2.hours)
+    val backing = QueryStore.inMemory(cached)
+    val started = CompletableDeferred<Unit>()
+    val release = CompletableDeferred<Unit>()
+    var calls = 0
+    val query =
+      testDataScope(clock = testClock(START)).query(backing, Freshness.staleAfter(1.hours)) {
+        calls++
+        if (calls == 1) {
+          started.complete(Unit)
+          // Like a callback API that finishes whether or not anyone still waits
+          withContext(NonCancellable) { release.await() }
+        }
+        calls
+      }
+    val background = query.fetchIfStale()
+    started.await()
+
+    val refresh = query.invalidateAndRefresh()
+    testScheduler.runCurrent()
+    assertThat(refresh).isSameInstanceAs(background)
+    assertThat(query.status.value).isEqualTo(FetchStatus.Fetching(forced = true))
+    assertThat(backing.data.value).isEqualTo(cached.copy(invalidated = true))
+
+    release.complete(Unit)
+    background.awaitSucceeded()
+    assertThat(backing.data.value).isEqualTo(Fetched(2, START))
+  }
+
+  @Test
+  fun `a takeover never replays a failed mark over a value stored after it`() = runTest {
+    val data = testDataScope(clock = testClock(START))
+    val notMarked = IllegalStateException("Could not mark stale")
+    var failMarks = true
+    val backing = QueryStore.inMemory(Fetched(1, START - 2.hours))
+    val store =
+      QueryStore.of(
+        backing.data,
+        clear = backing::clearFetched,
+        invalidate = {
+          if (failMarks) {
+            throw notMarked
+          }
+          backing.invalidate()
+        },
+        write = { fetched, keepsStored ->
+          backing.writeFetched(fetched, keepsStored)
+        },
+      )
+    val query = data.query(store, Freshness.staleAfter(1.hours), fetch = fetch)
+    query.invalidate().awaitFailed<IllegalStateException>()
+    data.actionFailures.take()
+    failMarks = false
+    // Another writer stores a value after the failed mark. It is old enough that a check fetches.
+    val answer = Fetched(5, START - 90.minutes)
+    backing.write(answer)
+
+    fetch.hold()
+    val check = query.fetchIfStale()
+    testScheduler.runCurrent()
+    fetch.respond = { error("offline") }
+    val refresh = query.refresh()
+    testScheduler.runCurrent()
+    fetch.release()
+    assertThat(refresh).isSameInstanceAs(check)
+    refresh.awaitFailed<IllegalStateException>()
+
+    assertThat(backing.data.first()).isEqualTo(answer)
+  }
+
+  @Test
+  fun `a takeover whose mark fails reports it and still fetches`() = runTest {
+    val data = testDataScope(clock = testClock(START))
+    val notMarked = IllegalStateException("Could not mark stale")
+    val backing = QueryStore.inMemory(Fetched(1, START - 2.hours))
+    val failingInvalidate =
+      QueryStore.of(
+        backing.data,
+        clear = backing::clearFetched,
+        invalidate = { throw notMarked },
+        write = { fetched, keepsStored ->
+          backing.writeFetched(fetched, keepsStored)
+        },
+      )
+    val query = data.query(failingInvalidate, Freshness.staleAfter(1.hours), fetch = fetch)
+    fetch.hold()
+    val background = query.fetchIfStale()
+    testScheduler.runCurrent()
+
+    val invalidation = query.invalidate()
+    val refresh = query.refresh()
+    testScheduler.runCurrent()
+    fetch.release()
+
+    refresh.awaitSucceeded()
+    // The fetch wrote after the call, so the queued mark skips
+    invalidation.awaitSucceeded()
+    assertThat(background).isSameInstanceAs(refresh)
+    assertThat(backing.data.first()).isEqualTo(Fetched(1, START))
+    assertThat(data.actionFailures.take()).containsExactly(notMarked)
+    data.fetchFailures.assertNone()
   }
 
   @Test
