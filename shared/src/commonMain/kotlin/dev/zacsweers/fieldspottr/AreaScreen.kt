@@ -57,6 +57,10 @@ import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.serialization.CircuitSerializable
 import com.slack.circuit.sharedelements.SharedElementTransitionScope
 import com.slack.circuit.sharedelements.SharedElementTransitionScope.AnimatedScope.Navigation
+import com.slack.circuitx.adaptive.LocalPaneRole
+import com.slack.circuitx.adaptive.PaneRole
+import com.slack.circuitx.adaptive.PaneScreen
+import com.slack.circuitx.adaptive.PaneStyle
 import dev.zacsweers.fieldspottr.PermitState.FieldState.Reserved
 import dev.zacsweers.fieldspottr.data.Areas
 import dev.zacsweers.fieldspottr.data.FSPreferencesStore
@@ -64,10 +68,6 @@ import dev.zacsweers.fieldspottr.data.LiveGroupAvailability
 import dev.zacsweers.fieldspottr.data.PermitRepository
 import dev.zacsweers.fieldspottr.data.WeatherForecast
 import dev.zacsweers.fieldspottr.data.WeatherRepository
-import dev.zacsweers.fieldspottr.panes.LocalPaneRole
-import dev.zacsweers.fieldspottr.panes.PaneRole
-import dev.zacsweers.fieldspottr.panes.PaneScreen
-import dev.zacsweers.fieldspottr.panes.PaneStyle
 import dev.zacsweers.fieldspottr.ui.DataNote
 import dev.zacsweers.fieldspottr.ui.LocalBottomBarPadding
 import dev.zacsweers.fieldspottr.ui.PENDING_DATA_NOTE
@@ -94,7 +94,7 @@ data class AreaScreen(
 ) : PaneScreen {
   // Wide windows open a field's grid beside the Find a Field list
   override val paneStyle: PaneStyle
-    get() = PaneStyle.LIST_DETAIL
+    get() = PaneStyle.ListDetail
 
   data class State(
     val date: LocalDate,
@@ -307,9 +307,9 @@ fun AreaUi(state: AreaScreen.State, modifier: Modifier = Modifier) = SharedEleme
   val isDetail = state.fixedTitle != null
   // Beside the list in the split layout. The list stays visible, so there's nothing to go back to
   // and the list row doesn't grow into this screen.
-  val isBesideList = LocalPaneRole.current == PaneRole.DETAIL_ROOT
+  val isBesideList = LocalPaneRole.current == PaneRole.DetailRoot
   // Only the phone layout grows the list row into this screen
-  val sharesElements = isDetail && LocalPaneRole.current == PaneRole.SINGLE
+  val sharesElements = isDetail && LocalPaneRole.current == PaneRole.Single
   val reflowKey = if (sharesElements) "area-${state.selectedGroup}" else null
   Box(modifier.fillMaxSize()) {
     if (isBesideList) {

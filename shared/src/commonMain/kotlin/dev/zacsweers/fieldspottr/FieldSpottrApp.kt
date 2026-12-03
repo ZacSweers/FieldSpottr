@@ -29,11 +29,13 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
+import androidx.window.core.layout.WindowSizeClass.Companion.HEIGHT_DP_MEDIUM_LOWER_BOUND
+import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_EXPANDED_LOWER_BOUND
+import androidx.window.core.layout.computeWindowSizeClass
 import com.slack.circuit.backstack.rememberSaveableBackStack
 import com.slack.circuit.foundation.Circuit
 import com.slack.circuit.foundation.CircuitCompositionLocals
 import com.slack.circuit.foundation.NavigableCircuitContent
-import com.slack.circuit.foundation.animation.AnimatedNavDecoration
 import com.slack.circuit.foundation.rememberCircuitNavigator
 import com.slack.circuit.overlay.ContentWithOverlays
 import com.slack.circuit.overlay.rememberOverlayHost
@@ -43,15 +45,8 @@ import com.slack.circuit.runtime.ExperimentalCircuitApi
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.popUntil
 import com.slack.circuit.sharedelements.SharedElementTransitionLayout
-import com.slack.circuitx.gesturenavigation.GestureNavigationDecorationFactory
-import dev.zacsweers.fieldspottr.panes.LocalPaneHost
-import dev.zacsweers.fieldspottr.panes.LocalPaneWindowSize
-import dev.zacsweers.fieldspottr.panes.LocalPaneWindowStart
-import dev.zacsweers.fieldspottr.panes.PaneAnimatedNavDecoratorFactory
-import dev.zacsweers.fieldspottr.panes.PaneAwareNavigator
-import dev.zacsweers.fieldspottr.panes.PaneHost
-import dev.zacsweers.fieldspottr.panes.PaneNavDecoration
-import dev.zacsweers.fieldspottr.panes.isExpandedWindow
+import com.slack.circuitx.adaptive.PaneHost
+import com.slack.circuitx.adaptive.rememberPaneNavigation
 import dev.zacsweers.fieldspottr.theme.FSTheme
 import dev.zacsweers.fieldspottr.ui.LocalBottomBarPadding
 import dev.zacsweers.metro.Assisted
@@ -107,10 +102,7 @@ fun FieldSpottrApp(
             val paneHost = remember {
               PaneHost().apply { placeholder = rootScreen.tab.placeholder }
             }
-            val paneNavigator =
-              remember(navigator, paneHost) {
-                PaneAwareNavigator(navigator) { paneHost.layout.isSplit }
-              }
+            val (paneNavigator, decoration) = rememberPaneNavigation(navigator, host = paneHost)
             LaunchedEffect(backRequests, paneNavigator) {
               backRequests.collect {
                 val overlay = overlayHost.currentOverlayData
@@ -120,20 +112,6 @@ fun FieldSpottrApp(
                 }
               }
             }
-            val decoration =
-              remember(circuit, paneHost) {
-                PaneNavDecoration(
-                  host = paneHost,
-                  delegate =
-                    AnimatedNavDecoration(
-                      animatedScreenTransforms = circuit.animatedScreenTransforms,
-                      // The right pane slides as it opens, so its first screen skips the push,
-                      // and a replaced detail crossfades
-                      decoratorFactory =
-                        PaneAnimatedNavDecoratorFactory(GestureNavigationDecorationFactory()),
-                    ),
-                )
-              }
             // The root record is always a tab's HomeScreen
             val currentTab = (backStack.lastOrNull()?.screen as? HomeScreen)?.tab
             val selectTab: (HomeTab) -> Unit = { tab ->
@@ -148,20 +126,18 @@ fun FieldSpottrApp(
                 paneNavigator.resetRoot(HomeScreen(tab), Navigator.StateOptions.SaveAndRestore)
               }
             }
-            CompositionLocalProvider(LocalPaneHost provides paneHost) {
-              // Overlays draw above the tab navigation, which is part of the content here
-              ContentWithOverlays(overlayHost = overlayHost) {
-                TabNavigationLayout(
-                  showsTabs = showsTabBar,
-                  selectedTab = currentTab,
-                  onSelect = selectTab,
-                ) {
-                  NavigableCircuitContent(
-                    navigator = paneNavigator,
-                    backStack = backStack,
-                    decoration = decoration,
-                  )
-                }
+            // Overlays draw above the tab navigation, which is part of the content here
+            ContentWithOverlays(overlayHost = overlayHost) {
+              TabNavigationLayout(
+                showsTabs = showsTabBar,
+                selectedTab = currentTab,
+                onSelect = selectTab,
+              ) {
+                NavigableCircuitContent(
+                  navigator = paneNavigator,
+                  backStack = backStack,
+                  decoration = decoration,
+                )
               }
             }
           }
@@ -178,8 +154,7 @@ fun FieldSpottrApp(
  * own app, [content] fills the window.
  *
  * [content] keeps its place in the composition across layouts, so folding or resizing keeps its
- * state. It gets [LocalBottomBarPadding] for the bottom inset it still covers, and
- * [LocalPaneWindowStart] for the rail before it.
+ * state. It gets [LocalBottomBarPadding] for the bottom inset it still covers.
  */
 @Composable
 private fun TabNavigationLayout(
@@ -200,7 +175,6 @@ private fun TabNavigationLayout(
         .only(WindowInsetsSides.Start)
         .asPaddingValues()
         .calculateStartPadding(LocalLayoutDirection.current)
-    // A fixed width, decided here, so the panes know where they start in the same frame
     val railWidth = NavigationRailWidth + startInset
     val bottomInset = safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues()
     Column(Modifier.fillMaxSize()) {
@@ -224,13 +198,6 @@ private fun TabNavigationLayout(
             )
         ) {
           CompositionLocalProvider(
-            LocalPaneWindowSize provides windowSize,
-            LocalPaneWindowStart provides
-              if (showsRail) {
-                railWidth
-              } else {
-                0.dp
-              },
             // The bar pads itself for the bottom inset, so content above it has none to cover
             LocalBottomBarPadding provides
               if (showsBar) {
@@ -251,4 +218,18 @@ private fun TabNavigationLayout(
       }
     }
   }
+}
+
+/**
+ * Whether a window of [windowSize] gets a navigation rail: Material's expanded width (840dp and up)
+ * with at least medium height (480dp and up), using the window size class breakpoints from
+ * androidx.window. On most tablets that means landscape. Narrower windows use a navigation bar.
+ */
+private fun isExpandedWindow(windowSize: DpSize): Boolean {
+  val sizeClass =
+    WindowSizeClass.BREAKPOINTS_V1.computeWindowSizeClass(
+      widthDp = windowSize.width.value,
+      heightDp = windowSize.height.value,
+    )
+  return sizeClass.isAtLeastBreakpoint(WIDTH_DP_EXPANDED_LOWER_BOUND, HEIGHT_DP_MEDIUM_LOWER_BOUND)
 }
