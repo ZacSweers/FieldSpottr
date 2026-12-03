@@ -1169,9 +1169,8 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
      * lands.
      */
     private suspend fun markSavedOver() {
-      val stored = runCatchingCancellable {
-        rows.entries().first()
-      }.onFailure(onFailure).getOrNull()
+      val read = runCatchingCancellable { rows.entries().first() }
+      val stored = read.onFailure(onFailure).getOrNull()
       val waiting =
         (stored ?: state.value.rows.orEmpty()).filter { it.payload.key == key && !it.isDone }
       val known = state.value.slice(key)?.known?.keys.orEmpty()
