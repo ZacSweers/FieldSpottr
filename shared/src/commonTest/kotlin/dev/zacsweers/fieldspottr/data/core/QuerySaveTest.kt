@@ -65,7 +65,6 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
-import kotlinx.serialization.serializer
 
 /** [DataQuery.save] and [KeyedDataQueries.save]: a write whose answer replaces the value. */
 class QuerySaveTest {
@@ -1006,60 +1005,6 @@ class QuerySaveTest {
   }
 
   @Test
-  fun `a save that lands while the row list fails marks the changes it overlapped`() = runTest {
-    val stores = RowListFailureOutboxStores()
-    val failures = TestFailures()
-    var server = 0
-    val reply = CompletableDeferred<Unit>()
-    val data =
-      DataScope.Factory(
-          onFailure = failures,
-          online = MutableStateFlow(true),
-          stores = stores,
-          clock = testClock(START),
-        )
-        .create(
-          backgroundScope,
-          setOf(
-            SaveCounter.exchangingSender { delta, _ ->
-              server += delta
-              val answer = server
-              reply.await()
-              answer
-            }
-          ),
-        )
-    val truth = QueryStore.inMemory(Fetched(0, START))
-    val store =
-      data.optimisticStore(
-        SaveCounter,
-        base = truth,
-        apply = { value: Int?, delta: Int -> (value ?: 0) + delta },
-      )
-    val query = data.query(store, Freshness.staleAfter(1.hours)) { server }
-    advanceTimeBy(1.minutes)
-    val change = store.mutate(1)
-    runCurrent()
-
-    // The server applied the change, and then the save, while the change's reply is slow
-    stores.failRowLists = true
-    query
-      .save {
-        server = 10
-        10
-      }
-      .awaitSucceeded()
-    stores.failRowLists = false
-    assertThat(failures.take().map { it.message }).containsExactly("Disk error")
-    assertThat(truth.data.value).isEqualTo(Fetched(10, START + 1.minutes))
-
-    reply.complete(Unit)
-    change.awaitSucceeded()
-    runCurrent()
-    assertThat(truth.data.value).isEqualTo(Fetched(1, START + 1.minutes, invalidated = true))
-  }
-
-  @Test
   fun `a restored change that a save overlapped commits its old reply marked stale`() = runTest {
     // The two records an earlier process left: a change whose reply was lost, and a save's answer
     // that landed marked stale since the change overlapped it
@@ -1099,59 +1044,6 @@ class QuerySaveTest {
     }
 
   @Test
-  fun `a stored row whose save landed while the row list failed commits marked stale`() = runTest {
-    val stores = RowListFailureOutboxStores()
-    val failures = TestFailures()
-    var server = 0
-    val reply = CompletableDeferred<Unit>()
-    // A change an earlier process stored. It sends before anything reads the row list.
-    stores.delegate.open(SaveCounter.name, serializer<Int>()).insertNew("", 1)
-    val data =
-      DataScope.Factory(
-          onFailure = failures,
-          online = MutableStateFlow(true),
-          stores = stores,
-          clock = testClock(START),
-        )
-        .create(
-          backgroundScope,
-          setOf(
-            SaveCounter.exchangingSender { delta, _ ->
-              server += delta
-              val answer = server
-              reply.await()
-              answer
-            }
-          ),
-        )
-    val truth = QueryStore.inMemory(Fetched(0, START))
-    val store =
-      data.optimisticStore(
-        SaveCounter,
-        base = truth,
-        apply = { value: Int?, delta: Int -> (value ?: 0) + delta },
-      )
-    val query = data.query(store, Freshness.staleAfter(1.hours)) { server }
-    advanceTimeBy(1.minutes)
-    runCurrent()
-
-    // The save cannot list the stored row, and nothing has collected the row list yet
-    stores.failRowLists = true
-    query
-      .save {
-        server = 10
-        10
-      }
-      .awaitSucceeded()
-    stores.failRowLists = false
-    assertThat(failures.take().map { it.message }).containsExactly("Disk error")
-
-    reply.complete(Unit)
-    runCurrent()
-    assertThat(truth.data.value).isEqualTo(Fetched(1, START + 1.minutes, invalidated = true))
-  }
-
-  @Test
   fun `a reply an earlier process stored commits marked stale when the store attaches`() = runTest {
     val factory = testDataScopeFactory(clock = testClock(START))
     val rows = factory.outboxStore<Int>(SaveCounter.name)
@@ -1182,6 +1074,67 @@ class QuerySaveTest {
     repeat(2) { query.fetchIfStale().awaitSucceeded() }
     assertThat(fetches).isEqualTo(1)
   }
+
+  @Test
+  fun `a failed change made here that a save overlapped commits its old reply marked stale`() =
+    runTest {
+      val stores = RowListFailureOutboxStores()
+      var server = 0
+      // The first answer for each change id, so a retry with the same id gets it again
+      val replies = HashMap<EntryId, Int>()
+      val data =
+        DataScope.Factory(
+            onFailure = TestFailures(),
+            online = MutableStateFlow(true),
+            stores = stores,
+            clock = testClock(START),
+          )
+          .create(
+            backgroundScope,
+            setOf(
+              SaveCounter.exchangingSender { delta, id ->
+                replies[id]
+                  ?: run {
+                    // The server applies the change, the answer is lost, and the sender gives up
+                    server += delta
+                    replies[id] = server
+                    throw PermanentFailure("Timed out")
+                  }
+              }
+            ),
+          )
+      val truth = QueryStore.inMemory(Fetched(0, START))
+      val store =
+        data.optimisticStore(
+          SaveCounter,
+          base = truth,
+          apply = { value: Int?, delta: Int -> (value ?: 0) + delta },
+        )
+      val query = data.query(store, Freshness.staleAfter(1.hours)) { server }
+      advanceTimeBy(1.minutes)
+      val change = store.mutate(1)
+      change.awaitFailed<PermanentFailure>()
+      runCurrent()
+      // The list showed the Failed row, so the set forgot the change, and then nothing collects
+      store.pending.first { list -> list.any { it.status is OutboxStatus.Failed } }
+      runCurrent()
+
+      // The save lands after the change reached the server, while the row list fails
+      stores.failRowLists = true
+      query
+        .save {
+          server = 10
+          10
+        }
+        .awaitSucceeded()
+      stores.failRowLists = false
+
+      // The retry carries the same id, so the server answers with its first reply, which the save
+      // overtook
+      store.retry(change.id).awaitSucceeded()
+      runCurrent()
+      assertThat(truth.data.value).isEqualTo(Fetched(1, START + 1.minutes, invalidated = true))
+    }
 
   @Test
   fun `a newer value another writer stores during a save's write ends stale`() = runTest {

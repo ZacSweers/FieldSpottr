@@ -40,7 +40,6 @@ import kotlin.uuid.Uuid
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentHashMapOf
-import kotlinx.collections.immutable.persistentHashSetOf
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toPersistentList
@@ -170,18 +169,14 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
   // goes once the row is done: when the engine marks it committed, when the list showed the row and
   // then lacks it, or when a commit finds the row done or gone. Updated by compare-and-set only.
   private val landed = AtomicReference(persistentHashMapOf<EntryId, Boolean>())
-  // The changes that had not committed when a save's answer landed on their key, or a save failed
-  // there, each with that key. The server may apply such a change before or after the save, so its
-  // commit writes the truth marked stale, with a server answer or without. An entry has no expiry,
-  // since a change can retry for any time. It goes when its change commits, or at the next save on
-  // its key once the store shows no row of it that can still commit. Updated by compare-and-set
-  // only.
-  private val savedOver = AtomicReference(persistentHashMapOf<EntryId, K>())
-  // The changes that this set's mutate made in this process and whose rows are not done. Any other
-  // change, like one from an earlier process, may have overlapped a save there that this set never
-  // saw, so its commit writes the truth marked stale, as savedOver describes. Each goes once its
-  // row is done, was never stored, or is discarded. Updated by compare-and-set only.
-  private val mutatedHere = AtomicReference(persistentHashSetOf<EntryId>())
+  // The changes that this set's mutate made in this process and whose rows are not done, each with
+  // its key and whether a save's answer landed on that key, or a save failed there, since. The
+  // server may apply such a change before or after the save, so its commit writes the truth marked
+  // stale, with a server answer or without. Any other change, like one from an earlier process, may
+  // have overlapped a save this set never saw, so its commit writes the truth marked stale too. An
+  // entry goes once its row is done, was never stored, or is discarded, so a change that retries
+  // for any time keeps its mark. Updated by compare-and-set only.
+  private val mutatedHere = AtomicReference(persistentHashMapOf<EntryId, MadeHere<K>>())
 
   // Runs the shared row subscription and the watchers that follow handles. It has no job of the
   // data scope's, so views keep reading the rows after that scope stops.
@@ -354,7 +349,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     val payload = KeyedMutation(key, mutation)
     val write = Storing(key)
     storing.update { it.adding(write) }
-    mutatedHere.update { it.adding(id) }
+    mutatedHere.update { it.putting(id, MadeHere(key)) }
     edit { it.knowing(id, Known(Kind.Pending, payload)) }
     val handle =
       try {
@@ -620,14 +615,13 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
         row == null || row.status != expected || (expected == OutboxStatus.Sent && row.committed)
       ) {
         landed.update { it.removing(change) }
-        savedOver.update { it.removing(change) }
         mutatedHere.update { it.removing(change) }
         return
       }
       // A save's answer landed while this change could still reach the server, so the order of the
       // two is unknown. A change this set did not make in this process may have overlapped a save
       // that it never saw, like one in an earlier process.
-      val overlapsSave = change in savedOver.load() || change !in mutatedHere.load()
+      val overlapsSave = mutatedHere.load()[change]?.savedOver != false
       // A landed commit owes only its row write, which the engine repeats
       if (change in landed.load()) {
         return
@@ -717,7 +711,6 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
         }
       }
       landed.update { it.putting(change, false) }
-      savedOver.update { it.removing(change) }
       // This record's value tells views that the store holds every change before it too, so the
       // key's older records need only what a slow fetch folds back in. A record without a value
       // comes from a commit that wrote nothing, so it changes no other record, and an older record
@@ -1174,35 +1167,17 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     }
 
     /**
-     * Marks each change of this key that has not committed as one that a save overlapped, as
-     * [savedOver] describes. It runs on the key's lock, so no commit of this key runs meanwhile.
-     *
-     * The rows come from the store itself, since the shared list may not hold them yet, like a row
-     * from an earlier process that sends before anything collects. The store's rows show every
-     * change of this key that can still commit, so the key's other entries go. A store read that
-     * fails is reported, and the shared list stands in for it and drops nothing, so the save still
-     * lands.
+     * Marks each change of this key in [mutatedHere] as one that a save overlapped. It runs on the
+     * key's lock, so no commit of this key runs meanwhile. A change from elsewhere counts as
+     * overlapped already.
      */
-    private suspend fun markSavedOver() {
-      val read = runCatchingCancellable { rows.entries().first() }
-      val stored = read.onFailure(onFailure).getOrNull()
-      val waiting =
-        (stored ?: state.value.rows.orEmpty()).filter { it.payload.key == key && !it.isDone }
-      val known = state.value.slice(key)?.known?.keys.orEmpty()
-      savedOver.update { current ->
+    private fun markSavedOver() {
+      mutatedHere.update { current ->
         var next = current
-        if (stored != null) {
-          for ((change, of) in current) {
-            if (of == key) {
-              next = next.removing(change)
-            }
+        for ((change, made) in current) {
+          if (made.key == key && !made.savedOver) {
+            next = next.putting(change, MadeHere(key, savedOver = true))
           }
-        }
-        for (row in waiting) {
-          next = next.putting(row.id, key)
-        }
-        for (change in known) {
-          next = next.putting(change, key)
         }
         next
       }
@@ -1251,7 +1226,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
               next.dropping(change, row.payload, now)
             }
           }
-          mutatedHere.update { it.removingAll(discarded.keys) }
+          mutatedHere.update { discarded.keys.fold(it) { next, id -> next.removing(id) } }
           throw e
         }
         val now = clock.now()
@@ -1271,7 +1246,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
           }
           next
         }
-        mutatedHere.update { it.removingAll(discarded.keys) }
+        mutatedHere.update { discarded.keys.fold(it) { next, id -> next.removing(id) } }
         truth.clear()
       }
     }
@@ -1947,6 +1922,9 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     val store: QueryStore<T> by lazy(open)
     val lock = Mutex()
   }
+
+  /** A change [mutate] made on [key] in this process, and whether a save overlapped it since. */
+  private class MadeHere<K>(val key: K, val savedOver: Boolean = false)
 
   /**
    * A change requested for [key]. [started] gets the handle of its row write once the outbox took

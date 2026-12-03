@@ -284,7 +284,7 @@ interface DataQuery<T> {
    * changed, also when queries share a store. A fetch another query began before the change
    * replaces a marked value with its own, unmarked.
    *
-   * Two limits come from the store:
+   * Three limits come from the store:
    * - A fetch that has already handed its value to the store when this is called cannot take it
    *   back. That write lands unmarked, and the mark follows as the next command on the query's key.
    *   A collector can see the value unmarked in between. No request acts on it, since every request

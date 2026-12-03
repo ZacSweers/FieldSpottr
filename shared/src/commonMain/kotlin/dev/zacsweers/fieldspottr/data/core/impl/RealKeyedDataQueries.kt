@@ -215,7 +215,8 @@ internal class RealKeyedDataQueries<K : Any, T>(
    * A failed stale mark puts the key in [marksOwed], and its data counts as stale until its query
    * writes. The set keeps at most [MAX_OWED_MARKS] such keys. When a new one would pass that cap,
    * it records an invalidateAll() call before it forgets them, so every key's data counts as stale
-   * in their place. That cap also costs fetches, never stale data shown as fresh.
+   * in their place. That cap costs fetches. As with invalidateAll(), data fetched before a clock
+   * set back can still read as fresh.
    */
   private inner class KeyStaleMark(private val key: K) : StaleMark {
     override fun fetchStarted(): Long =
