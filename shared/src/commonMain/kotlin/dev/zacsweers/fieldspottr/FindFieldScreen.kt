@@ -72,6 +72,7 @@ import com.slack.circuit.runtime.screen.Screen
 import com.slack.circuit.serialization.CircuitSerializable
 import com.slack.circuit.sharedelements.SharedElementTransitionScope
 import com.slack.circuit.sharedelements.SharedElementTransitionScope.AnimatedScope.Navigation
+import com.slack.circuitx.adaptive.LocalPaneState
 import dev.zacsweers.fieldspottr.PermitState.Companion.isBlocked
 import dev.zacsweers.fieldspottr.data.Area
 import dev.zacsweers.fieldspottr.data.Areas
@@ -84,7 +85,6 @@ import dev.zacsweers.fieldspottr.data.TimeWindow
 import dev.zacsweers.fieldspottr.data.WeatherCondition
 import dev.zacsweers.fieldspottr.data.WeatherForecast
 import dev.zacsweers.fieldspottr.data.WeatherRepository
-import dev.zacsweers.fieldspottr.panes.LocalPaneState
 import dev.zacsweers.fieldspottr.ui.DataNote
 import dev.zacsweers.fieldspottr.ui.EmphasizedEasing
 import dev.zacsweers.fieldspottr.ui.LocalBottomBarPadding

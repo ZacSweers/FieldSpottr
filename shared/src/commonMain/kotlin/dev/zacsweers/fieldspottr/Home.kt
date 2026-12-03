@@ -34,10 +34,10 @@ import com.slack.circuit.runtime.CircuitUiState
 import com.slack.circuit.runtime.Navigator
 import com.slack.circuit.runtime.screen.Screen
 import com.slack.circuit.serialization.CircuitSerializable
+import com.slack.circuitx.adaptive.LocalPaneHost
+import com.slack.circuitx.adaptive.PaneHost
 import dev.zacsweers.fieldspottr.data.PermitRepository
 import dev.zacsweers.fieldspottr.panes.DetailPlaceholder
-import dev.zacsweers.fieldspottr.panes.LocalPaneHost
-import dev.zacsweers.fieldspottr.panes.PaneHost
 import dev.zacsweers.fieldspottr.ui.LocalBottomBarPadding
 import dev.zacsweers.metro.AppScope
 
