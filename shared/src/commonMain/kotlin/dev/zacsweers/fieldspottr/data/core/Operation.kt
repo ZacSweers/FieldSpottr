@@ -9,6 +9,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -158,28 +159,35 @@ private class SettledOperation(terminal: OperationState.Terminal) : Operation {
  */
 @OptIn(DelicateDataLayerApi::class)
 private class AllOperation(private val parts: List<Operation>) : Operation {
-  override val state: StateFlow<OperationState> = AllState(parts.map { it.state })
+  override val state: StateFlow<OperationState> =
+    DerivedState(
+      current = { combinedState(parts.map { it.state.value }) },
+      changes = combine(parts.map { it.state }) { combinedState(it.asList()) },
+    )
 
   override suspend fun await(): OperationState.Terminal =
     combinedTerminal(coroutineScope { parts.map { async { it.await() } }.awaitAll() })
 }
 
 /**
- * A state derived from [sources] on demand, so a combined handle needs no scope of its own. Each
- * source stops changing once terminal, so the combined state does too.
+ * A state derived on demand from the states of other handles, so its handle needs no scope of its
+ * own. [current] reads it, and [changes] emits it as those states change. Each source stops
+ * changing once terminal, so the derived state does too.
  */
 @OptIn(ExperimentalForInheritanceCoroutinesApi::class)
-private class AllState(private val sources: List<StateFlow<OperationState>>) :
-  StateFlow<OperationState> {
+internal class DerivedState(
+  private val current: () -> OperationState,
+  private val changes: Flow<OperationState>,
+) : StateFlow<OperationState> {
   override val value: OperationState
-    get() = combinedState(sources.map { it.value })
+    get() = current()
 
   override val replayCache: List<OperationState>
     get() = listOf(value)
 
   override suspend fun collect(collector: FlowCollector<OperationState>): Nothing {
-    combine(sources) { combinedState(it.asList()) }.distinctUntilChanged().collect(collector)
-    // State flows never complete, so neither does the combination
+    changes.distinctUntilChanged().collect(collector)
+    // State flows never complete, so neither does this one
     awaitCancellation()
   }
 }

@@ -22,17 +22,22 @@ import dev.zacsweers.fieldspottr.data.core.testing.assertSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.awaitSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.testClock
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScope
+import dev.zacsweers.fieldspottr.data.core.testing.testDataScopeFactory
 import dev.zacsweers.fieldspottr.data.core.testing.writeFetched
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -125,7 +130,8 @@ class QueryInvalidationTest {
       respond.complete(Unit)
       runCurrent()
 
-      before.assertCancelled()
+      // The old handle follows the fetch that replaced it
+      before.assertSucceeded()
       after.assertSucceeded()
       // The mark came first, over the cached value, and only the new fetch wrote
       assertThat(store.calls).containsExactly(Invalidate, Write("new", START))
@@ -181,7 +187,8 @@ class QueryInvalidationTest {
 
       assertThat(first).isNotSameInstanceAs(before)
       assertThat(second).isSameInstanceAs(first)
-      before.assertCancelled()
+      // The old handle follows the fetch that replaced it
+      before.assertSucceeded()
       first.assertSucceeded()
       assertThat(fetch.callCount).isEqualTo(2)
       assertThat(store.data.value).isEqualTo(Fetched("new", START))
@@ -446,6 +453,93 @@ class QueryInvalidationTest {
     assertThat(stores("a").data.value).isEqualTo(Fetched("a new", START))
     assertThat(stores("b").data.value).isEqualTo(Fetched("b old", START))
     assertThat(keyedFetch.calls).containsExactly("a", "b", "a")
+  }
+
+  @Test
+  fun `a replaced invalidateAndRefresh settles with the outcome of the fetch that replaced it`() =
+    runTest {
+      val query = query(QueryStore.inMemory(Fetched("cached", START)))
+      val offline = IllegalStateException("offline")
+      fetch.hold()
+      val first = query.invalidateAndRefresh()
+      runCurrent()
+
+      val second = query.invalidateAndRefresh()
+      runCurrent()
+      fetch.respond = { throw offline }
+      fetch.release()
+      runCurrent()
+
+      // Both fetches settled before anyone awaited the first handle. A screen that falls back to a
+      // check on Cancelled would start a third fetch.
+      val outcome =
+        first.await().let { state ->
+          if (state == OperationState.Cancelled) {
+            query.fetchIfStale().await()
+          } else {
+            state
+          }
+        }
+      assertThat(outcome).isEqualTo(OperationState.Failed(offline))
+      assertThat(second.state.value).isEqualTo(OperationState.Failed(offline))
+      assertThat(fetch.callCount).isEqualTo(2)
+      assertThat(data.fetchFailures.take()).containsExactly(offline)
+    }
+
+  @Test
+  fun `a forced fetch stopped with its owner and no replacement settles cancelled`() = runTest {
+    val owner =
+      CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext.job))
+    val query =
+      testDataScopeFactory(clock = testClock(START))
+        .create(owner)
+        .query(
+          QueryStore.inMemory(Fetched("cached", START)),
+          Freshness.staleAfter(1.hours),
+          fetch = fetch,
+        )
+    fetch.hold()
+    val first = query.invalidateAndRefresh()
+    runCurrent()
+    val second = query.invalidateAndRefresh()
+    runCurrent()
+
+    owner.cancel()
+    runCurrent()
+
+    first.assertCancelled()
+    second.assertCancelled()
+  }
+
+  @Test
+  fun `a replaced forced fetch's state goes on with its replacement and settles once`() = runTest {
+    val query = query(QueryStore.inMemory(Fetched("cached", START)))
+    val respond = CompletableDeferred<Unit>()
+    fetch.respond = {
+      if (fetch.callCount == 1) {
+        withContext(NonCancellable) { respond.await() }
+      }
+      server
+    }
+    val first = query.invalidateAndRefresh()
+    first.state.test {
+      assertThat(awaitItem()).isEqualTo(OperationState.Queued)
+      runCurrent()
+      assertThat(awaitItem()).isEqualTo(OperationState.Running)
+
+      query.invalidateAndRefresh()
+      runCurrent()
+      // Still unwinding, so the replacement waits for its turn
+      expectNoEvents()
+      respond.complete(Unit)
+      runCurrent()
+      // The replacement waited for its turn, then ran
+      assertThat(awaitItem()).isEqualTo(OperationState.Queued)
+      assertThat(awaitItem()).isEqualTo(OperationState.Running)
+      assertThat(awaitItem()).isEqualTo(OperationState.Succeeded)
+      expectNoEvents()
+    }
+    assertThat(first.state.value).isEqualTo(OperationState.Succeeded)
   }
 
   /**

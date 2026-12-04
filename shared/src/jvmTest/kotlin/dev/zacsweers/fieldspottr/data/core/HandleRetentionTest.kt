@@ -115,6 +115,29 @@ class HandleRetentionTest {
   }
 
   @Test
+  fun `a replaced fetch's handle keeps no query or fetch once the last fetch settles`() = runTest {
+    val response = ByteArray(1 shl 20)
+    val fetch = TestFetch { response.size }
+    val query =
+      testDataScope().query(QueryStore.inMemory(), Freshness.staleAfter(1.hours), fetch = fetch)
+    fetch.hold()
+    val first = query.invalidateAndRefresh()
+    testScheduler.runCurrent()
+    // Each one replaces the fetch before it, so the first handle follows the chain to the last
+    query.invalidateAndRefresh()
+    testScheduler.runCurrent()
+    val last = query.invalidateAndRefresh()
+    testScheduler.runCurrent()
+    fetch.release()
+    testScheduler.runCurrent()
+
+    last.assertSucceeded()
+    first.assertSucceeded()
+    assertThat(first.reaches(fetch)).isFalse()
+    assertThat(first.reaches(query)).isFalse()
+  }
+
+  @Test
   fun `a query does not keep a failed automatic check after a later refresh`() = runTest {
     val state = MutableStateFlow<Fetched<String>?>(Fetched("old", TestClock.DEFAULT_START))
     val store =

@@ -776,11 +776,14 @@ class KeyedDataQueriesTest {
     values.invalidate("a")
     val last = values.requestFetch("a", force = true)
     testScheduler.runCurrent()
-    assertThat(running.state.value).isEqualTo(OperationState.Cancelled)
-    assertThat(queued.state.value).isEqualTo(OperationState.Cancelled)
+    // Their commands settled, and their handles follow the last request's fetch
+    assertThat(running.state.value).isEqualTo(OperationState.Running)
+    assertThat(queued.state.value).isEqualTo(OperationState.Running)
     assertThat(values.keysHeld).isEqualTo(1)
     fetch.release()
     assertThat(last.await()).isEqualTo(OperationState.Succeeded)
+    assertThat(running.await()).isEqualTo(OperationState.Succeeded)
+    assertThat(queued.await()).isEqualTo(OperationState.Succeeded)
     testScheduler.runCurrent()
     assertThat(values.keysHeld).isEqualTo(0)
   }

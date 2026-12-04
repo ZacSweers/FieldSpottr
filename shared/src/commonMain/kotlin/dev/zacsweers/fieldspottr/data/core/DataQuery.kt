@@ -141,6 +141,11 @@ private class DynamicFreshness(private val rule: (fetchedAt: Instant, now: Insta
  * `Fetching(forced = true)` from the takeover on. A takeover while the check still reads the store
  * stops that read.
  *
+ * A forced request made after a newer [invalidate] stops an older forced fetch and runs one of its
+ * own. The older fetch's handle then follows the newer fetch and settles as it does, also when that
+ * fetch settled before anyone awaits the handle. A handle settles `Cancelled` when its fetch ends
+ * with no replacement, like when the owner stops.
+ *
  * Its four read flows, [state], [stateAutoFetch], [data] and [dataAutoFetch], are each the same
  * instance on every read, so a UI toolkit that keys a collection on the flow instance, like Compose
  * `collectAsState`, does not restart it.
@@ -251,7 +256,9 @@ interface DataQuery<T> {
    * the caller just made. It replaces one instead, as [DataQuery] describes. An unforced request
    * joins a fetch in flight, so it never fetches fresh data twice. No request joins across a [save]
    * called before it. The handle follows the fetch this request ran or joined, and [status] shows
-   * `Fetching` while it runs.
+   * `Fetching` while it runs. When a later forced request replaces that fetch, the handle follows
+   * the replacing fetch, as [DataQuery] describes. Its state can then show `Queued` again while
+   * that fetch waits for its turn.
    *
    * While the store has emitted no value, an unforced request waits for one, and so does a handle
    * queued behind it, like one from [invalidate]. A forced request does not wait.
@@ -360,9 +367,10 @@ fun <T> DataQuery<T>.fetchIfStale(): Operation = requestFetch(force = false)
  *
  * A later [invalidateAndRefresh], or any forced request after a later [DataQuery.invalidate], stops
  * this call's fetch, unless a [DataQuery.save] queued between them waits for it. This call's handle
- * then settles `Cancelled`, and the later fetch brings the data. When this call took over a running
- * check, the later call waits for this call's fetch instead. The data stays marked stale, that
- * fetch writes its value marked stale, and this call's handle follows that fetch.
+ * then follows the later fetch, so a caller that awaits it needs no fetch of its own. When this
+ * call took over a running check, the later call waits for this call's fetch instead. The data
+ * stays marked stale, that fetch writes its value marked stale, and this call's handle follows that
+ * fetch.
  */
 fun <T> DataQuery<T>.invalidateAndRefresh(): Operation {
   // The mark's handle is dropped. A mark that fails is reported, and the fetch replaces it.

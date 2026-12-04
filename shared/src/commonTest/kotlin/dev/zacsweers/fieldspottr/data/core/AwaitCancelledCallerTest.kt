@@ -75,6 +75,17 @@ class AwaitCancelledCallerTest {
   }
 
   @Test
+  fun `a cancelled caller of a replaced fetch gets a cancellation`() = runTest {
+    val query = testDataScope().query(QueryStore.inMemory(), Freshness.staleAfter(1.hours)) { "a" }
+    val first = query.invalidateAndRefresh()
+    // Replaces the first fetch before it starts, so the first handle follows this one
+    query.invalidateAndRefresh().awaitSucceeded()
+
+    assertCancelled(awaitFromCancelledCaller(first))
+    assertThat(first.await()).isEqualTo(OperationState.Succeeded)
+  }
+
+  @Test
   fun `a cancelled caller of an already settled handle gets a cancellation`() = runTest {
     assertCancelled(awaitFromCancelledCaller(Operation.succeeded))
     assertThat(Operation.succeeded.await()).isEqualTo(OperationState.Succeeded)
