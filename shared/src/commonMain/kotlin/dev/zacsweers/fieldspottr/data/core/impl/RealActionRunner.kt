@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.fieldspottr.data.core.impl
 
+import dev.zacsweers.fieldspottr.data.core.ActionListener
 import dev.zacsweers.fieldspottr.data.core.ActionRunner
 import dev.zacsweers.fieldspottr.data.core.Admission
 import dev.zacsweers.fieldspottr.data.core.CancellableAdmission
@@ -51,6 +52,8 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalAtomicApi::class, DelicateDataLayerApi::class)
 internal class RealActionRunner(
   private val scope: CoroutineScope,
+  /** Hears each command's queue, start and end, or null for a runner with no listener. */
+  private val events: Events<ActionListener>? = null,
   private val onFailure: (Throwable) -> Unit,
 ) : ActionRunner {
   // Each ordering key's newest unsettled entry, and each reject key's accepted command. Updated by
@@ -219,6 +222,16 @@ internal class RealActionRunner(
       }
     }
     val started = entry ?: newEntry(ordering, tag, cancellable, block)
+    if (events != null) {
+      val handle = started.handle
+      events { commandQueued(handle) }
+      // Registered after the queue report, so the end comes after it also for a command that
+      // another thread already replaced. An entry dropped above reports nothing.
+      started.settled.invokeOnCompletion {
+        val state = started.state.value as OperationState.Terminal
+        events { commandEnd(handle, state) }
+      }
+    }
     startLinked(started, key, reject, cancelsPast)
     return started
   }
@@ -346,6 +359,7 @@ internal class RealActionRunner(
         // A started entry is a boundary, so drop the history
         entry.predecessor = null
         entry.state.value = OperationState.Running
+        events?.invoke { commandStart(entry.handle) }
         try {
           val finished = runScoped(block)
           // Cancelled while it ran: settles Cancelled even when the block returned normally

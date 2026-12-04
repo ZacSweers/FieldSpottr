@@ -118,7 +118,7 @@ class TestFixturesTest {
     val data = testDataScope(eager = true)
     val own = TestFailures()
 
-    data.newActionRunner(own).run { error("boom") }
+    data.newActionRunner(onFailure = own).run { error("boom") }
 
     data.actionFailures.assertNone()
     own.assertSingle<IllegalStateException>()
