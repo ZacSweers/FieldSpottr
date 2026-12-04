@@ -14,6 +14,7 @@ import dev.zacsweers.fieldspottr.data.core.testing.RecordingQueryStore
 import dev.zacsweers.fieldspottr.data.core.testing.TestDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.TestFetch
 import dev.zacsweers.fieldspottr.data.core.testing.assertCancelled
+import dev.zacsweers.fieldspottr.data.core.testing.assertRunning
 import dev.zacsweers.fieldspottr.data.core.testing.assertSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.awaitFailed
 import dev.zacsweers.fieldspottr.data.core.testing.awaitSucceeded
@@ -427,7 +428,8 @@ class DataQueryTest {
     val second = query.requestFetch(force = true)
     testScheduler.runCurrent()
     release.complete(Unit)
-    assertThat(first.await()).isEqualTo(OperationState.Cancelled)
+    // The first handle follows the fetch that replaced it
+    assertThat(first.await()).isEqualTo(OperationState.Succeeded)
     assertThat(second.await()).isEqualTo(OperationState.Succeeded)
     assertThat(writes).containsExactly(2)
   }
@@ -703,10 +705,12 @@ class DataQueryTest {
     val second = query.requestFetch(force = true)
     testScheduler.runCurrent()
 
-    first.assertCancelled()
+    // The first handle follows the fetch that replaced it
+    first.assertRunning()
     assertThat(query.status.value).isEqualTo(FetchStatus.Fetching(forced = true))
     fetch.release()
     second.awaitSucceeded()
+    first.assertSucceeded()
     assertThat(query.status.value).isEqualTo(FetchStatus.Idle)
   }
 
@@ -771,7 +775,9 @@ class DataQueryTest {
     val both = Operation.all(listOf(first, query.requestFetch(force = true)))
     testScheduler.runCurrent()
     fetch.release()
-    assertThat(both.await()).isEqualTo(OperationState.Cancelled)
+    // The first handle follows the fetch that replaced it, so both succeed
+    assertThat(both.await()).isEqualTo(OperationState.Succeeded)
+    assertThat(Operation.all(both, Operation.cancelled).await()).isEqualTo(OperationState.Cancelled)
     fetch.respond = { error("fetch failed") }
     assertThat(Operation.all(listOf(query.requestFetch(force = true))).await())
       .isInstanceOf<OperationState.Failed>()

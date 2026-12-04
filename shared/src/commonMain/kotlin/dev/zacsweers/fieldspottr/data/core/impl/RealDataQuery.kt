@@ -586,7 +586,8 @@ internal class RealDataQuery<T>(
    *
    * A forced request that joins nothing replaces or cancels an older forced fetch only across the
    * checks and invalidations queued between them. So a fetch that a queued save waits for keeps
-   * running, and the save reads its value.
+   * running, and the save reads its value. It replaces one only after a newer invalidate() call,
+   * since it joins any other, so the older fetch's handle follows it.
    */
   private fun fetchNow(): Operation {
     submissions.update { it + 1 }
@@ -1097,8 +1098,8 @@ internal class RealDataQuery<T>(
   /** What a request on this query's key is, so a later request can tell whether to join it. */
   private sealed interface Request
 
-  /** A forced fetch's tag, with the ticket of its request. */
-  private class ForcedFetch(val requested: Int) : Request
+  /** A forced fetch's tag, with the ticket of its request. Its handle follows its replacement. */
+  private class ForcedFetch(val requested: Int) : Request, FollowsReplacement
 
   /** An invalidation's tag, which a forced request's search walks past. */
   private object Invalidation

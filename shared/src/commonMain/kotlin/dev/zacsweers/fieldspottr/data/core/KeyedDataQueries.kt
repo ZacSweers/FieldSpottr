@@ -142,7 +142,7 @@ fun <K : Any, T> KeyedDataQueries<K, T>.fetchIfStale(key: K): Operation =
 /**
  * [KeyedDataQueries.invalidate] for [key], then a forced [KeyedDataQueries.requestFetch], as
  * [DataQuery.invalidateAndRefresh] describes. The handle follows the fetch. A later call for [key]
- * stops this call's fetch, and this call's handle then settles `Cancelled`.
+ * stops this call's fetch, and this call's handle then follows the later call's fetch.
  */
 fun <K : Any, T> KeyedDataQueries<K, T>.invalidateAndRefresh(key: K): Operation {
   invalidate(key)
