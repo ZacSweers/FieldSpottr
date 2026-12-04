@@ -2,6 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.fieldspottr.data.core
 
+import dev.zacsweers.fieldspottr.data.core.impl.RealActionRunner
+import dev.zacsweers.fieldspottr.data.core.impl.eventsOf
+import dev.zacsweers.fieldspottr.data.core.impl.guarded
+import dev.zacsweers.fieldspottr.data.core.impl.handOff
+import kotlinx.coroutines.CoroutineScope
+
 /**
  * Runs commands with the ordering each one declares.
  *
@@ -87,7 +93,31 @@ interface ActionRunner {
     block: suspend () -> Unit,
   ): CancellableOperation
 
-  companion object
+  companion object {
+    /**
+     * A new runner whose commands run in [scope]. [listener] hears its commands. Failed commands go
+     * to [onFailure]. When it is null, they go to the `CoroutineExceptionHandler` in [scope]'s
+     * context, or to the platform's uncaught exception handler when there is none. A throw from
+     * [onFailure] or from [listener] takes that same path, and the runner goes on.
+     *
+     * It is delicate since the runner lives outside any data scope. Most runners come from
+     * [DataScope.newActionRunner], which sends failures to the data scope's handler.
+     */
+    @DelicateDataLayerApi
+    operator fun invoke(
+      scope: CoroutineScope,
+      listener: ActionListener = ActionListener.None,
+      onFailure: ((Throwable) -> Unit)? = null,
+    ): ActionRunner {
+      val handler: (Throwable) -> Unit =
+        if (onFailure == null) {
+          { thrown -> handOff(scope, thrown) }
+        } else {
+          guarded(scope, onFailure)
+        }
+      return RealActionRunner(scope, eventsOf(scope, listener, ActionListener.None), handler)
+    }
+  }
 }
 
 /**
@@ -159,19 +189,39 @@ fun interface ConflatedActionRunner {
 }
 
 /**
- * A new [ConflatedActionRunner] in this data scope. Its commands cancel only each other, so one
- * runner never cancels or waits on another. Failed commands go to [onFailure], or to the factory's
- * `onFailure` handler when it is null, as with [DataScope.newActionRunner].
+ * A new [ConflatedActionRunner] whose commands run in [scope]. [listener] hears its commands.
+ * Failed commands go to [onFailure]. When it is null, or when [onFailure] or [listener] throws, the
+ * failure goes to [scope]'s `CoroutineExceptionHandler`, as `ActionRunner(...)` describes.
+ *
+ * It is delicate since the runner lives outside any data scope. Most conflated runners come from
+ * [newConflatedActionRunner], which sends failures to the data scope's handler.
  */
-fun DataScope.newConflatedActionRunner(
-  onFailure: ((Throwable) -> Unit)? = null
+@DelicateDataLayerApi
+fun ConflatedActionRunner(
+  scope: CoroutineScope,
+  listener: ActionListener = ActionListener.None,
+  onFailure: ((Throwable) -> Unit)? = null,
 ): ConflatedActionRunner {
-  val actions = newActionRunner(onFailure)
+  val runner = ActionRunner(scope, listener, onFailure)
   val ordering = Ordering.Keyed(Unit, OnPrevious.Cancel)
+  // Both overrides return the runner's own handle, so the listener hears the handle the caller
+  // holds
   return object : ConflatedActionRunner {
-    override fun run(block: suspend () -> Unit): Operation = actions.run(ordering, block = block)
+    override fun run(block: suspend () -> Unit): Operation = runner.run(ordering, block = block)
 
     override fun runCancellable(block: suspend () -> Unit): CancellableOperation =
-      actions.runCancellable(ordering, block = block)
+      runner.runCancellable(ordering, block = block)
   }
 }
+
+/**
+ * A new [ConflatedActionRunner] in this data scope. Its commands cancel only each other, so one
+ * runner never cancels or waits on another. [listener] hears its commands. Failed commands go to
+ * [onFailure], or to the factory's `onFailure` handler when it is null, as with
+ * [DataScope.newActionRunner].
+ */
+@OptIn(DelicateDataLayerApi::class)
+fun DataScope.newConflatedActionRunner(
+  listener: ActionListener = ActionListener.None,
+  onFailure: ((Throwable) -> Unit)? = null,
+): ConflatedActionRunner = ConflatedActionRunner(scope, listener, onFailure ?: ::reportFailure)

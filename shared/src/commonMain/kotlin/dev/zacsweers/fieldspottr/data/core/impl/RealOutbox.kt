@@ -16,6 +16,8 @@ import dev.zacsweers.fieldspottr.data.core.Outbox
 import dev.zacsweers.fieldspottr.data.core.OutboxBacklog
 import dev.zacsweers.fieldspottr.data.core.OutboxChange
 import dev.zacsweers.fieldspottr.data.core.OutboxEntry
+import dev.zacsweers.fieldspottr.data.core.OutboxListener
+import dev.zacsweers.fieldspottr.data.core.OutboxListener.SendOutcome
 import dev.zacsweers.fieldspottr.data.core.OutboxOperation
 import dev.zacsweers.fieldspottr.data.core.OutboxStatus
 import dev.zacsweers.fieldspottr.data.core.OutboxStore
@@ -218,9 +220,11 @@ internal class RealOutbox<E>(
   private val onFailure: (Throwable) -> Unit,
   /** Counts this outbox into the factory's backlog and returns where it reports its backlog. */
   trackBacklog: () -> (OutboxBacklog) -> Unit,
+  /** Hears this outbox's entries and sends, or null for an outbox with no listener. */
+  private val events: Events<OutboxListener>?,
 ) {
   // The drains, which report to the sender's handler
-  private val drains = RealActionRunner(scope, onFailure)
+  private val drains = RealActionRunner(scope, onFailure = onFailure)
   // The handle's commands, and the steps a drain takes on a row's key. A failed command came from
   // the handle, so it reports to the handle's handler.
   private val actions = RealActionRunner(scope) { failure -> handleFailure(failure) }
@@ -479,6 +483,7 @@ internal class RealOutbox<E>(
             store.insert(id, rowKey, payload, rejectKey)
           }
         }
+        events?.invoke { entryQueued(id) }
         // The watcher's list can lag the insert, so a waiter that subscribes once the row is
         // stored still sees work owed
         onBacklog(OutboxBacklog.Ready)
@@ -587,6 +592,7 @@ internal class RealOutbox<E>(
         return@withContext
       }
       check(discarded) { "$id is no longer pending" }
+      events?.invoke { entryDiscarded(id) }
       if (superseded) {
         attached.load()?.owner?.superseded(id, row.payload)
       }
@@ -760,10 +766,19 @@ internal class RealOutbox<E>(
         showFollowers(head.id, OperationState.Queued)
         continue
       }
-      val result = runCatchingCancellable { deliver(head.payload, head.id) }
-      val failure = result.exceptionOrNull()
       val attempts = head.attempts + 1
+      events?.invoke { sendStart(head.id, attempts) }
+      val result =
+        try {
+          runCatchingCancellable { deliver(head.payload, head.id) }
+        } catch (e: CancellationException) {
+          // The owner stopped, which runCatchingCancellable rethrows
+          events?.invoke { sendEnd(head.id, attempts, SendOutcome.Cancelled) }
+          throw e
+        }
+      val failure = result.exceptionOrNull()
       if (failure == null) {
+        events?.invoke { sendEnd(head.id, attempts, SendOutcome.Accepted) }
         val sentAt = clock.now()
         // One millisecond is the precision the stores keep
         val owedAt = latestOwed?.let { maxOf(sentAt, it + 1.milliseconds) } ?: sentAt
@@ -780,8 +795,10 @@ internal class RealOutbox<E>(
           delayAfter(attempts, failure)
         }
       if (delay == null) {
+        events?.invoke { sendEnd(head.id, attempts, SendOutcome.Failed) }
         fail(head, failure, attempts)
       } else {
+        events?.invoke { sendEnd(head.id, attempts, SendOutcome.RetryScheduled) }
         val nextAt = clock.now() + delay
         val waiting =
           head.copy(
@@ -833,6 +850,7 @@ internal class RealOutbox<E>(
               ),
             )
             handle.owner.committed(head.id)
+            events?.invoke { entryCommitted(head.id) }
           }
           committed
         }
@@ -1010,6 +1028,7 @@ internal class RealOutbox<E>(
         // keeps the row owed with its answer for the next commit, after a pause.
         store.update(row.copy(committed = true, reply = null), expected = OutboxStatus.Sent)
         handle.owner.committed(row.id)
+        events?.invoke { entryCommitted(row.id) }
       } else if (row.status is OutboxStatus.Failed && !row.reverted) {
         onRow(row.id) {
           // The reverted mark and the revert are one step, as OutboxEntry.reverted requires. The
