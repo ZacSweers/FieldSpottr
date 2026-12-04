@@ -585,6 +585,10 @@ internal class Entry(
     }
   }
 
+  /** Whether a newer command replaced or cancelled this one, for a handle that follows it. */
+  val isReplaced: Boolean
+    get() = (runnerHandle as? FollowingRunnerOperation)?.followed != null
+
   /** Whether a request may still share this command's outcome. */
   val isJoinable: Boolean
     get() = claim.load() != Claim.Superseded && state.value !is OperationState.Terminal
@@ -755,6 +759,13 @@ internal fun Operation.invokeOnSettled(handler: () -> Unit) {
   }
   settled.invokeOnCompletion { handler() }
 }
+
+/**
+ * Whether a newer command replaced or cancelled the command that runs this coroutine, for a command
+ * that follows its replacement, like a query's forced fetch.
+ */
+internal suspend fun currentCommandWasReplaced(): Boolean =
+  currentCoroutineContext()[Holding]?.entry?.isReplaced == true
 
 internal enum class Claim {
   Undecided,

@@ -999,21 +999,21 @@ internal class RealDataQuery<T>(
       if (replaceable != null && !replaceable.commit()) {
         throw CancellationException("Replaced by a forced fetch")
       }
-      val outcome = writeAnswer(value, fetchedAt, started, markToken)
-      events?.invoke { fetchEnd(outcome) }
+      writeAnswer(value, fetchedAt, started, markToken)
+      events?.invoke { fetchEnd(FetchOutcome.Stored) }
     } catch (t: Throwable) {
       // Replaced by a forced fetch, whose check sets the status from here on
       if (replaceable != null && !replaceable.commit()) {
         events?.invoke { fetchEnd(FetchOutcome.Superseded) }
         throw t
       }
-      // Stopped by its owner, or replaced by a newer forced fetch that starts only after this one
-      // ends and then sets its own status
+      // Stopped by its owner or by the fetch itself, or replaced by a newer forced fetch that
+      // starts only after this one ends and then sets its own status
       if (!currentCoroutineContext().isActive) {
         setStatus(FetchStatus.Idle)
-        // The owner is still active, so a newer forced fetch stopped this one
+        // The runner records a replacement before it cancels this command
         val outcome =
-          if (scope.isActive) {
+          if (currentCommandWasReplaced()) {
             FetchOutcome.Superseded
           } else {
             FetchOutcome.Cancelled
@@ -1047,7 +1047,6 @@ internal class RealDataQuery<T>(
    * Writes the [value] that work with start ticket [started] got from the server, as fetched at
    * [fetchedAt], and settles its write phase. It is the success path of a fetch and of a save,
    * whose count is [counted]. [markToken] is the [StaleMark] token taken when that work started.
-   * Returns how the store took the value, for a fetch's listener.
    */
   private suspend fun writeAnswer(
     value: T,
@@ -1055,7 +1054,7 @@ internal class RealDataQuery<T>(
     started: Int,
     markToken: Long,
     counted: AtomicBoolean? = null,
-  ): FetchOutcome {
+  ) {
     val outdated = lastInvalidation.load() > started
     val answer = Fetched(value, fetchedAt, invalidated = outdated)
     // Set once the store checks the keep rule, in the update that stores the answer
@@ -1073,8 +1072,6 @@ internal class RealDataQuery<T>(
         writingLanded = landed,
       )
     }
-    // The store's last answer to the keep rule, for the listener. A store may ask more than once.
-    val kept = AtomicBoolean(false)
     // Keeps a newer usable value, like a sent change the server already holds, as
     // QueryStore.writeFetched describes. An equal time is this fetch's own or as new, so it is
     // replaced. An outdated fetch is stale itself, so it also keeps a newer invalidated value.
@@ -1083,13 +1080,10 @@ internal class RealDataQuery<T>(
     // server may order it either way against a change in flight.
     val keepsStored: KeepsStored = { storedAt, invalidated ->
       landed.store(true)
-      val keeps =
-        (outdated || !invalidated) &&
-          storedAt != null &&
-          storedAt > fetchedAt &&
-          storedAt <= clock.now()
-      kept.store(keeps)
-      keeps
+      (outdated || !invalidated) &&
+        storedAt != null &&
+        storedAt > fetchedAt &&
+        storedAt <= clock.now()
     }
     val view = store as? OptimisticView<T>
     if (counted != null && view != null) {
@@ -1102,11 +1096,6 @@ internal class RealDataQuery<T>(
     staleMark.fetchWritten(markToken, fetchedAt, clock.now())
     holdOff.succeeded(clock.now())
     settleWrite(counted)
-    return if (kept.load()) {
-      FetchOutcome.Superseded
-    } else {
-      FetchOutcome.Stored
-    }
   }
 
   /**

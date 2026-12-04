@@ -97,12 +97,15 @@ interface QueryListener : ActionListener {
 
   /** How a fetch ended. */
   enum class FetchOutcome {
-    /** The store took the value, also one it marked stale after a newer `invalidate()` call. */
+    /**
+     * The fetch wrote its value to the store, also one marked stale after a newer `invalidate()`
+     * call. A store that holds a newer value keeps it, as [QueryStore.writeFetched] describes.
+     */
     Stored,
 
     /**
-     * A forced request replaced the fetch, or the store kept a newer value. A fetch replaced during
-     * its store write may have stored its value already.
+     * A forced request replaced the fetch. A fetch replaced during its store write may have stored
+     * its value already.
      */
     Superseded,
 
@@ -110,7 +113,8 @@ interface QueryListener : ActionListener {
     Failed,
 
     /**
-     * The owner stopped. A fetch stopped during its store write may have stored its value already.
+     * The owner stopped, or the fetch cancelled itself. A fetch stopped during its store write may
+     * have stored its value already.
      */
     Cancelled,
   }

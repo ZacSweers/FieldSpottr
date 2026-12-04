@@ -22,6 +22,7 @@ import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -172,7 +173,37 @@ class QueryListenerTest {
   }
 
   @Test
-  fun `a fetch whose store keeps a newer value reports it superseded`() = runTest {
+  fun `a forced fetch that cancels its own coroutine reports cancelled`() = runTest {
+    fetch.respond = {
+      currentCoroutineContext().cancel()
+      "unused"
+    }
+
+    val handle = query().refresh()
+    runCurrent()
+
+    assertThat(handle.state.value).isEqualTo(OperationState.Cancelled)
+    assertThat(heard)
+      .containsExactly("queued", "start", "fetch forced", "fetched Cancelled", "end Cancelled")
+  }
+
+  @Test
+  fun `a check whose fetch cancels its own coroutine reports cancelled`() = runTest {
+    fetch.respond = {
+      currentCoroutineContext().cancel()
+      "unused"
+    }
+
+    query(QueryStore.inMemory()).fetchIfStale()
+    runCurrent()
+
+    assertThat(heard.filter { it.startsWith("fetched") }).containsExactly("fetched Cancelled")
+    // The fetch runs in a child of the check's command, so the command stays active and fails
+    data.actionFailures.take()
+  }
+
+  @Test
+  fun `a fetch whose store keeps a newer value reports it stored`() = runTest {
     val store = QueryStore.inMemory(Fetched("cached", START))
     val query = query(store)
     fetch.hold()
@@ -185,7 +216,7 @@ class QueryListenerTest {
     fetch.release()
     runCurrent()
 
-    assertThat(heard.filter { it.startsWith("fetched") }).containsExactly("fetched Superseded")
+    assertThat(heard.filter { it.startsWith("fetched") }).containsExactly("fetched Stored")
     assertThat(store.data.value).isEqualTo(Fetched("pushed", START + 1.minutes))
   }
 
