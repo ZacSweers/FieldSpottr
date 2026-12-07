@@ -245,9 +245,9 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
       delivery: Delivery<*>?,
       sentAt: Instant,
       expected: OutboxStatus,
-    ) {
+    ): Boolean {
       @Suppress("UNCHECKED_CAST")
-      commit(entry.id, entry.payload, delivery as Delivery<T>?, sentAt, expected)
+      return commit(entry.id, entry.payload, delivery as Delivery<T>?, sentAt, expected)
     }
 
     override fun committed(id: EntryId) {
@@ -574,7 +574,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
    * at [sentAt]. [result] is the server's answer, or null when a stored answer could not be
    * decoded. It does nothing unless the row's status is still [expected], and for a Sent row,
    * unless it is not committed yet. So a commit repeated after a crash, or one that a clear
-   * overtook, does nothing more.
+   * overtook, does nothing more and returns false. Otherwise it returns true.
    *
    * A server answer replaces the truth as fresh data. Otherwise the change is applied to the truth
    * with the earlier sent changes a fetch may have dropped put back, and the truth keeps its fetch
@@ -605,7 +605,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     result: Delivery<T>?,
     sentAt: Instant,
     expected: OutboxStatus,
-  ) {
+  ): Boolean {
     val key = payload.key
     val change = id
     val base = baseFor(key)
@@ -616,7 +616,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
       ) {
         landed.update { it.removing(change) }
         mutatedHere.update { it.removing(change) }
-        return
+        return false
       }
       // A save's answer landed while this change could still reach the server, so the order of the
       // two is unknown. A change this set did not make in this process may have overlapped a save
@@ -624,7 +624,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
       val overlapsSave = mutatedHere.load()[change]?.savedOver != false
       // A landed commit owes only its row write, which the engine repeats
       if (change in landed.load()) {
-        return
+        return true
       }
       val current = base.store.data.first()
       // Without this change's own record, which a commit that failed after it may have left
@@ -650,7 +650,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
             answerUnknown = true,
           )
         prune(key, current?.fetchedAt) { s -> s.withRecord(record) }
-        return
+        return true
       }
       val replaced = result is Delivery.Replaced
       // An invalidate since a commit for this answer failed marked the answer on record stale
@@ -680,7 +680,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
                   "apply threw for change ${change.value} while the store committed it, so " +
                     "the truth keeps its value and is marked stale"
                 }
-                return
+                return true
               }
             checkIdempotent(folded, payload.mutation, change)
             if (overlapsSave && folded != null && !folded.invalidated) {
@@ -727,6 +727,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
         }
       }
     }
+    return true
   }
 
   /**

@@ -529,7 +529,7 @@ private class RealDataScope(
           delivery: Delivery<*>?,
           sentAt: Instant,
           expected: OutboxStatus,
-        ) {}
+        ) = true
       }
     return engineFor(key).attach(owner, handlerOf(onFailure))
   }

@@ -94,21 +94,22 @@ internal interface RowOwner<E> {
   /**
    * Takes a sent row into the local state, like an optimistic store that writes the change into its
    * truth. [delivery] is the server's answer, or null when the answer is unknown. [entry] was read
-   * with status [expected]. The handle checks under its own lock that the row still has it, and
-   * does nothing when it has not.
+   * with status [expected]. The handle checks under its own lock that the row still has it, and for
+   * a Sent row that it is not committed yet. It does nothing and returns false when either check
+   * fails, like after a clear. Otherwise it returns true.
    *
    * A throw means the commit did not land, like on a store error. The engine then keeps the row
    * owed and calls this again later with the same row. The handle absorbs a failure that a retry
-   * cannot fix, like an answer that cannot be decoded, and returns normally. After a return the
-   * engine marks the row committed. A process that dies between the two calls this again with the
-   * same row, so a commit must be safe to repeat.
+   * cannot fix, like an answer that cannot be decoded, and returns true. After a return the engine
+   * marks the row committed. A process that dies between the two calls this again with the same
+   * row, so a commit must be safe to repeat.
    */
   suspend fun commit(
     entry: OutboxEntry<E>,
     delivery: Delivery<*>?,
     sentAt: Instant,
     expected: OutboxStatus,
-  )
+  ): Boolean
 
   /**
    * Row [id] is marked committed, or was lost to a clear, so no commit for it runs again in this
@@ -836,23 +837,27 @@ internal class RealOutbox<E>(
     if (handle != null) {
       val committed =
         withContext(NonCancellable) {
-          val committed = commit(handle, head, delivery, sentAt, expected = OutboxStatus.Sending)
-          if (committed) {
+          val took = commit(handle, head, delivery, sentAt, expected = OutboxStatus.Sending)
+          if (took != null) {
             // A write that throws leaves the row Sending, so it sends and commits again, and the
             // handle keeps what it knows
-            writeSent(
-              head,
-              head.copy(
-                status = OutboxStatus.Sent,
-                committed = true,
-                sentAt = sentAt,
-                reply = null,
-              ),
-            )
+            val written =
+              writeSent(
+                head,
+                head.copy(
+                  status = OutboxStatus.Sent,
+                  committed = true,
+                  sentAt = sentAt,
+                  reply = null,
+                ),
+              )
             handle.owner.committed(head.id)
-            events?.invoke { entryCommitted(head.id) }
+            // A row that a clear dropped reports no commit
+            if (took && written) {
+              events?.invoke { entryCommitted(head.id) }
+            }
           }
-          committed
+          took != null
         }
       if (committed) {
         return
@@ -1021,14 +1026,18 @@ internal class RealOutbox<E>(
     withContext(NonCancellable) {
       if (row.status == OutboxStatus.Sent && !row.committed) {
         val sentAt = row.sentAt ?: clock.now()
-        if (!commit(handle, row, decodeReply(handle, row), sentAt, expected = OutboxStatus.Sent)) {
-          return@withContext false
-        }
+        val took =
+          commit(handle, row, decodeReply(handle, row), sentAt, expected = OutboxStatus.Sent)
+            ?: return@withContext false
         // The answer is cleared in the write that marks the row committed. A write that throws
         // keeps the row owed with its answer for the next commit, after a pause.
-        store.update(row.copy(committed = true, reply = null), expected = OutboxStatus.Sent)
+        val written =
+          store.update(row.copy(committed = true, reply = null), expected = OutboxStatus.Sent)
         handle.owner.committed(row.id)
-        events?.invoke { entryCommitted(row.id) }
+        // A row that a clear dropped reports no commit
+        if (took && written) {
+          events?.invoke { entryCommitted(row.id) }
+        }
       } else if (row.status is OutboxStatus.Failed && !row.reverted) {
         onRow(row.id) {
           // The reverted mark and the revert are one step, as OutboxEntry.reverted requires. The
@@ -1071,8 +1080,8 @@ internal class RealOutbox<E>(
   }
 
   /**
-   * [RowOwner.commit] on [handle], and whether it landed. A throw is reported to the handle's
-   * handler, and the caller keeps the row owed.
+   * [RowOwner.commit] on [handle], and whether the handle took the row, or null when it threw. A
+   * throw is reported to the handle's handler, and the caller keeps the row owed.
    */
   private suspend fun commit(
     handle: Attached<E>,
@@ -1080,11 +1089,11 @@ internal class RealOutbox<E>(
     delivery: Delivery<*>?,
     sentAt: Instant,
     expected: OutboxStatus,
-  ): Boolean = runCatchingCancellable {
+  ): Boolean? = runCatchingCancellable {
     handle.owner.commit(row, delivery, sentAt, expected)
   }
     .onFailure(handle.onFailure)
-    .isSuccess
+    .getOrNull()
 
   /**
    * Fails [head] for good after [failure] ended its [attempts]th attempt. Handles that follow the

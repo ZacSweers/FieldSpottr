@@ -19,6 +19,7 @@ import assertk.assertions.messageContains
 import dev.zacsweers.fieldspottr.data.core.impl.landedCommits
 import dev.zacsweers.fieldspottr.data.core.testing.Add
 import dev.zacsweers.fieldspottr.data.core.testing.LaggingOutboxStores
+import dev.zacsweers.fieldspottr.data.core.testing.RecordingEventListeners
 import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
 import dev.zacsweers.fieldspottr.data.core.testing.TestSend
 import dev.zacsweers.fieldspottr.data.core.testing.addOnce
@@ -464,19 +465,29 @@ class OutboxSenderTest {
 
   @Test
   fun `clear drops a sent change that waits for its commit`() = runTest {
-    val factory = testDataScopeFactory(clock = testClock(START))
+    val listeners = RecordingEventListeners()
+    val factory = testDataScopeFactory(clock = testClock(START), listeners = listeners)
     val rows = factory.outboxStore<Add>(Tags.name)
     val id = sentRow(rows, Add("b"))
-    val data = factory.create(backgroundScope, setOf(Tags.sender { _, _ -> }))
+    // Holds the settle after its read, so the clear lands before the commit
+    val gate = CompletableDeferred<Unit>()
+    val delayed =
+      object : OutboxStore<Add> by rows {
+        override suspend fun owed(key: String) = rows.owed(key).also { gate.await() }
+      }
+    val data = factory.create(backgroundScope, setOf(Tags.sender(store = delayed) { _, _ -> }))
     val truth = QueryStore.inMemory(Fetched(listOf("a"), START - 1.hours))
 
     val store = data.optimisticStore(Tags, base = truth, apply = ::addOnce)
+    runCurrent()
     store.clear()
+    gate.complete(Unit)
     runCurrent()
 
     assertThat(truth.data.first()).isNull()
     assertThat(store.data.first()).isNull()
     assertThat(rows.entry(id).first()?.committed).isEqualTo(true)
+    assertThat(listeners.of("outbox tags")).isEmpty()
     factory.assertNoFailures()
   }
 
@@ -812,7 +823,14 @@ class OutboxSenderTest {
   fun `a commit whose truth write landed is not applied again when its row write fails`() =
     runTest {
       val stores = LaggingOutboxStores()
-      val factory = DataScope.Factory(onFailure = {}, stores = stores, clock = testClock(START))
+      val listeners = RecordingEventListeners()
+      val factory =
+        DataScope.Factory(
+          onFailure = {},
+          stores = stores,
+          clock = testClock(START),
+          listeners = listeners,
+        )
       val rows = stores.delegate.open(Counter.name, Int.serializer())
       val id = rows.insertNew("", 1)
       val row = checkNotNull(rows.entry(id).first())
@@ -841,6 +859,8 @@ class OutboxSenderTest {
       assertThat(truth.data.first()?.value).isEqualTo(11)
       assertThat(rows.entries().first()).isEmpty()
       assertThat(seen.filterNotNull().max()).isEqualTo(11)
+      // The retry that only writes the row still reports the commit, once
+      assertThat(listeners.of("outbox counter")).containsExactly("committed ${id.value}")
     }
 
   @Test

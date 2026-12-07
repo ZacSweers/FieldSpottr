@@ -127,7 +127,8 @@ interface QueryListener : ActionListener {
 
 /**
  * Hears one outbox. Entries on one key send one at a time. An entry stored before this data scope
- * was created reports no [entryQueued].
+ * was created reports no [entryQueued]. An entry that [OptimisticQueryStore.clear] drops before its
+ * commit reports no [entryCommitted], and its [sendEnd] tells only how the send ended.
  */
 interface OutboxListener {
   /** `enqueue` stored entry [id]. */
