@@ -217,11 +217,12 @@ class TestFixturesTest {
     // After an invalidation, a forced request cancels the older forced fetch instead of joining it
     query.invalidate()
     val second = query.requestFetch(force = true)
-    first.assertCancelled()
     assertThat(fetch.cancelled).containsExactly(Unit)
 
     fetch.release()
     second.assertSucceeded()
+    // The first handle follows the fetch that replaced it
+    first.assertSucceeded()
   }
 
   @Test

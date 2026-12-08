@@ -675,6 +675,21 @@ class QuerySaveTest {
   }
 
   @Test
+  fun `a save that awaits a replaced request of its own query fails at once`() = runTest {
+    val query = query(QueryStore.inMemory(Fetched(1, START)))
+    val save = query.save {
+      val first = query.invalidateAndRefresh()
+      // Replaces the first fetch, and waits behind this save
+      query.invalidateAndRefresh()
+      first.await()
+      write()
+    }
+
+    save.awaitFailed<IllegalStateException>()
+    assertThat(write.callCount).isEqualTo(0)
+  }
+
+  @Test
   fun `a save stopped with its owner stores nothing and stops saving`() = runTest {
     val owner =
       CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext.job))

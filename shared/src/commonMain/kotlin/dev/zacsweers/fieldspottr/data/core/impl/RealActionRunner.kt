@@ -8,6 +8,7 @@ import dev.zacsweers.fieldspottr.data.core.CancellableAdmission
 import dev.zacsweers.fieldspottr.data.core.CancellableOperation
 import dev.zacsweers.fieldspottr.data.core.CommandRejectedException
 import dev.zacsweers.fieldspottr.data.core.DelicateDataLayerApi
+import dev.zacsweers.fieldspottr.data.core.DerivedState
 import dev.zacsweers.fieldspottr.data.core.OnPrevious
 import dev.zacsweers.fieldspottr.data.core.Operation
 import dev.zacsweers.fieldspottr.data.core.OperationState
@@ -30,6 +31,11 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -395,6 +401,11 @@ internal class RealActionRunner(
     var cursor = entry.predecessor
     while (cursor != null) {
       val target = cursor
+      // Before the claim and the cancel, so a handle that follows its replacement knows it when
+      // its command settles cancelled
+      if (mode == OnPrevious.Cancel && target.mode == OnPrevious.Cancel) {
+        target.replaceWith(entry.handle)
+      }
       val claim = target.claim.load()
       when {
         claim == Claim.Superseded -> Unit
@@ -520,10 +531,10 @@ internal class Entry(
   // starting keeps it, so walks from newer entries still reach the ones ahead of it.
   @Volatile var predecessor: Entry? = null
   private val runnerHandle =
-    if (cancellable) {
-      CancellableRunnerOperation(this)
-    } else {
-      RunnerOperation(this)
+    when {
+      cancellable -> CancellableRunnerOperation(this)
+      tag is FollowsReplacement -> FollowingRunnerOperation(this)
+      else -> RunnerOperation(this)
     }
 
   val handle: Operation
@@ -550,6 +561,16 @@ internal class Entry(
     }
   }
 
+  /**
+   * Gives a handle that follows its replacement the handle of the command that replaces or cancels
+   * this one. A settled command keeps its outcome.
+   */
+  fun replaceWith(replacement: Operation) {
+    if (runnerHandle is FollowingRunnerOperation && state.value !is OperationState.Terminal) {
+      runnerHandle.followed = replacement
+    }
+  }
+
   /** Whether a request may still share this command's outcome. */
   val isJoinable: Boolean
     get() = claim.load() != Claim.Superseded && state.value !is OperationState.Terminal
@@ -573,7 +594,11 @@ internal class Entry(
  */
 @OptIn(DelicateDataLayerApi::class)
 private open class RunnerOperation(entry: Entry) : Operation {
-  override val state: StateFlow<OperationState> = entry.state.asStateFlow()
+  // The command's own state, which a handle that follows a replacement does not show
+  protected val own: StateFlow<OperationState> = entry.state.asStateFlow()
+  override val state: StateFlow<OperationState>
+    get() = own
+
   // Completes once the command has finished, cancelled or not
   val settled: Job = entry.settled
   // Cleared once the command settles. Until then only requireNotWaitingOnItself reads it.
@@ -581,13 +606,61 @@ private open class RunnerOperation(entry: Entry) : Operation {
 
   override suspend fun await(): OperationState.Terminal {
     // A settled command can no longer be waiting on anything
-    (state.value as? OperationState.Terminal)?.let {
+    (own.value as? OperationState.Terminal)?.let {
       // A cancelled caller never gets the outcome, as Operation.await describes
       currentCoroutineContext().ensureActive()
       return it
     }
     entry?.let { requireNotWaitingOnItself(it) }
-    return super.await()
+    currentCoroutineContext().ensureActive()
+    return own.filterIsInstance<OperationState.Terminal>().first()
+  }
+}
+
+/**
+ * Marks the [Entry.tag] of a command whose handle follows the command that replaces or cancels it,
+ * like a query's forced fetch. No command from [ActionRunner.run] has it, so those still settle
+ * `Cancelled` when replaced.
+ */
+internal interface FollowsReplacement
+
+/**
+ * The handle of a command tagged [FollowsReplacement]. When a newer command replaces or cancels
+ * this one, the handle shows that command's state and settles as it does, also when that command
+ * settled first. A command that ends cancelled with no replacement settles the handle `Cancelled`.
+ */
+@OptIn(DelicateDataLayerApi::class)
+private class FollowingRunnerOperation(entry: Entry) : RunnerOperation(entry) {
+  // The replacement's handle, which [Entry.replaceWith] sets
+  @Volatile var followed: Operation? = null
+
+  // The command's own state, then its replacement's once the command ended cancelled with one
+  override val state: StateFlow<OperationState> =
+    DerivedState(
+      current = {
+        val ended = own.value
+        if (ended == OperationState.Cancelled) {
+          followed?.state?.value ?: ended
+        } else {
+          ended
+        }
+      },
+      changes =
+        flow {
+          emitAll(own.takeWhile { it != OperationState.Cancelled || followed == null })
+          emitAll(checkNotNull(followed).state)
+        },
+    )
+
+  // Each link runs its own await, so a wait on a command queued behind the caller fails at once
+  override suspend fun await(): OperationState.Terminal {
+    val ended = super.await()
+    val next = followed
+    return if (ended == OperationState.Cancelled && next != null) {
+      next.await()
+    } else {
+      ended
+    }
   }
 }
 
