@@ -21,6 +21,7 @@ import dev.zacsweers.fieldspottr.data.core.impl.committedValues
 import dev.zacsweers.fieldspottr.data.core.impl.knownChanges
 import dev.zacsweers.fieldspottr.data.core.testing.Add
 import dev.zacsweers.fieldspottr.data.core.testing.LaggingOutboxStores
+import dev.zacsweers.fieldspottr.data.core.testing.RecordingEventListeners
 import dev.zacsweers.fieldspottr.data.core.testing.TestDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.TestDataScopeFactory
 import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
@@ -1017,12 +1018,14 @@ class OptimisticQueryStoreTest {
 
         override suspend fun clearAll() = rows.clearAll()
       }
+    val listeners = RecordingEventListeners()
     val scope =
       DataScope.Factory(
           onFailure = failures,
           online = online,
           stores = claimedDuringClear,
           clock = testClock(START),
+          listeners = listeners,
         )
         .create(backgroundScope, setOf(Tags.sender(send = send)))
     truth = QueryStore.inMemory(Fetched(listOf("a"), START))
@@ -1040,6 +1043,9 @@ class OptimisticQueryStoreTest {
     handle.assertCancelled()
     assertThat(store.pending.first()).isEmpty()
     failures.assertNone()
+    val id = handle.id.value
+    assertThat(listeners.of("outbox tags"))
+      .containsExactly("queued $id", "send $id #1", "sent $id #1 Accepted")
   }
 
   @Test

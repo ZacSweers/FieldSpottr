@@ -26,10 +26,12 @@ import kotlin.test.Test
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
@@ -386,12 +388,31 @@ class ActionRunnerTest {
     val own = TestFailures()
     val boom = IllegalStateException("boom")
 
-    data.newActionRunner(own).run(Ordering.Serial) { throw boom }.await()
+    data.newActionRunner(onFailure = own).run(Ordering.Serial) { throw boom }.await()
     data.newActionRunner().run(Ordering.Serial) { throw boom }.await()
 
     assertThat(own.all).containsExactly(boom)
     assertThat(data.actionFailures.all).containsExactly(boom)
   }
+
+  @OptIn(DelicateDataLayerApi::class)
+  @Test
+  fun `a runner built over a scope with no handler hands failures to its exception handler`() =
+    runTest {
+      val handled = mutableListOf<Throwable>()
+      val owner =
+        CoroutineScope(
+          backgroundScope.coroutineContext +
+            SupervisorJob(backgroundScope.coroutineContext.job) +
+            CoroutineExceptionHandler { _, t -> handled += t }
+        )
+      val boom = IllegalStateException("boom")
+
+      val handle = ActionRunner(owner).run { throw boom }
+      assertThat(handle.awaitFailed<IllegalStateException>()).isSameInstanceAs(boom)
+
+      assertThat(handled).containsExactly(boom)
+    }
 
   @Test
   fun `a command settles after the coroutines it starts and fails with them`() = runTest {

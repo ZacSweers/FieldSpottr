@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.fieldspottr.data.core.impl
 
+import dev.zacsweers.fieldspottr.data.core.ActionListener
 import dev.zacsweers.fieldspottr.data.core.ActionRunner
 import dev.zacsweers.fieldspottr.data.core.DataQuery
 import dev.zacsweers.fieldspottr.data.core.DataScope
@@ -9,6 +10,7 @@ import dev.zacsweers.fieldspottr.data.core.DefaultPayloadFormat
 import dev.zacsweers.fieldspottr.data.core.DelicateDataLayerApi
 import dev.zacsweers.fieldspottr.data.core.Delivery
 import dev.zacsweers.fieldspottr.data.core.EntryId
+import dev.zacsweers.fieldspottr.data.core.EventListeners
 import dev.zacsweers.fieldspottr.data.core.Freshness
 import dev.zacsweers.fieldspottr.data.core.KeyedDataQueries
 import dev.zacsweers.fieldspottr.data.core.KeyedMutation
@@ -18,11 +20,13 @@ import dev.zacsweers.fieldspottr.data.core.Outbox
 import dev.zacsweers.fieldspottr.data.core.OutboxBacklog
 import dev.zacsweers.fieldspottr.data.core.OutboxEntry
 import dev.zacsweers.fieldspottr.data.core.OutboxKey
+import dev.zacsweers.fieldspottr.data.core.OutboxListener
 import dev.zacsweers.fieldspottr.data.core.OutboxScheduler
 import dev.zacsweers.fieldspottr.data.core.OutboxSender
 import dev.zacsweers.fieldspottr.data.core.OutboxStatus
 import dev.zacsweers.fieldspottr.data.core.OutboxStore
 import dev.zacsweers.fieldspottr.data.core.OutboxStores
+import dev.zacsweers.fieldspottr.data.core.QueryListener
 import dev.zacsweers.fieldspottr.data.core.QueryStore
 import dev.zacsweers.fieldspottr.data.core.RetryPolicy
 import dev.zacsweers.fieldspottr.data.core.asCodec
@@ -87,6 +91,8 @@ internal class RealDataScopeFactory(
   val retry: RetryPolicy,
   /** The hold-off policy of every query built without one of its own. */
   val fetchRetry: RetryPolicy,
+  /** Builds the listener of each outbox. */
+  val listeners: EventListeners,
 ) : DataScope.Factory {
   // The names of the running outbox senders. This and reported change by compare-and-set only, and
   // nothing observes them, so they need no StateFlow.
@@ -266,6 +272,41 @@ internal fun throwUncaught(thrown: Throwable) {
   GlobalScope.launch(start = CoroutineStart.UNDISPATCHED) { throw thrown }
 }
 
+/**
+ * Passes [thrown], from a failure handler or a listener of a part in [scope], to the scope's
+ * `CoroutineExceptionHandler` when it has one. Otherwise it goes to the platform's uncaught
+ * exception handler, as [throwUncaught] describes, and the scope keeps running. An exception
+ * handler that throws itself takes that path too.
+ */
+internal fun handOff(scope: CoroutineScope, thrown: Throwable) {
+  val handler = scope.coroutineContext[CoroutineExceptionHandler]
+  if (handler == null) {
+    throwUncaught(thrown)
+    return
+  }
+  try {
+    handler.handleException(scope.coroutineContext, thrown)
+  } catch (e: Throwable) {
+    if (e !== thrown) {
+      e.addSuppressed(thrown)
+    }
+    throwUncaught(e)
+  }
+}
+
+/**
+ * [handler] made safe to call from paths that must not fail, like a drain or a watcher. A throw
+ * from [handler] goes to [handOff] for [scope] and never reaches the caller.
+ */
+internal fun guarded(scope: CoroutineScope, handler: (Throwable) -> Unit): (Throwable) -> Unit =
+  { failure ->
+    try {
+      handler(failure)
+    } catch (thrown: Throwable) {
+      handOff(scope, thrown)
+    }
+  }
+
 /** This backlog as it stands at [now]: a backoff whose deadline has passed can send now. */
 private fun OutboxBacklog.asOf(now: Instant): OutboxBacklog =
   if (this is OutboxBacklog.BackingOff && until <= now) {
@@ -280,7 +321,8 @@ private fun OutboxBacklog.asOf(now: Instant): OutboxBacklog =
  *
  * Every failure handler reaches its parts through [guarded], once: the factory's handlers when the
  * scope is built, and each handler of its own when the part is built. So no part ever calls a
- * handler that can throw, and none has to guard it again.
+ * handler that can throw, and none has to guard it again. A runner from [newActionRunner] gets its
+ * guard in `ActionRunner(...)`, so it passes the factory's raw handler there.
  *
  * It builds an outbox engine for each of [senders] when it is built, so their rows drain from then
  * on. A handle builder attaches to the engine of its key.
@@ -292,56 +334,24 @@ private class RealDataScope(
   senders: Set<OutboxSender<*>>,
 ) : DataScope {
   /** The factory's handler for every failure without a handler of its own, guarded. */
-  private val defaultOnFailure = guarded(factory.onFailure)
+  private val defaultOnFailure = guarded(scope, factory.onFailure)
   /** The factory's handler for failed fetches, guarded. */
-  private val defaultOnFetchFailure = guarded(factory.onFetchFailure)
+  private val defaultOnFetchFailure = guarded(scope, factory.onFetchFailure)
   /** Each sender's engine, by key name. */
   private val engines: Map<String, RealOutbox<*>> = engines(senders)
-
-  /**
-   * [handler] made safe to call from paths that must not fail, like a drain or a watcher. A throw
-   * from [handler] goes to [handOff] and never reaches the caller.
-   */
-  private fun guarded(handler: (Throwable) -> Unit): (Throwable) -> Unit = { failure ->
-    try {
-      handler(failure)
-    } catch (thrown: Throwable) {
-      handOff(thrown)
-    }
-  }
-
-  /**
-   * Passes [thrown], from a failure handler, to the scope's `CoroutineExceptionHandler` when it has
-   * one. Otherwise it goes to the platform's uncaught exception handler, as [throwUncaught]
-   * describes, and the scope keeps running. An exception handler that throws itself takes that path
-   * too.
-   */
-  private fun handOff(thrown: Throwable) {
-    val handler = scope.coroutineContext[CoroutineExceptionHandler]
-    if (handler == null) {
-      throwUncaught(thrown)
-      return
-    }
-    try {
-      handler.handleException(scope.coroutineContext, thrown)
-    } catch (e: Throwable) {
-      if (e !== thrown) {
-        e.addSuppressed(thrown)
-      }
-      throwUncaught(e)
-    }
-  }
 
   /** The handler of a part built with [own], guarded, or the factory's handler when it is null. */
   private fun handlerOf(own: ((Throwable) -> Unit)?): (Throwable) -> Unit =
     if (own == null) {
       defaultOnFailure
     } else {
-      guarded(own)
+      guarded(scope, own)
     }
 
-  override fun newActionRunner(onFailure: ((Throwable) -> Unit)?): ActionRunner =
-    RealActionRunner(scope, handlerOf(onFailure))
+  override fun newActionRunner(
+    listener: ActionListener,
+    onFailure: ((Throwable) -> Unit)?,
+  ): ActionRunner = ActionRunner(scope, listener, onFailure ?: factory.onFailure)
 
   override fun reportFailure(failure: Throwable) {
     defaultOnFailure(failure)
@@ -352,10 +362,11 @@ private class RealDataScope(
     freshness: Freshness,
     retry: RetryPolicy?,
     onFailure: ((Throwable) -> Unit)?,
+    listener: QueryListener,
     fetch: suspend () -> T,
   ): DataQuery<T> {
-    val own = onFailure?.let(::guarded)
-    return newQuery(store, fetch, freshness, retry, own)
+    val own = onFailure?.let { guarded(scope, it) }
+    return newQuery(store, fetch, freshness, retry, own, listener)
   }
 
   override fun <K : Any, T> keyed(
@@ -364,6 +375,7 @@ private class RealDataScope(
     maxFetches: Int,
     retry: RetryPolicy?,
     onFailure: ((Throwable) -> Unit)?,
+    listener: (key: K) -> QueryListener,
     fetch: suspend (key: K) -> T,
   ): KeyedDataQueries<K, T> {
     require(maxFetches > 0) { "maxFetches must be positive, was $maxFetches" }
@@ -374,7 +386,7 @@ private class RealDataScope(
         Semaphore(maxFetches)
       }
     // Guarded once for the set, so every key's query shares it
-    val own = onFailure?.let(::guarded)
+    val own = onFailure?.let { guarded(scope, it) }
     return RealKeyedDataQueries(factory.clock) { key, context ->
       val keyFetch: suspend () -> T =
         if (permits == null) {
@@ -389,6 +401,7 @@ private class RealDataScope(
         freshness(key),
         retry,
         own,
+        listener(key),
         holdOff = context.holdOff,
         staleMark = context.staleMark,
         holds = context.holds,
@@ -468,6 +481,7 @@ private class RealDataScope(
       clock = factory.clock,
       onFailure = onFailure,
       trackBacklog = { factory.track(engineScope) },
+      events = eventsOf(scope, factory.listeners.outbox(sender.key.name), OutboxListener.None),
     )
   }
 
@@ -514,7 +528,7 @@ private class RealDataScope(
           delivery: Delivery<*>?,
           sentAt: Instant,
           expected: OutboxStatus,
-        ) {}
+        ) = true
       }
     return engineFor(key).attach(owner, handlerOf(onFailure))
   }
@@ -590,7 +604,8 @@ private class RealDataScope(
    * A query in this scope that hears the factory's network state. It reports to [onFailure], which
    * is already guarded, or to the factory's handlers when that is null, and holds off by [retry],
    * or by the factory's `fetchRetry` when that is null. A keyed set passes the [holdOff] record and
-   * the [staleMark] rule it keeps per key, and [holds] on the key's entry.
+   * the [staleMark] rule it keeps per key, and [holds] on the key's entry. [listener] hears its
+   * commands and fetches.
    */
   private fun <T> newQuery(
     store: QueryStore<T>,
@@ -598,6 +613,7 @@ private class RealDataScope(
     freshness: Freshness,
     retry: RetryPolicy?,
     onFailure: ((Throwable) -> Unit)?,
+    listener: QueryListener,
     holdOff: FetchHoldOff = FetchHoldOff.inMemory(),
     staleMark: StaleMark = StaleMark.inMemory(),
     holds: QueryHolds = QueryHolds.None,
@@ -615,5 +631,6 @@ private class RealDataScope(
       holdOff = holdOff,
       staleMark = staleMark,
       holds = holds,
+      events = eventsOf(scope, listener, QueryListener.None),
     )
 }

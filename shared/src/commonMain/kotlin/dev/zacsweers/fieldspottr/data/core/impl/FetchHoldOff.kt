@@ -99,14 +99,14 @@ internal abstract class FetchHoldOff {
    * hold-off for the count of failures in a row, this one included, or null when the policy
    * declines it. The count goes on from a declined record, which only a failure made offline or a
    * dropped keyed record lets a fetch the query starts on its own reach. When [window] throws,
-   * nothing is recorded.
+   * nothing is recorded. Returns the record it stored.
    */
   fun failed(
     now: Instant,
     offline: Boolean,
     cause: Throwable,
     window: (failures: Int) -> HoldOffWindow?,
-  ) {
+  ): HoldOff {
     val failures = (load(now)?.failures ?: 0) + 1
     val next = window(failures)
     val record =
@@ -116,6 +116,7 @@ internal abstract class FetchHoldOff {
         HoldOff(failures, next.length, next.keep, now + next.length, offline, cause)
       }
     store(record, now)
+    return record
   }
 
   /** Records a fetch that succeeded at [now], which clears the window or the decline. */

@@ -13,6 +13,8 @@ import dev.zacsweers.fieldspottr.data.core.OnPrevious
 import dev.zacsweers.fieldspottr.data.core.Operation
 import dev.zacsweers.fieldspottr.data.core.OperationState
 import dev.zacsweers.fieldspottr.data.core.Ordering
+import dev.zacsweers.fieldspottr.data.core.QueryListener
+import dev.zacsweers.fieldspottr.data.core.QueryListener.FetchOutcome
 import dev.zacsweers.fieldspottr.data.core.QueryState
 import dev.zacsweers.fieldspottr.data.core.QueryStore
 import dev.zacsweers.fieldspottr.data.core.RetryPolicy
@@ -95,8 +97,10 @@ internal class RealDataQuery<T>(
    */
   private val staleMark: StaleMark = StaleMark.inMemory(),
   private val holds: QueryHolds = QueryHolds.None,
+  /** Hears this query's commands and fetches, or null for a query with no listener. */
+  private val events: Events<QueryListener>?,
 ) : DataQuery<T> {
-  private val actions = RealActionRunner(scope, ::report)
+  private val actions = RealActionRunner(scope, events, ::report)
   // Private, so only this query's commands chain on it
   private val key = Any()
   private val ordering = Ordering.Keyed(key)
@@ -979,10 +983,13 @@ internal class RealDataQuery<T>(
     if (replaceable == null) {
       setStatus(FetchStatus.Fetching(forced))
     }
+    // Outside the try, whose catch would only rethrow it, so a fetch reports an end only after a
+    // start
+    if (replaceable != null && replaceable.isReplaced) {
+      throw CancellationException("Replaced by a forced fetch")
+    }
     try {
-      if (replaceable != null && replaceable.isReplaced) {
-        throw CancellationException("Replaced by a forced fetch")
-      }
+      events?.invoke { fetchStart(forced) }
       val started = tickets.incrementAndFetch()
       val markToken = staleMark.fetchStarted()
       val fetchedAt = clock.now()
@@ -993,24 +1000,37 @@ internal class RealDataQuery<T>(
         throw CancellationException("Replaced by a forced fetch")
       }
       writeAnswer(value, fetchedAt, started, markToken)
+      events?.invoke { fetchEnd(FetchOutcome.Stored) }
     } catch (t: Throwable) {
       // Replaced by a forced fetch, whose check sets the status from here on
       if (replaceable != null && !replaceable.commit()) {
+        events?.invoke { fetchEnd(FetchOutcome.Superseded) }
         throw t
       }
-      // Stopped by its owner, or replaced by a newer forced fetch that starts only after this one
-      // ends and then sets its own status
+      // Stopped by its owner or by the fetch itself, or replaced by a newer forced fetch that
+      // starts only after this one ends and then sets its own status
       if (!currentCoroutineContext().isActive) {
         setStatus(FetchStatus.Idle)
+        // The runner records a replacement before it cancels this command
+        val outcome =
+          if (currentCommandWasReplaced()) {
+            FetchOutcome.Superseded
+          } else {
+            FetchOutcome.Cancelled
+          }
+        events?.invoke { fetchEnd(outcome) }
         throw t
       }
       // Set before the hold-off, so the status names this failure whatever the policy does
       setStatus(FetchStatus.Failed(t))
+      events?.invoke { fetchEnd(FetchOutcome.Failed) }
       if (automatic) {
         try {
-          holdOff.failed(clock.now(), offline = !online.value, cause = t) { failures ->
-            retry.holdOffWindow(failures, t, onFailure)
-          }
+          val record =
+            holdOff.failed(clock.now(), offline = !online.value, cause = t) { failures ->
+              retry.holdOffWindow(failures, t, onFailure)
+            }
+          events?.invoke { holdOffStart(record.until.takeUnless { record.declined }) }
         } catch (policyError: Throwable) {
           // holdOffWindow reports an Exception itself, so only an Error, like TODO()'s, gets here.
           // The fetch's own failure is reported first, as DataQuery.stateAutoFetch describes.

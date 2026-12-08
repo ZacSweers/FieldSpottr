@@ -16,6 +16,8 @@ import dev.zacsweers.fieldspottr.data.core.Outbox
 import dev.zacsweers.fieldspottr.data.core.OutboxBacklog
 import dev.zacsweers.fieldspottr.data.core.OutboxChange
 import dev.zacsweers.fieldspottr.data.core.OutboxEntry
+import dev.zacsweers.fieldspottr.data.core.OutboxListener
+import dev.zacsweers.fieldspottr.data.core.OutboxListener.SendOutcome
 import dev.zacsweers.fieldspottr.data.core.OutboxOperation
 import dev.zacsweers.fieldspottr.data.core.OutboxStatus
 import dev.zacsweers.fieldspottr.data.core.OutboxStore
@@ -92,21 +94,22 @@ internal interface RowOwner<E> {
   /**
    * Takes a sent row into the local state, like an optimistic store that writes the change into its
    * truth. [delivery] is the server's answer, or null when the answer is unknown. [entry] was read
-   * with status [expected]. The handle checks under its own lock that the row still has it, and
-   * does nothing when it has not.
+   * with status [expected]. The handle checks under its own lock that the row still has it, and for
+   * a Sent row that it is not committed yet. It does nothing and returns false when either check
+   * fails, like after a clear. Otherwise it returns true.
    *
    * A throw means the commit did not land, like on a store error. The engine then keeps the row
    * owed and calls this again later with the same row. The handle absorbs a failure that a retry
-   * cannot fix, like an answer that cannot be decoded, and returns normally. After a return the
-   * engine marks the row committed. A process that dies between the two calls this again with the
-   * same row, so a commit must be safe to repeat.
+   * cannot fix, like an answer that cannot be decoded, and returns true. After a return the engine
+   * marks the row committed. A process that dies between the two calls this again with the same
+   * row, so a commit must be safe to repeat.
    */
   suspend fun commit(
     entry: OutboxEntry<E>,
     delivery: Delivery<*>?,
     sentAt: Instant,
     expected: OutboxStatus,
-  )
+  ): Boolean
 
   /**
    * Row [id] is marked committed, or was lost to a clear, so no commit for it runs again in this
@@ -218,9 +221,11 @@ internal class RealOutbox<E>(
   private val onFailure: (Throwable) -> Unit,
   /** Counts this outbox into the factory's backlog and returns where it reports its backlog. */
   trackBacklog: () -> (OutboxBacklog) -> Unit,
+  /** Hears this outbox's entries and sends, or null for an outbox with no listener. */
+  private val events: Events<OutboxListener>?,
 ) {
   // The drains, which report to the sender's handler
-  private val drains = RealActionRunner(scope, onFailure)
+  private val drains = RealActionRunner(scope, onFailure = onFailure)
   // The handle's commands, and the steps a drain takes on a row's key. A failed command came from
   // the handle, so it reports to the handle's handler.
   private val actions = RealActionRunner(scope) { failure -> handleFailure(failure) }
@@ -479,6 +484,7 @@ internal class RealOutbox<E>(
             store.insert(id, rowKey, payload, rejectKey)
           }
         }
+        events?.invoke { entryQueued(id) }
         // The watcher's list can lag the insert, so a waiter that subscribes once the row is
         // stored still sees work owed
         onBacklog(OutboxBacklog.Ready)
@@ -587,6 +593,7 @@ internal class RealOutbox<E>(
         return@withContext
       }
       check(discarded) { "$id is no longer pending" }
+      events?.invoke { entryDiscarded(id) }
       if (superseded) {
         attached.load()?.owner?.superseded(id, row.payload)
       }
@@ -760,10 +767,19 @@ internal class RealOutbox<E>(
         showFollowers(head.id, OperationState.Queued)
         continue
       }
-      val result = runCatchingCancellable { deliver(head.payload, head.id) }
-      val failure = result.exceptionOrNull()
       val attempts = head.attempts + 1
+      events?.invoke { sendStart(head.id, attempts) }
+      val result =
+        try {
+          runCatchingCancellable { deliver(head.payload, head.id) }
+        } catch (e: CancellationException) {
+          // The owner stopped, which runCatchingCancellable rethrows
+          events?.invoke { sendEnd(head.id, attempts, SendOutcome.Cancelled) }
+          throw e
+        }
+      val failure = result.exceptionOrNull()
       if (failure == null) {
+        events?.invoke { sendEnd(head.id, attempts, SendOutcome.Accepted) }
         val sentAt = clock.now()
         // One millisecond is the precision the stores keep
         val owedAt = latestOwed?.let { maxOf(sentAt, it + 1.milliseconds) } ?: sentAt
@@ -780,8 +796,10 @@ internal class RealOutbox<E>(
           delayAfter(attempts, failure)
         }
       if (delay == null) {
+        events?.invoke { sendEnd(head.id, attempts, SendOutcome.Failed) }
         fail(head, failure, attempts)
       } else {
+        events?.invoke { sendEnd(head.id, attempts, SendOutcome.RetryScheduled) }
         val nextAt = clock.now() + delay
         val waiting =
           head.copy(
@@ -819,22 +837,27 @@ internal class RealOutbox<E>(
     if (handle != null) {
       val committed =
         withContext(NonCancellable) {
-          val committed = commit(handle, head, delivery, sentAt, expected = OutboxStatus.Sending)
-          if (committed) {
+          val took = commit(handle, head, delivery, sentAt, expected = OutboxStatus.Sending)
+          if (took != null) {
             // A write that throws leaves the row Sending, so it sends and commits again, and the
             // handle keeps what it knows
-            writeSent(
-              head,
-              head.copy(
-                status = OutboxStatus.Sent,
-                committed = true,
-                sentAt = sentAt,
-                reply = null,
-              ),
-            )
+            val written =
+              writeSent(
+                head,
+                head.copy(
+                  status = OutboxStatus.Sent,
+                  committed = true,
+                  sentAt = sentAt,
+                  reply = null,
+                ),
+              )
             handle.owner.committed(head.id)
+            // A row that a clear dropped reports no commit
+            if (took && written) {
+              events?.invoke { entryCommitted(head.id) }
+            }
           }
-          committed
+          took != null
         }
       if (committed) {
         return
@@ -1003,13 +1026,18 @@ internal class RealOutbox<E>(
     withContext(NonCancellable) {
       if (row.status == OutboxStatus.Sent && !row.committed) {
         val sentAt = row.sentAt ?: clock.now()
-        if (!commit(handle, row, decodeReply(handle, row), sentAt, expected = OutboxStatus.Sent)) {
-          return@withContext false
-        }
+        val took =
+          commit(handle, row, decodeReply(handle, row), sentAt, expected = OutboxStatus.Sent)
+            ?: return@withContext false
         // The answer is cleared in the write that marks the row committed. A write that throws
         // keeps the row owed with its answer for the next commit, after a pause.
-        store.update(row.copy(committed = true, reply = null), expected = OutboxStatus.Sent)
+        val written =
+          store.update(row.copy(committed = true, reply = null), expected = OutboxStatus.Sent)
         handle.owner.committed(row.id)
+        // A row that a clear dropped reports no commit
+        if (took && written) {
+          events?.invoke { entryCommitted(row.id) }
+        }
       } else if (row.status is OutboxStatus.Failed && !row.reverted) {
         onRow(row.id) {
           // The reverted mark and the revert are one step, as OutboxEntry.reverted requires. The
@@ -1052,8 +1080,8 @@ internal class RealOutbox<E>(
   }
 
   /**
-   * [RowOwner.commit] on [handle], and whether it landed. A throw is reported to the handle's
-   * handler, and the caller keeps the row owed.
+   * [RowOwner.commit] on [handle], and whether the handle took the row, or null when it threw. A
+   * throw is reported to the handle's handler, and the caller keeps the row owed.
    */
   private suspend fun commit(
     handle: Attached<E>,
@@ -1061,11 +1089,11 @@ internal class RealOutbox<E>(
     delivery: Delivery<*>?,
     sentAt: Instant,
     expected: OutboxStatus,
-  ): Boolean = runCatchingCancellable {
+  ): Boolean? = runCatchingCancellable {
     handle.owner.commit(row, delivery, sentAt, expected)
   }
     .onFailure(handle.onFailure)
-    .isSuccess
+    .getOrNull()
 
   /**
    * Fails [head] for good after [failure] ended its [attempts]th attempt. Handles that follow the

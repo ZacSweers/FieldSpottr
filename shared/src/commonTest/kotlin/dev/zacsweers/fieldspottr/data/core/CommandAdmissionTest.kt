@@ -41,7 +41,8 @@ class CommandAdmissionTest {
   private val failures = TestFailures()
   private val ran = mutableListOf<String>()
 
-  private fun TestScope.actions(): RealActionRunner = RealActionRunner(backgroundScope, failures)
+  private fun TestScope.actions(): RealActionRunner =
+    RealActionRunner(backgroundScope, onFailure = failures)
 
   @Test
   fun `a second submission is rejected and the accepted commands keep their order`() = runTest {
@@ -302,7 +303,7 @@ class CommandAdmissionTest {
   fun `a runner whose scope ended keeps no reject key`() = runTest {
     val scope =
       CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext.job))
-    val actions = RealActionRunner(scope, failures)
+    val actions = RealActionRunner(scope, onFailure = failures)
     actions.run(admission = Admission.Reject("a")) { CompletableDeferred<Unit>().await() }
     actions.run(admission = Admission.Reject("b")) {}
     testScheduler.runCurrent()
