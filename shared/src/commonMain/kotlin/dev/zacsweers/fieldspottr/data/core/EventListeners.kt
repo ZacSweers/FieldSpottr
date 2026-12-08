@@ -5,19 +5,20 @@ package dev.zacsweers.fieldspottr.data.core
 import kotlin.time.Instant
 
 /**
- * Builds the listeners that hear what a data scope's queries and outboxes do, like whether work
- * waits in a line, runs or waits to retry. Pass one to [DataScope.Factory]. Each method runs when
- * its part is built, and the part reports to the listener it returns. A part whose listener is the
- * `None` default does no listener work. A runner takes its [ActionListener] when it is built, like
- * from [DataScope.newActionRunner].
+ * Builds the listeners that hear what a data scope's outboxes do, like whether work waits in a
+ * line, runs or waits to retry. Pass one to [DataScope.Factory]. Each method runs when its part is
+ * built, and the part reports to the listener it returns. A part whose listener is the `None`
+ * default does no listener work. A runner or a query takes its listener when it is built, like from
+ * [DataScope.newActionRunner], [DataScope.query] or [DataScope.keyed], and the rules here apply to
+ * that listener too.
  *
  * ```
  * val listeners =
  *   object : EventListeners {
- *     override fun query(name: String?, key: Any?): QueryListener =
- *       object : QueryListener {
- *         override fun fetchEnd(outcome: QueryListener.FetchOutcome) {
- *           log("fetch $name $key: $outcome")
+ *     override fun outbox(name: String): OutboxListener =
+ *       object : OutboxListener {
+ *         override fun sendEnd(id: EntryId, attempt: Int, outcome: OutboxListener.SendOutcome) {
+ *           log("send $name ${id.value} #$attempt: $outcome")
  *         }
  *       }
  *   }
@@ -32,14 +33,6 @@ import kotlin.time.Instant
  * part.
  */
 interface EventListeners {
-  /**
-   * The listener of a query built with [name]. [key] is the query's key in a set from
-   * [DataScope.keyed], and null for a query from [DataScope.query]. A keyed set calls this each
-   * time it builds a key's query, also after it dropped that key's last one. Callers that race to
-   * build a key's query can each call it, and only one of those queries runs and reports.
-   */
-  fun query(name: String?, key: Any?): QueryListener = QueryListener.None
-
   /** The listener of the outbox whose [OutboxKey.name] is [name]. */
   fun outbox(name: String): OutboxListener = OutboxListener.None
 
@@ -73,7 +66,8 @@ interface ActionListener {
 }
 
 /**
- * Hears one [DataQuery]. A query runs its checks, fetches, invalidations and saves one at a time as
+ * Hears one [DataQuery], which takes it when it is built. Its callbacks follow the rules in
+ * [EventListeners]. A query runs its checks, fetches, invalidations and saves one at a time as
  * commands, and reports each one as [ActionListener] describes. A fetch reports between the start
  * and the end of its command. A forced fetch that a newer one replaced ends `Cancelled` in
  * [commandEnd], while its handle follows the newer fetch.

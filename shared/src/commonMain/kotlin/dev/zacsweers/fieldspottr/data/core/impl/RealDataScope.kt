@@ -91,7 +91,7 @@ internal class RealDataScopeFactory(
   val retry: RetryPolicy,
   /** The hold-off policy of every query built without one of its own. */
   val fetchRetry: RetryPolicy,
-  /** Builds the listener of each query and outbox. */
+  /** Builds the listener of each outbox. */
   val listeners: EventListeners,
 ) : DataScope.Factory {
   // The names of the running outbox senders. This and reported change by compare-and-set only, and
@@ -362,11 +362,11 @@ private class RealDataScope(
     freshness: Freshness,
     retry: RetryPolicy?,
     onFailure: ((Throwable) -> Unit)?,
-    name: String?,
+    listener: QueryListener,
     fetch: suspend () -> T,
   ): DataQuery<T> {
     val own = onFailure?.let { guarded(scope, it) }
-    return newQuery(store, fetch, freshness, retry, own, name)
+    return newQuery(store, fetch, freshness, retry, own, listener)
   }
 
   override fun <K : Any, T> keyed(
@@ -375,7 +375,7 @@ private class RealDataScope(
     maxFetches: Int,
     retry: RetryPolicy?,
     onFailure: ((Throwable) -> Unit)?,
-    name: String?,
+    listener: (key: K) -> QueryListener,
     fetch: suspend (key: K) -> T,
   ): KeyedDataQueries<K, T> {
     require(maxFetches > 0) { "maxFetches must be positive, was $maxFetches" }
@@ -401,8 +401,7 @@ private class RealDataScope(
         freshness(key),
         retry,
         own,
-        name,
-        key,
+        listener(key),
         holdOff = context.holdOff,
         staleMark = context.staleMark,
         holds = context.holds,
@@ -605,8 +604,8 @@ private class RealDataScope(
    * A query in this scope that hears the factory's network state. It reports to [onFailure], which
    * is already guarded, or to the factory's handlers when that is null, and holds off by [retry],
    * or by the factory's `fetchRetry` when that is null. A keyed set passes the [holdOff] record and
-   * the [staleMark] rule it keeps per key, and [holds] on the key's entry. The factory's listeners
-   * build its listener from [name] and [key].
+   * the [staleMark] rule it keeps per key, and [holds] on the key's entry. [listener] hears its
+   * commands and fetches.
    */
   private fun <T> newQuery(
     store: QueryStore<T>,
@@ -614,8 +613,7 @@ private class RealDataScope(
     freshness: Freshness,
     retry: RetryPolicy?,
     onFailure: ((Throwable) -> Unit)?,
-    name: String?,
-    key: Any? = null,
+    listener: QueryListener,
     holdOff: FetchHoldOff = FetchHoldOff.inMemory(),
     staleMark: StaleMark = StaleMark.inMemory(),
     holds: QueryHolds = QueryHolds.None,
@@ -633,6 +631,6 @@ private class RealDataScope(
       holdOff = holdOff,
       staleMark = staleMark,
       holds = holds,
-      events = eventsOf(scope, factory.listeners.query(name, key), QueryListener.None),
+      events = eventsOf(scope, listener, QueryListener.None),
     )
 }

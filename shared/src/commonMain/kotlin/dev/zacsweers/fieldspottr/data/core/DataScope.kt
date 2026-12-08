@@ -68,14 +68,14 @@ interface DataScope {
    *   [DataQuery.stateAutoFetch] describes. Null uses the factory's `fetchRetry` policy.
    * @param onFailure hears every failure this query reports, failed fetches included. Null uses the
    *   factory's handlers.
-   * @param name names the query for the factory's [EventListeners].
+   * @param listener hears its commands and fetches.
    */
   fun <T> query(
     store: QueryStore<T>,
     freshness: Freshness,
     retry: RetryPolicy? = null,
     onFailure: ((Throwable) -> Unit)? = null,
-    name: String? = null,
+    listener: QueryListener = QueryListener.None,
     fetch: suspend () -> T,
   ): DataQuery<T>
 
@@ -83,11 +83,14 @@ interface DataScope {
    * One query per key over that key's [store]. Every caller for a key shares its query, so they
    * share its fetches and its status. [freshness] can differ per key, like a shorter window for
    * today than for later dates. [maxFetches] caps the fetches in flight across all keys, but not
-   * the store writes. [retry], [onFailure] and [name] work as in [query], for every key. The
-   * factory's [EventListeners] also gets each key.
+   * the store writes. [retry] and [onFailure] work as in [query], for every key. [listener] builds
+   * the listener of each key's query.
    *
    * A key's query is dropped once no caller uses it and no work for it is queued or running. Its
-   * data stays in its store, so the next query for the key starts from it.
+   * data stays in its store, so the next query for the key starts from it. The set calls [listener]
+   * each time it builds a key's query, also after it dropped that key's last one. Callers that race
+   * to build a key's query can each call it, and only one of those queries runs and reports. A
+   * throw from [listener] fails the call that builds the query.
    */
   fun <K : Any, T> keyed(
     store: (key: K) -> QueryStore<T>,
@@ -95,7 +98,7 @@ interface DataScope {
     maxFetches: Int = Int.MAX_VALUE,
     retry: RetryPolicy? = null,
     onFailure: ((Throwable) -> Unit)? = null,
-    name: String? = null,
+    listener: (key: K) -> QueryListener = { QueryListener.None },
     fetch: suspend (key: K) -> T,
   ): KeyedDataQueries<K, T>
 
@@ -106,9 +109,10 @@ interface DataScope {
     maxFetches: Int = Int.MAX_VALUE,
     retry: RetryPolicy? = null,
     onFailure: ((Throwable) -> Unit)? = null,
-    name: String? = null,
+    listener: (key: K) -> QueryListener = { QueryListener.None },
     fetch: suspend (key: K) -> T,
-  ): KeyedDataQueries<K, T> = keyed(store, { freshness }, maxFetches, retry, onFailure, name, fetch)
+  ): KeyedDataQueries<K, T> =
+    keyed(store, { freshness }, maxFetches, retry, onFailure, listener, fetch)
 
   /**
    * The handle on the outbox that [key] names: writes that must reach the server, kept as entries
@@ -332,7 +336,7 @@ interface DataScope {
        * succeeds. The default waits 1 second after the first failure in a row, doubles the wait up
        * to 1 minute, and never declines.
        *
-       * [listeners] builds a listener for each query and outbox, as [EventListeners] describes.
+       * [listeners] builds a listener for each outbox, as [EventListeners] describes.
        */
       operator fun invoke(
         onFailure: (Throwable) -> Unit,

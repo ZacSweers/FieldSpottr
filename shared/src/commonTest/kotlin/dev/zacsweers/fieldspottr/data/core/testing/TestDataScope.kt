@@ -146,7 +146,7 @@ fun TestScope.testDataScopeFactory(
   fetchRetry: RetryPolicy = RetryPolicy.exponential(initial = 1.seconds, max = 1.minutes),
   /** The outbox rows. Another factory's rows give a second writer over the same rows. */
   stores: InMemoryOutboxStores = InMemoryOutboxStores(),
-  /** Builds a listener for each query and outbox, like a [RecordingEventListeners]. */
+  /** Builds a listener for each outbox, like a [RecordingEventListeners]. */
   listeners: EventListeners = EventListeners.None,
 ): TestDataScopeFactory {
   val onlineState = MutableStateFlow(online)

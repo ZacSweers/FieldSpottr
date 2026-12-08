@@ -17,9 +17,9 @@ import kotlinx.collections.immutable.persistentListOf
 
 /**
  * An [EventListeners] that records what every listener it builds hears, for a test to assert on.
- * Its [runner] listeners record into the same list. Each event names its part, like `runner sync`,
- * `query notes 3` or `outbox changes`, and reads as short text, like `end Succeeded`. It records
- * from any thread.
+ * Its [runner] and [query] listeners record into the same list. Each event names its part, like
+ * `runner sync`, `query notes 3` or `outbox changes`, and reads as short text, like `end
+ * Succeeded`. It records from any thread.
  */
 @OptIn(ExperimentalAtomicApi::class)
 class RecordingEventListeners : EventListeners {
@@ -43,7 +43,11 @@ class RecordingEventListeners : EventListeners {
   /** A listener to build a runner with. It records as part `runner [name]`. */
   fun runner(name: String): ActionListener = Commands("runner $name")
 
-  override fun query(name: String?, key: Any?): QueryListener {
+  /**
+   * A listener to build a query with. It records as part `query [name] [key]`, or `query [name]`
+   * when [key] is null.
+   */
+  fun query(name: String, key: Any? = null): QueryListener {
     val part = listOfNotNull("query", name, key).joinToString(" ")
     return object : QueryListener, ActionListener by Commands(part) {
       override fun fetchStart(forced: Boolean) {

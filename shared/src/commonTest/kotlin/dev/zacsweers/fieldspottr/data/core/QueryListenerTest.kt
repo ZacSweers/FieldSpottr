@@ -5,6 +5,7 @@ package dev.zacsweers.fieldspottr.data.core
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEqualTo
+import dev.zacsweers.fieldspottr.data.core.impl.keysHeld
 import dev.zacsweers.fieldspottr.data.core.testing.RecordingEventListeners
 import dev.zacsweers.fieldspottr.data.core.testing.TestDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.TestFetch
@@ -39,8 +40,13 @@ class QueryListenerTest {
     store: QueryStore<String> = QueryStore.inMemory(Fetched("cached", START)),
     fetchRetry: RetryPolicy = RetryPolicy.exponential(initial = 1.seconds, max = 1.minutes),
   ): DataQuery<String> {
-    data = testDataScope(clock = testClock(START), fetchRetry = fetchRetry, listeners = listeners)
-    return data.query(store, Freshness.staleAfter(1.hours), name = "notes", fetch = fetch)
+    data = testDataScope(clock = testClock(START), fetchRetry = fetchRetry)
+    return data.query(
+      store,
+      Freshness.staleAfter(1.hours),
+      listener = listeners.query("notes"),
+      fetch = fetch,
+    )
   }
 
   private val heard: List<String>
@@ -153,12 +159,12 @@ class QueryListenerTest {
     val owner =
       CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext.job))
     val query =
-      testDataScopeFactory(clock = testClock(START), listeners = listeners)
+      testDataScopeFactory(clock = testClock(START))
         .create(owner)
         .query(
           QueryStore.inMemory(Fetched("cached", START)),
           Freshness.staleAfter(1.hours),
-          name = "notes",
+          listener = listeners.query("notes"),
           fetch = fetch,
         )
     fetch.hold()
@@ -221,19 +227,28 @@ class QueryListenerTest {
   }
 
   @Test
-  fun `a keyed set builds a listener for each key`() = runTest {
+  fun `a keyed set builds a listener for each key and again after it drops the key`() = runTest {
+    val built = mutableListOf<String>()
     val values =
-      testDataScope(clock = testClock(START), listeners = listeners)
+      testDataScope(clock = testClock(START))
         .keyed(
           store = QueryStore.inMemoryByKey<String, String>(),
           freshness = Freshness.staleAfter(1.hours),
-          name = "notes",
+          listener = { key ->
+            built += key
+            listeners.query("notes", key)
+          },
           fetch = TestKeyedFetch<String, String> { key -> key },
         )
 
     values.refresh("a").awaitSucceeded()
     values.refresh("b").awaitSucceeded()
+    runCurrent()
+    // Both queries dropped once their work settled, so a's next request builds a new one
+    assertThat(values.keysHeld).isEqualTo(0)
+    values.refresh("a").awaitSucceeded()
 
+    assertThat(built).containsExactly("a", "b", "a")
     assertThat(listeners.all.map { it.part }.distinct())
       .containsExactly("query notes a", "query notes b")
     assertThat(listeners.of("query notes b").filter { it.startsWith("fetched") })
