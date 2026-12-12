@@ -21,6 +21,8 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.concurrent.atomics.update
 import kotlin.test.Test
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +35,29 @@ import kotlinx.coroutines.test.runTest
 /** How much an outbox reads from its store as its backlog grows. */
 @OptIn(ExperimentalAtomicApi::class)
 class OutboxScaleTest {
+
+  @Test
+  fun `unrelated backing off keys do not cause repeated head reads`() = runTest {
+    val counts =
+      listOf(25, 50, 100, 200).associateWith { size ->
+        val store = CountingOutboxStore(inMemoryOutboxStore<String>())
+        val key = OutboxKey<String>("backoff")
+        val sender =
+          key.sender(store = store, retry = RetryPolicy { 1.minutes }) { _, _ ->
+            error("transient")
+          }
+        val outbox = testDataScope(senders = setOf(sender)).outbox(key)
+        repeat(size) {
+          outbox.enqueue("a", key = "$it")
+          testScheduler.runCurrent()
+        }
+        store.headReads.load()
+      }
+    assertTrue(
+      counts.all { (size, reads) -> reads <= 6 * size },
+      "head reads per workload: $counts",
+    )
+  }
 
   @Test
   fun `draining one key reads a bounded number of rows per row`() = runTest {
@@ -132,6 +157,7 @@ class OutboxScaleTest {
    * flows collected at once, and the reads of one key's owed rows with the rows they return.
    */
   private class CountingOutboxStore<E>(private val rows: OutboxStore<E>) : OutboxStore<E> by rows {
+    val headReads = AtomicInt(0)
     val delivered = AtomicInt(0)
     val maxLive = AtomicInt(0)
     val owedKeyReads = AtomicInt(0)
@@ -152,8 +178,10 @@ class OutboxScaleTest {
         }
       }
 
-    override suspend fun head(key: String): OutboxEntry<E>? =
-      rows.head(key)?.also { delivered.update { it + 1 } }
+    override suspend fun head(key: String): OutboxEntry<E>? {
+      headReads.update { it + 1 }
+      return rows.head(key)?.also { delivered.update { it + 1 } }
+    }
 
     override suspend fun owed(key: String): List<OutboxEntry<E>> {
       val owed = rows.owed(key)

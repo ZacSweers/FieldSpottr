@@ -319,27 +319,35 @@ internal class RealOutbox<E>(
 
   /**
    * Reports the backlog on every change of the heads and every network change, and starts a drain
-   * for each key with a head while online. A store that fails to report its heads is reported and
-   * watched again after a pause, or at once on reconnect, so rows already stored still send.
+   * for new or changed heads while online. A reconnect rechecks every head. A store that fails to
+   * report its heads is reported and watched again after a pause, or at once on reconnect, so rows
+   * already stored still send.
    */
   private suspend fun watch() {
     var pause = STORE_RETRY_FIRST
-    var wasUp = false
     while (true) {
+      var previous = emptyMap<String, Head>()
+      var wasUp = false
       runCatchingCancellable {
           combine(online, store.heads()) { up, heads -> up to heads }
             .collect { (up, heads) ->
               pause = STORE_RETRY_FIRST
               // Offline too, so a platform can schedule a drain for when the network is back
-              val keys = heads.mapTo(HashSet()) { it.key }
+              val current = heads.associate {
+                it.key to Head(it.id, it.status, it.retryAt, it.attempts)
+              }
+              val keys = current.keys
               backlog.observed(keys, backlogOf(heads))
               if (up) {
-                keys.forEach(::drain)
+                for ((key, head) in current) {
+                  if (!wasUp || previous[key] != head) drain(key)
+                }
                 // A timer that fired while offline left its drain undone, and its row may be gone
                 if (!wasUp) {
                   (waking.load().keys - keys).forEach(::drain)
                 }
               }
+              previous = current
               wasUp = up
             }
         }
@@ -1680,6 +1688,13 @@ internal class RealOutbox<E>(
 
   // Keys on this outbox's own ActionRunners, which no other outbox shares
   private data class Enqueue(val key: String)
+
+  private data class Head(
+    val id: EntryId,
+    val status: OutboxStatus,
+    val retryAt: Instant?,
+    val attempts: Int,
+  )
 
   private data class Drain(val key: String)
 

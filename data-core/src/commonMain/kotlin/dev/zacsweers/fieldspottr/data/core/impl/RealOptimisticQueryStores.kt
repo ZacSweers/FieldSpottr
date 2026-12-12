@@ -39,7 +39,9 @@ import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.PersistentMap
+import kotlinx.collections.immutable.PersistentSet
 import kotlinx.collections.immutable.persistentHashMapOf
+import kotlinx.collections.immutable.persistentHashSetOf
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toPersistentList
@@ -164,21 +166,15 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
   // Changes whose rows are still being written, by key, so a write or clear can wait for the ones
   // requested before it. Each entry goes once its row write settles, so an idle set keeps none.
   // Updated by compare-and-set only.
-  private val storing = AtomicReference(persistentListOf<Storing<K>>())
+  private val storing = AtomicReference(persistentHashMapOf<K, PersistentSet<Storing>>())
   // The changes whose commit wrote the truth while their rows may still be owed, each with whether
   // the row list has shown the row since, so a commit that runs again after its row write failed
   // never applies the change twice. An entry has no expiry, since retries can run for any time. It
   // goes once the row is done: when the engine marks it committed, when the list showed the row and
   // then lacks it, or when a commit finds the row done or gone. Updated by compare-and-set only.
   private val landed = AtomicReference(persistentHashMapOf<EntryId, Boolean>())
-  // The changes that this set's mutate made in this process and whose rows are not done, each with
-  // its key and whether a save's answer landed on that key, or a save failed there, since. The
-  // server may apply such a change before or after the save, so its commit writes the truth marked
-  // stale, with a server answer or without. Any other change, like one from an earlier process, may
-  // have overlapped a save this set never saw, so its commit writes the truth marked stale too. An
-  // entry goes once its row is done, was never stored, or is discarded, so a change that retries
-  // for any time keeps its mark. Updated by compare-and-set only.
-  private val mutatedHere = AtomicReference(persistentHashMapOf<EntryId, MadeHere<K>>())
+  // Only changes made locally since the last save are known not to overlap a server write.
+  private val mutatedHere = AtomicReference(LocalChanges<K>())
 
   // Runs the shared row subscription and the watchers that follow handles. It has no job of the
   // data scope's, so views keep reading the rows after that scope stops.
@@ -299,7 +295,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
 
   /** How many records still keep a copy of the value. For tests. */
   internal val committedValues: Int
-    get() = state.value.committed.count { it.hasValue }
+    get() = state.value.committed.values.count { it.hasValue }
 
   /** How many changes the set remembers apart from records. For tests. */
   internal val knownChanges: Int
@@ -349,9 +345,9 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     requireEntryCanTake(ordering, admission)
     val id = EntryId(Uuid.random().toString())
     val payload = KeyedMutation(key, mutation)
-    val write = Storing(key)
-    storing.update { it.adding(write) }
-    mutatedHere.update { it.putting(id, MadeHere(key)) }
+    val write = Storing()
+    storing.update { it.putting(key, (it[key] ?: persistentHashSetOf()).adding(write)) }
+    mutatedHere.update { it.adding(key, id) }
     edit { it.knowing(id, Known(Kind.Pending, payload)) }
     val handle =
       try {
@@ -359,7 +355,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
       } catch (e: Throwable) {
         // No row will exist, so nothing waits for it and nothing shows the change
         write.started.complete(Operation.failed(e))
-        storing.update { it.remove(write) }
+        finishedStoring(key, write)
         edit { it.forgetting(id) }
         mutatedHere.update { it.removing(id) }
         throw e
@@ -367,7 +363,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     write.started.complete(handle.stored)
     sharing.launch {
       val stored = handle.stored.await()
-      storing.update { it.remove(write) }
+      finishedStoring(key, write)
       if (stored != OperationState.Succeeded) {
         // No row exists, so nothing can show it later
         edit { it.forgetting(id) }
@@ -466,10 +462,13 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
 
   /** Waits until every change for [key] requested so far is in the store, or failed to be. */
   private suspend fun awaitStored(key: K) {
-    for (entry in storing.load()) {
-      if (entry.key == key) {
-        entry.started.await().await()
-      }
+    for (entry in storing.load()[key].orEmpty()) entry.started.await().await()
+  }
+
+  private fun finishedStoring(key: K, write: Storing) {
+    storing.update { all ->
+      val remaining = all.getValue(key).removing(write)
+      if (remaining.isEmpty()) all.removing(key) else all.putting(key, remaining)
     }
   }
 
@@ -574,7 +573,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
       change = id.takeUnless {
         (it !in s.known && it !in s.listed) ||
           s.listed[it]?.status == OutboxStatus.Sent ||
-          s.committed.any { record -> record.change == it } ||
+          it in s.committed ||
           (mark.kind == Kind.Pending && s.known[it]?.kind == Kind.Dropped)
       }
       change?.let { s.marking(it, mark) } ?: s
@@ -634,7 +633,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
       // A save's answer landed while this change could still reach the server, so the order of the
       // two is unknown. A change this set did not make in this process may have overlapped a save
       // that it never saw, like one in an earlier process.
-      val overlapsSave = mutatedHere.load()[change]?.savedOver != false
+      val overlapsSave = change !in mutatedHere.load().keys
       // A landed commit owes only its row write, which the engine repeats
       if (change in landed.load()) {
         return true
@@ -812,7 +811,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
       if (before.watching) {
         emptyList()
       } else {
-        before.committed.filter {
+        before.committed.values.filter {
           !it.passed && (it.confirmed || it.confirmedBy(key, fetchedAt)) && !it.isExpired(now)
         }
       }
@@ -1200,15 +1199,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
      * overlapped already.
      */
     private fun markSavedOver() {
-      mutatedHere.update { current ->
-        var next = current
-        for ((change, made) in current) {
-          if (made.key == key && !made.savedOver) {
-            next = next.putting(change, MadeHere(key, savedOver = true))
-          }
-        }
-        next
-      }
+      mutatedHere.update { it.afterSave(key) }
     }
 
     /**
@@ -1315,10 +1306,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
      */
     private fun otherKey(id: EntryId): Operation? {
       val s = state.value
-      val owner =
-        s.known[id]?.payload?.key
-          ?: s.listed[id]?.payload?.key
-          ?: s.committed.firstOrNull { it.change == id }?.key
+      val owner = s.known[id]?.payload?.key ?: s.listed[id]?.payload?.key ?: s.committed[id]?.key
       return if (owner == null || owner == key) {
         null
       } else {
@@ -1450,7 +1438,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     val listed: Map<EntryId, OutboxEntry<KeyedMutation<K, M>>> = emptyMap(),
     val watching: Boolean = false,
     val known: PersistentMap<EntryId, Known<K, M>> = persistentMapOf(),
-    val committed: PersistentList<Committed<K, T, M>> = persistentListOf(),
+    val committed: PersistentMap<EntryId, Committed<K, T, M>> = persistentMapOf(),
     val reported: PersistentMap<EntryId, Boolean> = persistentHashMapOf(),
     private val slices: PersistentMap<K, KeySlice<K, T, M>> = persistentHashMapOf(),
   ) {
@@ -1485,7 +1473,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
       listed: Map<EntryId, OutboxEntry<KeyedMutation<K, M>>> = this.listed,
       watching: Boolean = this.watching,
       known: PersistentMap<EntryId, Known<K, M>> = this.known,
-      committed: PersistentList<Committed<K, T, M>> = this.committed,
+      committed: PersistentMap<EntryId, Committed<K, T, M>> = this.committed,
       reported: PersistentMap<EntryId, Boolean> = this.reported,
     ): SetState<K, T, M> {
       val rowsByKey = rows.orEmpty().groupBy { it.payload.key }
@@ -1498,7 +1486,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
         entries[change] = entry
       }
       val recordsByKey = HashMap<K, PersistentList.Builder<Committed<K, T, M>>>()
-      for (record in committed) {
+      for (record in committed.values) {
         val records =
           recordsByKey.getOrPut(record.key) { persistentListOf<Committed<K, T, M>>().builder() }
         records += record
@@ -1529,24 +1517,26 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
       key: K,
       transform: (Committed<K, T, M>) -> Committed<K, T, M>?,
     ): SetState<K, T, M> {
-      val records =
-        committed
-          .mapNotNull {
-            if (it.key == key) {
-              transform(it)
-            } else {
-              it
-            }
+      val old = slices[key]?.committed ?: return this
+      if (old.isEmpty()) return this
+      var records = committed
+      val own =
+        old
+          .mapNotNull { record ->
+            val updated = transform(record)
+            records =
+              if (updated == null) records.removing(record.change)
+              else records.putting(record.change, updated)
+            updated
           }
           .toPersistentList()
-      val own = records.filter { it.key == key }.toPersistentList()
       val slice = (slices[key] ?: KeySlice()).copy(committed = own)
       return SetState(rows, listed, watching, known, records, reported, slicesWith(key, slice))
     }
 
     /** Whether the set still holds [change] in some form, or the list shows its row. */
     fun remembers(change: EntryId): Boolean =
-      change in known || change in listed || committed.any { it.change == change }
+      change in known || change in listed || change in committed
 
     /** This state with [entry] as what the set knows of [change], in its key's slice too. */
     fun knowing(change: EntryId, entry: Known<K, M>): SetState<K, T, M> {
@@ -1728,19 +1718,18 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
           known = known.putting(change, entry.copy(shown = true))
         }
       }
-      val records =
-        committed
-          .map { record ->
-            val inList = record.change in listed
-            val passed = record.passed || (record.shown && !inList)
-            record.marked(shown = record.shown || inList, passed = passed)
-          }
-          .toPersistentList()
+      var records = committed
+      for ((id, record) in committed) {
+        val inList = id in listed
+        val passed = record.passed || (record.shown && !inList)
+        val next = record.marked(shown = record.shown || inList, passed = passed)
+        if (next !== record) records = records.putting(id, next)
+      }
       var reported = reported
       for ((change, shown) in this.reported) {
         val inList = change in listed
-        val held = change in known || records.any { it.change == change }
-        val heldBefore = change in this.known || committed.any { it.change == change }
+        val held = change in known || change in records
+        val heldBefore = change in this.known || change in committed
         // Gone only once it left every form now, or the list showed its row and lacks it now
         if (!inList && !held && (shown || heldBefore)) {
           reported = reported.removing(change)
@@ -1770,14 +1759,16 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
       val next = unknowing(record.change)
       val slice = next.slices[record.key] ?: KeySlice()
       // A commit that runs again after a failure replaces the record the failed one left
-      val others = committed.removeAll { it.change == record.change }
-      val ownOthers = slice.committed.removeAll { it.change == record.change }
+      val others = committed.removing(record.change)
+      val ownOthers =
+        if (record.change in committed) slice.committed.removingAll { it.change == record.change }
+        else slice.committed
       return SetState(
         rows,
         listed,
         watching,
         next.known,
-        others.adding(marked),
+        others.putting(record.change, marked),
         reported,
         next.slicesWith(record.key, slice.copy(committed = ownOthers.adding(marked))),
       )
@@ -1796,16 +1787,21 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
       settledRows: Set<EntryId>?,
       active: (K, Instant) -> Boolean,
     ): SetState<K, T, M> {
-      val records =
-        committed
-          .map {
-            val passed = it.passed || (settledRows != null && it.change in settledRows)
-            it.marked(confirmed = it.confirmed || it.confirmedBy(key, fetchedAt), passed = passed)
-          }
-          .filter { !it.isExpired(now) || active(it.key, it.sentAt) }
-          .toPersistentList()
-      val gone =
-        committed.map { it.change }.filter { change -> records.none { it.change == change } }
+      val gone = ArrayList<EntryId>()
+      var records = committed
+      for ((id, record) in committed) {
+        if (record.isExpired(now) && !active(record.key, record.sentAt)) {
+          records = records.removing(id)
+          gone += id
+        } else {
+          val next =
+            record.marked(
+              confirmed = record.confirmed || record.confirmedBy(key, fetchedAt),
+              passed = record.passed || settledRows?.contains(id) == true,
+            )
+          if (record !== next) records = records.putting(id, next)
+        }
+      }
       var known = known
       val expired = ArrayList<EntryId>()
       for ((change, entry) in this.known) {
@@ -1815,6 +1811,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
           expired += change
         }
       }
+      if (known === this.known && records === committed) return this
       val next = rebuilt(known = known, committed = records)
       return next.copy(reported = next.trimmedReports(gone + expired))
     }
@@ -1953,14 +1950,35 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     val requests = AtomicReference(persistentListOf<Instant>())
   }
 
-  /** A change [mutate] made on [key] in this process, and whether a save overlapped it since. */
-  private class MadeHere<K>(val key: K, val savedOver: Boolean = false)
+  private class LocalChanges<K : Any>(
+    val keys: PersistentMap<EntryId, K> = persistentHashMapOf(),
+    val ids: PersistentMap<K, PersistentSet<EntryId>> = persistentHashMapOf(),
+  ) {
+    fun adding(key: K, id: EntryId) =
+      LocalChanges(
+        keys.putting(id, key),
+        ids.putting(key, (ids[key] ?: persistentHashSetOf()).adding(id)),
+      )
 
-  /**
-   * A change requested for [key]. [started] gets the handle of its row write once the outbox took
-   * the row, and that handle settles once the row is in the store or failed to be.
-   */
-  private class Storing<K>(val key: K) {
+    fun removing(id: EntryId): LocalChanges<K> {
+      val key = keys[id] ?: return this
+      val remaining = ids.getValue(key).removing(id)
+      return LocalChanges(
+        keys.removing(id),
+        if (remaining.isEmpty()) ids.removing(key) else ids.putting(key, remaining),
+      )
+    }
+
+    fun afterSave(key: K): LocalChanges<K> {
+      val changes = ids[key] ?: return this
+      return LocalChanges(
+        keys.builder().apply { changes.forEach { remove(it) } }.build(),
+        ids.removing(key),
+      )
+    }
+  }
+
+  private class Storing {
     val started = CompletableDeferred<Operation>()
   }
 
