@@ -1,6 +1,6 @@
 # Data core
 
-Data core is a Kotlin Multiplatform library for cached reads, one-shot commands and replayable writes. It targets Android, JVM, iOS Arm64 and iOS Simulator Arm64. Its public package is `dev.zacsweers.fieldspottr.data.core`. The library has no application, UI, dependency injection or database schema dependency.
+Data core is a Kotlin Multiplatform library for cached reads, one-shot actions and replayable writes. It targets Android, JVM, iOS Arm64 and iOS Simulator Arm64. Its public package is `dev.zacsweers.fieldspottr.data.core`. The library has no application, UI, dependency injection or database schema dependency.
 
 ## Choose an API
 
@@ -16,7 +16,7 @@ Data core is a Kotlin Multiplatform library for cached reads, one-shot commands 
 
 ### Own the work
 
-Use `implementation(project(":data-core"))` in the consumer's `commonMain`. Create one `DataScope` for the coroutine scope that owns the work. Keep each query and action runner so callers share their work. Give the factory a failure handler that can run on any thread. Use `onFetchFailure` to route fetch errors separately and a `QueryListener`, `ActionListener` or `OutboxListener.Factory` to observe progress.
+Use `implementation(project(":data-core"))` in the consumer's `commonMain`. Apply the Kotlin serialization plugin for `@Serializable` payloads. Create one `DataScope` for the coroutine scope that owns the work. Keep each query and action runner so callers share their work. Give the scope a failure handler that can run on any thread. Use `onFetchFailure` to route fetch errors separately and a `QueryListener`, `ActionListener` or `OutboxListener.Factory` to observe progress.
 
 ### Read and refresh
 
@@ -37,7 +37,7 @@ val result = profile.refresh().await()
 
 Missing, invalidated, never-fetched and future-dated records are stale. `Freshness.NeverStale` skips age-based refreshes. `AlwaysStale` checks on every visit. A dynamic rule runs during reads and should be cheap. Time passing alone starts no work. Use `fetchIfStale()` to check explicitly, `refresh()` to force a request, `invalidate()` to mark data stale or `invalidateAndRefresh()` to do both. Invalidate every affected query after an external change.
 
-A query serializes checks, fetches, invalidations and saves. Overlapping requests can join or follow a forced replacement. A fetch records its start time once admitted. Newer valid data can win the store write. For keyed queries, `maxFetches` limits concurrent requests and releases permits before storage. `state(keys)` and `stateAutoFetch(keys)` emit one map in distinct input order. `refreshAll()` and `fetchAllIfStale()` address keys currently in use. An idle key can release its query while the store retains its data.
+A query serializes checks, fetches, invalidations and saves. Overlapping requests can join or follow a forced replacement. A fetch records its start time once admitted, after any wait for its turn. Newer valid data can win the store write. For keyed queries, `maxFetches` limits concurrent requests but not store writes. `state(keys)` and `stateAutoFetch(keys)` emit one map in distinct input order. `refreshAll()` and `fetchAllIfStale()` address keys currently in use. An idle key can release its query while the store retains its data.
 
 ### Compose independent reads
 
@@ -51,13 +51,13 @@ val updates = screen.stateAutoFetch
 screen.refresh().awaitOrThrow()
 ```
 
-A `QueryView` is read-only. Its cold flows emit distinct projections after each input has emitted. A projection can keep both statuses, including separate errors and saving flags. There is no shared timestamp or cross-source transaction. Nest views for additional inputs. Creating a keyed view acquires nothing. Cancelling collection releases its observation. If a second request depends on a manifest or an ID returned by the first, sequence those requests explicitly in a repository.
+Here `preferences` is a second query and `profiles` is a keyed query from `data.keyed(…)`. A `QueryView` is read-only. Its cold flows emit distinct computed values after each input has emitted. A computed value can keep both statuses, including separate errors and saving flags. There is no shared timestamp or cross-source transaction. Nest views for additional inputs. Creating a keyed view acquires nothing. Cancelling collection releases its observation. If a second request depends on a manifest or an ID returned by the first, sequence those requests explicitly in a repository.
 
 ## Choose between save and mutate
 
 `save` runs once. Return the entire updated value. The query stores it under the same freshness rules as a fetch. A failure marks data stale because the server might have applied the write. For a response-less request, use an action followed by invalidation.
 
-`mutate` takes a serializable change. It updates the projection immediately and submits the change to the outbox. Pass the optimistic store directly to `query` or `keyed` to expose both verbs. The query and store share pending entries. Use the store alone if you have no fetch. For durable replay, use durable stores for the queue and the base value.
+`mutate` takes a serializable change. It updates the projection immediately and submits the change to the outbox. The projection is the base value with pending changes applied. Pass the optimistic store directly to `query` or `keyed` to expose both `save` and `mutate`. The query and store share pending entries. Use the store alone if you have no fetch. For durable replay, use durable stores for the queue and the base value.
 
 ```kotlin
 @Serializable data class ChangeNotifications(val enabled: Boolean)
@@ -83,7 +83,7 @@ val change = settings.mutate(ChangeNotifications(true))
 change.stored.awaitOrThrow()
 ```
 
-Keep `apply` pure. A null result removes the projected value. The example needs an existing settings record to project the change. With an acknowledgement-only sender the same mutation can be applied again to an already updated base. Prefer idempotent assignments. For a complete server replacement, use `OutboxKey.replying` and `exchangingSender` with serial ordering. An overlapping save and send can leave the result stale so the next check reconciles it.
+Here `settingsStore` is the `QueryStore` that holds the confirmed settings and `updated` is the edited value. Keep `apply` pure. A null result removes the projected value. The example needs an existing settings record to project the change. With an acknowledgement-only sender the same mutation can be applied again to an already updated base. Prefer idempotent assignments. For a complete server replacement, use `OutboxKey.replying` and `exchangingSender` with serial ordering. An overlapping save and send can leave the result stale so the next check reconciles it.
 
 ### Delivery milestones
 
@@ -95,13 +95,13 @@ Keep `apply` pure. A null result removes the projected value. The example needs 
 | Commitment | The local base incorporates the response or acknowledged change. A failed local commit can retry or wait for a handle to attach after restart. |
 | Observation | Flow collectors independently see new state. To wait for a particular displayed value, collect until that value appears. |
 
-`isSaving` covers one-shot saves and projected changes awaiting confirmation. `pending` lists stored queued, sending and failed changes. A permanently failed change leaves the projection but stays available to `retry(id)` or `discard(id)`. A keyed child can act only on its own rows. Its parent collection can manage any key. A retry creates a new handle. `outbox.operation(id)` can reattach after restart. An unknown or pruned ID returns a cancelled operation.
+`isSaving` covers one-shot saves and projected changes awaiting confirmation. `pending` lists stored queued, sending and failed changes. A permanently failed change leaves the projection but stays available to `retry(id)` or `discard(id)`. One key's store rejects an entry it knows is another key's. The keyed set can manage any key. A retry creates a new handle. For a plain outbox, `outbox.operation(id)` can reattach after restart. An unknown or pruned ID returns a cancelled operation.
 
 ### Ordering, retries and cancellation
 
-Use `OutboxOrdering.Serial` by default. `Keyed("id")` creates a separate ordered line. `Supersede("id")` can drop a previous waiting superseding entry in the current process. A send in progress can still finish. Independent lines and opt-in `Concurrent` require changes that commute. A `rejectKey` prevents a duplicate outstanding entry, including failed entries. The check is coordinated within a data scope. For in-memory actions, `Ordering.Keyed` also supports replacing running commands with `OnPrevious.Cancel`. Saves and cancellable commands take `NonJoiningAdmission`.
+Use `OutboxOrdering.Serial` by default. `Keyed("id")` creates a separate line, whose entries send in order. `Supersede("id")` can drop a previous waiting superseding entry in the current process. A send in progress can still finish. Independent lines and opt-in `Concurrent` require changes that commute. A `rejectKey` prevents a duplicate outstanding entry, including failed entries. The check is coordinated within a data scope. For in-memory actions, `Ordering.Keyed` also supports replacing a running action with `OnPrevious.Cancel`. Saves and cancellable actions take `NonJoiningAdmission`.
 
-Register senders when creating the scope so delivery can start before repositories attach. Use one sender and one local handle per outbox name. Only one owner should drain a stored queue. Delivery can repeat after a crash or a failed status write. Deduplicate on the server with `EntryId.value`. A durable queue needs the application to run again. Use `OutboxScheduler` to arrange background work. `factory.awaitDrained()` returns when active queues are empty or backing off. Offline ready work can keep it waiting, so give the worker connectivity constraints and a timeout.
+Register senders when creating the scope so delivery can start before repositories attach. Use one sender and one local handle per outbox name. Only one data scope at a time should drain a stored queue. Delivery can repeat after a crash or a failed status write. Deduplicate on the server with `EntryId.value`. A durable queue needs the application to run again. Use `OutboxScheduler` to arrange background work. `factory.awaitDrained()` returns when active queues are empty or backing off. Offline ready work can keep it waiting, so give the worker connectivity constraints and a timeout.
 
 `RetryPolicy` controls automatic fetch delays and transient delivery retries. A send throwing `PermanentFailure` skips retries. A null policy delay ends automatic retries. Explicit fetches bypass automatic delays. Reconnection checks active queries and allows failed offline attempts to try again. A backoff deadline schedules outbox delivery. A query retry window only gates future checks.
 
@@ -116,11 +116,17 @@ Register senders when creating the scope so delivery can start before repositori
 
 For a custom `QueryStore.of`, make each conditional write and clear atomic with its `keepsStored` check. Invalidate the current record in one update so a concurrent edit survives. A database adapter should implement these operations in transactions.
 
-For a custom `OutboxStore`, keep queue order stable and check the expected status atomically when updating. Share an `OutboxStoreRegistry` for typed registration. Use `decodeCatching` and `UndecodableRows` for per-row failures, `isSendable` for head selection and `withUnknownReply()` for a reply that cannot be retained. Feed `OutboxChangeLog` after commit from every writer. Call `record(ids)` for terminal transitions and deletions and `recordAll()` for a clear. Expose `changes()` from the log. Conflated row snapshots alone can miss a fast insert and discard.
+For a custom `OutboxStore`, keep queue order stable and check the expected status atomically when updating. Share an `OutboxStoreRegistry` for typed registration. Use `decodeCatching` and `UndecodableRows` for per-row failures, `isSendable` to pick the next entry to send and `withUnknownReply()` for a reply that cannot be retained. Feed `OutboxChangeLog` after commit from every writer. Call `recordUpdate(entry, expected)` for an update that wrote, `record(ids)` for deleted rows and `recordAll()` for a clear. Expose `changes()` from the log. Conflated row snapshots alone can miss a fast insert and discard.
 
 ## Tests and examples
 
-Add `implementation(project(":data-core-testing"))` to `commonTest`. The testing module includes `testDataScope`, a controllable clock, fakes, operation assertions, `QueryStoreContract` and `OutboxStoreContract`. Subclass the contracts for each adapter and exercise reopen for durable stores.
+Add `implementation(project(":data-core-testing"))` to `commonTest`. The testing module includes `testDataScope`, a controllable clock, fakes, operation assertions, `QueryStoreContract`, `OutboxStoreContract` and `OutboxStoresContract`. Subclass the contracts for each adapter. For a durable store, also override `reopen` so the contract checks what survives a restart. For a durable store set, override `newStoresHolding` so the contract checks a stored row that no longer decodes.
+
+```kotlin
+class InMemoryQueryStoreContractTest : QueryStoreContract() {
+  override fun TestScope.newStore(): QueryStore<String> = QueryStore.inMemory()
+}
+```
 
 - [Query examples](src/commonTest/kotlin/dev/zacsweers/fieldspottr/data/core/examples/QueryExamplesTest.kt) exercise both write verbs, independent views and a custom store.
 - [Outbox example](src/commonTest/kotlin/dev/zacsweers/fieldspottr/data/core/examples/OutboxExamplesTest.kt) queues two identical notes offline, discards one by entry ID and records the send attempt when connectivity returns.

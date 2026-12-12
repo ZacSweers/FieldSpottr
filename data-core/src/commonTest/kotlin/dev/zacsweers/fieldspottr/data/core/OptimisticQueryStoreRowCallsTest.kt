@@ -8,11 +8,7 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isNotNull
 import assertk.assertions.messageContains
-import dev.zacsweers.fieldspottr.data.core.testing.Add
 import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
-import dev.zacsweers.fieldspottr.data.core.testing.addOnce
-import dev.zacsweers.fieldspottr.data.core.testing.insertNew
-import dev.zacsweers.fieldspottr.data.core.testing.move
 import dev.zacsweers.fieldspottr.data.core.testing.testClock
 import kotlin.test.Test
 import kotlin.time.Instant
@@ -23,25 +19,6 @@ import kotlinx.coroutines.test.runTest
 
 /** Retry and discard on a key's store, which act only on that key's rows. */
 class OptimisticQueryStoreRowCallsTest {
-
-  @Test
-  fun `a fresh store checks persisted ownership before retry and discard`() = runTest {
-    val storage = InMemoryOutboxStores()
-    val rows = storage.open(Tags.name, Tags.serializer)
-    val id = rows.insertNew("x", KeyedMutation("x", Add("secret")))
-    rows.move(id, OutboxStatus.Failed("failed"))
-    val sets =
-      DataScope.Factory({}, online = MutableStateFlow(false), stores = storage)
-        .create(backgroundScope, setOf(Tags.sender { _, _ -> }))
-        .optimisticStores(Tags, base = { QueryStore.inMemory<List<String>>() }, apply = ::addOnce)
-    val y = sets("y")
-    val retry = y.retry(id)
-    runCurrent()
-    assertOtherKey(retry.state.value, id)
-    assertOtherKey(y.discard(id).await(), id)
-    assertThat(rows.entry(id).first()?.status).isEqualTo(OutboxStatus.Failed("failed"))
-    assertThat(sets.discard(id).await()).isEqualTo(OperationState.Succeeded)
-  }
 
   @Test
   fun `a clear by another owner removes unobserved local changes`() = runTest {

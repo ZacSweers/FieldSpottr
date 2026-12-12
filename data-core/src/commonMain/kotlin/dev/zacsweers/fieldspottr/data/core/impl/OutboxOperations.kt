@@ -37,13 +37,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
-/** Tracks one attempt per operation. Only the owner can advance or settle a followed row. */
+/**
+ * The handles that follow outbox rows, with their first reads and their rechecks, on behalf of
+ * [RealOutbox]. The outbox's drain moves the rows. This class settles a handle when a read or a
+ * recheck finds its row settled or gone, or when the scope stops.
+ */
 @OptIn(ExperimentalAtomicApi::class, DelicateDataLayerApi::class)
 internal class OutboxOperations<E>(
   private val scope: CoroutineScope,
   private val store: OutboxStore<E>,
   private val actions: RealActionRunner,
-  private val backlog: BacklogTracker,
   private val onFailure: (Throwable) -> Unit,
   private val onRow: suspend (EntryId, suspend () -> Boolean) -> Boolean,
 ) {
@@ -183,7 +186,6 @@ internal class OutboxOperations<E>(
         }
       }
       if (state.value is OperationState.Terminal) {
-        backlog.ended(id)
         unfollow(id, state)
       }
     }
@@ -255,8 +257,9 @@ internal class OutboxOperations<E>(
 
   /**
    * The read runs off the row's key, so a slow read never holds up the drain. A row read as settled
-   * or gone is read again on its key and settled there, so a [retry] never lands between that read
-   * and the settle, and a handle of the retry's new attempt never hears of an older change.
+   * or gone is read again on its key and settled there, so a [RealOutbox.retry] never lands between
+   * that read and the settle, and a handle of the retry's new attempt never hears of an older
+   * change.
    *
    * A read that throws settles nothing. It is reported, and the row is rechecked after a pause, so
    * its handles settle once reads work even when no other write comes.
@@ -367,7 +370,7 @@ internal class OutboxOperations<E>(
     return row.toOperationState()
   }
 
-  /** Remembers [failed] for row [id], dropping the oldest beyond the limit. */
+  /** Remembers [status] and [outcome] for row [id], dropping the oldest beyond the limit. */
   fun remember(id: EntryId, status: OutboxStatus.Failed, outcome: OperationState.Failed) {
     val failed = FailedRow(status, outcome)
     failedRows.update { current ->
@@ -401,7 +404,11 @@ internal class OutboxOperations<E>(
   private fun unfollow(id: EntryId, state: MutableStateFlow<OperationState>) {
     followers.update { current ->
       val rest = current?.get(id)?.removing(state) ?: return@update current
-      if (rest.isEmpty()) current.removing(id) else current.putting(id, rest)
+      if (rest.isEmpty()) {
+        current.removing(id)
+      } else {
+        current.putting(id, rest)
+      }
     }
   }
 
@@ -417,11 +424,14 @@ internal class OutboxOperations<E>(
    * so a later attempt's handles start fresh.
    */
   fun settleFollowers(id: EntryId, outcome: OperationState) {
-    backlog.ended(id)
     val settled = followers.fetchAndUpdate { it?.removing(id) }?.get(id) ?: return
     settled.forEach { state -> state.update { it.settledOr(outcome) } }
   }
 
+  /**
+   * Runs when the scope stops. Settles every followed handle Cancelled, and makes later follows
+   * settle Cancelled at once.
+   */
   fun stop() {
     val all = followers.exchange(null) ?: return
     for (row in all.values) {

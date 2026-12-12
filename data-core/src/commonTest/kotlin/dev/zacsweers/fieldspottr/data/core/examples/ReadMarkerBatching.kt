@@ -65,11 +65,17 @@ class ReadMarkerRepository(
       online.first { it }
       // Keep in-flight markers visible. Failure leaves the entire batch for the next flush.
       val batch = pending.value
-      if (batch.isEmpty()) return@run
+      if (batch.isEmpty()) {
+        return@run
+      }
       api.markRead(batch)
       pending.update { current ->
         batch.entries.fold(current) { remaining, (channel, timestamp) ->
-          if (remaining[channel] == timestamp) remaining.removing(channel) else remaining
+          if (remaining[channel] == timestamp) {
+            remaining.removing(channel)
+          } else {
+            remaining
+          }
         }
       }
     }

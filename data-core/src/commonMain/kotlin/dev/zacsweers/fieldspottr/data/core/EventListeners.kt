@@ -5,8 +5,15 @@ package dev.zacsweers.fieldspottr.data.core
 import kotlin.time.Instant
 
 /**
- * Hears the commands of one [ActionRunner], which takes it when it is built. Its callbacks follow
- * the rules in [OutboxListener.Factory].
+ * Hears the commands of one [ActionRunner], which takes it when it is built.
+ *
+ * Callbacks run on the thread where the event happens, which can be the caller's thread or any
+ * thread of the scope that runs the work. So a listener must be safe to call from any thread, must
+ * return fast and must never block. Events from two threads can arrive in either order.
+ *
+ * A callback that throws does not stop the runner, query or outbox it listens to. The exception
+ * goes to the `CoroutineExceptionHandler` of the scope that runs the work, or else to the
+ * platform's uncaught exception handler.
  */
 interface ActionListener {
   /**
@@ -29,9 +36,9 @@ interface ActionListener {
 
 /**
  * Hears one [DataQuery], which takes it when it is built. Its callbacks follow the rules in
- * [OutboxListener.Factory]. A query runs its checks, fetches, invalidations and saves one at a time
- * as commands, and reports each one as [ActionListener] describes. A fetch reports between the
- * start and the end of its command. A forced fetch that a newer one replaced ends `Cancelled` in
+ * [ActionListener]. A query runs its checks, fetches, invalidations and saves one at a time as
+ * commands, and reports each one as [ActionListener] describes. A fetch reports between the start
+ * and the end of its command. A forced fetch that a newer one replaced ends `Cancelled` in
  * [commandEnd], while its handle follows the newer fetch.
  */
 interface QueryListener : ActionListener {
@@ -84,7 +91,8 @@ interface QueryListener : ActionListener {
 /**
  * Hears one outbox. Entries on one key send one at a time. An entry stored before this data scope
  * was created reports no [entryQueued]. An entry that [OptimisticQueryStore.clear] drops before its
- * commit reports no [entryCommitted], and its [sendEnd] tells only how the send ended.
+ * commit reports no [entryCommitted], and its [sendEnd] tells only how the send ended. Its
+ * callbacks follow the rules in [ActionListener].
  */
 interface OutboxListener {
   /**
@@ -101,15 +109,15 @@ interface OutboxListener {
    * val factory = DataScope.Factory(onFailure = ::reportFailure, listeners = listeners)
    * ```
    *
-   * Throwing from [outbox] fails scope creation. Listener callbacks may run concurrently on any
-   * thread. Keep them brief and thread-safe. The scope reports a thrown callback and continues
-   * delivery.
+   * Throwing from [outbox] fails scope creation. Listener callbacks follow the rules in
+   * [ActionListener].
    */
   fun interface Factory {
+    /** The listener of the outbox named [name]. Called once when the data scope is created. */
     fun outbox(name: String): OutboxListener
 
     companion object {
-      /** Disable outbox callbacks. */
+      /** Builds no listeners. */
       val None = Factory { OutboxListener.None }
     }
   }

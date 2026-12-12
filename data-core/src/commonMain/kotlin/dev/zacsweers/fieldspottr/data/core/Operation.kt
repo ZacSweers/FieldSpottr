@@ -78,8 +78,12 @@ interface Operation {
      * otherwise. An empty collection succeeds immediately.
      */
     fun all(operations: Collection<Operation>): Operation {
-      if (operations.isEmpty()) return succeeded
-      if (operations.size == 1) return operations.first().withoutCancel()
+      if (operations.isEmpty()) {
+        return succeeded
+      }
+      if (operations.size == 1) {
+        return operations.first().withoutCancel()
+      }
       val parts = operations.toList()
       return terminalOf(parts)?.let(::SettledOperation) ?: AllOperation(parts)
     }
@@ -152,7 +156,11 @@ private class AllOperation(private val parts: List<Operation>) : Operation {
 private fun combinedState(states: List<OperationState>): OperationState =
   states.combinedTerminal { state ->
     if (state !is OperationState.Terminal) {
-      return if (OperationState.Running in states) OperationState.Running else OperationState.Queued
+      return if (OperationState.Running in states) {
+        OperationState.Running
+      } else {
+        OperationState.Queued
+      }
     }
     state
   }

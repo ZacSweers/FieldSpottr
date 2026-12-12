@@ -50,7 +50,6 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -133,9 +132,9 @@ internal interface OwnedRows<P> {
     rejectKey: String?,
   ): OutboxOperation
 
-  fun retryOwned(id: EntryId, check: (P) -> Unit): Operation
+  fun retry(id: EntryId): Operation
 
-  fun discardOwned(id: EntryId, check: (P) -> Unit): Operation
+  fun discard(id: EntryId): Operation
 }
 
 /**
@@ -163,11 +162,7 @@ internal class AttachedOutbox<E>(val engine: RealOutbox<E>) : Outbox<E>, OwnedRo
 
   override fun retry(id: EntryId): Operation = engine.retry(id)
 
-  override fun retryOwned(id: EntryId, check: (E) -> Unit) = engine.retry(id, check)
-
   override fun discard(id: EntryId): Operation = engine.discard(id)
-
-  override fun discardOwned(id: EntryId, check: (E) -> Unit) = engine.discard(id, check)
 
   override fun operation(id: EntryId): Operation = engine.operation(id)
 }
@@ -280,8 +275,7 @@ internal class RealOutbox<E>(
       throw e
     }
 
-  private val backlog = BacklogTracker(onBacklog)
-  private val operations = OutboxOperations(scope, store, actions, backlog, onFailure, ::onRow)
+  private val operations = OutboxOperations(scope, store, actions, onFailure, ::onRow)
 
   init {
     scope.launch { watch() }
@@ -311,14 +305,16 @@ internal class RealOutbox<E>(
             .collect { (up, heads) ->
               pause = STORE_RETRY_FIRST
               // Offline too, so a platform can schedule a drain for when the network is back
+              onBacklog(backlogOf(heads))
               val current = heads.associate {
                 it.key to Head(it.id, it.status, it.retryAt, it.attempts)
               }
               val keys = current.keys
-              backlog.observed(keys, backlogOf(heads))
               if (up) {
                 for ((key, head) in current) {
-                  if (!wasUp || previous[key] != head) drain(key)
+                  if (!wasUp || previous[key] != head) {
+                    drain(key)
+                  }
                 }
                 // A timer that fired while offline left its drain undone, and its row may be gone
                 if (!wasUp) {
@@ -476,7 +472,7 @@ internal class RealOutbox<E>(
         events?.invoke { entryQueued(id) }
         // The watcher's list can lag the insert, so a waiter that subscribes once the row is
         // stored still sees work owed
-        backlog.inserted(id, rowKey)
+        onBacklog(OutboxBacklog.Ready)
         attempt.started()
       }
       // This key's enqueues run in order on this lane, so the map holds the key's newest
@@ -500,8 +496,8 @@ internal class RealOutbox<E>(
   /**
    * The row key of row [id] enqueued with [ordering] on the default line [line]: [line] itself for
    * [OutboxOrdering.Serial], the id for [OutboxOrdering.Concurrent], and for [OutboxOrdering.Keyed]
-   * its key on [line] as [onLine] gives it, whatever its mode. Stored rows keep their keys, so
-   * these formats never change.
+   * and [OutboxOrdering.Supersede] its key on [line] as [onLine] gives it. Stored rows keep their
+   * keys, so these formats never change.
    */
   private fun rowKeyOf(ordering: OutboxOrdering, line: String, id: EntryId): String =
     when (ordering) {
@@ -529,10 +525,9 @@ internal class RealOutbox<E>(
    * [endAttempt] gives. It starts following after the lookup and the requeue, so a store that
    * throws fails this handle with that exception.
    */
-  fun retry(id: EntryId, checkPayload: (E) -> Unit = {}): Operation =
+  fun retry(id: EntryId): Operation =
     operations.tracked(id, Ordering.Keyed(Row(id))) { attempt ->
       val row = store.entry(id).first()
-      if (row != null) checkPayload(row.payload)
       when (row?.status) {
         is OutboxStatus.Failed -> {
           operations.forget(id)
@@ -554,8 +549,8 @@ internal class RealOutbox<E>(
     }
 
   // Its caller does not own the command, so the handle cannot cancel it
-  fun discard(id: EntryId, checkPayload: (E) -> Unit = {}): Operation =
-    actions.run(Ordering.Keyed(Row(id))) { discardRow(id, superseded = false, checkPayload) }
+  fun discard(id: EntryId): Operation =
+    actions.run(Ordering.Keyed(Row(id))) { discardRow(id, superseded = false) }
 
   /**
    * Discards row [id] and reverts its change, unless that already happened. It runs on the row's
@@ -565,13 +560,12 @@ internal class RealOutbox<E>(
    * discarded, a row that is gone or no longer waits is left as it is, and [RowOwner.superseded]
    * hears of the row once its discard landed.
    */
-  private suspend fun discardRow(id: EntryId, superseded: Boolean, checkPayload: (E) -> Unit = {}) {
+  private suspend fun discardRow(id: EntryId, superseded: Boolean) {
     val row = store.entry(id).first()
     if (superseded && row?.status != OutboxStatus.Queued) {
       return
     }
     checkNotNull(row) { "$id is gone" }
-    checkPayload(row.payload)
     val pending = row.status == OutboxStatus.Queued || row.status is OutboxStatus.Failed
     // The reverted mark and the revert are one step, as OutboxEntry.reverted requires
     withContext(NonCancellable) {
@@ -624,6 +618,7 @@ internal class RealOutbox<E>(
       failing.update { it.removing(key) }
     }
 
+  /** Stores [key]'s next pause in this map, as [nextStoreRetry] gives it, and returns it. */
   private fun AtomicReference<PersistentMap<String, Duration>>.nextPause(key: String): Duration =
     updateAndFetch {
       it.putting(key, nextStoreRetry(it[key]))
@@ -647,34 +642,6 @@ internal class RealOutbox<E>(
     settleKey(key)
     sendHeads(key)
     settleKey(key)
-  }
-
-  /** Await child sends but retain the original exception for retry policies and callers. */
-  private suspend fun send(head: OutboxEntry<E>): Delivery<*> {
-    var returned: Delivery<*>? = null
-    var failure: Throwable? = null
-    try {
-      return coroutineScope {
-        try {
-          deliver(head.payload, head.id).also {
-            // A non-cancellable request can finish after shutdown. Preserve that acknowledgement
-            // only if there is no child delivery still outstanding.
-            if (coroutineContext[Job]!!.children.none()) returned = it
-          }
-        } catch (t: Throwable) {
-          ensureActive()
-          failure = t
-          throw t
-        }
-      }
-    } catch (t: Throwable) {
-      if (t is CancellationException && !currentCoroutineContext().isActive) {
-        returned?.let {
-          return it
-        }
-      }
-      throw failure ?: t
-    }
   }
 
   /**
@@ -777,7 +744,7 @@ internal class RealOutbox<E>(
       events?.invoke { sendStart(head.id, attempts) }
       val result =
         try {
-          runCatchingCancellable { send(head) }
+          runCatchingCancellable { deliver(head.payload, head.id) }
         } catch (e: CancellationException) {
           // The owner stopped, which runCatchingCancellable rethrows
           events?.invoke { sendEnd(head.id, attempts, SendOutcome.Cancelled) }
@@ -897,7 +864,9 @@ internal class RealOutbox<E>(
    * on it.
    */
   private fun settleLater(key: String) {
-    if (key in retryDue.fetchAndUpdate { it.adding(key) }) return
+    if (key in retryDue.fetchAndUpdate { it.adding(key) }) {
+      return
+    }
     val pause = owedPauses.nextPause(key)
     scope.launch {
       delay(pause)
@@ -1275,6 +1244,7 @@ internal class RealOutbox<E>(
   // Keys on this outbox's own ActionRunners, which no other outbox shares
   private data class Enqueue(val key: String)
 
+  /** The fields of a key's head that the watcher compares. A change in any one drains the key. */
   private data class Head(
     val id: EntryId,
     val status: OutboxStatus,

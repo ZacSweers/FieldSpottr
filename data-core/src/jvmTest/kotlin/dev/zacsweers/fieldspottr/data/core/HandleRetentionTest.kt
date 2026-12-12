@@ -71,7 +71,9 @@ class HandleRetentionTest {
       val query = testDataScope().query(store, Freshness.NeverStale) { value }
       val listener = backgroundScope.launch { query.stateAutoFetch.collect {} }
       testScheduler.runCurrent()
-      if (duringWrite) store.holdNextRead(HeldRead.AfterFirstValue)
+      if (duringWrite) {
+        store.holdNextRead(HeldRead.AfterFirstValue)
+      }
       val op = query.refresh()
       testScheduler.runCurrent()
       listener.cancel()

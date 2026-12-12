@@ -54,7 +54,8 @@ fun <E> KSerializer<E>.asCodec(format: SerialFormat): PayloadCodec<E> {
 
 /**
  * The payload format durable store sets use by default: JSON that ignores keys the payload class no
- * longer has, so a row stored before a field was removed still decodes.
+ * longer has, so a row stored before a field was removed still decodes. Stored rows are in this
+ * format, so a change to it must still read them.
  */
 val DefaultPayloadFormat: SerialFormat = Json { ignoreUnknownKeys = true }
 
@@ -86,13 +87,13 @@ class UndecodableRows {
   private val state = AtomicReference(State())
 
   /** Whether row [id] is known not to decode, so a read can skip it without decoding. */
-  operator fun contains(id: String): Boolean = id in state.load().ids
+  operator fun contains(id: EntryId): Boolean = id in state.load().ids
 
   /**
    * Records row [id], which a read failed to decode with [cause]. A row not recorded before goes to
    * the listener, or waits for one.
    */
-  fun found(id: String, cause: Throwable) {
+  fun found(id: EntryId, cause: Throwable) {
     while (true) {
       val current = state.load()
       if (id in current.ids) {
@@ -101,12 +102,12 @@ class UndecodableRows {
       val listener = current.listener
       val waiting =
         if (listener == null) {
-          current.waiting.putting(EntryId(id), cause)
+          current.waiting.putting(id, cause)
         } else {
           current.waiting
         }
       if (state.compareAndSet(current, State(current.ids.adding(id), listener, waiting))) {
-        listener?.deliver(EntryId(id), cause)
+        listener?.deliver(id, cause)
         return
       }
     }
@@ -160,7 +161,7 @@ class UndecodableRows {
    *   errors.
    */
   private class State(
-    val ids: PersistentSet<String> = persistentHashSetOf(),
+    val ids: PersistentSet<EntryId> = persistentHashSetOf(),
     val listener: Listener? = null,
     val waiting: PersistentMap<EntryId, Throwable> = persistentMapOf(),
   )

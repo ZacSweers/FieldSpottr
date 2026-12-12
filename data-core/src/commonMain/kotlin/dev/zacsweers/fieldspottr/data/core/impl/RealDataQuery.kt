@@ -67,14 +67,34 @@ internal class RealDataQuery<T>(
   private val freshness: Freshness,
   private val clock: Clock,
   private val scope: CoroutineScope,
+  /** Hears each failed fetch. */
   private val onFetchFailure: (Throwable) -> Unit,
+  /**
+   * Hears every other failure, like an invalidate() whose store throws, a store whose data fails
+   * while the watcher collects it, or a [retry] policy that throws.
+   */
   private val onFailure: (Throwable) -> Unit,
+  /** The network state. A change from offline to online makes a collected query check again. */
   private val online: StateFlow<Boolean> = MutableStateFlow(true),
+  /** How long automatic fetches hold off after failures, as [holdOffWindow] describes. */
   private val retry: RetryPolicy,
+  /**
+   * When automatic fetches may run again after failures, as [DataQuery.stateAutoFetch] describes.
+   */
   private val holdOff: FetchHoldOff = FetchHoldOff.inMemory(),
+  /**
+   * A staleness rule the query's owner adds, like a keyed set's invalidateAll(), which also keeps a
+   * stale mark that the store failed to write, as [markStale] describes.
+   */
   private val staleMark: StaleMark = StaleMark.inMemory(),
   private val holds: QueryHolds = QueryHolds.None,
+  /** Hears this query's commands and fetches, or null for a query with no listener. */
   private val events: Events<QueryListener>?,
+  /**
+   * Caps the fetches in flight across the queries that share it, or null for no cap. A fetch takes
+   * a permit before it records its start ticket and fetch time, so those follow the wait. It frees
+   * the permit once the fetch callback returns or throws, before the store write. Saves take none.
+   */
   private val permits: Semaphore? = null,
 ) : DataQuery<T> {
   private val optimistic = store as? OptimisticView<T>
@@ -110,10 +130,21 @@ internal class RealDataQuery<T>(
       val quiet = idle && submissions.load() == submitted
       val wasOnline = online.value
       val stale = isStale(value)
-      val check = if (quiet && !stale) null else autoCheck()
-      if (check != null) holds.holdUntilSettled(check)
+      val check =
+        if (quiet && !stale) {
+          null
+        } else {
+          autoCheck()
+        }
+      if (check != null) {
+        holds.holdUntilSettled(check)
+      }
       startWatching(check, value, wasOnline)
-      return if (stale) check else null
+      return if (stale) {
+        check
+      } else {
+        null
+      }
     }
     emitAll(observeQuery(progress, ::shownValues, ::start, ::stopWatching))
   }
@@ -130,6 +161,10 @@ internal class RealDataQuery<T>(
     DerivedState(current = { source.value.status }, changes = source.map { it.status })
   }
 
+  /**
+   * The store's values, each with whether it shows changes the server has not confirmed. Only a
+   * store that is an [OptimisticView] knows that, and every other store's values are confirmed.
+   */
   private fun shownValues(): Flow<ShownValue<T>> =
     optimistic?.shown ?: store.data.map { ShownValue(it, unconfirmed = false) }
 
@@ -143,6 +178,10 @@ internal class RealDataQuery<T>(
     holdOff.heldFailure(clock.now(), online.value)?.let { FetchStatus.Failed(it) }
       ?: FetchStatus.Idle
 
+  /**
+   * Counts an observer in, and starts the watcher for the first one, whose check is [check], whose
+   * first value was [seen], and who saw the network as [wasOnline] before it queued that check.
+   */
   private fun startWatching(check: Operation?, seen: Fetched<T>?, wasOnline: Boolean) {
     while (true) {
       val current = watching.load()
@@ -168,16 +207,30 @@ internal class RealDataQuery<T>(
     }
   }
 
+  /**
+   * Counts an observer out, and stops the watcher after the last one. Then it drops the last
+   * write's snapshot, which only matters while the query has a watcher.
+   */
   private fun stopWatching() {
     while (true) {
       val current = checkNotNull(watching.load())
       val next =
-        if (current.observers == 1) null else Watching(current.observers - 1, current.watcher)
-      if (!watching.compareAndSet(current, next)) continue
+        if (current.observers == 1) {
+          null
+        } else {
+          Watching(current.observers - 1, current.watcher)
+        }
+      if (!watching.compareAndSet(current, next)) {
+        continue
+      }
       if (next == null) {
         current.watcher.cancel()
         progress.update {
-          if (watching.load() == null && it.snapshot != null) it.copy(snapshot = null) else it
+          if (watching.load() == null && it.snapshot != null) {
+            it.copy(snapshot = null)
+          } else {
+            it
+          }
         }
       }
       return
@@ -192,8 +245,9 @@ internal class RealDataQuery<T>(
    * finds the store empty, recheck only if that check succeeded and left it empty. With no initial
    * check, compare the watcher's first value to [seen].
    *
-   * Reset the retry delay only once collection survives that long. A store that fails after each
-   * emission still needs to back off.
+   * A store whose data fails is reported to [onFailure] and collected again after a pause that
+   * doubles from [STORE_RETRY_FIRST] up to [STORE_RETRY_MAX]. Reset that pause only once collection
+   * survives that long. A store that fails after each emission still needs to back off.
    *
    * Pass the block directly to `launch` so it can release [check] and its failure after the first
    * read.
@@ -275,7 +329,12 @@ internal class RealDataQuery<T>(
     return current.fetchedAt == null && previous.fetchedAt != null
   }
 
-  override fun requestFetch(force: Boolean): Operation = if (force) fetchNow() else fetchIfStale()
+  override fun requestFetch(force: Boolean): Operation =
+    if (force) {
+      fetchNow()
+    } else {
+      fetchIfStale()
+    }
 
   /**
    * Joins a forced fetch that has not settled, even behind checks queued after it. Else takes over
@@ -418,22 +477,22 @@ internal class RealDataQuery<T>(
   }
 
   /**
-   * Runs a fetch or save callback [write] in a scope of its own, so a coroutine it starts that
-   * fails throws here while the owner still runs, in place of cancelling the save. What [write]
-   * throws itself is rethrown as the same instance, which `coroutineScope` could copy. A child
-   * whose cleanup throws something else adds it as suppressed, as a command's child does. A [write]
-   * that cancels its own scope cancels the save, which settles `Cancelled` without a report, as a
-   * command that cancels itself does. A cancellation from something [write] called, like a timeout,
-   * is a failure.
+   * Runs a fetch or save callback [request] in a scope of its own, so a coroutine it starts that
+   * fails throws here while the owner still runs, in place of cancelling the command. What
+   * [request] throws itself is rethrown as the same instance, which `coroutineScope` could copy. A
+   * child whose cleanup throws something else adds it as suppressed, as a command's child does. A
+   * [request] that cancels its own scope cancels the command, which settles `Cancelled` without a
+   * report, as a command that cancels itself does. A cancellation from something [request] called,
+   * like a timeout, is a failure.
    */
-  private suspend fun runRequest(write: suspend () -> T): T {
+  private suspend fun runRequest(request: suspend () -> T): T {
     var thrown: Throwable? = null
     try {
       return coroutineScope {
         try {
-          write()
+          request()
         } catch (t: Throwable) {
-          // This scope was cancelled, by a failed child or by the write itself
+          // This scope was cancelled, by a failed child or by the request itself
           ensureActive()
           thrown = t
           throw t
@@ -460,31 +519,31 @@ internal class RealDataQuery<T>(
 
   /**
    * The server may have accepted a save even if [runRequest] or the local write failed. Mark the
-   * value stale so the next check reconciles it.
+   * value stale so the next check reconciles it. [counted] is the save's count, which the answer's
+   * write record takes out.
    */
-  private suspend fun saveOnce(write: suspend () -> T, counted: AtomicBoolean) =
-    optimistic?.beginRequest().use {
-      val started = tickets.incrementAndFetch()
-      val markToken = staleMark.fetchStarted()
-      val fetchedAt = clock.now()
-      try {
-        val value = runRequest(write)
-        // A write that ignored cancellation stores nothing once the owner stopped
-        currentCoroutineContext().ensureActive()
-        writeAnswer(value, fetchedAt, started, markToken, counted)
-      } catch (t: Throwable) {
-        // A failed store write ends its write phase, and the status stays as it was
-        if (progress.value.write != null) {
-          setStatus(status.value)
-        }
-        if (currentCoroutineContext().isActive) {
-          failedSave = t
-          runCatchingCancellable { markStale { optimistic?.saveFailed() ?: store.invalidate() } }
-            .onFailure(onFailure)
-        }
-        throw t
+  private suspend fun saveOnce(write: suspend () -> T, counted: AtomicBoolean) {
+    val started = tickets.incrementAndFetch()
+    val markToken = staleMark.fetchStarted()
+    val fetchedAt = clock.now()
+    try {
+      val value = runRequest(write)
+      // A write that ignored cancellation stores nothing once the owner stopped
+      currentCoroutineContext().ensureActive()
+      writeAnswer(value, fetchedAt, started, markToken, counted)
+    } catch (t: Throwable) {
+      // A failed store write ends its write phase, and the status stays as it was
+      if (progress.value.write != null) {
+        setStatus(status.value)
       }
+      if (currentCoroutineContext().isActive) {
+        failedSave = t
+        runCatchingCancellable { markStale { optimistic?.saveFailed() ?: store.invalidate() } }
+          .onFailure(onFailure)
+      }
+      throw t
     }
+  }
 
   /**
    * Runs [check] on this query's key, so it never races a fetch. A forced request can take the
@@ -608,7 +667,9 @@ internal class RealDataQuery<T>(
       fetchTakenOver(check)
       return
     }
-    if (selfCancelled) currentCoroutineContext().cancel()
+    if (selfCancelled) {
+      currentCoroutineContext().cancel()
+    }
     // Rethrown out here as the same instance, which coroutineScope could copy
     failure?.let { throw it }
   }
@@ -630,15 +691,27 @@ internal class RealDataQuery<T>(
     val snapshot =
       if (watching.load() != null) {
         runCatchingCancellable { shownValues().first() }.getOrNull()
-      } else null
-    val answered = if (counted?.compareAndSet(true, false) == true) 1 else 0
+      } else {
+        null
+      }
+    val answered =
+      if (counted?.compareAndSet(true, false) == true) {
+        1
+      } else {
+        0
+      }
     progress.update {
       QueryProgress(
         status = FetchStatus.Idle,
         saves = it.saves - answered,
         revision = it.revision + 1,
         // The last observer can leave during the readback.
-        snapshot = if (watching.load() != null) snapshot else null,
+        snapshot =
+          if (watching.load() != null) {
+            snapshot
+          } else {
+            null
+          },
       )
     }
   }
@@ -652,77 +725,76 @@ internal class RealDataQuery<T>(
    * flag set, as [DataQuery.invalidate] promises. The flag is decided just before the write, so a
    * call after that leaves the mark to the invalidation's own turn, which is next on this key.
    */
-  private suspend fun fetchOnce(replaceable: Check? = null) =
-    optimistic?.beginRequest().use {
-      if (replaceable == null) {
-        setStatus(FetchStatus.Fetching(forced = true))
-      } else if (replaceable.isReplaced) {
+  private suspend fun fetchOnce(replaceable: Check? = null) {
+    if (replaceable == null) {
+      setStatus(FetchStatus.Fetching(forced = true))
+    } else if (replaceable.isReplaced) {
+      throw CancellationException("Replaced by a forced fetch")
+    }
+    permits?.acquire()
+    try {
+      val started: Int
+      val markToken: Long
+      val fetchedAt: Instant
+      val value =
+        try {
+          events?.invoke { fetchStart(forced = replaceable == null) }
+          started = tickets.incrementAndFetch()
+          markToken = staleMark.fetchStarted()
+          fetchedAt = clock.now()
+          runRequest(fetch)
+        } finally {
+          permits?.release()
+        }
+      // A fetch superseded while it ran never writes, even one whose fetch ignored cancellation
+      currentCoroutineContext().ensureActive()
+      if (replaceable != null && !replaceable.commit()) {
         throw CancellationException("Replaced by a forced fetch")
       }
-      permits?.acquire()
-      try {
-        val started: Int
-        val markToken: Long
-        val fetchedAt: Instant
-        val value =
-          try {
-            events?.invoke { fetchStart(forced = replaceable == null) }
-            started = tickets.incrementAndFetch()
-            markToken = staleMark.fetchStarted()
-            fetchedAt = clock.now()
-            runRequest(fetch)
-          } finally {
-            permits?.release()
-          }
-        // A fetch superseded while it ran never writes, even one whose fetch ignored cancellation
-        currentCoroutineContext().ensureActive()
-        if (replaceable != null && !replaceable.commit()) {
-          throw CancellationException("Replaced by a forced fetch")
-        }
-        writeAnswer(value, fetchedAt, started, markToken)
-        events?.invoke { fetchEnd(FetchOutcome.Stored) }
-      } catch (t: Throwable) {
-        // Replaced by a forced fetch, whose check sets the status from here on
-        if (replaceable != null && !replaceable.commit()) {
-          events?.invoke { fetchEnd(FetchOutcome.Superseded) }
-          throw t
-        }
-        // Stopped by its owner or by the fetch itself, or replaced by a newer forced fetch that
-        // starts only after this one ends and then sets its own status
-        if (!currentCoroutineContext().isActive) {
-          setStatus(FetchStatus.Idle)
-          // The runner records a replacement before it cancels this command
-          val outcome =
-            if (currentCommandWasReplaced()) {
-              FetchOutcome.Superseded
-            } else {
-              FetchOutcome.Cancelled
-            }
-          events?.invoke { fetchEnd(outcome) }
-          throw t
-        }
-        // Set before the hold-off, so the status names this failure whatever the policy does
-        setStatus(FetchStatus.Failed(t))
-        events?.invoke { fetchEnd(FetchOutcome.Failed) }
-        if (replaceable != null && replaceable.kind != CheckKind.Requested) {
-          try {
-            val record =
-              holdOff.failed(clock.now(), offline = !online.value, cause = t) { failures ->
-                retry.holdOffWindow(failures, t, onFailure)
-              }
-            events?.invoke { holdOffStart(record.until.takeUnless { record.declined }) }
-          } catch (policyError: Throwable) {
-            // holdOffWindow reports an Exception itself, so only an Error, like TODO()'s, gets
-            // here.
-            // The fetch's own failure is reported first, as DataQuery.stateAutoFetch describes.
-            onFetchFailure(t)
-            throw policyError
-          }
-        }
-        // The handle settles Failed and the failure reporter hears it
+      writeAnswer(value, fetchedAt, started, markToken)
+      events?.invoke { fetchEnd(FetchOutcome.Stored) }
+    } catch (t: Throwable) {
+      // Replaced by a forced fetch, whose check sets the status from here on
+      if (replaceable != null && !replaceable.commit()) {
+        events?.invoke { fetchEnd(FetchOutcome.Superseded) }
         throw t
       }
+      // Stopped by its owner or by the fetch itself, or replaced by a newer forced fetch that
+      // starts only after this one ends and then sets its own status
+      if (!currentCoroutineContext().isActive) {
+        setStatus(FetchStatus.Idle)
+        // The runner records a replacement before it cancels this command
+        val outcome =
+          if (currentCommandWasReplaced()) {
+            FetchOutcome.Superseded
+          } else {
+            FetchOutcome.Cancelled
+          }
+        events?.invoke { fetchEnd(outcome) }
+        throw t
+      }
+      // Set before the hold-off, so the status names this failure whatever the policy does
+      setStatus(FetchStatus.Failed(t))
+      events?.invoke { fetchEnd(FetchOutcome.Failed) }
+      if (replaceable != null && replaceable.kind != CheckKind.Requested) {
+        try {
+          val record =
+            holdOff.failed(clock.now(), offline = !online.value, cause = t) { failures ->
+              retry.holdOffWindow(failures, t, onFailure)
+            }
+          events?.invoke { holdOffStart(record.until.takeUnless { record.declined }) }
+        } catch (policyError: Throwable) {
+          // holdOffWindow reports an Exception itself, so only an Error, like TODO()'s, gets
+          // here.
+          // The fetch's own failure is reported first, as DataQuery.stateAutoFetch describes.
+          onFetchFailure(t)
+          throw policyError
+        }
+      }
+      // The handle settles Failed and the failure reporter hears it
+      throw t
     }
+  }
 
   /**
    * Writes the [value] that work with start ticket [started] got from the server, as fetched at

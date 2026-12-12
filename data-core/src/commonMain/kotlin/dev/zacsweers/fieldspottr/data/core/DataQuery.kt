@@ -140,8 +140,9 @@ private class DynamicFreshness(private val rule: (fetchedAt: Instant, now: Insta
  *
  * Checks, fetches, invalidations and saves run serially on this query. Concurrent requests can
  * share a fetch. A forced request can replace an unforced request, and a new invalidation can
- * require a new forced fetch. Handles follow their replacements. Cancelling the owner or request
- * settles an unreplaced operation as cancelled. A timeout inside an active request is a failure.
+ * require a new forced fetch. Handles follow their replacements. A handle settles `Cancelled` when
+ * its fetch ends with no replacement, like when the owner stops or the fetch cancels itself. A
+ * timeout inside an active request is a failure.
  *
  * Use [save] when a write returns the full value. Pass an [OptimisticQueryStore] to
  * [DataScope.query] to also expose [OptimisticDataQuery.mutate].
@@ -152,7 +153,9 @@ interface DataQuery<T> : QueryView<QueryState<T>> {
    * Observe without checking freshness or starting a fetch. A successful refresh transitions from
    * the old value and [FetchStatus.Fetching] to the new value and [FetchStatus.Idle]. Combining
    * [data] and [status] yourself can briefly pair the old value with an idle status. A failed fetch
-   * leaves existing data visible. Equal states are skipped.
+   * leaves existing data visible. Equal states are skipped. Two values count as the same when their
+   * fetch times and invalidated flags match and the values are equal by `==`. So a store that emits
+   * equal values again, like a database, emits nothing new.
    */
   override val state: Flow<QueryState<T>>
 
@@ -166,6 +169,11 @@ interface DataQuery<T> : QueryView<QueryState<T>> {
    * suspends automatic attempts until an explicit request or save succeeds. Explicit requests
    * bypass the delay. Reconnection rechecks stale data and failures, including failures recorded
    * offline. An online failure that the policy declined remains blocked across reconnects.
+   *
+   * A key's query built again while its window or decline still holds off starts with
+   * [FetchStatus.Failed] as its [status]. A keyed set keeps the declined records of at most 1,024
+   * keys. When a new one would pass that cap, the set drops the one declined longest ago, and that
+   * key fetches on its own once more.
    */
   override val stateAutoFetch: Flow<QueryState<T>>
 
@@ -190,12 +198,14 @@ interface DataQuery<T> : QueryView<QueryState<T>> {
   val status: StateFlow<FetchStatus>
 
   /**
-   * Request fresh data. Use [refresh] to force a request or [fetchIfStale] to check the store
-   * first. Forced calls share an eligible forced fetch and can replace an unforced one. A save or
-   * invalidation between requests prevents joining older work. The returned handle follows the
-   * final fetch even if a replacement takes the original request back to the queue.
+   * Fetches when [force] is true or the stored data is stale. Use [refresh] to force a request or
+   * [fetchIfStale] to check the store first. Forced calls share an eligible forced fetch and can
+   * replace an unforced one. A save or invalidation between requests prevents joining older work.
+   * The returned handle follows the final fetch even if a replacement takes the original request
+   * back to the queue.
    *
-   * An unforced check needs a store emission. A forced request can start before it.
+   * While the store has emitted no value, an unforced request waits for one, and so does a handle
+   * queued behind it, like one from [invalidate]. A forced request does not wait.
    */
   override fun requestFetch(force: Boolean): Operation
 
@@ -219,7 +229,12 @@ interface DataQuery<T> : QueryView<QueryState<T>> {
    * The response uses the request start time. A newer stored value wins. Invalidation during the
    * request, or an overlapping optimistic send, can leave the result stale. Success clears the
    * fetch retry delay. A failed request or store write is reported, fails the operation and marks
-   * the data stale because the server might have applied the change. Cancellation does not retry.
+   * the data stale because the server might have applied the change. When the owner stops or
+   * [write] cancels its own coroutine, the handle settles `Cancelled`, no handler hears it, and
+   * nothing is stored or marked unless the store write already ran.
+   *
+   * Awaiting a request of this query made inside [write] throws [IllegalStateException], since that
+   * request runs after this save.
    *
    * Saves live in memory and have no replay. Use [Mutations.mutate] for a queued optimistic write
    * or [ActionRunner.run] followed by [invalidate] for a request with no full response.

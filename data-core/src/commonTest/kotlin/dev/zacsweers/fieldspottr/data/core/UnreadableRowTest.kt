@@ -15,7 +15,6 @@ import dev.zacsweers.fieldspottr.data.core.testing.Change
 import dev.zacsweers.fieldspottr.data.core.testing.ChangesOutboxKey
 import dev.zacsweers.fieldspottr.data.core.testing.OLD_CHANGE
 import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
-import dev.zacsweers.fieldspottr.data.core.testing.assertUnreadableRowIsHandled
 import dev.zacsweers.fieldspottr.data.core.testing.awaitSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.insertNew
 import dev.zacsweers.fieldspottr.data.core.testing.testClock
@@ -45,11 +44,16 @@ class UnreadableRowTest {
   private val directory = "/outbox".toPath()
 
   @Test
-  fun `an old row in a file outbox is reported once and blocks no other row`() = runTest {
+  fun `an old row stays in the file after it is reported`() = runTest {
     writeLog("changes", OutboxLog.Row("old", key = "k", payload = OLD_CHANGE, status = "queued"))
-    val stores = DataStoreOutboxStores(backgroundScope, directory, fileSystem = fileSystem)
+    val store =
+      DataStoreOutboxStores(backgroundScope, directory, fileSystem = fileSystem)
+        .open("changes", Change.serializer())
+    val reported = CompletableDeferred<EntryId>()
+    store.onUndecodable { id, _ -> reported.complete(id) }
 
-    assertUnreadableRowIsHandled(stores, EntryId("old"))
+    assertThat(store.entries().first()).isEmpty()
+    assertThat(reported.await()).isEqualTo(EntryId("old"))
 
     // It stays in the file
     val log = fileSystem.read(directory / "changes.outbox") { readUtf8() }

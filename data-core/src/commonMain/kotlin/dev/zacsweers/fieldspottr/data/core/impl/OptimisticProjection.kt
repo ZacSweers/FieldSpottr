@@ -58,7 +58,7 @@ internal class OptimisticProjection<K, T, M>(
    * The plan of a key's view of [stored] with its [slice]: records first, then the list's rows in
    * queue order, then the changes the set knows that the list does not show yet, in the order the
    * set learned of them. Each change applies at most once, and whether it applies follows the table
-   * in the class KDoc.
+   * in the KDoc of [RealOptimisticQueryStores].
    *
    * A listed row applies in its queue position whatever the set knows of it, so a retry or a
    * discard that teaches the set a change never moves it past a newer row. A known change missing

@@ -30,6 +30,7 @@ import dev.zacsweers.fieldspottr.data.core.OutboxEntry
 import dev.zacsweers.fieldspottr.data.core.OutboxKey
 import dev.zacsweers.fieldspottr.data.core.OutboxStatus
 import dev.zacsweers.fieldspottr.data.core.OutboxStore
+import dev.zacsweers.fieldspottr.data.core.OutboxStores
 import dev.zacsweers.fieldspottr.data.core.PayloadCodec
 import dev.zacsweers.fieldspottr.data.core.UnreadableEntryException
 import dev.zacsweers.fieldspottr.data.core.asCodec
@@ -38,13 +39,13 @@ import dev.zacsweers.fieldspottr.data.core.exchangingSender
 import dev.zacsweers.fieldspottr.data.core.hasUnknownReply
 import dev.zacsweers.fieldspottr.data.core.replying
 import dev.zacsweers.fieldspottr.data.core.sender
+import dev.zacsweers.fieldspottr.data.core.testing.Change
 import dev.zacsweers.fieldspottr.data.core.testing.OLD_CHANGE
 import dev.zacsweers.fieldspottr.data.core.testing.OutboxStoreContract
+import dev.zacsweers.fieldspottr.data.core.testing.OutboxStoresContract
 import dev.zacsweers.fieldspottr.data.core.testing.TaggedFormat
 import dev.zacsweers.fieldspottr.data.core.testing.TestClock
 import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
-import dev.zacsweers.fieldspottr.data.core.testing.assertOneTypePerName
-import dev.zacsweers.fieldspottr.data.core.testing.assertUnreadableRowIsHandled
 import dev.zacsweers.fieldspottr.data.core.testing.awaitNamed
 import dev.zacsweers.fieldspottr.data.core.testing.changesIn
 import dev.zacsweers.fieldspottr.data.core.testing.discardDirectly
@@ -61,6 +62,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -83,10 +85,22 @@ class SqlDelightOutboxStoreTest : OutboxStoreContract() {
   @get:Rule val temporaryDatabase = TemporaryDatabase()
 
   private lateinit var clock: TestClock
+  private var keepSettledFor = Duration.ZERO
 
   override fun TestScope.newStore(keepSettledFor: Duration): OutboxStore<String> {
     clock = testClock(Instant.parse("2026-06-10T12:00:00Z"))
-    return SqlDelightOutboxStore(
+    this@SqlDelightOutboxStoreTest.keepSettledFor = keepSettledFor
+    return openStore()
+  }
+
+  override suspend fun TestScope.reopen(store: OutboxStore<String>): OutboxStore<String> {
+    temporaryDatabase.reopen()
+    return openStore()
+  }
+
+  /** A store over whatever database [temporaryDatabase] has open when each call runs. */
+  private fun openStore(): OutboxStore<String> =
+    SqlDelightOutboxStore(
       queries = { temporaryDatabase.db().outboxRowQueries },
       outbox = "test",
       codec = String.serializer().asCodec(Json),
@@ -95,7 +109,6 @@ class SqlDelightOutboxStoreTest : OutboxStoreContract() {
       keepSettledFor = keepSettledFor,
       clock = clock,
     )
-  }
 
   override fun advanceStoreTime(duration: Duration) {
     clock.shift(duration)
@@ -136,13 +149,6 @@ class SqlDelightOutboxStoreTest : OutboxStoreContract() {
       }
     val raw = SqlDelightOutboxStore(queries, "notes", stored, Dispatchers.IO)
     assertThat(raw.entries().first().single().payload).isEqualTo("tagged:\"hello\"")
-  }
-
-  @Test
-  fun `the store set opens a name again for an equal payload type only`() {
-    assertOneTypePerName(
-      SqlDelightOutboxStores({ temporaryDatabase.db().outboxRowQueries }, Dispatchers.IO)
-    )
   }
 
   @Test
@@ -270,12 +276,39 @@ class SqlDelightOutboxStoreTest : OutboxStoreContract() {
   }
 }
 
+/** The contract on [SqlDelightOutboxStores], over a database in a temp file. */
+class SqlDelightOutboxStoresTest : OutboxStoresContract() {
+  @get:Rule val temporaryDatabase = TemporaryDatabase()
+
+  override fun TestScope.newStores(): OutboxStores =
+    SqlDelightOutboxStores({ temporaryDatabase.db().outboxRowQueries }, Dispatchers.IO)
+
+  override suspend fun TestScope.newStoresHolding(
+    outbox: String,
+    id: EntryId,
+    key: String,
+    payload: String,
+  ): OutboxStores {
+    temporaryDatabase
+      .db()
+      .outboxRowQueries
+      .insert(
+        id = id.value,
+        outbox = outbox,
+        orderingKey = key,
+        payload = payload,
+        rejectKey = null,
+      )
+    return newStores()
+  }
+}
+
 /** A row stored before its payload class changed, in the database outbox. */
 class SqlDelightUnreadableRowTest {
   @get:Rule val temporaryDatabase = TemporaryDatabase()
 
   @Test
-  fun `an old row in a database outbox is reported once and blocks no other row`() = runTest {
+  fun `an old row stays in the table after it is reported`() = runTest {
     val queries = temporaryDatabase.db().outboxRowQueries
     queries.insert(
       id = "old",
@@ -284,9 +317,14 @@ class SqlDelightUnreadableRowTest {
       payload = OLD_CHANGE,
       rejectKey = null,
     )
-    val stores = SqlDelightOutboxStores({ temporaryDatabase.db().outboxRowQueries }, Dispatchers.IO)
+    val store =
+      SqlDelightOutboxStores({ temporaryDatabase.db().outboxRowQueries }, Dispatchers.IO)
+        .open("changes", Change.serializer())
+    val reported = CompletableDeferred<EntryId>()
+    store.onUndecodable { id, _ -> reported.complete(id) }
 
-    assertUnreadableRowIsHandled(stores, EntryId("old"))
+    assertThat(store.entries().first()).isEmpty()
+    assertThat(reported.await()).isEqualTo(EntryId("old"))
 
     // It stays in the table
     assertThat(queries.byId("changes", "old").executeAsOneOrNull()).isNotNull()
@@ -521,44 +559,6 @@ class SqlDelightOutboxStoreReopenTest {
     )
 
   @Test
-  fun `every read returns the same rows after a reopen`() = runTest {
-    val clock = testClock(Instant.parse("2026-06-10T12:00:00Z"))
-    val before = store(clock)
-    val queued = before.insertNew("a", "queued")
-    val sending = before.insertNew("b", "sending")
-    val sent = before.insertNew("c", "sent")
-    val failed = before.insertNew("d", "failed")
-    val done = before.insertNew("e", "done")
-    val now = clock.now()
-    before.write(queued) {
-      it.copy(attempts = 2, lastError = "timeout", retryAt = now + 30.seconds)
-    }
-    before.write(sending) { it.copy(status = OutboxStatus.Sending, attempts = 1) }
-    before.write(sent) { it.copy(status = OutboxStatus.Sent, sentAt = now, reply = "\"answer\"") }
-    before.write(failed) { it.copy(status = OutboxStatus.Failed("rejected"), attempts = 3) }
-    before.write(done) { it.copy(status = OutboxStatus.Sent, sentAt = now, committed = true) }
-    val ids = listOf(queued, sending, sent, failed, done)
-    val entries = before.entries().first()
-    val owed = before.owed()
-    val owedOnKey = before.owed("c")
-    val heads = before.heads().first()
-    val rows = ids.map { before.entry(it).first() }
-    assertThat(entries.map { it.id }).isEqualTo(listOf(queued, sending, sent, failed))
-    assertThat(owed.map { it.id }).isEqualTo(listOf(sent, failed))
-    assertThat(heads.map { it.id }).isEqualTo(listOf(queued, sending))
-    assertThat(rows.last()?.committed).isEqualTo(true)
-
-    temporaryDatabase.reopen()
-
-    val after = store(clock)
-    assertThat(after.entries().first()).isEqualTo(entries)
-    assertThat(after.owed()).isEqualTo(owed)
-    assertThat(after.owed("c")).isEqualTo(owedOnKey)
-    assertThat(after.heads().first()).isEqualTo(heads)
-    assertThat(ids.map { after.entry(it).first() }).isEqualTo(rows)
-  }
-
-  @Test
   fun `a retry deadline between seconds reads back to the millisecond after a reopen`() = runTest {
     val clock = testClock(Instant.parse("2026-06-10T12:00:00Z"))
     val before = store(clock)
@@ -571,16 +571,6 @@ class SqlDelightOutboxStoreReopenTest {
     val after = store(clock).entry(id).first()
     // The store keeps epoch milliseconds, so the nanoseconds below them are dropped
     assertThat(after?.retryAt).isEqualTo(Instant.parse("2026-06-10T12:00:30.123Z"))
-  }
-
-  @Test
-  fun `a reject key reads back after a reopen`() = runTest {
-    val clock = testClock(Instant.parse("2026-06-10T12:00:00Z"))
-    store(clock).insert(EntryId("rejecting"), "k", "a", rejectKey = "r")
-
-    temporaryDatabase.reopen()
-
-    assertThat(store(clock).entry(EntryId("rejecting")).first()?.rejectKey).isEqualTo("r")
   }
 
   /** Writes what [change] makes of row [id] over the status it has. */
@@ -596,22 +586,6 @@ class SqlDelightOutboxStoreReopenTest {
 /** [SqlDelightOutboxStores.clearAll], which one statement does for every outbox in the table. */
 class SqlDelightOutboxStoresClearAllTest {
   @get:Rule val temporaryDatabase = TemporaryDatabase()
-
-  @Test
-  fun `clearing the set empties every outbox in the table`() = runTest {
-    val stores = SqlDelightOutboxStores({ temporaryDatabase.db().outboxRowQueries }, Dispatchers.IO)
-    val tags = stores.open("tags", String.serializer())
-    val notes = stores.open("notes", String.serializer())
-    val id = tags.insertNew("k", "a")
-    notes.insertNew("k", "b")
-
-    stores.clearAll()
-
-    assertThat(tags.entries().first()).isEmpty()
-    assertThat(notes.entries().first()).isEmpty()
-    // A handle that follows the row reads it as absent, and settles Cancelled through that
-    assertThat(tags.entry(id).first()).isNull()
-  }
 
   @Test
   fun `clearing a set that opened no outbox deletes the rows an earlier set stored`() = runTest {

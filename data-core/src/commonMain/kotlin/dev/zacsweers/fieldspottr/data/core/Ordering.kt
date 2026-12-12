@@ -54,7 +54,7 @@ sealed interface OutboxOrdering {
   /**
    * Once stored, discard the previous waiting superseding entry on [key]. A send in progress
    * finishes first. Supersession is tracked in memory, so entries from a previous process may send.
-   * Use for absolute values, such as setting a flag, rather than increments.
+   * Use it for absolute values, like setting a flag. A superseded increment is lost.
    */
   data class Supersede(val key: String) : OutboxOrdering
 

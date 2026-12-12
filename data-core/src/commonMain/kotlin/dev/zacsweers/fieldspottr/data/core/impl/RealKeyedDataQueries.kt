@@ -158,7 +158,11 @@ internal class RealKeyedDataQueries<K : Any, T>(
     val ticket = tickets.incrementAndFetch()
     val record = AllInvalidated<K>(clock.now(), ticket, persistentSetOf())
     allInvalidated.update { current ->
-      if (current != null && current.ticket > ticket) current else record
+      if (current != null && current.ticket > ticket) {
+        current
+      } else {
+        record
+      }
     }
   }
 
@@ -179,7 +183,9 @@ internal class RealKeyedDataQueries<K : Any, T>(
             },
             onDropped = { remove(key, it) },
           )
-        if (entries.compareAndSet(current, current.putting(key, created))) return created
+        if (entries.compareAndSet(current, current.putting(key, created))) {
+          return created
+        }
       } else if (entry.tryAcquire()) {
         return entry
       } else {
@@ -269,26 +275,38 @@ internal class RealKeyedDataQueries<K : Any, T>(
   }
 
   private fun remove(key: K, entry: KeyEntry<T>) {
-    entries.update { if (it[key] === entry) it.removing(key) else it }
+    entries.update {
+      if (it[key] === entry) {
+        it.removing(key)
+      } else {
+        it
+      }
+    }
   }
 
   /**
    * [key]'s hold-off record in [holdOffs]. A cleared record leaves the map, and every read or write
-   * drops the records of all keys that are spent, so keys that fail and are never fetched again do
-   * not stay for the life of the process. Declined records are never spent, so [HoldOffs] keeps at
-   * most [MAX_DECLINED_HOLD_OFFS] of them.
+   * drops the records of all keys that are expired, so keys that fail and are never fetched again
+   * do not stay for the life of the process. Only [key]'s own record is also dropped when a clock
+   * set back makes it spent. A record that another key stored while a slow policy ran must survive
+   * the sweep. Declined records are never spent, so [HoldOffs] keeps at most
+   * [MAX_DECLINED_HOLD_OFFS] of them.
    */
   private inner class KeyHoldOff(private val key: K) : FetchHoldOff() {
     override fun load(now: Instant): HoldOff? {
       holdOffs.update { current ->
-        val fresh = current.withoutSpent(clock.now())
-        if (fresh[key]?.isSpent(now) == true) fresh.storing(key, null) else fresh
+        val fresh = current.withoutSpent(now)
+        if (fresh[key]?.isSpent(now) == true) {
+          fresh.storing(key, null)
+        } else {
+          fresh
+        }
       }
       return holdOffs.load()[key]
     }
 
     override fun store(next: HoldOff?, now: Instant) {
-      holdOffs.update { it.withoutSpent(clock.now()).storing(key, next) }
+      holdOffs.update { it.withoutSpent(now).storing(key, next) }
     }
   }
 }
@@ -334,7 +352,10 @@ private class HoldOffs<K>(
     }
   }
 
-  /** These records without the spent windows. */
+  /**
+   * These records without the expired windows. It skips the clock set back rule of
+   * [HoldOff.isSpent], so a record that another key stored while a slow policy ran survives.
+   */
   fun withoutSpent(now: Instant): HoldOffs<K> {
     if (now <= earliestExpiry || windows.isEmpty()) {
       return this
@@ -381,8 +402,12 @@ private class KeyEntry<T>(
   override fun tryAcquire(): Boolean {
     while (true) {
       val count = holds.load()
-      if (count == 0) return false
-      if (holds.compareAndSet(count, count + 1)) return true
+      if (count == 0) {
+        return false
+      }
+      if (holds.compareAndSet(count, count + 1)) {
+        return true
+      }
     }
   }
 
@@ -397,6 +422,8 @@ private class KeyEntry<T>(
 
   /** Lets go of one hold, and drops the entry when it was the last. */
   override fun release() {
-    if (holds.decrementAndFetch() == 0) onDropped(this)
+    if (holds.decrementAndFetch() == 0) {
+      onDropped(this)
+    }
   }
 }

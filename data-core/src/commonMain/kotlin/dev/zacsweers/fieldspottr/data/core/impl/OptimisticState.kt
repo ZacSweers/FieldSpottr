@@ -17,10 +17,17 @@ import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.Job
 
-/** Retain unconfirmed rows for this long. Outstanding requests can extend a record's lifetime. */
+/**
+ * How long a record or a known change that left Pending stays when nothing proves it can go, like a
+ * key that is never fetched again or a row the shared list never showed. The record exists for a
+ * fetch that started before the send and lands after it, and both exist for a list that lags the
+ * store. A fetch or a list running this late is far past any network timeout.
+ */
 internal val RECORD_LIFETIME = 10.minutes
 
-/** What the set last did or learned of a change, as the table in the class KDoc lists. */
+/**
+ * What the set last did or learned of a change, as the table of [RealOptimisticQueryStores] lists.
+ */
 internal enum class MutationStatus(val shows: Boolean) {
   Pending(shows = true),
   HandedOff(shows = true),
@@ -32,11 +39,12 @@ internal enum class MutationStatus(val shows: Boolean) {
 /**
  * What the set knows of one change. [settled] is the state it last learned, or null when only
  * provisional marks hold the entry and the list decides once they go. [marks] are the provisional
- * marks of [retry] and [discard] calls still running, newest last. Each call removes only its own
- * mark. [payload]'s key names the slice that holds the entry, [shown] says the list has shown its
- * row, and [since], when it left Pending, starts its expiry. It keeps no handle, since the outbox
- * and the watcher in [mutate] follow the row. A slice compares entries by identity, so the set
- * replaces an entry only when what it knows of the change changes.
+ * marks of [RealOptimisticQueryStores.retry] and [RealOptimisticQueryStores.discard] calls still
+ * running, newest last. Each call removes only its own mark. [payload]'s key names the slice that
+ * holds the entry, [shown] says the list has shown its row, and [since], when it left Pending,
+ * starts its expiry. It keeps no handle, since the outbox and the watcher in
+ * [RealOptimisticQueryStores.mutate] follow the row. A slice compares entries by identity, so the
+ * set replaces an entry only when what it knows of the change changes.
  */
 internal class KnownMutation<K, M>(
   val settled: MutationStatus?,
@@ -68,9 +76,9 @@ internal class KnownMutation<K, M>(
       now - since >= RECORD_LIFETIME
 
   /**
-   * Whether no mark holds this change and the list agrees with its settled state, by the table's
-   * forget rules without expiry. [row] is the change's row in the list, and [passed] says the list
-   * showed the row and lacks it now.
+   * Whether no mark holds this change and the list agrees with its settled state, by the forget
+   * rules of the [RealOptimisticQueryStores] table, without expiry. [row] is the change's row in
+   * the list, and [passed] says the list showed the row and lacks it now.
    */
   fun listAgrees(row: OutboxEntry<KeyedMutation<K, M>>?, passed: Boolean): Boolean =
     marks.isEmpty() &&
@@ -84,7 +92,10 @@ internal class KnownMutation<K, M>(
       }
 }
 
-/** A provisional mark of one [retry] or [discard] call. It compares by identity. */
+/**
+ * A provisional mark of one [RealOptimisticQueryStores.retry] or
+ * [RealOptimisticQueryStores.discard] call. It compares by identity.
+ */
 internal class MutationMark(val kind: MutationStatus)
 
 /**
@@ -140,9 +151,10 @@ internal class KeySlice<K, T, M>(
  * @property watching whether the shared subscription runs, from before its first store read until
  *   it stops.
  * @property known what the set knows of each change it touched, in the order it learned of them.
- * @property committed sent changes in commit order.
- * @property reported the changes whose [apply] threw and was reported, each with whether the list
- *   has shown its row since.
+ * @property committed sent changes in commit order. The order comes from [persistentMapOf], which
+ *   keeps insertion order, so this map must never be a hash map.
+ * @property reported the changes whose [RealOptimisticQueryStores.apply] threw and was reported,
+ *   each with whether the list has shown its row since.
  */
 internal class OptimisticState<K, T, M>(
   val rows: List<OutboxEntry<KeyedMutation<K, M>>>? = null,
@@ -227,15 +239,20 @@ internal class OptimisticState<K, T, M>(
     transform: (CommittedMutation<K, T, M>) -> CommittedMutation<K, T, M>?,
   ): OptimisticState<K, T, M> {
     val current = slices[key] ?: return this
-    if (current.committed.isEmpty()) return this
+    if (current.committed.isEmpty()) {
+      return this
+    }
     var records = committed
     val own =
       current.committed
         .mapNotNull { record ->
           val updated = transform(record)
           records =
-            if (updated == null) records.removing(record.change)
-            else records.putting(record.change, updated)
+            if (updated == null) {
+              records.removing(record.change)
+            } else {
+              records.putting(record.change, updated)
+            }
           updated
         }
         .toPersistentList()
@@ -284,7 +301,9 @@ internal class OptimisticState<K, T, M>(
    * discarded change hidden while its discard is pending or final.
    */
   fun marking(change: EntryId, mark: MutationMark): OptimisticState<K, T, M> {
-    if (change in committed || listed[change]?.status == OutboxStatus.Sent) return this
+    if (change in committed || listed[change]?.status == OutboxStatus.Sent) {
+      return this
+    }
     val entry =
       known[change]
         ?: KnownMutation(
@@ -292,7 +311,9 @@ internal class OptimisticState<K, T, M>(
           payload = (listed[change] ?: return this).payload,
           shown = true,
         )
-    if (mark.kind == MutationStatus.Pending && entry.kind == MutationStatus.Dropped) return this
+    if (mark.kind == MutationStatus.Pending && entry.kind == MutationStatus.Dropped) {
+      return this
+    }
     return knowing(change, entry.copy(marks = entry.marks.adding(mark)))
   }
 
@@ -342,7 +363,12 @@ internal class OptimisticState<K, T, M>(
             now
           },
         marks = marks,
-        expiry = if (settled == MutationStatus.HandedOff) timer ?: entry.expiry else null,
+        expiry =
+          if (settled == MutationStatus.HandedOff) {
+            timer ?: entry.expiry
+          } else {
+            null
+          },
       )
     return knowing(change, next).normalized(change)
   }
@@ -376,7 +402,7 @@ internal class OptimisticState<K, T, M>(
 
   /**
    * This state with [change] forgotten if no mark holds it and the current list already agrees with
-   * its settled state, by the table's forget rules.
+   * its settled state, by the forget rules of the [RealOptimisticQueryStores] table.
    */
   fun normalized(change: EntryId): OptimisticState<K, T, M> {
     val entry = known[change] ?: return this
@@ -414,8 +440,9 @@ internal class OptimisticState<K, T, M>(
 
   /**
    * This state with [list] as the rows. Each known change and record notes whether [list] shows its
-   * row, and goes when the table's rule says the list has caught up with it, or expired at [now]. A
-   * reported failure goes once its change left every form after the list showed it.
+   * row, and goes when the rule of the [RealOptimisticQueryStores] table says the list has caught
+   * up with it, or expired at [now]. A reported failure goes once its change left every form after
+   * the list showed it.
    */
   fun withRows(
     list: List<OutboxEntry<KeyedMutation<K, M>>>,
@@ -437,7 +464,9 @@ internal class OptimisticState<K, T, M>(
       val inList = id in listed
       val passed = record.passed || (record.shown && !inList)
       val next = record.marked(shown = record.shown || inList, passed = passed)
-      if (next !== record) records = records.putting(id, next)
+      if (next !== record) {
+        records = records.putting(id, next)
+      }
     }
     var reported = reported
     for ((change, shown) in this.reported) {
@@ -475,8 +504,11 @@ internal class OptimisticState<K, T, M>(
     // A commit that runs again after a failure replaces the record the failed one left
     val others = committed.removing(record.change)
     val ownOthers =
-      if (record.change in committed) slice.committed.removingAll { it.change == record.change }
-      else slice.committed
+      if (record.change in committed) {
+        slice.committed.removingAll { it.change == record.change }
+      } else {
+        slice.committed
+      }
     return OptimisticState(
       rows,
       listed,
@@ -499,12 +531,11 @@ internal class OptimisticState<K, T, M>(
     fetchedAt: Instant?,
     now: Instant,
     settledRows: Set<EntryId>?,
-    active: (K, Instant) -> Boolean,
   ): OptimisticState<K, T, M> {
     val gone = ArrayList<EntryId>()
     var records = committed
     for ((id, record) in committed) {
-      if (record.isExpired(now) && !active(record.key, record.sentAt)) {
+      if (record.isExpired(now)) {
         records = records.removing(id)
         gone += id
       } else {
@@ -513,7 +544,9 @@ internal class OptimisticState<K, T, M>(
             confirmed = record.confirmed || record.confirmedBy(key, fetchedAt),
             passed = record.passed || settledRows?.contains(id) == true,
           )
-        if (record !== next) records = records.putting(id, next)
+        if (record !== next) {
+          records = records.putting(id, next)
+        }
       }
     }
     var known = known
@@ -523,7 +556,9 @@ internal class OptimisticState<K, T, M>(
         gone += change
       }
     }
-    if (known === this.known && records === committed) return this
+    if (known === this.known && records === committed) {
+      return this
+    }
     val next = rebuilt(known = known, committed = records)
     return next.copy(reported = next.trimmedReports(gone))
   }
@@ -648,7 +683,7 @@ internal class CommittedMutation<K, T, M>(
     }
   }
 
-  /** Whether the normal retention period has elapsed. Callers also check outstanding requests. */
+  /** Whether the send is old enough at [now] that no fetch from before it still runs. */
   fun isExpired(now: Instant): Boolean = now - sentAt >= RECORD_LIFETIME
 }
 

@@ -25,7 +25,7 @@ sealed interface CacheSnapshot<out T> {
   /** Still waiting for the first read. */
   data object Loading : CacheSnapshot<Nothing>
 
-  /** The read found no record or failed. */
+  /** No record is stored, or the load failed. */
   data object Empty : CacheSnapshot<Nothing>
 
   /** A record is available. Its value may itself be null. */
@@ -45,10 +45,17 @@ sealed interface CacheSnapshot<out T> {
  */
 class CachingQueryStore<T>(private val backing: QueryStore<T>, private val scope: DataScope) :
   QueryStore<T> {
+  // Null until the load publishes the record. The load and edit write it, edit under the lock.
   private val memory = MutableStateFlow<Record<T>?>(null)
+
+  // Completes once memory holds the loaded record. A child of the owner's job, so stopping the
+  // owner cancels it.
   private val ready = CompletableDeferred<Unit>(scope.scope.coroutineContext[Job])
   // Only publication and claiming a batch need the lock. Never hold it across backing I/O.
   private val lock = Mutex()
+
+  // The save result that the edits of the unclaimed batch share. Edit creates it, and the saver
+  // clears it when it claims the batch, both under the lock.
   private var pending: CompletableDeferred<Result<Unit>>? = null
   private val saver =
     scope.scope.launch {
@@ -58,7 +65,7 @@ class CachingQueryStore<T>(private val backing: QueryStore<T>, private val scope
       save()
     }
 
-  /** Inspect the full record synchronously, distinguishing absence from a stored null. */
+  /** The current record, read without suspending. It tells a stored null from no record. */
   val snapshot: CacheSnapshot<T>
     get() {
       val record = memory.value ?: return CacheSnapshot.Loading
@@ -66,8 +73,9 @@ class CachingQueryStore<T>(private val backing: QueryStore<T>, private val scope
     }
 
   /**
-   * Wait for the latest accepted edit or its coalesced replacement. Rethrow the save failure
-   * without stopping the saver. Cancelling this call leaves the save running.
+   * Waits for the save of the latest accepted edit or its coalesced replacement. Throws that save's
+   * failure, and the saver keeps running for later edits. Cancelling this call leaves the save
+   * running.
    */
   suspend fun flush() {
     awaitReady()
@@ -95,6 +103,11 @@ class CachingQueryStore<T>(private val backing: QueryStore<T>, private val scope
     edit(keepsStored = { _, _ -> false }, requiresRecord = true) { it?.copy(invalidated = true) }
   }
 
+  /**
+   * Waits for the load, then publishes [change] of the current record and adds it to the unclaimed
+   * save batch. Keeps the current record when [keepsStored] says so, or when [requiresRecord] is
+   * set and no record is stored. Returns once the edit is visible in memory.
+   */
   private suspend fun edit(
     keepsStored: KeepsStored,
     requiresRecord: Boolean = false,
@@ -103,35 +116,58 @@ class CachingQueryStore<T>(private val backing: QueryStore<T>, private val scope
     awaitReady()
     lock.withLock {
       val current = checkNotNull(memory.value).fetched
-      if (requiresRecord && current == null) return
-      if (current != null && keepsStored(current.fetchedAt, current.invalidated)) return
+      if (requiresRecord && current == null) {
+        return
+      }
+      if (current != null && keepsStored(current.fetchedAt, current.invalidated)) {
+        return
+      }
       val saved = pending ?: CompletableDeferred<Result<Unit>>(saver).also { pending = it }
       memory.value = Record(change(current), saved)
     }
   }
 
+  /**
+   * Waits for the load. Throws CancellationException when the owner stops first, or has stopped
+   * since, because nothing would save an edit then.
+   */
   private suspend fun awaitReady() {
     ready.await()
     saver.ensureActive()
   }
 
+  /**
+   * Saves each edited record to [backing], one batch at a time and in order. The loaded record has
+   * no save result, so it is not written back. A failed save completes its waiters with the failure
+   * and leaves the saver running for the next edit.
+   */
   private suspend fun save() {
     memory.filterNotNull().collect { record ->
       val saved = record.saved ?: return@collect
       lock.withLock {
         // A newer edit in the same batch will complete the same waiters.
-        if (record !== memory.value) return@collect
+        if (record !== memory.value) {
+          return@collect
+        }
         pending = null
       }
       val result = runCatchingCancellable {
         val fetched = record.fetched
-        if (fetched == null) backing.clear() else backing.write(fetched)
+        if (fetched == null) {
+          backing.clear()
+        } else {
+          backing.write(fetched)
+        }
       }
       saved.complete(result)
       result.onFailure(scope::reportFailure)
     }
   }
 
+  /**
+   * A record in memory and the save result its edit waits on. It compares by identity, so every
+   * edit the store accepts reaches the saver as a change.
+   */
   private class Record<T>(
     val fetched: Fetched<T>?,
     val saved: CompletableDeferred<Result<Unit>>?,

@@ -73,7 +73,13 @@ class QueryExamplesTest {
       val alerts = data.query(QueryStore.inMemory<Boolean>(), Freshness.AlwaysStale) { true }
       val screen = combineQueries(profile, alerts) { person, preferences -> person to preferences }
       val title = screen.mapState { (person, preferences) ->
-        person.value?.let { if (preferences.value == true) "$it (alerts on)" else it }
+        person.value?.let {
+          if (preferences.value == true) {
+            "$it (alerts on)"
+          } else {
+            it
+          }
+        }
       }
       assertEquals(null, title.state.first())
       screen.refresh().awaitOrThrow()
@@ -90,7 +96,11 @@ class QueryExamplesTest {
         data = row,
         write = { next, keep ->
           row.update { old ->
-            if (old != null && keep(old.fetchedAt, old.invalidated)) old else next
+            if (old != null && keep(old.fetchedAt, old.invalidated)) {
+              old
+            } else {
+              next
+            }
           }
         },
         clear = { keep ->

@@ -4,6 +4,7 @@ package dev.zacsweers.fieldspottr.data.core.testing
 
 import dev.zacsweers.fieldspottr.data.core.EntryId
 import dev.zacsweers.fieldspottr.data.core.OutboxChange
+import dev.zacsweers.fieldspottr.data.core.OutboxEntry
 import dev.zacsweers.fieldspottr.data.core.OutboxStatus
 import dev.zacsweers.fieldspottr.data.core.OutboxStore
 import dev.zacsweers.fieldspottr.data.core.OutboxStores
@@ -16,6 +17,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +35,9 @@ import kotlinx.coroutines.withTimeoutOrNull
  * The rules every [OutboxStore] keeps, so an outbox behaves the same over any of them. A store
  * implementation runs these by subclassing this in a test source set, like a store over its own
  * table or file.
+ *
+ * A store that outlives the process also overrides [reopen], so the contract checks that every row
+ * reads the same after a restart.
  */
 abstract class OutboxStoreContract {
   @Test
@@ -45,7 +50,9 @@ abstract class OutboxStoreContract {
         if (started.complete(Unit)) {
           resume.await()
           false
-        } else true
+        } else {
+          true
+        }
       }
     }
     started.await()
@@ -76,6 +83,13 @@ abstract class OutboxStoreContract {
     store: OutboxStore<String>,
     key: String,
   ): EntryId? = null
+
+  /**
+   * A new store over the rows [store] wrote, like after a restart, or null when [store] keeps
+   * nothing beyond the process. A durable store overrides it.
+   */
+  protected open suspend fun TestScope.reopen(store: OutboxStore<String>): OutboxStore<String>? =
+    null
 
   @Test
   fun `insert queues rows oldest first`() = runTest {
@@ -340,6 +354,42 @@ abstract class OutboxStoreContract {
   }
 
   @Test
+  fun `every read returns the same rows after a reopen`() = runTest {
+    val store = newStore(1.minutes)
+    val queued = EntryId("queued")
+    store.insert(queued, "a", "queued", rejectKey = "r")
+    val sending = store.insertNew("b", "sending")
+    val sent = store.insertNew("c", "sent")
+    val failed = store.insertNew("d", "failed")
+    val done = store.insertNew("e", "done")
+    val now = Instant.fromEpochMilliseconds(1_000)
+    store.write(queued) { it.copy(attempts = 2, lastError = "timeout", retryAt = now + 30.seconds) }
+    store.write(sending) { it.copy(status = OutboxStatus.Sending, attempts = 1) }
+    store.write(sent) { it.copy(status = OutboxStatus.Sent, sentAt = now, reply = "\"answer\"") }
+    store.write(failed) { it.copy(status = OutboxStatus.Failed("rejected"), attempts = 3) }
+    store.write(done) { it.copy(status = OutboxStatus.Sent, sentAt = now, committed = true) }
+    val ids = listOf(queued, sending, sent, failed, done)
+    val entries = store.entries().first()
+    val owed = store.owed()
+    val owedOnKey = store.owed("c")
+    // The order of the heads is unspecified
+    val heads = store.heads().first().toSet()
+    val rows = ids.map { store.entry(it).first() }
+    assertEquals(listOf(queued, sending, sent, failed), entries.map { it.id })
+    assertEquals(listOf(sent, failed), owed.map { it.id })
+    assertEquals(setOf(queued, sending), heads.map { it.id }.toSet())
+    assertEquals("r", rows.first()?.rejectKey)
+    assertEquals(true, rows.last()?.committed)
+
+    val reopened = reopen(store) ?: return@runTest
+    assertEquals(entries, reopened.entries().first())
+    assertEquals(owed, reopened.owed())
+    assertEquals(owedOnKey, reopened.owed("c"))
+    assertEquals(heads, reopened.heads().first().toSet())
+    assertEquals(rows, ids.map { reopened.entry(it).first() })
+  }
+
+  @Test
   fun `a sent row that is not committed stays listed and owed and is never pruned`() = runTest {
     val store = newStore(1.minutes)
     val id = store.insertNew("k", "a")
@@ -517,5 +567,14 @@ abstract class OutboxStoreContract {
       assertNull(store.head(key))
       assertEquals(emptyList(), store.owed(key))
     }
+  }
+
+  /** Writes what [change] makes of row [id] over the status it has. */
+  private suspend fun OutboxStore<String>.write(
+    id: EntryId,
+    change: (OutboxEntry<String>) -> OutboxEntry<String>,
+  ) {
+    val row = checkNotNull(entry(id).first())
+    assertTrue(update(change(row), expected = row.status))
   }
 }

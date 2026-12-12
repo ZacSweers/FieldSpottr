@@ -68,7 +68,9 @@ class QueryLifecycleTest {
         },
       ) { key ->
         seen += key
-        if (key == "first") gate.await()
+        if (key == "first") {
+          gate.await()
+        }
         key
       }
     val both = set.refresh(listOf("first", "second"))

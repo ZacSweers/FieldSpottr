@@ -9,7 +9,10 @@ import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 
-/** A synchronous state projection with no backing job or retained snapshot. */
+/**
+ * A state derived on demand, so its handle needs no scope. [current] reads it, and [changes] emits
+ * it. It keeps no job and no copy of the value.
+ */
 @OptIn(ExperimentalForInheritanceCoroutinesApi::class)
 internal class DerivedState<T>(
   private val current: () -> T,

@@ -11,12 +11,19 @@ internal val STORE_RETRY_FIRST = 1.seconds
 internal val STORE_RETRY_MAX = 1.minutes
 
 internal fun nextStoreRetry(previous: Duration?): Duration =
-  if (previous == null) STORE_RETRY_FIRST else minOf(previous * 2, STORE_RETRY_MAX)
+  if (previous == null) {
+    STORE_RETRY_FIRST
+  } else {
+    minOf(previous * 2, STORE_RETRY_MAX)
+  }
 
 internal fun storeRetry(attempt: Long): Duration =
   exponentialDelay(STORE_RETRY_FIRST, STORE_RETRY_MAX, attempt)
 
-/** Doubling saturates at infinity. Stop at the cap even for an unbounded attempt count. */
+/**
+ * [initial] doubled [doublings] times, capped at [max]. The loop ends at the cap, so a huge count
+ * costs nothing.
+ */
 internal fun exponentialDelay(initial: Duration, max: Duration, doublings: Long): Duration {
   var delay = minOf(initial, max)
   var remaining = doublings

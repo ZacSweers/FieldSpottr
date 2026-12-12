@@ -325,14 +325,16 @@ class DataStoreOutboxStore<E>(
     val settledAt = clock.now().toEpochMilliseconds().takeIf { entry.isDone }
     var written = false
     currentCoroutineContext().ensureActive()
+    // Runs to the end once started, and records the change right after the commit, as
+    // OutboxChangeLog requires. A caller cancelled after the commit would otherwise skip the
+    // record, and a handle in another data scope would never hear that the row ended.
     withContext(NonCancellable) {
       dataStore.updateData { log ->
         val index = log.rows.indexOfFirst { it.id == entry.id.value }
         val row = log.rows.getOrNull(index)
         // Compares the decoded OutboxStatus. So a Failed row whose cause changed since the
         // expectation was built no longer matches, and a status written by a newer app version
-        // still
-        // matches the Failed it decodes to.
+        // still matches the Failed it decodes to.
         if (row == null || row.isExpired() || OutboxStatus(row.status, row.cause) != expected) {
           written = false
           return@updateData log
@@ -354,8 +356,9 @@ class DataStoreOutboxStore<E>(
           )
         log.copy(rows = rows)
       }
-      if (written && !entry.status.isSendable && entry.status != expected)
-        ended.record(setOf(entry.id))
+      if (written) {
+        ended.recordUpdate(entry, expected)
+      }
     }
     return written
   }
@@ -433,19 +436,20 @@ class DataStoreOutboxStore<E>(
    * [undecodable].
    */
   private fun OutboxLog.Row.toEntryOrNull(): OutboxEntry<E>? {
-    if (id in undecodable) {
+    val entryId = EntryId(id)
+    if (entryId in undecodable) {
       return null
     }
     val decoded = codec.decodeCatching(payload)
     val failure = decoded.exceptionOrNull()
     if (failure != null) {
       if (settledAt == null) {
-        undecodable.found(id, failure)
+        undecodable.found(entryId, failure)
       }
       return null
     }
     return OutboxEntry(
-      id = EntryId(id),
+      id = entryId,
       key = key,
       payload = decoded.getOrThrow(),
       status = OutboxStatus(status, cause),

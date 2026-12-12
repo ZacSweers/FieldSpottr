@@ -4,8 +4,8 @@ package dev.zacsweers.fieldspottr.data.core
 
 import androidx.datastore.core.DataStore
 import dev.zacsweers.fieldspottr.data.core.testing.OutboxStoreContract
+import dev.zacsweers.fieldspottr.data.core.testing.OutboxStoresContract
 import dev.zacsweers.fieldspottr.data.core.testing.TestClock
-import dev.zacsweers.fieldspottr.data.core.testing.assertOneTypePerName
 import dev.zacsweers.fieldspottr.data.core.testing.insertNew
 import dev.zacsweers.fieldspottr.data.core.testing.testClock
 import kotlin.test.Test
@@ -103,13 +103,32 @@ class InMemoryOutboxStoreTest : OutboxStoreContract() {
 class DataStoreOutboxStoreTest : OutboxStoreContract() {
   private lateinit var clock: TestClock
   private lateinit var dataStore: DataStore<OutboxLog>
+  private lateinit var dataStoreJob: Job
+  private var keepSettledFor = Duration.ZERO
   private val fileSystem = FakeFileSystem()
 
   override fun TestScope.newStore(keepSettledFor: Duration): OutboxStore<String> {
     clock = testClock(Instant.parse("2026-06-10T12:00:00Z"))
-    val directory = "/outbox".toPath()
-    fileSystem.createDirectories(directory)
-    dataStore = outboxDataStore(backgroundScope, { directory / "test.outbox" }, fileSystem)
+    this@DataStoreOutboxStoreTest.keepSettledFor = keepSettledFor
+    fileSystem.createDirectories("/outbox".toPath())
+    return openStore()
+  }
+
+  // DataStore allows one active instance per file. It lets go of the file once its scope has
+  // finished, which a cancel alone does not wait for.
+  override suspend fun TestScope.reopen(store: OutboxStore<String>): OutboxStore<String> {
+    dataStoreJob.cancelAndJoin()
+    return openStore()
+  }
+
+  /**
+   * A store over the test file, whose DataStore runs in a child job of the background scope, so
+   * [reopen] can finish it alone.
+   */
+  private fun TestScope.openStore(): OutboxStore<String> {
+    dataStoreJob = Job(backgroundScope.coroutineContext.job)
+    val scope = CoroutineScope(backgroundScope.coroutineContext + dataStoreJob)
+    dataStore = outboxDataStore(scope, { "/outbox/test.outbox".toPath() }, fileSystem)
     return DataStoreOutboxStore(
       dataStore = dataStore,
       codec = String.serializer().asCodec(Json),
@@ -156,31 +175,6 @@ class DataStoreOutboxStoreTest : OutboxStoreContract() {
       )
 
     assertEquals(listOf("a"), store.entries().first().map { it.payload })
-  }
-
-  @Test
-  fun `a reject key reads back from a store reopened over the same file`() = runTest {
-    val directory = "/outbox".toPath()
-    fileSystem.createDirectories(directory)
-    val codec = String.serializer().asCodec(Json)
-    // DataStore allows one active instance per file. It lets go of the file once its scope has
-    // finished, which a cancel alone does not wait for.
-    val earlier = CoroutineScope(Job())
-    val before =
-      DataStoreOutboxStore(
-        outboxDataStore(earlier, { directory / "reopen.outbox" }, fileSystem),
-        codec,
-      )
-    before.insert(EntryId("rejecting"), "k", "a", rejectKey = "r")
-    earlier.coroutineContext.job.cancelAndJoin()
-
-    val store =
-      DataStoreOutboxStore(
-        outboxDataStore(backgroundScope, { directory / "reopen.outbox" }, fileSystem),
-        codec,
-      )
-
-    assertEquals("r", store.entry(EntryId("rejecting")).first()?.rejectKey)
   }
 
   @Test
@@ -266,24 +260,38 @@ class DataStoreOutboxStoreTest : OutboxStoreContract() {
   }
 }
 
-/** [OutboxStores.clearAll] on the two in-process store sets. The SQLDelight set has a JVM test. */
-class OutboxStoresClearAllTest {
-  @Test
-  fun `clearing an in-memory set empties every store it opened`() = runTest {
-    val stores = InMemoryOutboxStores()
-    val tags = stores.open("tags", String.serializer())
-    val notes = stores.open("notes", String.serializer())
-    val id = tags.insertNew("k", "a")
-    notes.insertNew("k", "b")
+/** The contract on [InMemoryOutboxStores]. */
+class InMemoryOutboxStoresTest : OutboxStoresContract() {
+  override fun TestScope.newStores(): OutboxStores = InMemoryOutboxStores()
+}
 
-    stores.clearAll()
+/** The contract on [DataStoreOutboxStores], over a fake file system. */
+class DataStoreOutboxStoresTest : OutboxStoresContract() {
+  private val fileSystem = FakeFileSystem()
+  private val directory = "/outbox".toPath()
 
-    assertEquals(emptyList(), tags.entries().first())
-    assertEquals(emptyList(), notes.entries().first())
-    // A handle that follows the row reads it as absent, and settles Cancelled through that
-    assertNull(tags.entry(id).first())
+  override fun TestScope.newStores(): OutboxStores {
+    fileSystem.createDirectories(directory)
+    return DataStoreOutboxStores(backgroundScope, directory, fileSystem = fileSystem)
   }
 
+  override suspend fun TestScope.newStoresHolding(
+    outbox: String,
+    id: EntryId,
+    key: String,
+    payload: String,
+  ): OutboxStores {
+    fileSystem.createDirectories(directory)
+    val log = OutboxLog(listOf(OutboxLog.Row(id.value, key, payload, status = "queued")))
+    fileSystem.write(directory / "$outbox.outbox") {
+      writeUtf8(Json.encodeToString(OutboxLog.serializer(), log))
+    }
+    return newStores()
+  }
+}
+
+/** [DataStoreOutboxStores.clearAll], which also deletes the files of outboxes no one opened. */
+class OutboxStoresClearAllTest {
   @Test
   fun `clearing a file set empties the stores it built and deletes the files no one opened`() =
     runTest {
@@ -310,36 +318,20 @@ class OutboxStoresClearAllTest {
     }
 }
 
-/** [OutboxStores.open] on the two in-process store sets. The SQLDelight set has a JVM test. */
-class OutboxStoresPayloadTypeTest {
-  @Test
-  fun `an in-memory set opens a name again for an equal payload type only`() = runTest {
-    assertOneTypePerName(InMemoryOutboxStores())
-  }
-
-  @Test
-  fun `a file set opens a name again for an equal payload type only`() = runTest {
-    val fileSystem = FakeFileSystem()
-    val directory = "/outbox".toPath()
-    fileSystem.createDirectories(directory)
-    assertOneTypePerName(DataStoreOutboxStores(backgroundScope, directory, fileSystem = fileSystem))
-  }
-}
-
 /** [UndecodableRows], which both durable stores use to hand on rows that do not decode. */
 class UndecodableRowsTest {
   @Test
   fun `a listener that throws still hears every waiting row`() {
     val rows = UndecodableRows()
-    rows.found("a", IllegalArgumentException("a"))
-    rows.found("b", IllegalArgumentException("b"))
+    rows.found(EntryId("a"), IllegalArgumentException("a"))
+    rows.found(EntryId("b"), IllegalArgumentException("b"))
     val heard = ArrayList<EntryId>()
 
     rows.listen { id, _ ->
       heard += id
       throw IllegalStateException("The failure handler rethrows")
     }
-    rows.found("c", IllegalArgumentException("c"))
+    rows.found(EntryId("c"), IllegalArgumentException("c"))
 
     assertEquals(listOf(EntryId("a"), EntryId("b"), EntryId("c")), heard)
   }

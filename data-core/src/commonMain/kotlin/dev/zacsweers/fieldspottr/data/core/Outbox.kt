@@ -72,7 +72,10 @@ interface RetryPolicy {
   }
 }
 
-/** [RetryPolicy.invoke]'s policy: a wait per attempt number, and a limit on attempts. */
+/**
+ * The policy [RetryPolicy.invoke] and [RetryPolicy.exponential] build: a wait per attempt number, a
+ * limit on attempts, and a test of which failures retry.
+ */
 private class FixedRetryPolicy(
   private val maxAttempts: Int,
   override val maxDelay: Duration,
@@ -118,6 +121,12 @@ class UnreadableEntryException(val outbox: String, val id: EntryId, cause: Throw
  * the oldest eligible entry on each key when online. [RetryPolicy] decides whether a failure should
  * retry. Failed entries remain available for [retry] or [discard] and allow the next entry to send.
  *
+ * The sender's failure handler hears a failure for good once. A handle on that entry in the same
+ * data scope carries the exception in its failure's cause chain, as long as the outbox still
+ * remembers it: until the entry is retried or discarded, for the newest 64 such entries. A handle
+ * from another data scope, like one [operation] returns after a restart, knows only the stored
+ * text.
+ *
  * ```
  * Queued ──> Sending ── accepted ──────────> Sent
  *                ├───── transient failure ─> Queued until retryAt
@@ -139,10 +148,12 @@ class UnreadableEntryException(val outbox: String, val id: EntryId, cause: Throw
  * A failed commit retries locally with backoff. Later local commits on that key wait. The sender
  * does not repeat a successful request just because its local commit failed.
  *
- * Delivery can repeat after a crash or an unsuccessful status write. Send [EntryId.value] as the
- * server's idempotency key. An operation follows one attempt through its automatic retries. An
- * explicit retry returns a new handle. Use [operation] to reattach after restart. Cancellation of
- * the owner ends its handles and leaves stored entries for the next owner.
+ * Delivery can repeat after a crash or an unsuccessful status write. After a failed status write,
+ * the entry sends again after a pause that doubles up to 1 minute, which can come before the retry
+ * policy's delay. Send [EntryId.value] as the server's idempotency key. An operation follows one
+ * attempt through its automatic retries. An explicit retry returns a new handle. Use [operation] to
+ * reattach after restart. Cancellation of the owner ends its handles and leaves stored entries for
+ * the next owner.
  */
 @SubclassOptInRequired(DelicateDataLayerApi::class)
 interface Outbox<E> {
@@ -160,8 +171,8 @@ interface Outbox<E> {
    *
    * With [rejectKey], a queued, sending or failed row holding the same key blocks this call across
    * all lines, even after restart. A rejection runs neither apply nor revert and fails both handles
-   * with [CommandRejectedException]. The check reads the outstanding entries and is serialized
-   * within one data scope. Separate scopes can race.
+   * with [CommandRejectedException]. No failure handler hears of it. The check reads the
+   * outstanding entries and is serialized within one data scope. Separate scopes can race.
    */
   fun enqueue(
     payload: E,

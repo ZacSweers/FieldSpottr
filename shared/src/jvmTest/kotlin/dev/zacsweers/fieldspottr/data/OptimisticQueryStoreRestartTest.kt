@@ -24,7 +24,6 @@ import dev.zacsweers.fieldspottr.data.core.QueryStore
 import dev.zacsweers.fieldspottr.data.core.exchangingSender
 import dev.zacsweers.fieldspottr.data.core.replying
 import dev.zacsweers.fieldspottr.data.core.sender
-import dev.zacsweers.fieldspottr.data.core.testing.Add
 import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
 import dev.zacsweers.fieldspottr.data.core.testing.TestSend
 import dev.zacsweers.fieldspottr.data.core.testing.awaitFailed
@@ -527,6 +526,9 @@ class OptimisticQueryStoreRestartTest {
 }
 
 private val START = Instant.fromEpochSeconds(1_700_000_000)
+
+/** A change that adds [tag] to a tag list. */
+@Serializable private data class Add(val tag: String)
 
 private val Tags = OutboxKey<Add>("tags")
 

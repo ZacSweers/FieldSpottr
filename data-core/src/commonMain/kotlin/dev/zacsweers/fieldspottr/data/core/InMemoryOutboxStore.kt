@@ -33,14 +33,13 @@ internal fun <E> inMemoryOutboxStore(
  * payload as the object itself, so these stores use the serializer only to check the payload type.
  */
 class InMemoryOutboxStores : OutboxStores {
-  private val opened = OutboxStoreRegistry()
+  private val opened = OutboxStoreRegistry<InMemoryOutboxStore<*>>()
 
   override fun <E> open(name: String, serializer: KSerializer<E>): OutboxStore<E> =
-    opened.open(name, serializer) { InMemoryOutboxStore(1.minutes, TimeSource.Monotonic) }
+    opened.open(name, serializer) { InMemoryOutboxStore<E>(1.minutes, TimeSource.Monotonic) }
 
   override suspend fun clearAll() {
     for (store in opened.stores) {
-      check(store is InMemoryOutboxStore<*>)
       store.clear()
     }
   }
@@ -115,9 +114,8 @@ internal class InMemoryOutboxStore<E>(
         }
       }
     }
-    // Only a write that ends the row's attempt is named, so one to Queued or Sending is not
-    if (written && !entry.status.isSendable && entry.status != expected) {
-      ended.record(setOf(entry.id))
+    if (written) {
+      ended.recordUpdate(entry, expected)
     }
     return written
   }

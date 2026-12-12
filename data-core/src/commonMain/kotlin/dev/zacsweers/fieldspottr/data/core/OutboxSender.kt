@@ -32,8 +32,8 @@ internal constructor(
 }
 
 /**
- * Register a sender for acknowledgements without a response body. Delivery succeeds when [send] and
- * its child coroutines complete. An optimistic store then applies the change to its base.
+ * A sender for a server that answers each send with nothing. Delivery succeeds when [send] returns.
+ * An optimistic store then applies the change to its base.
  *
  * ```
  * fun notesSender(api: NotesApi): OutboxSender<*> =

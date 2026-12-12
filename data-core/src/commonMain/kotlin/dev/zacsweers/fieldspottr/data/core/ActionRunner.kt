@@ -146,8 +146,8 @@ sealed interface Admission {
 }
 
 /**
- * [ActionRunner.runCancellable] and [DataQuery.save] cannot join an existing command. A cancellable
- * handle could otherwise stop work shared with another caller.
+ * [ActionRunner.runCancellable] and [DataQuery.save] take no [Admission.Join]. A cancellable handle
+ * could stop work another caller shares, and a joined save would skip the caller's own write.
  */
 sealed interface NonJoiningAdmission : Admission
 
@@ -169,7 +169,8 @@ class CommandRejectedException(val key: Any) :
  * one waits until a running one finishes its cleanup. Build one per field with
  * [newConflatedActionRunner], since commands on one runner cancel each other.
  */
-fun interface ConflatedActionRunner {
+@SubclassOptInRequired(DelicateDataLayerApi::class)
+interface ConflatedActionRunner {
   /**
    * Runs [block] as one command that cancels the one before it. The handle can also cancel the
    * command, as [ActionRunner.runCancellable] describes.

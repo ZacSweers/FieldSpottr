@@ -114,7 +114,7 @@ interface DataScope {
   ): OptimisticDataQuery<T, M> =
     OptimisticQuery(query<T>(store, freshness, retry, onFailure, listener, fetch), store)
 
-  /** Share [store]'s per-key mutations and delivery controls without retaining idle queries. */
+  /** [keyed] over an optimistic store set. The result also exposes the set's [KeyedMutations]. */
   fun <K : Any, T, M> keyed(
     store: OptimisticQueryStores<K, T, M>,
     freshness: (key: K) -> Freshness,
@@ -206,7 +206,11 @@ interface DataScope {
    *     FavoritesOutboxKey,
    *     base = QueryStore.inMemory<Set<String>>(),
    *     apply = { current, change ->
-   *       if (change.on) current.orEmpty() + change.group else current.orEmpty() - change.group
+   *       if (change.on) {
+   *         current.orEmpty() + change.group
+   *       } else {
+   *         current.orEmpty() - change.group
+   *       }
    *     },
    *   )
    *
@@ -405,5 +409,4 @@ inline fun <reified K : Any, T, M> DataScope.optimisticStores(
   noinline base: (key: K) -> QueryStore<T>,
   noinline apply: (current: T?, mutation: M) -> T?,
   noinline onFailure: ((Throwable) -> Unit)? = null,
-  keySerializer: KSerializer<K> = serializer<K>(),
-): OptimisticQueryStores<K, T, M> = optimisticStores(key, base, keySerializer, apply, onFailure)
+): OptimisticQueryStores<K, T, M> = optimisticStores(key, base, serializer<K>(), apply, onFailure)

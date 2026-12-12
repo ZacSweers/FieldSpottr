@@ -33,11 +33,9 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
-import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.PersistentSet
 import kotlinx.collections.immutable.persistentHashMapOf
 import kotlinx.collections.immutable.persistentHashSetOf
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -86,7 +84,8 @@ import kotlinx.coroutines.sync.withLock
  * |CommittedMutation|the commit after a send (a record)|the record  |expired                  |
  * |Failed           |an attempt that failed for good   |nothing     |list shows Failed, passed|
  * |Dropped          |[discard], [clear], a supersede,  |nothing     |passed                   |
- * |                 |or a commit whose [apply] threw   |            |                         |
+ * |                 |a commit whose [apply] threw, or  |            |                         |
+ * |                 |a handle Cancelled, owner active  |            |                         |
  *
  * "Passed" means the list showed the row and a later list lacks it. Pending moves on when its
  * commit records it, when its attempt ends, or when [discard], [clear] or a newer change that
@@ -105,8 +104,7 @@ import kotlinx.coroutines.sync.withLock
  * bound holds on an idle set. Failed and Dropped show nothing, so the set checks their expiry only
  * on each new list, commit and fetch write. The set checks commit records only on each commit and
  * fetch write, so an idle set keeps them until its next one. The forget rules make sure the list
- * has caught up with the set first. An outstanding fetch or save also pins any records it may need,
- * even beyond the normal retention period.
+ * has caught up with the set first, so the list then agrees with what the set knew.
  *
  * A sent change reaches the truth in two writes, the base store's and the row's status, and no
  * store makes them atomic. Meanwhile a fetch that started before the send can land with a value
@@ -120,6 +118,10 @@ import kotlinx.coroutines.sync.withLock
  */
 @OptIn(DelicateDataLayerApi::class, ExperimentalAtomicApi::class, ExperimentalUuidApi::class)
 internal class RealOptimisticQueryStores<K : Any, T, M>(
+  /**
+   * The data scope that built this set. The set reads only whether it is active, to tell a
+   * cancelled attempt that stopped with the scope (HandedOff) from a dropped row (Dropped).
+   */
   private val owner: CoroutineScope,
   private val rows: OutboxStore<KeyedMutation<K, M>>,
   /** Joins this set to the outbox engine over [rows] as its handle, once, to build [outbox]. */
@@ -169,8 +171,15 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
   // goes once the row is done: when the engine marks it committed, when the list showed the row and
   // then lacks it, or when a commit finds the row done or gone. Updated by compare-and-set only.
   private val landed = AtomicReference(persistentHashMapOf<EntryId, Boolean>())
-  // Only changes made locally since the last save are known not to overlap a server write.
-  private val mutatedHere = AtomicReference(LocalChanges<K>())
+  // The changes that this set's mutate made in this process, each with its key, while no save's
+  // answer landed on that key and no save failed there. Only these are known to reach the server
+  // after any save, so only their commits may write the truth unmarked. A save on a key removes
+  // that key's changes, and their commits then write the truth marked stale. Any other change, like
+  // one from an earlier process, may have overlapped a save this set never saw, so its commit
+  // writes the truth marked stale too. An entry also goes once its row is done, was never stored,
+  // or is discarded, so a change that retries for any time keeps its entry. Updated by
+  // compare-and-set only.
+  private val mutatedHere = AtomicReference(persistentHashMapOf<EntryId, K>())
 
   // Runs the shared row subscription and the watchers that follow handles. It has no job of the
   // data scope's, so views keep reading the rows after that scope stops.
@@ -341,7 +350,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     val payload = KeyedMutation(key, mutation)
     val write = Storing()
     storing.update { it.putting(key, (it[key] ?: persistentHashSetOf()).adding(write)) }
-    mutatedHere.update { it.adding(key, id) }
+    mutatedHere.update { it.putting(id, key) }
     edit { it.knowing(id, KnownMutation(MutationStatus.Pending, payload)) }
     val handle =
       try {
@@ -379,7 +388,11 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
       OperationState.Succeeded -> MutationStatus.Sent
       is OperationState.Failed -> MutationStatus.Failed
       OperationState.Cancelled ->
-        if (owner.isActive) MutationStatus.Dropped else MutationStatus.HandedOff
+        if (owner.isActive) {
+          MutationStatus.Dropped
+        } else {
+          MutationStatus.HandedOff
+        }
     }
 
   /**
@@ -393,9 +406,16 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     mark: MutationMark?,
     applies: (KnownMutation<K, M>) -> Boolean = { true },
   ) {
-    if (kind == MutationStatus.Dropped) mutatedHere.update { it.removing(change) }
+    if (kind == MutationStatus.Dropped) {
+      mutatedHere.update { it.removing(change) }
+    }
     val now = clock.now()
-    val timer = if (kind == MutationStatus.HandedOff) expiryTimer(change) else null
+    val timer =
+      if (kind == MutationStatus.HandedOff) {
+        expiryTimer(change)
+      } else {
+        null
+      }
     val next = edit { s ->
       val known = s.known[change]
       when {
@@ -465,7 +485,11 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
   private fun finishedStoring(key: K, write: Storing) {
     storing.update { all ->
       val remaining = all.getValue(key).removing(write)
-      if (remaining.isEmpty()) all.removing(key) else all.putting(key, remaining)
+      if (remaining.isEmpty()) {
+        all.removing(key)
+      } else {
+        all.putting(key, remaining)
+      }
     }
   }
 
@@ -477,7 +501,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
           ?.rows
           .orEmpty()
           .filter { state.listsPending(it) }
-          .map { row -> row.toPending() }
+          .mapNotNull { row -> row.toPending() }
       }
       .distinctUntilChanged()
 
@@ -493,7 +517,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
    */
   private fun OptimisticState<K, T, M>.listsPending(
     row: OutboxEntry<KeyedMutation<K, M>>
-  ): Boolean = row.status != OutboxStatus.Sent && known[row.id]?.kind != MutationStatus.Dropped
+  ): Boolean = row.status is OutboxStatus.Unsettled && known[row.id]?.kind != MutationStatus.Dropped
 
   /**
    * Puts a provisional Pending mark of this call on row [id]'s change, so views show it from now,
@@ -501,15 +525,10 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
    * by the outcome, in one update. If the requeue itself fails, like on a store error, only the
    * mark goes, and the view falls back to the change's settled state, whatever happened meanwhile.
    */
-  override fun retry(id: EntryId): Operation = retry(id, null)
-
-  private fun retry(id: EntryId, key: K?): Operation {
+  override fun retry(id: EntryId): Operation {
     val mark = MutationMark(MutationStatus.Pending)
     val marked = mark(id, mark)
-    val operation =
-      outbox.retryOwned(id) {
-        require(key == null || key == it.key) { "Row $id belongs to another key" }
-      }
+    val operation = outbox.retry(id)
     if (marked) {
       sharing.launch {
         val outcome = operation.await()
@@ -530,15 +549,10 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
    * however late the list is, then discards the row. Once the discard succeeds, the change settles
    * Dropped. If it fails, as when the row already sends, only the call's mark goes.
    */
-  override fun discard(id: EntryId): Operation = discard(id, null)
-
-  private fun discard(id: EntryId, key: K?): Operation {
+  override fun discard(id: EntryId): Operation {
     val mark = MutationMark(MutationStatus.Dropped)
     val marked = mark(id, mark)
-    val operation =
-      outbox.discardOwned(id) {
-        require(key == null || key == it.key) { "Row $id belongs to another key" }
-      }
+    val operation = outbox.discard(id)
     if (marked) {
       sharing.launch {
         if (operation.await() == OperationState.Succeeded) {
@@ -551,6 +565,10 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     return operation
   }
 
+  /**
+   * Puts [mark] on row [id]'s change when [OptimisticState.marking] allows it. Returns whether the
+   * mark is now the change's newest. Only then does the caller settle or remove it later.
+   */
   private fun mark(id: EntryId, mark: MutationMark): Boolean =
     edit { it.marking(id, mark) }.known[id]?.marks?.lastOrNull() === mark
 
@@ -605,7 +623,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
       // A save's answer landed while this change could still reach the server, so the order of the
       // two is unknown. A change this set did not make in this process may have overlapped a save
       // that it never saw, like one in an earlier process.
-      val overlapsSave = change !in mutatedHere.load().keys
+      val overlapsSave = change !in mutatedHere.load()
       // A landed commit owes only its row write, which the engine repeats
       if (change in landed.load()) {
         return true
@@ -795,15 +813,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
       }
     }
     edit { s ->
-      also(
-        s.confirming(
-          key,
-          fetchedAt,
-          now,
-          settledRows = settled.takeUnless { s.watching },
-          active = { k, sentAt -> bases.load()[k]?.requests?.load()?.any { it <= sentAt } == true },
-        )
-      )
+      also(s.confirming(key, fetchedAt, now, settledRows = settled.takeUnless { s.watching }))
     }
   }
 
@@ -870,19 +880,16 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     }
   }
 
-  private fun OutboxEntry<KeyedMutation<K, M>>.toPending() =
-    PendingMutation(id, payload.mutation, status, attempts, lastError, retryAt)
+  /** The row as [pending] lists it, or null for a settled row, which [listsPending] leaves out. */
+  private fun OutboxEntry<KeyedMutation<K, M>>.toPending(): PendingMutation<M>? =
+    (status as? OutboxStatus.Unsettled)?.let {
+      PendingMutation(id, payload.mutation, it, attempts, lastError, retryAt)
+    }
 
   /** [key]'s view: the truth with the key's sent, stored and local changes on top. */
   private inner class KeyStore(private val key: K, private val base: Base<T>) :
     OptimisticQueryStore<T, M>, OptimisticView<T> {
     private val truth = base.store
-
-    override fun beginRequest(): AutoCloseable {
-      val start = clock.now()
-      base.requests.update { it.adding(start) }
-      return AutoCloseable { base.requests.update { it.removing(start) } }
-    }
 
     // A value is unconfirmed while its plan applies a change on top of the truth that waits, sends,
     // or was sent and is not in the truth yet. A change committed with an unknown answer is not: it
@@ -960,10 +967,10 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
      * write or removal checks again, for a writer that shares the base store without this lock.
      *
      * The value may lack a send that finished after the fetch started, which only its in-memory
-     * record shows. So the truth takes those changes too, as [withSent] puts them back, and a
-     * restart still shows them. A [fetched] marked invalidated lands marked, whatever the sent
-     * changes do to its value. So does one that lands while a change sent since its fetch has an
-     * unknown answer, since its value may be an estimate.
+     * record shows. So the truth takes those changes too, as [OptimisticProjection.withSent] puts
+     * them back, and a restart still shows them. A [fetched] marked invalidated lands marked,
+     * whatever the sent changes do to its value. So does one that lands while a change sent since
+     * its fetch has an unknown answer, since its value may be an estimate.
      *
      * A [saved] value is a save's answer, a write of its own on the server. A change sent since the
      * save began can reach the server before or after it, so the truth then ends marked stale,
@@ -1055,12 +1062,14 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     }
 
     /**
-     * Marks each change of this key in [mutatedHere] as one that a save overlapped. It runs on the
-     * key's lock, so no commit of this key runs meanwhile. A change from elsewhere counts as
-     * overlapped already.
+     * Removes each change of this key from [mutatedHere], so its commit counts as one that a save
+     * overlapped. It runs on the key's lock, so no commit of this key runs meanwhile. A change from
+     * elsewhere counts as overlapped already.
      */
     private fun markSavedOver() {
-      mutatedHere.update { it.afterSave(key) }
+      mutatedHere.update { changes ->
+        changes.builder().apply { values.removeAll { it == key } }.build()
+      }
     }
 
     /**
@@ -1156,14 +1165,14 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
       this@RealOptimisticQueryStores.pending(key)
 
     override fun retry(id: EntryId): Operation =
-      otherKey(id) ?: this@RealOptimisticQueryStores.retry(id, key)
+      otherKey(id) ?: this@RealOptimisticQueryStores.retry(id)
 
     override fun discard(id: EntryId): Operation =
-      otherKey(id) ?: this@RealOptimisticQueryStores.discard(id, key)
+      otherKey(id) ?: this@RealOptimisticQueryStores.discard(id)
 
     /**
-     * A failed handle when the set knows row [id] belongs to another key, else null. The outbox
-     * validates persisted ownership on the row lane before making a change.
+     * A failed handle when the set knows row [id] belongs to another key, else null. A row the set
+     * does not know passes, like before its first row list.
      */
     private fun otherKey(id: EntryId): Operation? {
       val s = state.value
@@ -1183,35 +1192,6 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
   private class Base<T>(open: () -> QueryStore<T>) {
     val store: QueryStore<T> by lazy(open)
     val lock = Mutex()
-    val requests = AtomicReference(persistentListOf<Instant>())
-  }
-
-  private class LocalChanges<K : Any>(
-    val keys: PersistentMap<EntryId, K> = persistentHashMapOf(),
-    val ids: PersistentMap<K, PersistentSet<EntryId>> = persistentHashMapOf(),
-  ) {
-    fun adding(key: K, id: EntryId) =
-      LocalChanges(
-        keys.putting(id, key),
-        ids.putting(key, (ids[key] ?: persistentHashSetOf()).adding(id)),
-      )
-
-    fun removing(id: EntryId): LocalChanges<K> {
-      val key = keys[id] ?: return this
-      val remaining = ids.getValue(key).removing(id)
-      return LocalChanges(
-        keys.removing(id),
-        if (remaining.isEmpty()) ids.removing(key) else ids.putting(key, remaining),
-      )
-    }
-
-    fun afterSave(key: K): LocalChanges<K> {
-      val changes = ids[key] ?: return this
-      return LocalChanges(
-        keys.builder().apply { changes.forEach { remove(it) } }.build(),
-        ids.removing(key),
-      )
-    }
   }
 
   private class Storing {

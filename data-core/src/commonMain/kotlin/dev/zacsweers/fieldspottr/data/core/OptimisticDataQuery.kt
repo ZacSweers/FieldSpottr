@@ -6,6 +6,9 @@ package dev.zacsweers.fieldspottr.data.core
  * A query with a shared optimistic store. Use [save] for one request returning the complete value,
  * or [mutate] to show a serializable change immediately and queue it for delivery. [pending] lists
  * stored changes that still need acknowledgement.
+ *
+ * A save's [Admission.Reject] key and a mutation's `rejectKey` never interact. The first lives in
+ * memory on the query's runner, and the second is stored with the entry.
  */
 @SubclassOptInRequired(DelicateDataLayerApi::class)
 interface OptimisticDataQuery<T, M> : DataQuery<T>, Mutations<M>

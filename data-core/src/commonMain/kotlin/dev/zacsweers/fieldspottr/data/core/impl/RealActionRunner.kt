@@ -654,12 +654,18 @@ private class FollowingRunnerOperation(entry: Entry) : RunnerOperation(entry) {
   // Only a cancelled link can be bypassed. Remember the destination so the first handle releases
   // the intermediate handles, even when the caller only collects state.
   private fun advance(link: FollowingRunnerOperation, state: OperationState): Operation? {
-    if (state != OperationState.Cancelled) return null
+    if (state != OperationState.Cancelled) {
+      return null
+    }
     val next = link.followed ?: return null
-    if (link !== this) followed = next
+    if (link !== this) {
+      followed = next
+    }
     return next
   }
 
+  // Walks the chain of replaced commands without recursion, so a long chain cannot overflow the
+  // stack
   private fun currentState(): OperationState {
     var link: Operation = this
     while (link is FollowingRunnerOperation) {
@@ -684,6 +690,7 @@ private class FollowingRunnerOperation(entry: Entry) : RunnerOperation(entry) {
         },
     )
 
+  // Each link runs its own await, so a wait on a command queued behind the caller fails at once
   private suspend fun awaitOwn() = super.await()
 
   override suspend fun await(): OperationState.Terminal {

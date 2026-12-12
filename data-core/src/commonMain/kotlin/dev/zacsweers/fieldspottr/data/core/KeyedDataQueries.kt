@@ -23,10 +23,16 @@ interface KeyedDataQueries<K : Any, T> {
   /** [key]'s [DataQuery.stateAutoFetch]. Collecting this may fetch. */
   fun stateAutoFetch(key: K): Flow<QueryState<T>>
 
-  /** Latest state for each distinct key, in input order. */
+  /**
+   * Every key's [state] in one map, in input order. Collecting it keeps each key's query but starts
+   * no work. Duplicate keys count once, and an empty collection of keys emits one empty map.
+   */
   fun state(keys: Collection<K>): Flow<Map<K, QueryState<T>>> = combinedByKey(keys) { state(it) }
 
-  /** Observe and check freshness for each distinct key. */
+  /**
+   * Every key's [stateAutoFetch] in one map, in input order. Collecting this may fetch. Duplicate
+   * keys count once, and an empty collection of keys emits one empty map.
+   */
   fun stateAutoFetch(keys: Collection<K>): Flow<Map<K, QueryState<T>>> =
     combinedByKey(keys) { stateAutoFetch(it) }
 
@@ -128,7 +134,9 @@ private inline fun <K : Any, reified S> combinedByKey(
   flowFor: (K) -> Flow<S>,
 ): Flow<Map<K, S>> {
   val distinct = keys.distinct()
-  if (distinct.isEmpty()) return flowOf(emptyMap())
+  if (distinct.isEmpty()) {
+    return flowOf(emptyMap())
+  }
   return combine(distinct.map { flowFor(it) }) { values ->
     distinct.indices.associate { i -> distinct[i] to values[i] }
   }
@@ -142,9 +150,9 @@ fun <K : Any, T> KeyedDataQueries<K, T>.fetchIfStale(key: K): Operation =
   requestFetch(key, force = false)
 
 /**
- * [KeyedDataQueries.invalidate] for [key], then a forced [KeyedDataQueries.requestFetch], as
- * [DataQuery.invalidateAndRefresh] describes. The handle follows the fetch. A later call for [key]
- * stops this call's fetch, and this call's handle then follows the later call's fetch.
+ * [KeyedDataQueries.invalidate] for [key], then a forced [KeyedDataQueries.requestFetch]. The
+ * handle follows the fetch. A later call for [key] stops this call's fetch, and this call's handle
+ * then follows the later call's fetch.
  */
 fun <K : Any, T> KeyedDataQueries<K, T>.invalidateAndRefresh(key: K): Operation {
   invalidate(key)

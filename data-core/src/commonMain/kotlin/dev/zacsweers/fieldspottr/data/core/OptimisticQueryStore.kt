@@ -31,6 +31,10 @@ import kotlinx.serialization.Serializable
  * Reads wait for the initial outbox snapshot. Pending changes survive overlapping fetches. After a
  * restart, durable entries rebuild the projection.
  *
+ * A change this store did not make in this process, like one from before a restart, commits marked
+ * stale, since a [DataQuery.save] there may have overlapped it. So the next check fetches the
+ * server's value.
+ *
  * Keep the reducer pure and cheap. For acknowledgements without a replacement value, applying the
  * same mutation twice must give the same result. A restart between the base write and the commit
  * marker can repeat that write. A throwing reducer is reported and skipped. An unreadable reply
@@ -49,14 +53,13 @@ interface OptimisticQueryStore<T, M> : QueryStore<T>, Mutations<M> {
 }
 
 /**
- * A change the server has not confirmed yet. [status] is [OutboxStatus.Queued],
- * [OutboxStatus.Sending] or [OutboxStatus.Failed]. A failed change no longer shows in the store's
- * data until it is retried.
+ * A change the server has not confirmed yet. A failed change no longer shows in the store's data
+ * until it is retried.
  */
 data class PendingMutation<M>(
   val id: EntryId,
   val mutation: M,
-  val status: OutboxStatus,
+  val status: OutboxStatus.Unsettled,
   /** Transient failures so far. */
   val attempts: Int = 0,
   val lastError: String? = null,
@@ -101,10 +104,14 @@ interface Mutations<M> {
    * projection. [rejectKey] is checked during enqueue, so a duplicate can appear briefly.
    *
    * [ordering] defaults to serial delivery. Independent lines must commute. Use supersession only
-   * for absolute assignments. Senders returning a replacement value require serial order.
+   * for absolute assignments. With a sender that answers with a value, an ordering other than
+   * [OutboxOrdering.Serial] throws [IllegalArgumentException], stores nothing and leaves the data
+   * as it was.
    *
    * Await [OutboxOperation.stored] for insertion or the returned operation for acknowledgement.
-   * Only persisted entries survive a restart. The original handle belongs to its scope.
+   * Only persisted entries survive a restart. The handle succeeds once sent, fails once rejected
+   * for good or out of attempts, and settles Cancelled once the change is discarded or its data
+   * scope ends.
    */
   fun mutate(
     mutation: M,
@@ -121,19 +128,20 @@ interface Mutations<M> {
   /**
    * Retry a failed change or end its backoff early. A retry resets the attempt count and restores
    * the optimistic change. A failed requeue restores the previous state. If only the local commit
-   * is outstanding, the operation succeeds without sending again. A keyed store checks persisted
-   * ownership before retrying an unfamiliar entry.
+   * is outstanding, the operation succeeds without sending again. The handle fails, and nothing
+   * changes, for an entry this store knows is another key's.
    */
   fun retry(id: EntryId): Operation
 
   /**
    * Drop a queued or failed change. Known changes leave the projection immediately. A failed
-   * discard restores the change. A keyed store rejects entries belonging to another key.
+   * discard restores the change. The handle fails, and nothing changes, for an entry this store
+   * knows is another key's.
    */
   fun discard(id: EntryId): Operation
 }
 
-/** Optimistic writes across a keyed collection. Entry IDs identify their originating key. */
+/** Optimistic writes across a keyed collection. Each entry records its key. */
 @SubclassOptInRequired(DelicateDataLayerApi::class)
 interface KeyedMutations<K : Any, M> {
   /**

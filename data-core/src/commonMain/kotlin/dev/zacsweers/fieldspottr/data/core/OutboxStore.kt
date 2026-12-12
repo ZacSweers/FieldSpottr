@@ -28,18 +28,21 @@ import kotlinx.serialization.descriptors.SerialDescriptor
  * time after [isDone] becomes true for it.
  */
 sealed interface OutboxStatus {
+  /** A status that is not final: [Queued], [Sending] or [Failed]. A [PendingMutation] has one. */
+  sealed interface Unsettled : OutboxStatus
+
   /** Waiting for its turn, the network or a backoff. */
-  data object Queued : OutboxStatus
+  data object Queued : Unsettled
 
   /** In flight. An entry found in this state at startup is sent again. */
-  data object Sending : OutboxStatus
+  data object Sending : Unsettled
 
   /**
    * Rejected or out of attempts. Needs [Outbox.retry] or [Outbox.discard]. [cause] is the text of
    * the failure, which the outbox cuts to 16,384 chars so a long message cannot outgrow a stored
    * row.
    */
-  data class Failed(val cause: String) : OutboxStatus
+  data class Failed(val cause: String) : Unsettled
 
   /** Delivered. */
   data object Sent : OutboxStatus
@@ -52,7 +55,7 @@ sealed interface OutboxStatus {
  * Whether the entry has reached a final status, [OutboxStatus.Sent] or [OutboxStatus.Discarded].
  */
 val OutboxStatus.isSettled: Boolean
-  get() = this == OutboxStatus.Sent || this == OutboxStatus.Discarded
+  get() = this !is OutboxStatus.Unsettled
 
 /**
  * One entry of an outbox: the payload to send, its place in the order and where its send stands.
@@ -136,9 +139,10 @@ interface OutboxStore<E> {
    * no other install or device reuses it and the handle knows it before the row exists. An id
    * already stored throws and stores nothing.
    *
-   * Keep [rejectKey] unchanged for the lifetime of the row. Null allows ordinary queueing. Throws
-   * only when it stored nothing, since the outbox then reverts the optimistic change. So an insert
-   * that starts runs to the end, also when its caller is cancelled meanwhile.
+   * Store [rejectKey] with the row, and return it in [OutboxEntry.rejectKey] on every read. Null
+   * means the entry has none. Throws only when it stored nothing, since the outbox then reverts the
+   * optimistic change. So an insert that starts runs to the end, also when its caller is cancelled
+   * meanwhile.
    */
   suspend fun insert(id: EntryId, key: String, payload: E, rejectKey: String? = null)
 
@@ -243,9 +247,9 @@ sealed interface OutboxChange {
 
 /**
  * A store's record of the rows its writes ended, kept in memory, for [OutboxStore.changes]. The
- * store calls [record] once a write is committed, with no suspension between the two, so a
- * cancelled caller cannot skip it. Each collector of [changes] then hears of the write without
- * reading a row.
+ * store calls [recordUpdate], [record] or [recordAll] once a write is committed, with no suspension
+ * between the two, so a cancelled caller cannot skip it. Each collector of [changes] then hears of
+ * the write without reading a row.
  *
  * It records only what the store tells it, so every writer must go through the same store object,
  * as the data scopes over one [OutboxStores] set do. A write that reaches the storage another way,
@@ -261,6 +265,16 @@ class OutboxChangeLog {
     if (ids.isNotEmpty()) {
       val snapshot = ids.toSet()
       log.update { it.adding(snapshot) }
+    }
+  }
+
+  /**
+   * Records one committed [OutboxStore.update] that wrote [entry] over a row whose status was
+   * [expected]. It names the row only if the write moved it to Sent, Failed or Discarded.
+   */
+  fun recordUpdate(entry: OutboxEntry<*>, expected: OutboxStatus) {
+    if (!entry.status.isSendable && entry.status != expected) {
+      record(setOf(entry.id))
     }
   }
 
@@ -370,7 +384,10 @@ interface OutboxStores {
   suspend fun clearAll()
 }
 
-/** Returns this row with a marker for a reply the adapter cannot store, preserving the send. */
+/**
+ * Returns this row with a marker for a reply the adapter cannot store, preserving the send. The
+ * marker is persisted, so an adapter uses it only in [OutboxStore.update].
+ */
 fun <E> OutboxEntry<E>.withUnknownReply(): OutboxEntry<E> = copy(reply = UNKNOWN_REPLY)
 
 /** True when delivery succeeded but its answer could not be recorded. */
@@ -379,35 +396,38 @@ val OutboxEntry<*>.hasUnknownReply: Boolean
 
 /**
  * Registers one store per outbox name and checks payload descriptors on subsequent opens. Use one
- * registry per storage namespace so all writers share change notifications.
+ * registry per storage namespace so all writers share change notifications. [S] is the set's own
+ * store class, so [stores] gives what [OutboxStore] does not declare, like a clear.
  */
 @OptIn(ExperimentalAtomicApi::class)
-class OutboxStoreRegistry {
-  private val opened =
-    AtomicReference(persistentHashMapOf<String, OpenedStore<Lazy<OutboxStore<*>>>>())
+class OutboxStoreRegistry<S : OutboxStore<*>> {
+  private val opened = AtomicReference(persistentHashMapOf<String, OpenedStore<Lazy<S>>>())
 
   /** A snapshot of stores registered so far, for operations such as [OutboxStores.clearAll]. */
-  val stores: List<OutboxStore<*>>
+  val stores: List<S>
     get() = opened.load().values.map { it.store.value }
 
   /**
    * Creates the store once, even for racing callers. A conflicting payload type fails before
-   * [create].
+   * [create]. [create] must build the store for [serializer]'s payload type, since the result is
+   * returned as a store of that type.
    */
-  fun <E> open(
-    name: String,
-    serializer: KSerializer<E>,
-    create: () -> OutboxStore<E>,
-  ): OutboxStore<E> {
+  @Suppress("UNCHECKED_CAST")
+  fun <E> open(name: String, serializer: KSerializer<E>, create: () -> S): OutboxStore<E> =
+    register(name, serializer, create).value as OutboxStore<E>
+
+  /** The store registered for [name], which is the one [create] builds when none is yet. */
+  private fun register(name: String, serializer: KSerializer<*>, create: () -> S): Lazy<S> {
     while (true) {
       val current = opened.load()
       current[name]?.let {
-        @Suppress("UNCHECKED_CAST")
-        return it.checked(name, serializer).value as OutboxStore<E>
+        return it.checked(name, serializer)
       }
       val store = lazy(create)
-      val entry = OpenedStore<Lazy<OutboxStore<*>>>(serializer.descriptor, store)
-      if (opened.compareAndSet(current, current.putting(name, entry))) return store.value
+      val entry = OpenedStore(serializer.descriptor, store)
+      if (opened.compareAndSet(current, current.putting(name, entry))) {
+        return store
+      }
     }
   }
 }

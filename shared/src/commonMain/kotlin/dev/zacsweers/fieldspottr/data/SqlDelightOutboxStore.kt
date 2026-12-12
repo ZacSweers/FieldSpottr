@@ -19,7 +19,6 @@ import dev.zacsweers.fieldspottr.data.core.UndecodableRows
 import dev.zacsweers.fieldspottr.data.core.asCodec
 import dev.zacsweers.fieldspottr.data.core.decodeCatching
 import dev.zacsweers.fieldspottr.data.core.isDone
-import dev.zacsweers.fieldspottr.data.core.isSendable
 import dev.zacsweers.fieldspottr.data.core.storedCause
 import dev.zacsweers.fieldspottr.data.core.storedName
 import dev.zacsweers.fieldspottr.data.core.withUnknownReply
@@ -94,7 +93,7 @@ class SqlDelightOutboxStores(
     }
   }
 
-  private val opened = OutboxStoreRegistry()
+  private val opened = OutboxStoreRegistry<SqlDelightOutboxStore<*>>()
 
   override fun <E> open(name: String, serializer: KSerializer<E>): OutboxStore<E> =
     opened.open(name, serializer) {
@@ -114,7 +113,6 @@ class SqlDelightOutboxStores(
       // Right after the delete, with no suspension between, so a cancelled caller cannot skip them.
       // A failed delete skips them, so the rows that did not decode stay reported.
       for (store in opened.stores) {
-        check(store is SqlDelightOutboxStore<*>)
         store.forgetUndecodable()
         store.recordCleared()
       }
@@ -194,7 +192,9 @@ class SqlDelightOutboxStore<E>(
       val reply =
         if (encodedReply != null && encodedReply.utf8Size() > maxTextBytes) {
           entry.withUnknownReply().reply
-        } else encodedReply
+        } else {
+          encodedReply
+        }
       val written = queries.transactionWithResult {
         // Deletes the expired rows first, so a row that expired since the read is gone and the
         // write below finds nothing
@@ -228,10 +228,9 @@ class SqlDelightOutboxStore<E>(
         )
         queries.changes().executeAsOne() > 0
       }
-      // Right after the commit, as OutboxChangeLog requires. Only a write that ends the row's
-      // attempt is named, so one to Queued or Sending is not.
-      if (written && !entry.status.isSendable && entry.status != expected) {
-        ended.record(setOf(entry.id))
+      // Right after the commit, as OutboxChangeLog requires
+      if (written) {
+        ended.recordUpdate(entry, expected)
       }
       written
     }
@@ -332,19 +331,20 @@ class SqlDelightOutboxStore<E>(
    * [undecodable].
    */
   private fun OutboxRow.toEntryOrNull(): OutboxEntry<E>? {
-    if (id in undecodable) {
+    val entryId = EntryId(id)
+    if (entryId in undecodable) {
       return null
     }
     val decoded = codec.decodeCatching(payload)
     val failure = decoded.exceptionOrNull()
     if (failure != null) {
       if (settledAt == null) {
-        undecodable.found(id, failure)
+        undecodable.found(entryId, failure)
       }
       return null
     }
     return OutboxEntry(
-      id = EntryId(id),
+      id = entryId,
       key = orderingKey,
       payload = decoded.getOrThrow(),
       status = OutboxStatus(status, cause),

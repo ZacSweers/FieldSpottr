@@ -64,8 +64,6 @@ class QueryStateAutoFetchTest {
             awaitCancellation()
           }
 
-          override fun beginRequest() = AutoCloseable {}
-
           override suspend fun writeSaved(fetched: Fetched<Int>, keepsStored: KeepsStored) =
             base.writeFetched(fetched, keepsStored)
 

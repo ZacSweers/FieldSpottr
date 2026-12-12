@@ -711,6 +711,7 @@ class OutboxTest {
     attached.assertCancelled()
     outbox.operation(handle.id).assertCancelled()
     assertThat(outbox.rowsFollowed).isEqualTo(0)
+    // The row is in, so the stored milestone stands, and the next owner sends it
     handle.stored.assertSucceeded()
     assertThat(rows.first().single().id).isEqualTo(handle.id)
   }

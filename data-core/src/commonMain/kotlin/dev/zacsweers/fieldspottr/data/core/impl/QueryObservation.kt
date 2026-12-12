@@ -32,6 +32,11 @@ import kotlinx.coroutines.selects.select
 /**
  * A store can publish an answer before its write returns or deliver an old read after it returns.
  * Track the current write for the first case and the last completed revision for the second.
+ *
+ * Returns one collector's flow of query states, which pairs each value from [read] with [progress]
+ * and skips repeats. [startWatching] gets the first value and returns the check to show as
+ * `Fetching` until it starts a fetch or settles, or null for none. [stopWatching] runs when the
+ * collection ends after [startWatching] ran.
  */
 internal fun <T> observeQuery(
   progress: StateFlow<QueryProgress<T>>,
@@ -55,8 +60,12 @@ internal fun <T> observeQuery(
 
       while (true) {
         val current = progress.value
-        if (current.write !== visibleWrite) visibleWrite = null
-        if (current.status is FetchStatus.Fetching) checking = null
+        if (current.write !== visibleWrite) {
+          visibleWrite = null
+        }
+        if (current.status is FetchStatus.Fetching) {
+          checking = null
+        }
 
         if (revision != current.revision) {
           revision = current.revision
@@ -76,7 +85,9 @@ internal fun <T> observeQuery(
           checking?.onJoin { checking = null }
           reads.onReceive { next ->
             val write = progress.value.write
-            if (write?.isVisible(latest, next) == true) visibleWrite = write
+            if (write?.isVisible(latest, next) == true) {
+              visibleWrite = write
+            }
             latest = next
           }
         }
@@ -110,6 +121,12 @@ private fun <T> CoroutineScope.subscribe(
   awaitCancellation()
 }
 
+/**
+ * What every collector of a query's state reads beside the store. [revision] counts the completed
+ * writes, and only a completed write moves it. [snapshot] is what the store showed right after that
+ * write, read while the query had a watcher. A new status or the last observer leaving clears it. A
+ * collector that sees a new [revision] reads the store again unless [snapshot] matches its value.
+ */
 internal data class QueryProgress<T>(
   val status: FetchStatus,
   val saves: Int = 0,
@@ -124,7 +141,12 @@ internal data class QueryProgress<T>(
         checking -> FetchStatus.Fetching(forced = false)
         else -> status
       }
-    val pendingSaves = if (visibleWrite?.isSave == true) saves - 1 else saves
+    val pendingSaves =
+      if (visibleWrite?.isSave == true) {
+        saves - 1
+      } else {
+        saves
+      }
     return QueryState(value.fetched, displayedStatus, value.unconfirmed || pendingSaves > 0)
   }
 }
@@ -139,7 +161,11 @@ internal class QueryWrite<T>(
   private val fetchedAt = checkNotNull(answer.fetchedAt)
   private val checked = AtomicBoolean(false)
 
-  /** A fresh response replaces invalidated data. Otherwise keep any newer usable record. */
+  /**
+   * A stored record newer than the answer and not dated ahead of the clock stays, unless it is
+   * invalidated and the answer is not. An equal time is this answer's own or as new, so it is
+   * replaced. An outdated answer is stale itself, so it also keeps a newer invalidated value.
+   */
   fun keepsStored(storedAt: Instant?, invalidated: Boolean): Boolean {
     checked.store(true)
     return (answer.invalidated || !invalidated) &&
@@ -148,19 +174,35 @@ internal class QueryWrite<T>(
       storedAt <= clock.now()
   }
 
+  /**
+   * Whether [next], read after [previous], shows this write's answer, so a collector shows `Idle`
+   * with it. A record older than the answer is from before the write. Against a known [previous], a
+   * record that appeared, went away or changed its fetch time counts as shown, since it holds
+   * nothing older than the answer. An equal time and value is a change of the flag alone, like a
+   * late invalidation. Otherwise the record must carry the answer's time and flag, and its value
+   * until the store has checked the write, which may round the value or overlay pending mutations.
+   */
   fun isVisible(previous: ShownValue<T>?, next: ShownValue<T>): Boolean {
     val record = next.fetched
     val before = previous?.fetched
     // Durable stores can round timestamps to whole milliseconds.
     val writtenAt = fetchedAt.toEpochMilliseconds()
     val at = record?.fetchedAt?.toEpochMilliseconds()
-    if (at != null && at < writtenAt) return false
+    if (at != null && at < writtenAt) {
+      return false
+    }
 
     if (previous != null) {
-      if (record == null || before == null) return record !== before
-      if (record.fetchedAt != before.fetchedAt) return true
+      if (record == null || before == null) {
+        return record !== before
+      }
+      if (record.fetchedAt != before.fetchedAt) {
+        return true
+      }
       // A delayed invalidation can have the same timestamp as the answer.
-      if (record.value == before.value) return false
+      if (record.value == before.value) {
+        return false
+      }
     }
 
     // Once the store checks the write, it can round the value or overlay pending mutations.

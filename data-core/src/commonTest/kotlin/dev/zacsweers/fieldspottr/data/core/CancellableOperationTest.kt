@@ -240,14 +240,17 @@ class CancellableOperationTest {
     data.assertNoFailures()
   }
 
+  @OptIn(DelicateDataLayerApi::class)
   @Test
-  fun `a conflated runner built from a lambda hands out a plain handle from run`() = runTest {
+  fun `a custom conflated runner hands out a plain handle from run`() = runTest {
     val data = testDataScope()
     val actions = data.newActionRunner()
     val ordering = Ordering.Keyed("search", OnPrevious.Cancel)
-    val searches = ConflatedActionRunner { block ->
-      actions.runCancellable(ordering, block = block)
-    }
+    val searches =
+      object : ConflatedActionRunner {
+        override fun runCancellable(block: suspend () -> Unit): CancellableOperation =
+          actions.runCancellable(ordering, block = block)
+      }
     val ran = mutableListOf<String>()
 
     val first = searches.run {
