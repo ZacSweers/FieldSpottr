@@ -2,9 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.fieldspottr.data.core
 
+import dev.zacsweers.fieldspottr.data.core.impl.UNKNOWN_REPLY
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.jvm.JvmInline
 import kotlin.time.Instant
 import kotlinx.collections.immutable.PersistentList
+import kotlinx.collections.immutable.persistentHashMapOf
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -274,16 +278,16 @@ sealed interface OutboxChange {
  * as the data scopes over one [OutboxStores] set do. A write that reaches the storage another way,
  * like through a second store object over the same table, is not named.
  *
- * It keeps the newest [MAX_RECORDED_WRITES] writes. A collector that fell further behind gets
- * [OutboxChange.Unknown].
+ * It keeps a bounded history. A collector that fell further behind gets [OutboxChange.Unknown].
  */
-internal class OutboxChangeLog {
+class OutboxChangeLog {
   private val log = MutableStateFlow(Log())
 
   /** Records one committed write that ended the rows [ids]. */
   fun record(ids: Set<EntryId>) {
     if (ids.isNotEmpty()) {
-      log.update { it.adding(ids) }
+      val snapshot = ids.toSet()
+      log.update { it.adding(snapshot) }
     }
   }
 
@@ -352,7 +356,7 @@ internal class OpenedStore<S>(val descriptor: SerialDescriptor, val store: S) {
 }
 
 /** Queued or Sending: the row waits to send, or is in flight. Only such a row can be a head. */
-internal val OutboxStatus.isSendable: Boolean
+val OutboxStatus.isSendable: Boolean
   get() = this == OutboxStatus.Queued || this == OutboxStatus.Sending
 
 /**
@@ -391,4 +395,46 @@ interface OutboxStores {
    * that should stop sending, and before clearing the query stores those outboxes change.
    */
   suspend fun clearAll()
+}
+
+/** Returns this row with a marker for a reply the adapter cannot store, preserving the send. */
+fun <E> OutboxEntry<E>.withUnknownReply(): OutboxEntry<E> = copy(reply = UNKNOWN_REPLY)
+
+/** True when delivery succeeded but its answer could not be recorded. */
+val OutboxEntry<*>.hasUnknownReply: Boolean
+  get() = reply == UNKNOWN_REPLY
+
+/**
+ * Registers one store per outbox name and checks payload descriptors on subsequent opens. Use one
+ * registry per storage namespace so all writers share change notifications.
+ */
+@OptIn(ExperimentalAtomicApi::class)
+class OutboxStoreRegistry {
+  private val opened =
+    AtomicReference(persistentHashMapOf<String, OpenedStore<Lazy<OutboxStore<*>>>>())
+
+  /** A snapshot of stores registered so far, for operations such as [OutboxStores.clearAll]. */
+  val stores: List<OutboxStore<*>>
+    get() = opened.load().values.map { it.store.value }
+
+  /**
+   * Creates the store once, even for racing callers. A conflicting payload type fails before
+   * [create].
+   */
+  fun <E> open(
+    name: String,
+    serializer: KSerializer<E>,
+    create: () -> OutboxStore<E>,
+  ): OutboxStore<E> {
+    while (true) {
+      val current = opened.load()
+      current[name]?.let {
+        @Suppress("UNCHECKED_CAST")
+        return it.checked(name, serializer).value as OutboxStore<E>
+      }
+      val store = lazy(create)
+      val entry = OpenedStore<Lazy<OutboxStore<*>>>(serializer.descriptor, store)
+      if (opened.compareAndSet(current, current.putting(name, entry))) return store.value
+    }
+  }
 }

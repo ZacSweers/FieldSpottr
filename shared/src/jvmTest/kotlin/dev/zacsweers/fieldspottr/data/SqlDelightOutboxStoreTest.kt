@@ -39,7 +39,7 @@ import dev.zacsweers.fieldspottr.data.core.assertOneTypePerName
 import dev.zacsweers.fieldspottr.data.core.assertUnreadableRowIsHandled
 import dev.zacsweers.fieldspottr.data.core.enqueue
 import dev.zacsweers.fieldspottr.data.core.exchangingSender
-import dev.zacsweers.fieldspottr.data.core.impl.UNKNOWN_REPLY
+import dev.zacsweers.fieldspottr.data.core.hasUnknownReply
 import dev.zacsweers.fieldspottr.data.core.replying
 import dev.zacsweers.fieldspottr.data.core.sender
 import dev.zacsweers.fieldspottr.data.core.testing.OutboxStoreContract
@@ -724,7 +724,7 @@ class SqlDelightOutboxStoreSizeTest {
     val sent = queued.copy(status = OutboxStatus.Sent, reply = "x".repeat(65))
     assertThat(store.update(sent, expected = OutboxStatus.Queued)).isTrue()
 
-    assertThat(store.entry(id).first()?.reply).isEqualTo(UNKNOWN_REPLY)
+    assertThat(store.entry(id).first()?.hasUnknownReply).isEqualTo(true)
   }
 
   @Test
@@ -751,7 +751,7 @@ class SqlDelightOutboxStoreSizeTest {
     val sent = withTimeout(10.seconds) { rows.entry(id).first { it?.status == OutboxStatus.Sent } }
     scope.cancel()
 
-    assertThat(sent?.reply).isEqualTo(UNKNOWN_REPLY)
+    assertThat(sent?.hasUnknownReply).isEqualTo(true)
     senderFailures.assertSingle<IllegalArgumentException>()
     failures.assertNone()
   }

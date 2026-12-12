@@ -7,29 +7,26 @@ import dev.zacsweers.fieldspottr.OutboxRow
 import dev.zacsweers.fieldspottr.OutboxRowQueries
 import dev.zacsweers.fieldspottr.data.core.DefaultPayloadFormat
 import dev.zacsweers.fieldspottr.data.core.EntryId
-import dev.zacsweers.fieldspottr.data.core.OpenedStore
 import dev.zacsweers.fieldspottr.data.core.OutboxChange
 import dev.zacsweers.fieldspottr.data.core.OutboxChangeLog
 import dev.zacsweers.fieldspottr.data.core.OutboxEntry
 import dev.zacsweers.fieldspottr.data.core.OutboxStatus
 import dev.zacsweers.fieldspottr.data.core.OutboxStore
+import dev.zacsweers.fieldspottr.data.core.OutboxStoreRegistry
 import dev.zacsweers.fieldspottr.data.core.OutboxStores
 import dev.zacsweers.fieldspottr.data.core.PayloadCodec
 import dev.zacsweers.fieldspottr.data.core.UndecodableRows
 import dev.zacsweers.fieldspottr.data.core.asCodec
 import dev.zacsweers.fieldspottr.data.core.decodeCatching
-import dev.zacsweers.fieldspottr.data.core.impl.UNKNOWN_REPLY
 import dev.zacsweers.fieldspottr.data.core.isDone
 import dev.zacsweers.fieldspottr.data.core.isSendable
 import dev.zacsweers.fieldspottr.data.core.storedCause
 import dev.zacsweers.fieldspottr.data.core.storedName
-import kotlin.concurrent.atomics.AtomicReference
-import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import dev.zacsweers.fieldspottr.data.core.withUnknownReply
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
-import kotlinx.collections.immutable.persistentHashMapOf
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -59,7 +56,6 @@ import okio.utf8Size
  * unknown. A row an older version stored above the cap still cannot be read on Android until
  * [clearAll] deletes it.
  */
-@OptIn(ExperimentalAtomicApi::class)
 class SqlDelightOutboxStores(
   private val queries: suspend () -> OutboxRowQueries,
   private val io: CoroutineDispatcher,
@@ -98,33 +94,18 @@ class SqlDelightOutboxStores(
     }
   }
 
-  // One store per name, so every outbox over a name shares what its store knows about rows that do
-  // not decode, and each such row is reported once. Nothing observes it, so it needs no StateFlow.
-  private val opened =
-    AtomicReference(persistentHashMapOf<String, OpenedStore<SqlDelightOutboxStore<*>>>())
+  private val opened = OutboxStoreRegistry()
 
-  override fun <E> open(name: String, serializer: KSerializer<E>): OutboxStore<E> {
-    while (true) {
-      val current = opened.load()
-      current[name]?.let {
-        @Suppress("UNCHECKED_CAST")
-        return it.checked(name, serializer) as OutboxStore<E>
-      }
-      // A store holds no resources until used, so the copy that loses this race is dropped
-      val created =
-        SqlDelightOutboxStore(
-          queries,
-          name,
-          serializer.asCodec(payloadFormat),
-          io,
-          maxTextBytes = maxTextBytes,
-        )
-      val entry = OpenedStore<SqlDelightOutboxStore<*>>(serializer.descriptor, created)
-      if (opened.compareAndSet(current, current.putting(name, entry))) {
-        return created
-      }
+  override fun <E> open(name: String, serializer: KSerializer<E>): OutboxStore<E> =
+    opened.open(name, serializer) {
+      SqlDelightOutboxStore(
+        queries,
+        name,
+        serializer.asCodec(payloadFormat),
+        io,
+        maxTextBytes = maxTextBytes,
+      )
     }
-  }
 
   // One table holds every outbox's rows, so one statement clears them all
   override suspend fun clearAll() {
@@ -132,9 +113,10 @@ class SqlDelightOutboxStores(
       queries().deleteAll()
       // Right after the delete, with no suspension between, so a cancelled caller cannot skip them.
       // A failed delete skips them, so the rows that did not decode stay reported.
-      for (entry in opened.load().values) {
-        entry.store.forgetUndecodable()
-        entry.store.recordCleared()
+      for (store in opened.stores) {
+        check(store is SqlDelightOutboxStore<*>)
+        store.forgetUndecodable()
+        store.recordCleared()
       }
     }
   }
@@ -217,12 +199,11 @@ class SqlDelightOutboxStore<E>(
       }
       // The set's codec refuses a larger answer before it gets here. A sender with a store of its
       // own encodes its answers itself, so a larger one is stored as unknown here.
+      val encodedReply = entry.reply
       val reply =
-        if (entry.reply != null && entry.reply.utf8Size() > maxTextBytes) {
-          UNKNOWN_REPLY
-        } else {
-          entry.reply
-        }
+        if (encodedReply != null && encodedReply.utf8Size() > maxTextBytes) {
+          entry.withUnknownReply().reply
+        } else encodedReply
       val written = queries.transactionWithResult {
         // Deletes the expired rows first, so a row that expired since the read is gone and the
         // write below finds nothing

@@ -2,15 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.fieldspottr.data.core
 
-import kotlin.concurrent.atomics.AtomicReference
-import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.PersistentSet
-import kotlinx.collections.immutable.persistentHashMapOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.flow.Flow
@@ -35,32 +32,16 @@ internal fun <E> inMemoryOutboxStore(
  * set lives. It is the default store set, and the one tests and previews use. Rows hold each
  * payload as the object itself, so these stores use the serializer only to check the payload type.
  */
-@OptIn(ExperimentalAtomicApi::class)
 class InMemoryOutboxStores : OutboxStores {
-  // Updated by compare-and-set only. Nothing observes it, so it needs no StateFlow.
-  private val opened =
-    AtomicReference(persistentHashMapOf<String, OpenedStore<InMemoryOutboxStore<*>>>())
+  private val opened = OutboxStoreRegistry()
 
-  override fun <E> open(name: String, serializer: KSerializer<E>): OutboxStore<E> {
-    while (true) {
-      val current = opened.load()
-      current[name]?.let {
-        @Suppress("UNCHECKED_CAST")
-        return it.checked(name, serializer) as OutboxStore<E>
-      }
-      // An unused in-memory store holds nothing, so the copy that loses this race is simply dropped
-      val created = InMemoryOutboxStore<E>(1.minutes, TimeSource.Monotonic)
-      val entry = OpenedStore<InMemoryOutboxStore<*>>(serializer.descriptor, created)
-      if (opened.compareAndSet(current, current.putting(name, entry))) {
-        return created
-      }
-    }
-  }
+  override fun <E> open(name: String, serializer: KSerializer<E>): OutboxStore<E> =
+    opened.open(name, serializer) { InMemoryOutboxStore(1.minutes, TimeSource.Monotonic) }
 
-  // Nothing but the stores this set hands out holds rows
   override suspend fun clearAll() {
-    for (entry in opened.load().values) {
-      entry.store.clear()
+    for (store in opened.stores) {
+      check(store is InMemoryOutboxStore<*>)
+      store.clear()
     }
   }
 }

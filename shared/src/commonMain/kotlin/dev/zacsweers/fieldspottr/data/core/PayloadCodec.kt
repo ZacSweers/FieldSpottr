@@ -56,7 +56,7 @@ fun <E> KSerializer<E>.asCodec(format: SerialFormat): PayloadCodec<E> {
  * The payload format durable store sets use by default: JSON that ignores keys the payload class no
  * longer has, so a row stored before a field was removed still decodes.
  */
-internal val DefaultPayloadFormat: SerialFormat = Json { ignoreUnknownKeys = true }
+val DefaultPayloadFormat: SerialFormat = Json { ignoreUnknownKeys = true }
 
 /**
  * [decode] of [encoded], or the failure it threw. A durable store decodes each row on its own this
@@ -64,7 +64,7 @@ internal val DefaultPayloadFormat: SerialFormat = Json { ignoreUnknownKeys = tru
  * to the caller. It says nothing about [encoded], so its row is never recorded as one that does not
  * decode.
  */
-internal fun <E> PayloadCodec<E>.decodeCatching(encoded: String): Result<E> =
+fun <E> PayloadCodec<E>.decodeCatching(encoded: String): Result<E> =
   try {
     Result.success(decode(encoded))
   } catch (e: CancellationException) {
@@ -82,7 +82,7 @@ internal fun <E> PayloadCodec<E>.decodeCatching(encoded: String): Result<E> =
  * skips nothing.
  */
 @OptIn(ExperimentalAtomicApi::class)
-internal class UndecodableRows {
+class UndecodableRows {
   private val state = AtomicReference(State())
 
   /** Whether row [id] is known not to decode, so a read can skip it without decoding. */
