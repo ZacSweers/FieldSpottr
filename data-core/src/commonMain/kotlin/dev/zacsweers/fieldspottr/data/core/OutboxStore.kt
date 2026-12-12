@@ -217,26 +217,10 @@ interface OutboxStore<E> {
    * emits [OutboxChange.Unknown] when it cannot name the rows, like after a clear of every row. A
    * settled row that the store prunes needs no name, since no handle follows a settled row.
    *
-   * The default compares each [entries] emission with the last, so every change reads every row. A
-   * store over many rows overrides it with an [OutboxChangeLog], which names the rows of the writes
-   * made through the store and reads none.
+   * Use [OutboxChangeLog] to record committed transitions. Comparing conflated snapshots can miss a
+   * row inserted and discarded before the next emission.
    */
-  fun changes(): Flow<OutboxChange> = flow {
-    var last: Map<EntryId, OutboxEntry<E>>? = null
-    entries().collect { rows ->
-      val current = rows.associateBy { it.id }
-      val previous = last
-      last = current
-      if (previous == null) {
-        emit(OutboxChange.Unknown)
-      } else {
-        val ids = (previous.keys + current.keys).filterTo(HashSet()) { previous[it] != current[it] }
-        if (ids.isNotEmpty()) {
-          emit(OutboxChange.Rows(ids))
-        }
-      }
-    }
-  }
+  fun changes(): Flow<OutboxChange>
 
   /**
    * Hands [report] each row that is not [isDone] that this store left out of a read because its

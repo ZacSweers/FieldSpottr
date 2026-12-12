@@ -55,6 +55,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -298,6 +299,8 @@ internal class RealOutbox<E>(
       throw e
     }
 
+  private val backlog = BacklogTracker(onBacklog)
+
   init {
     scope.launch { watch() }
     scope.launch { drainWhenBackOnline() }
@@ -324,8 +327,8 @@ internal class RealOutbox<E>(
             .collect { (up, heads) ->
               pause = STORE_RETRY_FIRST
               // Offline too, so a platform can schedule a drain for when the network is back
-              onBacklog(backlogOf(heads))
               val keys = heads.mapTo(HashSet()) { it.key }
+              backlog.observed(keys, backlogOf(heads))
               if (up) {
                 keys.forEach(::drain)
                 // A timer that fired while offline left its drain undone, and its row may be gone
@@ -487,7 +490,7 @@ internal class RealOutbox<E>(
         events?.invoke { entryQueued(id) }
         // The watcher's list can lag the insert, so a waiter that subscribes once the row is
         // stored still sees work owed
-        onBacklog(OutboxBacklog.Ready)
+        backlog.inserted(id, rowKey)
         attempt.started()
       }
       // This key's enqueues run in order on this lane, so the map holds the key's newest
@@ -671,6 +674,34 @@ internal class RealOutbox<E>(
     settleKey(key)
   }
 
+  /** Await child sends but retain the original exception for retry policies and callers. */
+  private suspend fun send(head: OutboxEntry<E>): Delivery<*> {
+    var returned: Delivery<*>? = null
+    var failure: Throwable? = null
+    try {
+      return coroutineScope {
+        try {
+          deliver(head.payload, head.id).also {
+            // A non-cancellable request can finish after shutdown. Preserve that acknowledgement
+            // only if there is no child delivery still outstanding.
+            if (coroutineContext[Job]!!.children.none()) returned = it
+          }
+        } catch (t: Throwable) {
+          ensureActive()
+          failure = t
+          throw t
+        }
+      }
+    } catch (t: Throwable) {
+      if (t is CancellationException && !currentCoroutineContext().isActive) {
+        returned?.let {
+          return it
+        }
+      }
+      throw failure ?: t
+    }
+  }
+
   /**
    * Sends [key]'s head until none is left, the key backs off or the network drops.
    *
@@ -771,7 +802,7 @@ internal class RealOutbox<E>(
       events?.invoke { sendStart(head.id, attempts) }
       val result =
         try {
-          runCatchingCancellable { deliver(head.payload, head.id) }
+          runCatchingCancellable { send(head) }
         } catch (e: CancellationException) {
           // The owner stopped, which runCatchingCancellable rethrows
           events?.invoke { sendEnd(head.id, attempts, SendOutcome.Cancelled) }
@@ -1370,6 +1401,7 @@ internal class RealOutbox<E>(
         }
       }
       if (state.value is OperationState.Terminal) {
+        backlog.ended(id)
         unfollow(id, state)
       }
     }
@@ -1611,6 +1643,7 @@ internal class RealOutbox<E>(
    * so a later attempt's handles start fresh.
    */
   private fun settleFollowers(id: EntryId, outcome: OperationState) {
+    backlog.ended(id)
     val settled = follows.fetchAndUpdate { it.forgetting(id) }.byRow[id] ?: return
     settled.forEach { state -> state.update { it.settledOr(outcome) } }
   }
@@ -1819,3 +1852,49 @@ internal val Outbox<*>.rowsFollowed: Int
 /** [RealOutbox.keysSuperseding] of this outbox's engine. */
 internal val Outbox<*>.keysSuperseding: Int
   get() = (this as AttachedOutbox<*>).engine.keysSuperseding
+
+/**
+ * Insertion can finish on either side of the heads notification. Report unseen keys immediately,
+ * but never overwrite the deadline of a known head with a queued tail. A fast send may even finish
+ * before insert returns, in which case the handle's first read removes the provisional report.
+ */
+@OptIn(ExperimentalAtomicApi::class)
+private class BacklogTracker(private val report: (OutboxBacklog) -> Unit) {
+  private class Snapshot(
+    val keys: Set<String> = emptySet(),
+    val observed: OutboxBacklog? = null,
+    val pending: PersistentMap<EntryId, String> = persistentHashMapOf(),
+  )
+
+  private val current = AtomicReference(Snapshot())
+
+  fun observed(keys: Set<String>, state: OutboxBacklog) {
+    current.update { old ->
+      val pending = old.pending.builder()
+      for ((id, key) in old.pending) if (key in keys) pending.remove(id)
+      Snapshot(keys, state, pending.build())
+    }
+    publish()
+  }
+
+  fun inserted(id: EntryId, key: String) {
+    current.update { old ->
+      if (key in old.keys) old else Snapshot(old.keys, old.observed, old.pending.putting(id, key))
+    }
+    publish()
+  }
+
+  fun ended(id: EntryId) {
+    if (id !in current.load().pending) return
+    current.update { old -> Snapshot(old.keys, old.observed, old.pending.removing(id)) }
+    publish()
+  }
+
+  private fun publish() {
+    do {
+      val snapshot = current.load()
+      val state = if (snapshot.pending.isEmpty()) snapshot.observed else OutboxBacklog.Ready
+      if (state != null) report(state)
+    } while (snapshot !== current.load())
+  }
+}

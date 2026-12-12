@@ -301,6 +301,8 @@ class OutboxTest {
     // Overrides only the members without a default body, so the insert with a reject key throws
     val plain =
       object : OutboxStore<String> {
+        override fun changes() = rows.changes()
+
         override suspend fun insert(id: EntryId, key: String, payload: String) =
           rows.insert(id, key, payload)
 

@@ -295,6 +295,9 @@ class DataStoreOutboxStore<E>(
 ) : OutboxStore<E> {
   // The rows this store failed to decode, so reads skip them without decoding again
   private val undecodable = UndecodableRows()
+  private val ended = OutboxChangeLog()
+
+  override fun changes(): Flow<OutboxChange> = ended.changes()
 
   override suspend fun insert(id: EntryId, key: String, payload: E) {
     insertRow(id, key, payload, rejectKey = null)
@@ -330,32 +333,38 @@ class DataStoreOutboxStore<E>(
   override suspend fun update(entry: OutboxEntry<E>, expected: OutboxStatus): Boolean {
     val settledAt = clock.now().toEpochMilliseconds().takeIf { entry.isDone }
     var written = false
-    dataStore.updateData { log ->
-      val index = log.rows.indexOfFirst { it.id == entry.id.value }
-      val row = log.rows.getOrNull(index)
-      // Compares the decoded OutboxStatus. So a Failed row whose cause changed since the
-      // expectation was built no longer matches, and a status written by a newer app version still
-      // matches the Failed it decodes to.
-      if (row == null || row.isExpired() || OutboxStatus(row.status, row.cause) != expected) {
-        written = false
-        return@updateData log
+    currentCoroutineContext().ensureActive()
+    withContext(NonCancellable) {
+      dataStore.updateData { log ->
+        val index = log.rows.indexOfFirst { it.id == entry.id.value }
+        val row = log.rows.getOrNull(index)
+        // Compares the decoded OutboxStatus. So a Failed row whose cause changed since the
+        // expectation was built no longer matches, and a status written by a newer app version
+        // still
+        // matches the Failed it decodes to.
+        if (row == null || row.isExpired() || OutboxStatus(row.status, row.cause) != expected) {
+          written = false
+          return@updateData log
+        }
+        written = true
+        val rows = log.rows.toMutableList()
+        rows[index] =
+          row.copy(
+            status = entry.status.storedName,
+            cause = entry.status.storedCause,
+            attempts = entry.attempts,
+            lastError = entry.lastError,
+            reverted = entry.reverted,
+            retryAt = entry.retryAt?.toEpochMilliseconds(),
+            settledAt = settledAt,
+            committed = entry.committed,
+            sentAt = entry.sentAt?.toEpochMilliseconds(),
+            reply = entry.reply,
+          )
+        log.copy(rows = rows)
       }
-      written = true
-      val rows = log.rows.toMutableList()
-      rows[index] =
-        row.copy(
-          status = entry.status.storedName,
-          cause = entry.status.storedCause,
-          attempts = entry.attempts,
-          lastError = entry.lastError,
-          reverted = entry.reverted,
-          retryAt = entry.retryAt?.toEpochMilliseconds(),
-          settledAt = settledAt,
-          committed = entry.committed,
-          sentAt = entry.sentAt?.toEpochMilliseconds(),
-          reply = entry.reply,
-        )
-      log.copy(rows = rows)
+      if (written && !entry.status.isSendable && entry.status != expected)
+        ended.record(setOf(entry.id))
     }
     return written
   }
@@ -417,6 +426,7 @@ class DataStoreOutboxStore<E>(
     currentCoroutineContext().ensureActive()
     withContext(NonCancellable) {
       dataStore.updateData { OutboxLog() }
+      ended.recordAll()
       undecodable.clear()
     }
   }

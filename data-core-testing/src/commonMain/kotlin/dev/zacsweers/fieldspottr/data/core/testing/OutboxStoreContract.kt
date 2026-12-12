@@ -17,6 +17,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -26,6 +27,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The rules every [OutboxStore] keeps, so an outbox behaves the same over any of them. A store
@@ -33,6 +35,29 @@ import kotlinx.coroutines.withContext
  * table or file.
  */
 abstract class OutboxStoreContract {
+  @Test
+  fun `a slow observer learns of a row discarded between snapshots`() = runTest {
+    val rows = newStore(1.minutes)
+    val started = CompletableDeferred<Unit>()
+    val resume = CompletableDeferred<Unit>()
+    val change = backgroundScope.async {
+      rows.changes().first {
+        if (started.complete(Unit)) {
+          resume.await()
+          false
+        } else true
+      }
+    }
+    started.await()
+    val id = rows.insertNew("k", "a")
+    rows.discardDirectly(id)
+    resume.complete(Unit)
+    val observed = withTimeoutOrNull(5_000) { change.await() }
+    assertTrue(
+      observed == OutboxChange.Unknown || observed is OutboxChange.Rows && id in observed.ids
+    )
+  }
+
   /** A new, empty store that keeps settled rows readable for [keepSettledFor]. */
   protected abstract fun TestScope.newStore(keepSettledFor: Duration): OutboxStore<String>
 

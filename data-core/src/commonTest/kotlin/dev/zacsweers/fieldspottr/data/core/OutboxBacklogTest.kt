@@ -16,6 +16,7 @@ import dev.zacsweers.fieldspottr.data.core.OutboxBacklog.Ready
 import dev.zacsweers.fieldspottr.data.core.testing.RecordingOutboxScheduler
 import dev.zacsweers.fieldspottr.data.core.testing.TestDataScopeFactory
 import dev.zacsweers.fieldspottr.data.core.testing.TestSend
+import dev.zacsweers.fieldspottr.data.core.testing.awaitFailed
 import dev.zacsweers.fieldspottr.data.core.testing.awaitSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.insertNew
 import dev.zacsweers.fieldspottr.data.core.testing.testClock
@@ -29,6 +30,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
@@ -37,6 +39,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.withIndex
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -49,6 +52,63 @@ import kotlinx.coroutines.withTimeoutOrNull
  * every change.
  */
 class OutboxBacklogTest {
+  @Test
+  fun `a queued tail does not make a backed off head ready`() = runTest {
+    send.failTransiently()
+    val factory = factory()
+    val sender = Changes.sender(retry = RetryPolicy { 1.minutes }, send = send)
+    val outbox = factory.create(backgroundScope, setOf(sender)).outbox(Changes)
+    outbox.enqueue("a")
+    val waiting = BackingOff(START + 1.minutes)
+    factory.backlog.first { it == waiting }
+    outbox.enqueue("b").stored.awaitSucceeded()
+    runCurrent()
+    assertThat(factory.backlog.first()).isEqualTo(waiting)
+    assertThat(factory.awaitDrained()).isEqualTo(waiting)
+  }
+
+  @Test
+  fun `a row sent before insert returns leaves no work`() = runTest {
+    val rows = inMemoryOutboxStore<String>()
+    val release = CompletableDeferred<Unit>()
+    val slow =
+      object : OutboxStore<String> by rows {
+        override suspend fun insert(id: EntryId, key: String, payload: String) {
+          rows.insert(id, key, payload)
+          release.await()
+        }
+      }
+    val factory = factory()
+    val op =
+      factory
+        .create(backgroundScope, setOf(Changes.sender(store = slow, send = send)))
+        .outbox(Changes)
+        .enqueue("a")
+    runCurrent()
+    assertThat(send.sent).containsExactly("a")
+    release.complete(Unit)
+    op.awaitSucceeded()
+    runCurrent()
+    assertThat(factory.backlog.first()).isEqualTo(Empty)
+    assertThat(factory.awaitDrained()).isEqualTo(Empty)
+  }
+
+  @Test
+  fun `a send waits for its children before accepting delivery`() = runTest {
+    val release = CompletableDeferred<Unit>()
+    val sender = Changes.sender { _, _ ->
+      CoroutineScope(currentCoroutineContext()).launch {
+        release.await()
+        throw PermanentFailure("rejected")
+      }
+    }
+    val op = factory().create(backgroundScope, setOf(sender)).outbox(Changes).enqueue("a")
+    runCurrent()
+    assertThat(op.state.value).isEqualTo(OperationState.Running)
+    release.complete(Unit)
+    op.awaitFailed<PermanentFailure>()
+  }
+
   private val send = TestSend<String>()
   private val scheduler = RecordingOutboxScheduler()
 

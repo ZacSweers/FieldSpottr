@@ -356,6 +356,8 @@ class OutboxStoreRejectKeyDefaultTest {
    * default ones to [rows] too.
    */
   private class WithoutRejectKeys(private val rows: OutboxStore<String>) : OutboxStore<String> {
+    override fun changes() = rows.changes()
+
     override suspend fun insert(id: EntryId, key: String, payload: String) =
       rows.insert(id, key, payload)
 
