@@ -9,6 +9,8 @@ import assertk.assertions.isEqualTo
 import dev.zacsweers.fieldspottr.data.core.FetchStatus.Failed
 import dev.zacsweers.fieldspottr.data.core.FetchStatus.Fetching
 import dev.zacsweers.fieldspottr.data.core.FetchStatus.Idle
+import dev.zacsweers.fieldspottr.data.core.impl.OptimisticView
+import dev.zacsweers.fieldspottr.data.core.impl.ShownValue
 import dev.zacsweers.fieldspottr.data.core.testing.LaggingQueryStore
 import dev.zacsweers.fieldspottr.data.core.testing.RecordingQueryStore
 import dev.zacsweers.fieldspottr.data.core.testing.TestDataScope
@@ -23,8 +25,10 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -45,6 +49,39 @@ class QueryStateAutoFetchTest {
     data = testDataScope(clock = testClock(START))
     return data.query(store, Freshness.staleAfter(1.hours), fetch = fetch)
   }
+
+  @Test
+  fun `a completed write can confirm an unchanged value before the original reader catches up`() =
+    runTest {
+      val record = Fetched(1, START)
+      val base = QueryStore.inMemory(record)
+      var pending = true
+      val store =
+        object : QueryStore<Int> by base, OptimisticView<Int> {
+          // Existing subscriptions lag. Each new read sees the current confirmation flag.
+          override val shown = flow {
+            emit(ShownValue(record, unconfirmed = pending))
+            awaitCancellation()
+          }
+
+          override fun beginRequest() = AutoCloseable {}
+
+          override suspend fun writeSaved(fetched: Fetched<Int>, keepsStored: KeepsStored) =
+            base.writeFetched(fetched, keepsStored)
+
+          override suspend fun saveFailed() = base.invalidate()
+        }
+      val query = query(store)
+      val states = mutableListOf<QueryState<Int>>()
+      backgroundScope.launch { query.stateAutoFetch.collect { states += it } }
+      runCurrent()
+      assertThat(states.single()).isEqualTo(QueryState(record, Idle, isSaving = true))
+
+      pending = false
+      query.refresh().awaitSucceeded()
+      runCurrent()
+      assertThat(states.last()).isEqualTo(QueryState(record, Idle, isSaving = false))
+    }
 
   @Test
   fun `collecting stateAutoFetch fetches stale data and an uncollected query fetches nothing`() =

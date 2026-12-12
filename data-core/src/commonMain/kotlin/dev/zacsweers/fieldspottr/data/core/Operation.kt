@@ -2,20 +2,16 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.fieldspottr.data.core
 
-import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
+import dev.zacsweers.fieldspottr.data.core.impl.DerivedState
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 
@@ -171,29 +167,6 @@ private class AllOperation(private val parts: List<Operation>) : Operation {
       return it
     }
     return combinedTerminal(coroutineScope { parts.map { async { it.await() } }.awaitAll() })
-  }
-}
-
-/**
- * A state derived on demand from the states of other handles, so its handle needs no scope of its
- * own. [current] reads it, and [changes] emits it as those states change. Each source stops
- * changing once terminal, so the derived state does too.
- */
-@OptIn(ExperimentalForInheritanceCoroutinesApi::class)
-internal class DerivedState(
-  private val current: () -> OperationState,
-  private val changes: Flow<OperationState>,
-) : StateFlow<OperationState> {
-  override val value: OperationState
-    get() = current()
-
-  override val replayCache: List<OperationState>
-    get() = listOf(value)
-
-  override suspend fun collect(collector: FlowCollector<OperationState>): Nothing {
-    changes.distinctUntilChanged().collect(collector)
-    // State flows never complete, so neither does this one
-    awaitCancellation()
   }
 }
 

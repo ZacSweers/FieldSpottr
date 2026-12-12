@@ -7,7 +7,6 @@ import dev.zacsweers.fieldspottr.data.core.DelicateDataLayerApi
 import dev.zacsweers.fieldspottr.data.core.FetchStatus
 import dev.zacsweers.fieldspottr.data.core.Fetched
 import dev.zacsweers.fieldspottr.data.core.Freshness
-import dev.zacsweers.fieldspottr.data.core.KeepsStored
 import dev.zacsweers.fieldspottr.data.core.NonJoiningAdmission
 import dev.zacsweers.fieldspottr.data.core.OnPrevious
 import dev.zacsweers.fieldspottr.data.core.Operation
@@ -45,6 +44,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -119,7 +119,7 @@ internal class RealDataQuery<T>(
   // threads, so every change is an update of the newest value. It starts as the failure that still
   // holds off this query's own fetches, if any, since a keyed set's record of that outlives each
   // query it builds for the key, and a new query would otherwise neither fetch nor show why.
-  private val progress = MutableStateFlow(Progress<T>(heldFailure()))
+  private val progress = MutableStateFlow(QueryProgress<T>(heldFailure()))
 
   override val stateAutoFetch: Flow<QueryState<T>> = flow {
     // A quiet key at both ends of the initial read can skip the check if the data is fresh.
@@ -134,20 +134,20 @@ internal class RealDataQuery<T>(
       startWatching(check, value, wasOnline)
       return if (stale) check else null
     }
-    QueryObservation(::shownValues, progress, ::start, ::stopWatching).observe(this)
+    emitAll(observeQuery(progress, ::shownValues, ::start, ::stopWatching))
   }
 
-  override val state: Flow<QueryState<T>> = flow {
-    QueryObservation(::shownValues, progress, null, ::stopWatching).observe(this)
-  }
+  override val state: Flow<QueryState<T>> = observeQuery(progress, ::shownValues)
 
   override val data: Flow<Fetched<T>?> = store.data.distinctUntilChanged(::sameFetched)
 
-  // Declared after stateAutoFetch, which it reads
   override val dataAutoFetch: Flow<Fetched<T>?> =
     stateAutoFetch.map { it.fetched }.distinctUntilChanged(::sameFetched)
 
-  override val status: StateFlow<FetchStatus> = StatusView(progress)
+  // A retained status flow only needs the progress, not the query or its fetch callback.
+  override val status: StateFlow<FetchStatus> = progress.let { source ->
+    DerivedState(current = { source.value.status }, changes = source.map { it.status })
+  }
 
   /**
    * The store's values, each with whether it shows changes the server has not confirmed. Only a
@@ -156,13 +156,9 @@ internal class RealDataQuery<T>(
   private fun shownValues(): Flow<ShownValue<T>> =
     (store as? OptimisticView<T>)?.shown ?: store.data.map { ShownValue(it, unconfirmed = false) }
 
-  /**
-   * Sets [status], which ends a write phase. It keeps the record of the last write without its
-   * snapshot, so a collector that has not lined up with that write reads the store again before it
-   * shows the new status, and the query keeps no copy of the value.
-   */
+  // A new command ends any write in progress. Keep its revision so lagging collectors reread.
   private fun setStatus(next: FetchStatus) {
-    progress.update { Progress(next, it.saves, wrote = it.wrote?.released()) }
+    progress.update { it.copy(status = next, write = null, snapshot = null) }
   }
 
   /** The failure that holds off this query's own fetches now as a status, or `Idle`. */
@@ -213,7 +209,10 @@ internal class RealDataQuery<T>(
       if (watching.compareAndSet(current, next)) {
         if (last) {
           current.watcher?.cancel()
-          progress.update { if (watching.load().observers == 0) it.releaseSnapshot() else it }
+          progress.update {
+            if (watching.load().observers == 0 && it.snapshot != null) it.copy(snapshot = null)
+            else it
+          }
         }
         return
       }
@@ -459,11 +458,11 @@ internal class RealDataQuery<T>(
   override fun save(admission: NonJoiningAdmission, write: suspend () -> T): Operation {
     submissions.update { it + 1 }
     val counted = AtomicBoolean(true)
-    progress.update { it.counting(1) }
+    progress.update { it.copy(saves = it.saves + 1) }
     val handle = actions.run(ordering, admission) { saveOnce(write, counted) }
     handle.invokeOnSettled {
       if (counted.compareAndSet(true, false)) {
-        progress.update { it.counting(-1) }
+        progress.update { it.copy(saves = it.saves - 1) }
       }
     }
     return handle
@@ -529,7 +528,7 @@ internal class RealDataQuery<T>(
         writeAnswer(value, fetchedAt, started, markToken, counted)
       } catch (t: Throwable) {
         // A failed store write ends its write phase, and the status stays as it was
-        if (progress.value.writing) {
+        if (progress.value.write != null) {
           setStatus(status.value)
         }
         if (currentCoroutineContext().isActive) {
@@ -692,32 +691,22 @@ internal class RealDataQuery<T>(
   }
 
   /**
-   * Ends a successful fetch's write phase. Sets `Idle` with a record of the write for each
-   * [QueryObservation] to line up with. While any observer is counted, the record holds what the
-   * store shows right after the write. With no observer counted, or when that read fails,
-   * collectors read again on their own. For a save's answer, [counted] is the save's count, which
-   * this takes out in the same change as the record, so collectors line both up.
+   * Publish completion and the number of pending saves together. Active readers share one readback.
    */
   private suspend fun settleWrite(counted: AtomicBoolean? = null) {
-    var read = false
-    var snapshot: ShownValue<T>? = null
-    if (watching.load().observers > 0) {
-      runCatchingCancellable { shownValues().first() }
-        .onSuccess {
-          read = true
-          snapshot = it
-        }
-    }
-    val record = Wrote(snapshot?.fetched, snapshot?.unconfirmed == true, read)
-    val answered =
-      if (counted?.compareAndSet(true, false) == true) {
-        1
-      } else {
-        0
-      }
+    val snapshot =
+      if (watching.load().observers > 0) {
+        runCatchingCancellable { shownValues().first() }.getOrNull()
+      } else null
+    val answered = if (counted?.compareAndSet(true, false) == true) 1 else 0
     progress.update {
-      val retained = if (watching.load().observers > 0) record else record.released()
-      Progress(FetchStatus.Idle, it.saves - answered, wrote = retained)
+      QueryProgress(
+        status = FetchStatus.Idle,
+        saves = it.saves - answered,
+        revision = it.revision + 1,
+        // The last observer can leave during the readback.
+        snapshot = if (watching.load().observers > 0) snapshot else null,
+      )
     }
   }
 
@@ -726,8 +715,6 @@ internal class RealDataQuery<T>(
    * records that [retry] declined it, noting whether it failed offline. Every success clears it. A
    * [replaceable] fetch leaves [status] to its check, and writes or reports only after it commits,
    * which a forced takeover prevents. A replaceable fetch already taken over never calls [fetch].
-   *
-   * From the write until [settleWrite], [progress] shows a write phase for [QueryObservation].
    *
    * A fetch that started before the newest invalidate() call writes its value with the invalidated
    * flag set, as [DataQuery.invalidate] promises. The flag is decided just before the write, so a
@@ -826,39 +813,15 @@ internal class RealDataQuery<T>(
   ) {
     val outdated = lastInvalidation.load() > started
     val answer = Fetched(value, fetchedAt, invalidated = outdated)
-    // Set once the store checks the keep rule, in the update that stores the answer
-    val landed = AtomicBoolean(false)
-    // Keeps the record of the write before, which only a save can find here, since a fetch sets
-    // its status first. A collector that has not lined up with that record then does so before it
-    // takes a value as this write's.
-    progress.update {
-      Progress(
-        it.status,
-        it.saves,
-        writingFetched = answer,
-        writingSave = counted != null,
-        it.wrote,
-        writingLanded = landed,
-      )
-    }
-    // Keeps a newer usable value, like a sent change the server already holds, as
-    // QueryStore.writeFetched describes. An equal time is this fetch's own or as new, so it is
-    // replaced. An outdated fetch is stale itself, so it also keeps a newer invalidated value.
-    // Calls the Fetched overload, which every store implements, so a store that delegates the other
-    // members still sees this write. An optimistic store takes a save's answer apart, since the
-    // server may order it either way against a change in flight.
-    val keepsStored: KeepsStored = { storedAt, invalidated ->
-      landed.store(true)
-      (outdated || !invalidated) &&
-        storedAt != null &&
-        storedAt > fetchedAt &&
-        storedAt <= clock.now()
-    }
+    val write = QueryWrite(answer, isSave = counted != null, clock = clock)
+    progress.update { it.copy(write = write) }
+
+    // An optimistic store must reconcile a save with mutations sent during the request.
     val view = store as? OptimisticView<T>
-    if (counted != null && view != null) {
-      view.writeSaved(answer, keepsStored)
+    if (write.isSave && view != null) {
+      view.writeSaved(answer, write::keepsStored)
     } else {
-      store.writeFetched(answer, keepsStored)
+      store.writeFetched(answer, write::keepsStored)
     }
     // Kept data is newer still, so an invalidation requested before this fetch started may skip
     lastWrite.update { maxOf(it, started) }

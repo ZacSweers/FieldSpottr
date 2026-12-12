@@ -161,6 +161,29 @@ class QueryStateTest {
   }
 
   @Test
+  fun `a second refresh overtakes a delayed read of the first response`() = runTest {
+    val store = HeldStoreReadQueryStore(QueryStore.inMemory(Fetched(0, START)))
+    val query = query(store)
+    val seen = mutableListOf<QueryState<Int>>()
+    backgroundScope.launch { query.state.collect { seen += it } }
+    runCurrent()
+
+    // The replacement subscription has read the first answer but hasn't delivered it.
+    store.holdNextRead(HeldRead.AfterFirstValue)
+    query.refresh().awaitSucceeded()
+    runCurrent()
+    assertThat(store.reads).isEqualTo(2)
+
+    query.refresh().awaitSucceeded()
+    runCurrent()
+    assertThat(seen.last()).isEqualTo(QueryState(Fetched(2, START), Idle))
+    val beforeRelease = seen.toList()
+    store.release()
+    runCurrent()
+    assertThat(seen).isEqualTo(beforeRelease)
+  }
+
+  @Test
   fun `state shows a failed refresh with the value it keeps`() = runTest {
     val seed = Fetched(0, START)
     val query = query(QueryStore.inMemory(seed))
