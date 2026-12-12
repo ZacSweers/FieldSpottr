@@ -72,7 +72,7 @@ class TestFixturesTest {
     val actions = testDataScope().newActionRunner()
     val handle = actions.run {}
 
-    handle.assertPending()
+    handle.assertQueued()
     runCurrent()
     handle.assertSucceeded()
   }
@@ -157,7 +157,7 @@ class TestFixturesTest {
     val outbox = data.outbox(Notes)
 
     val handle = outbox.enqueue("a")
-    handle.assertPending()
+    handle.assertQueued()
     assertThat(data.outboxStore<String>("notes").entries().first().map { it.payload })
       .containsExactly("a")
 
@@ -399,7 +399,7 @@ class TestFixturesTest {
   @Test
   fun `a test operation settles once`() = runTest {
     val handle = TestOperation()
-    handle.assertPending()
+    handle.assertQueued()
 
     handle.start()
     handle.assertRunning()

@@ -27,7 +27,7 @@ import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
 import dev.zacsweers.fieldspottr.data.core.testing.TestSend
 import dev.zacsweers.fieldspottr.data.core.testing.assertCancelled
 import dev.zacsweers.fieldspottr.data.core.testing.assertFailed
-import dev.zacsweers.fieldspottr.data.core.testing.assertPending
+import dev.zacsweers.fieldspottr.data.core.testing.assertQueued
 import dev.zacsweers.fieldspottr.data.core.testing.assertRunning
 import dev.zacsweers.fieldspottr.data.core.testing.assertSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.awaitCancelled
@@ -202,7 +202,7 @@ class OutboxTest {
       assertThat(row.key).isEqualTo(b.id.value)
       send.release("b")
       b.awaitSucceeded()
-      a.assertPending()
+      a.assertQueued()
       assertThat(send.sent).containsExactly("b")
     }
 
@@ -415,7 +415,7 @@ class OutboxTest {
     // The row sent and failed for good before its insert returned
     assertThat(checkNotNull(rows.entry(handle.id).first()).status)
       .isInstanceOf<OutboxStatus.Failed>()
-    handle.assertPending()
+    handle.assertQueued()
 
     send.succeed()
     outbox.retry(handle.id).awaitSucceeded()
@@ -597,7 +597,7 @@ class OutboxTest {
       runCurrent()
 
       assertThat(data.actionFailures.take().single().message).isEqualTo("Disk error")
-      a.assertPending()
+      a.assertQueued()
       data.online.value = true
       b.awaitSucceeded()
       a.assertSucceeded()
@@ -679,7 +679,7 @@ class OutboxTest {
     handle.stored.awaitSucceeded()
 
     // The row waits for the network, and the handle still follows it
-    handle.assertPending()
+    handle.assertQueued()
     assertThat(send.attempts).isEmpty()
     data.online.value = true
     handle.awaitSucceeded()
@@ -1099,7 +1099,7 @@ class OutboxTest {
 
     assertThat(send.attempts).isEmpty()
     assertThat(send.reverted).isEmpty()
-    handle.assertPending()
+    handle.assertQueued()
     send.succeed()
     data.online.value = true
     testScheduler.runCurrent()
@@ -1138,8 +1138,8 @@ class OutboxTest {
     testScheduler.runCurrent()
 
     b.assertCancelled()
-    a.assertPending()
-    c.assertPending()
+    a.assertQueued()
+    c.assertQueued()
     assertThat(send.attempts).containsExactly("a")
   }
 
@@ -1188,7 +1188,7 @@ class OutboxTest {
     val handle = data.outbox(Rows).operation(id)
     testScheduler.runCurrent()
     data.actionFailures.assertSingle<IllegalStateException>()
-    handle.assertPending()
+    handle.assertQueued()
 
     testScheduler.advanceTimeBy(1.minutes)
     testScheduler.runCurrent()
@@ -1501,7 +1501,7 @@ class OutboxTest {
     val handle = outbox.enqueue("a")
     runCurrent()
     assertThat(data.actionFailures.take()).containsExactly(broken)
-    handle.assertPending()
+    handle.assertQueued()
 
     advanceTimeBy(1.minutes)
     runCurrent()
@@ -1532,7 +1532,7 @@ class OutboxTest {
     assertThat(factory.backlog.first()).isEqualTo(OutboxBacklog.BackingOff(START + 5.minutes))
     advanceTimeBy(5.minutes - 1.seconds)
     runCurrent()
-    handle.assertPending()
+    handle.assertQueued()
     advanceTimeBy(1.seconds)
     runCurrent()
     handle.assertSucceeded()
@@ -1583,7 +1583,7 @@ class OutboxTest {
 
     a.assertCancelled()
     b.assertCancelled()
-    c.assertPending()
+    c.assertQueued()
   }
 
   @Test
@@ -1600,7 +1600,7 @@ class OutboxTest {
       runCurrent()
 
       b.assertCancelled()
-      a.assertPending()
+      a.assertQueued()
       assertThat(outbox.rowsFollowed).isEqualTo(1)
     }
 
@@ -1618,7 +1618,7 @@ class OutboxTest {
       runCurrent()
 
       b.assertCancelled()
-      a.assertPending()
+      a.assertQueued()
       assertThat(send.attempts).containsExactly("a")
     }
 
@@ -1658,7 +1658,7 @@ class OutboxTest {
 
       // The stale read does not move the handle back
       b.assertCancelled()
-      a.assertPending()
+      a.assertQueued()
       assertThat(outbox.rowsFollowed).isEqualTo(1)
     }
 
@@ -1692,7 +1692,7 @@ class OutboxTest {
       runCurrent()
       deliver.complete(Unit)
       runCurrent()
-      retried.assertPending()
+      retried.assertQueued()
 
       // A discard by another writer ends the retried attempt
       rows.discardDirectly(original.id)
@@ -1739,7 +1739,7 @@ class OutboxTest {
       rows.discardDirectly(b.id)
       advanceTimeBy(1.seconds)
       runCurrent()
-      b.assertPending()
+      b.assertQueued()
       assertThat(data.actionFailures.take()).hasSize(2)
 
       // The next watch works. It starts with Unknown, which rechecks every followed row.
@@ -1748,7 +1748,7 @@ class OutboxTest {
       runCurrent()
 
       b.assertCancelled()
-      a.assertPending()
+      a.assertQueued()
       assertThat(outbox.rowsFollowed).isEqualTo(1)
     }
 
@@ -1776,7 +1776,7 @@ class OutboxTest {
       failReads = true
       rows.discardDirectly(b.id)
       runCurrent()
-      b.assertPending()
+      b.assertQueued()
       assertThat(data.actionFailures.take()).isNotEmpty()
 
       // No other write comes, so only the recheck's own retry can settle b
@@ -1785,7 +1785,7 @@ class OutboxTest {
       runCurrent()
 
       b.assertCancelled()
-      a.assertPending()
+      a.assertQueued()
       assertThat(outbox.rowsFollowed).isEqualTo(1)
     }
 
@@ -1870,7 +1870,7 @@ class OutboxTest {
     failReads = true
     extra.emit(OutboxChange.Rows(setOf(a.id)))
     runCurrent()
-    a.assertPending()
+    a.assertQueued()
     assertThat(data.actionFailures.take()).isNotEmpty()
 
     failReads = false
@@ -1906,7 +1906,7 @@ class OutboxTest {
       rows.update(row.copy(status = OutboxStatus.Discarded), OutboxStatus.Queued)
     }
     runCurrent()
-    a.assertPending()
+    a.assertQueued()
     assertThat(data.actionFailures.take()).isNotEmpty()
 
     // No other write comes, so only the recheck's own retry can settle them

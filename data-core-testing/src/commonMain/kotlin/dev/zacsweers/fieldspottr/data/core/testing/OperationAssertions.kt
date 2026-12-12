@@ -13,7 +13,7 @@ import kotlin.test.fail
 // for checking a handle that is still queued or running.
 
 /** Fails the test unless this handle is still Queued. */
-fun Operation.assertPending() {
+fun Operation.assertQueued() {
   val current = state.value
   if (current != OperationState.Queued) {
     fail("Expected a queued operation, but it is $current", current.failureCause())

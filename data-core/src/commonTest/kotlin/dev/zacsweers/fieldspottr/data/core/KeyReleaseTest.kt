@@ -9,7 +9,7 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isSameInstanceAs
 import dev.zacsweers.fieldspottr.data.core.impl.RealActionRunner
 import dev.zacsweers.fieldspottr.data.core.testing.assertCancelled
-import dev.zacsweers.fieldspottr.data.core.testing.assertPending
+import dev.zacsweers.fieldspottr.data.core.testing.assertQueued
 import dev.zacsweers.fieldspottr.data.core.testing.assertRunning
 import dev.zacsweers.fieldspottr.data.core.testing.assertSucceeded
 import kotlin.test.Test
@@ -49,7 +49,7 @@ class KeyReleaseTest {
       val c = actions.run(ordering) { ran += "C" }
       testScheduler.runCurrent()
       assertThat(ran, "$ordering").containsExactly("A")
-      c.assertPending()
+      c.assertQueued()
 
       release.complete(Unit)
       testScheduler.runCurrent()
@@ -81,7 +81,7 @@ class KeyReleaseTest {
 
       val c = actions.run(KEY) { ran += "C" }
       testScheduler.runCurrent()
-      c.assertPending()
+      c.assertQueued()
       release.complete(Unit)
       testScheduler.runCurrent()
 
@@ -113,8 +113,8 @@ class KeyReleaseTest {
 
     val c = actions.run(KEY) { ran += "C" }
     testScheduler.runCurrent()
-    kept.assertPending()
-    c.assertPending()
+    kept.assertQueued()
+    c.assertQueued()
     release.complete(Unit)
     testScheduler.runCurrent()
 

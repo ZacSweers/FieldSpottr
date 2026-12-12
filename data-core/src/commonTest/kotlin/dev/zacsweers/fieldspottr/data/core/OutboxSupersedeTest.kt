@@ -14,7 +14,7 @@ import dev.zacsweers.fieldspottr.data.core.testing.LaggingOutboxStores
 import dev.zacsweers.fieldspottr.data.core.testing.TestDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
 import dev.zacsweers.fieldspottr.data.core.testing.TestSend
-import dev.zacsweers.fieldspottr.data.core.testing.assertPending
+import dev.zacsweers.fieldspottr.data.core.testing.assertQueued
 import dev.zacsweers.fieldspottr.data.core.testing.awaitCancelled
 import dev.zacsweers.fieldspottr.data.core.testing.awaitFailed
 import dev.zacsweers.fieldspottr.data.core.testing.awaitSucceeded
@@ -158,7 +158,7 @@ class OutboxSupersedeTest {
     outbox.enqueue("badApply", Superseding).awaitFailed<IllegalStateException>()
     outbox.enqueue("badInsert", Superseding).awaitFailed<IllegalStateException>()
     runCurrent()
-    a.assertPending()
+    a.assertQueued()
     assertThat(outbox.keysSuperseding).isEqualTo(1)
     assertThat(send.reverted).containsExactly("badInsert")
 
@@ -187,7 +187,7 @@ class OutboxSupersedeTest {
     b.awaitFailed<CommandRejectedException>()
     runCurrent()
 
-    a.assertPending()
+    a.assertQueued()
     assertThat(outbox.keysSuperseding).isEqualTo(1)
     val c = outbox.enqueue("c", Superseding)
     a.awaitCancelled()

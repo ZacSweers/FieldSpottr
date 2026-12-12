@@ -10,7 +10,7 @@ import assertk.assertions.isTrue
 import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
 import dev.zacsweers.fieldspottr.data.core.testing.TestSend
 import dev.zacsweers.fieldspottr.data.core.testing.assertCancelled
-import dev.zacsweers.fieldspottr.data.core.testing.assertPending
+import dev.zacsweers.fieldspottr.data.core.testing.assertQueued
 import dev.zacsweers.fieldspottr.data.core.testing.awaitSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.discardDirectly
 import dev.zacsweers.fieldspottr.data.core.testing.frozenClock
@@ -120,7 +120,7 @@ class OutboxScaleTest {
     testScheduler.runCurrent()
 
     last.assertCancelled()
-    handles.first().assertPending()
+    handles.first().assertQueued()
     // The discard's own read, the change that names the row, and one read of that row to settle it,
     // twice at most: no row ahead of it in the backlog
     assertThat(store.delivered.load() - before).isLessThanOrEqualTo(6)

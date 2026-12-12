@@ -14,7 +14,7 @@ import dev.zacsweers.fieldspottr.data.core.impl.RealActionRunner
 import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
 import dev.zacsweers.fieldspottr.data.core.testing.assertCancelled
 import dev.zacsweers.fieldspottr.data.core.testing.assertFailed
-import dev.zacsweers.fieldspottr.data.core.testing.assertPending
+import dev.zacsweers.fieldspottr.data.core.testing.assertQueued
 import dev.zacsweers.fieldspottr.data.core.testing.assertRunning
 import dev.zacsweers.fieldspottr.data.core.testing.assertSucceeded
 import kotlin.test.Test
@@ -59,8 +59,8 @@ class CommandAdmissionTest {
 
     // Rejected before anything ran, with the key that rejected it
     assertThat(again.assertFailed<CommandRejectedException>().key).isEqualTo("a")
-    a.assertPending()
-    b.assertPending()
+    a.assertQueued()
+    b.assertQueued()
     release.complete(Unit)
     testScheduler.runCurrent()
 
@@ -416,7 +416,7 @@ class CommandAdmissionTest {
       for ((i, handle) in retried.withIndex()) {
         if (i % 3 == 0) {
           accepted[i].assertCancelled()
-          handle.assertPending()
+          handle.assertQueued()
         } else {
           handle.assertFailed<CommandRejectedException>()
         }

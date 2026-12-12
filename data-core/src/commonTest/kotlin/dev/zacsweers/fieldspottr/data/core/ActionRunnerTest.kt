@@ -15,7 +15,7 @@ import dev.zacsweers.fieldspottr.data.core.testing.TestDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
 import dev.zacsweers.fieldspottr.data.core.testing.assertCancelled
 import dev.zacsweers.fieldspottr.data.core.testing.assertFailed
-import dev.zacsweers.fieldspottr.data.core.testing.assertPending
+import dev.zacsweers.fieldspottr.data.core.testing.assertQueued
 import dev.zacsweers.fieldspottr.data.core.testing.assertRunning
 import dev.zacsweers.fieldspottr.data.core.testing.assertSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.awaitCancelled
@@ -166,8 +166,8 @@ class ActionRunnerTest {
 
     val old = actions.run(Ordering.Keyed("save", OnPrevious.Supersede)) { ran += "old" }
     val new = actions.run(Ordering.Keyed("save", OnPrevious.Supersede)) { ran += "new" }
-    old.assertPending()
-    new.assertPending()
+    old.assertQueued()
+    new.assertQueued()
     testScheduler.runCurrent()
 
     assertThat(ran).containsExactly("new")
@@ -216,7 +216,7 @@ class ActionRunnerTest {
 
     // A is still cleaning up, so C waits, and B never starts
     assertThat(ran).containsExactly("A")
-    c.assertPending()
+    c.assertQueued()
     finishCleanup.complete(Unit)
     testScheduler.runCurrent()
 
@@ -294,7 +294,7 @@ class ActionRunnerTest {
     testScheduler.runCurrent()
     // The running block is never replaced, and the newest waits for it
     running.assertRunning()
-    newest.assertPending()
+    newest.assertQueued()
 
     release.complete(Unit)
     testScheduler.runCurrent()
@@ -344,7 +344,7 @@ class ActionRunnerTest {
     cleanup.complete(Unit)
     testScheduler.runCurrent()
     assertThat(ran).containsExactly("running", "cleaned up", "write")
-    newest.assertPending()
+    newest.assertQueued()
 
     release.complete(Unit)
     testScheduler.runCurrent()

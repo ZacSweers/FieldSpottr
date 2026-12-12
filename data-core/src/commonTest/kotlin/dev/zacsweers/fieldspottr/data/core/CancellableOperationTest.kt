@@ -10,7 +10,7 @@ import assertk.assertions.isInstanceOf
 import assertk.assertions.isTrue
 import dev.zacsweers.fieldspottr.data.core.testing.TestFetch
 import dev.zacsweers.fieldspottr.data.core.testing.assertCancelled
-import dev.zacsweers.fieldspottr.data.core.testing.assertPending
+import dev.zacsweers.fieldspottr.data.core.testing.assertQueued
 import dev.zacsweers.fieldspottr.data.core.testing.assertRunning
 import dev.zacsweers.fieldspottr.data.core.testing.assertSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.awaitCancelled
@@ -45,7 +45,7 @@ class CancellableOperationTest {
     val second = actions.runCancellable { ran += "B" }
     val third = actions.runCancellable { ran += "C" }
     testScheduler.runCurrent()
-    second.assertPending()
+    second.assertQueued()
 
     second.cancel()
     release.complete(Unit)
@@ -107,7 +107,7 @@ class CancellableOperationTest {
     }
     val second = actions.runCancellable { ran += "B" }
     testScheduler.runCurrent()
-    second.assertPending()
+    second.assertQueued()
 
     first.cancel()
     first.awaitCancelled()
@@ -175,7 +175,7 @@ class CancellableOperationTest {
     val b = searches.run { ran += "B" }
     assertThat(b is CancellableOperation).isFalse()
     testScheduler.runCurrent()
-    b.assertPending()
+    b.assertQueued()
     finishCleanup.complete(Unit)
     testScheduler.runCurrent()
 
@@ -209,7 +209,7 @@ class CancellableOperationTest {
     b.cancel()
     val c = actions.runCancellable(Ordering.Keyed("k")) { ran += "C" }
     testScheduler.runCurrent()
-    c.assertPending()
+    c.assertQueued()
 
     finishCleanup.complete(Unit)
     testScheduler.runCurrent()

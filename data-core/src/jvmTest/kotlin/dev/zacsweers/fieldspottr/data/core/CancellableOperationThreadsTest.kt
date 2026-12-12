@@ -10,7 +10,7 @@ import assertk.assertions.isTrue
 import dev.zacsweers.fieldspottr.data.core.impl.RealActionRunner
 import dev.zacsweers.fieldspottr.data.core.impl.invokeOnSettled
 import dev.zacsweers.fieldspottr.data.core.testing.TestThread
-import dev.zacsweers.fieldspottr.data.core.testing.assertPending
+import dev.zacsweers.fieldspottr.data.core.testing.assertQueued
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit.SECONDS
@@ -114,7 +114,7 @@ class CancellableOperationThreadsTest {
           val next = actions.run(ordering) { ran.set(true) }
           Thread.sleep(2)
           assertThat(ran.get(), "round $round").isFalse()
-          next.assertPending()
+          next.assertQueued()
 
           release.countDown()
           withTimeout(10_000) {

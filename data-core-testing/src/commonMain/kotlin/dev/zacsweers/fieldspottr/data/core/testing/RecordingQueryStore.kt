@@ -28,8 +28,11 @@ class RecordingQueryStore<T>(private val delegate: QueryStore<T> = QueryStore.in
   QueryStore<T> {
   /** One call the store received. */
   sealed interface Call<out T> {
-    data class Write<T>(val value: T, val fetchedAt: Instant?, val invalidated: Boolean = false) :
-      Call<T>
+    data class Write<out T>(
+      val value: T,
+      val fetchedAt: Instant?,
+      val invalidated: Boolean = false,
+    ) : Call<T>
 
     data object Invalidate : Call<Nothing>
 

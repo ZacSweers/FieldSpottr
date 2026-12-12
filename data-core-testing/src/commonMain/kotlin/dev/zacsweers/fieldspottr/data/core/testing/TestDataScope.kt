@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.serializer
 
 /**
@@ -48,7 +49,7 @@ internal constructor(
    */
   val actionFailures: TestFailures,
   /** The outbox rows, by outbox name. Tests read them through [outboxStore]. */
-  @PublishedApi internal val outboxStores: InMemoryOutboxStores,
+  private val outboxStores: InMemoryOutboxStores,
 ) : DataScope.Factory {
   /**
    * What the outboxes running from this factory still have to send, as the real factory reports.
@@ -71,8 +72,12 @@ internal constructor(
   }
 
   /** The rows of the outbox called [name], the same rows that outbox reads and writes. */
+  fun <E> outboxStore(name: String, serializer: KSerializer<E>): OutboxStore<E> =
+    outboxStores.open(name, serializer)
+
+  /** The rows of the outbox called [name], the same rows that outbox reads and writes. */
   inline fun <reified E> outboxStore(name: String): OutboxStore<E> =
-    outboxStores.open(name, serializer<E>())
+    outboxStore(name, serializer<E>())
 
   /** Fails the test if any fetch or command failed. */
   fun assertNoFailures() {
@@ -108,6 +113,10 @@ internal constructor(private val delegate: DataScope, val factory: TestDataScope
    */
   val actionFailures: TestFailures
     get() = factory.actionFailures
+
+  /** The rows of the outbox called [name], the same rows that outbox reads and writes. */
+  fun <E> outboxStore(name: String, serializer: KSerializer<E>): OutboxStore<E> =
+    factory.outboxStore(name, serializer)
 
   /** The rows of the outbox called [name], the same rows that outbox reads and writes. */
   inline fun <reified E> outboxStore(name: String): OutboxStore<E> = factory.outboxStore(name)

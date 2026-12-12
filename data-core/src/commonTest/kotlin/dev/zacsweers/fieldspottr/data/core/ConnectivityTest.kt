@@ -12,7 +12,7 @@ import assertk.assertions.isTrue
 import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
 import dev.zacsweers.fieldspottr.data.core.testing.TestFetch
 import dev.zacsweers.fieldspottr.data.core.testing.TestSend
-import dev.zacsweers.fieldspottr.data.core.testing.assertPending
+import dev.zacsweers.fieldspottr.data.core.testing.assertQueued
 import dev.zacsweers.fieldspottr.data.core.testing.assertSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.awaitSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.insertNew
@@ -95,7 +95,7 @@ class ConnectivityTest {
 
     assertThat(send.attempts).isEmpty()
     assertThat(outbox.entries.first().map { it.payload }).containsExactly("a", "b")
-    handles.forEach { it.assertPending() }
+    handles.forEach { it.assertQueued() }
   }
 
   @Test

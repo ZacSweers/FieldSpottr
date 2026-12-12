@@ -12,7 +12,7 @@ import assertk.assertions.isTrue
 import dev.zacsweers.fieldspottr.data.core.testing.TestDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.assertCancelled
 import dev.zacsweers.fieldspottr.data.core.testing.assertFailed
-import dev.zacsweers.fieldspottr.data.core.testing.assertPending
+import dev.zacsweers.fieldspottr.data.core.testing.assertQueued
 import dev.zacsweers.fieldspottr.data.core.testing.assertRunning
 import dev.zacsweers.fieldspottr.data.core.testing.assertSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScope
@@ -71,7 +71,7 @@ class ActionJoinTest {
 
     assertThat(readC).isNotSameInstanceAs(readA)
     readA.assertRunning()
-    readC.assertPending()
+    readC.assertQueued()
     release.complete(Unit)
     testScheduler.runCurrent()
 

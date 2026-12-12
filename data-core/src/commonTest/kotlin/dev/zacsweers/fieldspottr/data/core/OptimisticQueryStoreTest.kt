@@ -28,7 +28,7 @@ import dev.zacsweers.fieldspottr.data.core.testing.TestFetch
 import dev.zacsweers.fieldspottr.data.core.testing.TestKeyedFetch
 import dev.zacsweers.fieldspottr.data.core.testing.TestSend
 import dev.zacsweers.fieldspottr.data.core.testing.assertCancelled
-import dev.zacsweers.fieldspottr.data.core.testing.assertPending
+import dev.zacsweers.fieldspottr.data.core.testing.assertQueued
 import dev.zacsweers.fieldspottr.data.core.testing.assertSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.awaitCancelled
 import dev.zacsweers.fieldspottr.data.core.testing.awaitFailed
@@ -952,7 +952,7 @@ class OptimisticQueryStoreTest {
     other.discard(second.id).awaitSucceeded()
     runCurrent()
     second.assertCancelled()
-    first.assertPending()
+    first.assertQueued()
 
     other.clear()
     runCurrent()
@@ -1582,7 +1582,7 @@ class OptimisticQueryStoreTest {
 
     assertThat(send.sent).containsExactly(Add("c"))
     c.assertSucceeded()
-    b.assertPending()
+    b.assertQueued()
     assertThat(
         data
           .outboxStore<KeyedMutation<String, Add>>("tagsByItem")
@@ -1614,7 +1614,7 @@ class OptimisticQueryStoreTest {
     c.awaitSucceeded()
     runCurrent()
 
-    b.assertPending()
+    b.assertQueued()
     assertThat(send.sent).containsExactly(Add("c"))
     assertThat(truth.data.value?.value).isEqualTo(listOf("a", "c"))
     assertThat(seen.drop(withB).all { "b" in it.orEmpty() }).isTrue()
@@ -1747,7 +1747,7 @@ class OptimisticQueryStoreTest {
     assertThat(seen.drop(withC).all { "c" in it.orEmpty() }).isTrue()
     assertThat(seen.last()).isEqualTo(listOf("a", "c"))
     assertThat(tags.pending.first()).isEmpty()
-    second.assertPending()
+    second.assertQueued()
   }
 
   @Test
