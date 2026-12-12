@@ -92,7 +92,7 @@ class OptimisticQueryStoreReplyTest {
     val (store, _) = counter()
     assertThat(store.data.first()?.value).isEqualTo(0)
 
-    for (ordering in listOf(Ordering.Keyed("x"), Ordering.Concurrent)) {
+    for (ordering in listOf(OutboxOrdering.Keyed("x"), OutboxOrdering.Concurrent)) {
       assertFailsWith<IllegalArgumentException> { store.mutate(1, ordering) }
     }
     runCurrent()

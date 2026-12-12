@@ -69,8 +69,8 @@ class OptimisticQueryStoreLinesTest {
    * key of a keyed set.
    */
   private suspend fun TestScope.valuesWhileCommitOwed(
-    c: Ordering,
-    b: Ordering,
+    c: OutboxOrdering,
+    b: OutboxOrdering,
     keyedSet: Boolean = false,
   ): List<Set<String>?> {
     val sender =
@@ -119,14 +119,14 @@ class OptimisticQueryStoreLinesTest {
 
   @Test
   fun `a commit retry on another line never hides a sent change whose commit is owed`() = runTest {
-    val during = valuesWhileCommitOwed(c = Ordering.Keyed("y"), b = Ordering.Keyed("x"))
+    val during = valuesWhileCommitOwed(c = OutboxOrdering.Keyed("y"), b = OutboxOrdering.Keyed("x"))
 
     assertThat(during.filter { "b" !in it.orEmpty() }).isEmpty()
   }
 
   @Test
   fun `on one line a commit retry never hides a sent change whose commit is owed`() = runTest {
-    val during = valuesWhileCommitOwed(c = Ordering.Serial, b = Ordering.Serial)
+    val during = valuesWhileCommitOwed(c = OutboxOrdering.Serial, b = OutboxOrdering.Serial)
 
     assertThat(during.filter { "b" !in it.orEmpty() }).isEmpty()
   }
@@ -135,7 +135,11 @@ class OptimisticQueryStoreLinesTest {
   fun `in a keyed set a commit retry on another line of the key never hides an owed change`() =
     runTest {
       val during =
-        valuesWhileCommitOwed(c = Ordering.Keyed("y"), b = Ordering.Keyed("x"), keyedSet = true)
+        valuesWhileCommitOwed(
+          c = OutboxOrdering.Keyed("y"),
+          b = OutboxOrdering.Keyed("x"),
+          keyedSet = true,
+        )
 
       assertThat(during.filter { "b" !in it.orEmpty() }).isEmpty()
     }
@@ -157,17 +161,17 @@ class OptimisticQueryStoreLinesTest {
     runCurrent()
 
     failWrites["c"] = 1
-    store.mutate(Add("c"), Ordering.Keyed("y")).awaitSucceeded()
+    store.mutate(Add("c"), OutboxOrdering.Keyed("y")).awaitSucceeded()
     advanceTimeBy(1.milliseconds)
     runCurrent()
     fetch.respond = { listOf("a", "c") }
     query.requestFetch(force = true).awaitSucceeded()
-    store.mutate(Add("b"), Ordering.Keyed("x")).awaitSucceeded()
+    store.mutate(Add("b"), OutboxOrdering.Keyed("x")).awaitSucceeded()
     runCurrent()
     // Past C's commit retry
     advanceTimeBy(1.5.seconds)
     runCurrent()
-    store.mutate(Add("d"), Ordering.Keyed("x")).awaitSucceeded()
+    store.mutate(Add("d"), OutboxOrdering.Keyed("x")).awaitSucceeded()
     advanceTimeBy(1.minutes)
     runCurrent()
 
@@ -180,7 +184,10 @@ class OptimisticQueryStoreLinesTest {
    * the owner's scope stopped after C's retry and before B's. Returns the view's value 30 minutes
    * later, after checking that B's row is still owed and the truth carries no stale mark.
    */
-  private suspend fun TestScope.valueAfterOwnerStops(c: Ordering, b: Ordering): Set<String>? {
+  private suspend fun TestScope.valueAfterOwnerStops(
+    c: OutboxOrdering,
+    b: OutboxOrdering,
+  ): Set<String>? {
     val owner = CoroutineScope(backgroundScope.coroutineContext + Job())
     val data =
       testDataScopeFactory(clock = testClock(START)).create(owner, setOf(Tags.sender(send = send)))
@@ -215,13 +222,13 @@ class OptimisticQueryStoreLinesTest {
   @Test
   fun `a sent change of one line still shows once the owner stops after another line's retry`() =
     runTest {
-      assertThat(valueAfterOwnerStops(c = Ordering.Keyed("y"), b = Ordering.Keyed("x")))
+      assertThat(valueAfterOwnerStops(c = OutboxOrdering.Keyed("y"), b = OutboxOrdering.Keyed("x")))
         .isEqualTo(setOf("a", "b", "c"))
     }
 
   @Test
   fun `on one line a sent change shows after the owner stops with its commit owed`() = runTest {
-    assertThat(valueAfterOwnerStops(c = Ordering.Serial, b = Ordering.Serial))
+    assertThat(valueAfterOwnerStops(c = OutboxOrdering.Serial, b = OutboxOrdering.Serial))
       .isEqualTo(setOf("a", "b", "c"))
   }
 
@@ -235,7 +242,7 @@ class OptimisticQueryStoreLinesTest {
       )
     val store = data.optimisticStore(Tags, base = truth, apply = ::addOnce)
 
-    store.mutate(Add("b"), Ordering.Keyed("")).stored.awaitSucceeded()
+    store.mutate(Add("b"), OutboxOrdering.Keyed("")).stored.awaitSucceeded()
     store.mutate(Add("c")).stored.awaitSucceeded()
 
     // Both rows share the whole queue's row key, so the keyed one is not a line of its own
@@ -295,8 +302,8 @@ class OptimisticQueryStoreLinesTest {
       runCurrent()
 
       failWrites["c"] = 1
-      store.mutate(Add("c"), Ordering.Keyed("y")).awaitSucceeded()
-      store.mutate(Add("b"), Ordering.Keyed("x")).awaitSucceeded()
+      store.mutate(Add("c"), OutboxOrdering.Keyed("y")).awaitSucceeded()
+      store.mutate(Add("b"), OutboxOrdering.Keyed("x")).awaitSucceeded()
       runCurrent()
       assertThat(truth.data.value?.value?.toSet()).isEqualTo(setOf("a", "b", "c"))
       val beforeClear = seen.size
@@ -341,7 +348,7 @@ class OptimisticQueryStoreLinesTest {
       val marks = mutableListOf<Pair<String, Int>>()
       for (tag in listOf("b", "c", "d")) {
         marks += tag to seen.size
-        store.mutate(Add(tag), Ordering.Concurrent).awaitSucceeded()
+        store.mutate(Add(tag), OutboxOrdering.Concurrent).awaitSucceeded()
         advanceTimeBy(100.milliseconds)
       }
       fetch.release()
@@ -373,9 +380,9 @@ class OptimisticQueryStoreLinesTest {
    * forgets them all.
    */
   private suspend fun TestScope.assertThreeCommitsKeepEveryChange(
-    c: Ordering,
-    p: Ordering,
-    b: Ordering,
+    c: OutboxOrdering,
+    p: OutboxOrdering,
+    b: OutboxOrdering,
   ) {
     val data =
       testDataScope(
@@ -432,12 +439,20 @@ class OptimisticQueryStoreLinesTest {
 
   @Test
   fun `three lines where the middle commit writes nothing keep every change`() = runTest {
-    assertThreeCommitsKeepEveryChange(Ordering.Keyed("y"), Ordering.Keyed("x"), Ordering.Keyed("z"))
+    assertThreeCommitsKeepEveryChange(
+      OutboxOrdering.Keyed("y"),
+      OutboxOrdering.Keyed("x"),
+      OutboxOrdering.Keyed("z"),
+    )
   }
 
   @Test
   fun `on one line the three-commit sequence keeps every change`() = runTest {
-    assertThreeCommitsKeepEveryChange(Ordering.Serial, Ordering.Serial, Ordering.Serial)
+    assertThreeCommitsKeepEveryChange(
+      OutboxOrdering.Serial,
+      OutboxOrdering.Serial,
+      OutboxOrdering.Serial,
+    )
   }
 
   /**
@@ -458,7 +473,7 @@ class OptimisticQueryStoreLinesTest {
       backgroundScope.launch { earlier(Unit).data.collect {} }
       runCurrent()
       failWrites["c"] = 100
-      earlier(Unit).mutate(Add("c"), Ordering.Keyed("y")).awaitSucceeded()
+      earlier(Unit).mutate(Add("c"), OutboxOrdering.Keyed("y")).awaitSucceeded()
       runCurrent()
       owner.cancel()
       runCurrent()
@@ -475,7 +490,7 @@ class OptimisticQueryStoreLinesTest {
       backgroundScope.launch { sets(Unit).data.collect { seen += it?.value?.toSet() } }
       runCurrent()
       val fromB = seen.size
-      sets(Unit).mutate(Add("b"), Ordering.Keyed("x")).awaitSucceeded()
+      sets(Unit).mutate(Add("b"), OutboxOrdering.Keyed("x")).awaitSucceeded()
       runCurrent()
       advanceTimeBy(2.minutes)
       runCurrent()
@@ -521,13 +536,13 @@ class OptimisticQueryStoreLinesTest {
     runCurrent()
 
     failWrites["b"] = 1
-    store.mutate(Add("b"), Ordering.Keyed("x")).awaitSucceeded()
+    store.mutate(Add("b"), OutboxOrdering.Keyed("x")).awaitSucceeded()
     throwing = true
-    store.mutate(Add("boom"), Ordering.Keyed("y")).awaitSucceeded()
+    store.mutate(Add("boom"), OutboxOrdering.Keyed("y")).awaitSucceeded()
     runCurrent()
     throwing = false
     val fromC = seen.size
-    store.mutate(Add("c"), Ordering.Keyed("y")).awaitSucceeded()
+    store.mutate(Add("c"), OutboxOrdering.Keyed("y")).awaitSucceeded()
     runCurrent()
     advanceTimeBy(2.minutes)
     runCurrent()

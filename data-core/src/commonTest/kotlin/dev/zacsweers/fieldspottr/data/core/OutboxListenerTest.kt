@@ -95,7 +95,7 @@ class OutboxListenerTest {
   @Test
   fun `a discarded entry and a superseded one report their discard`() = runTest {
     val outbox = outbox(online = false)
-    val superseding = Ordering.Keyed("s", OnPrevious.Supersede)
+    val superseding = OutboxOrdering.Supersede("s")
 
     val a = outbox.enqueue("a", key = "k")
     runCurrent()

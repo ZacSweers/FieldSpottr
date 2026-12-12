@@ -54,7 +54,7 @@ class OutboxRejectKeyTest {
           revert = send::revert,
         )
 
-      val handle = outbox.enqueue("a", admission = Admission.Reject("k"))
+      val handle = outbox.enqueue("a", rejectKey = "k")
       handle.await()
       handle.stored.await()
       runCurrent()
@@ -76,7 +76,7 @@ class OutboxRejectKeyTest {
     var failNext = true
     val failing =
       object : OutboxStore<String> by rows {
-        override suspend fun insert(id: EntryId, key: String, payload: String, rejectKey: String) {
+        override suspend fun insert(id: EntryId, key: String, payload: String, rejectKey: String?) {
           if (failNext) {
             failNext = false
             error("Disk full")
@@ -93,13 +93,13 @@ class OutboxRejectKeyTest {
     var applied = 0
     val outbox = data.outbox(Rows, apply = { _, _ -> applied++ }, revert = { _, _ -> applied-- })
 
-    val holder = outbox.enqueue("a", admission = Admission.Reject("k"))
-    val next = outbox.enqueue("b", Ordering.Keyed("y"), Admission.Reject("k"))
+    val holder = outbox.enqueue("a", rejectKey = "k")
+    val next = outbox.enqueue("b", OutboxOrdering.Keyed("y"), "k")
     holder.awaitFailed<IllegalStateException>()
 
     // b was submitted while a's insert was running, so the runner rejected it
     assertThat(next.awaitFailed<CommandRejectedException>().key).isEqualTo("k")
-    outbox.enqueue("c", Ordering.Keyed("y"), Admission.Reject("k")).stored.awaitSucceeded()
+    outbox.enqueue("c", OutboxOrdering.Keyed("y"), "k").stored.awaitSucceeded()
     runCurrent()
     // a's apply was reverted and c's stands
     assertThat(applied).isEqualTo(1)
@@ -125,12 +125,12 @@ class OutboxRejectKeyTest {
         base = QueryStore.inMemoryByKey(),
         apply = ::addOnce,
       )
-    stores.mutate("x", Add("b"), admission = Admission.Reject("k")).stored.awaitSucceeded()
-    stores.mutate("y", Add("b"), admission = Admission.Reject("k")).stored.awaitSucceeded()
+    stores.mutate("x", Add("b"), rejectKey = "k").stored.awaitSucceeded()
+    stores.mutate("y", Add("b"), rejectKey = "k").stored.awaitSucceeded()
 
     stores("x").clear()
-    val x = stores.mutate("x", Add("c"), admission = Admission.Reject("k"))
-    val y = stores.mutate("y", Add("c"), admission = Admission.Reject("k"))
+    val x = stores.mutate("x", Add("c"), rejectKey = "k")
+    val y = stores.mutate("y", Add("c"), rejectKey = "k")
 
     x.stored.awaitSucceeded()
     assertThat(y.awaitFailed<CommandRejectedException>().key).isEqualTo("k")
@@ -153,7 +153,7 @@ class OutboxRejectKeyTest {
     rows.update(row.copy(status = OutboxStatus.Sending), expected = OutboxStatus.Queued)
 
     val outbox = scopes.create(backgroundScope, setOf(Notes.sender(send = send))).outbox(Notes)
-    val refused = outbox.enqueue("b", admission = Admission.Reject("k"))
+    val refused = outbox.enqueue("b", rejectKey = "k")
 
     assertThat(refused.awaitFailed<CommandRejectedException>().key).isEqualTo("k")
     runCurrent()

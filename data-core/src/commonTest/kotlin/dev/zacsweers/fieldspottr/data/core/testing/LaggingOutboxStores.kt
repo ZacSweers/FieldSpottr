@@ -53,13 +53,7 @@ class LaggingOutboxStores(
   override fun <E> open(name: String, serializer: KSerializer<E>): OutboxStore<E> {
     val rows = delegate.open(name, serializer)
     return object : OutboxStore<E> by rows {
-      override suspend fun insert(id: EntryId, key: String, payload: E) {
-        delay(insertStartsAfter)
-        rows.insert(id, key, payload)
-        delay(insertReturnsAfter)
-      }
-
-      override suspend fun insert(id: EntryId, key: String, payload: E, rejectKey: String) {
+      override suspend fun insert(id: EntryId, key: String, payload: E, rejectKey: String?) {
         delay(insertStartsAfter)
         rows.insert(id, key, payload, rejectKey)
         delay(insertReturnsAfter)

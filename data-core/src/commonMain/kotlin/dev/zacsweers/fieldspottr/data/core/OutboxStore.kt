@@ -99,8 +99,8 @@ data class OutboxEntry<E>(
   val reply: String? = null,
   /**
    * The reject key this entry was enqueued with, or null when it has none. Only the insert sets it,
-   * through the [OutboxStore.insert] that takes one, and no update changes it. While its [status]
-   * is not [isSettled], [Outbox.enqueue] rejects a call with an equal reject key.
+   * through [OutboxStore.insert], and no update changes it. While its [status] is not [isSettled],
+   * [Outbox.enqueue] rejects a call with an equal reject key.
    */
   val rejectKey: String? = null,
 )
@@ -136,22 +136,11 @@ interface OutboxStore<E> {
    * no other install or device reuses it and the handle knows it before the row exists. An id
    * already stored throws and stores nothing.
    *
-   * Throws only when it stored nothing, since the outbox then reverts the optimistic change. So an
-   * insert that starts runs to the end, also when its caller is cancelled meanwhile.
+   * Keep [rejectKey] unchanged for the lifetime of the row. Null allows ordinary queueing. Throws
+   * only when it stored nothing, since the outbox then reverts the optimistic change. So an insert
+   * that starts runs to the end, also when its caller is cancelled meanwhile.
    */
-  suspend fun insert(id: EntryId, key: String, payload: E)
-
-  /**
-   * Inserts a Queued row as the other [insert] does, for an entry enqueued with [rejectKey]. The
-   * store keeps the key, and every read of the row returns it in [OutboxEntry.rejectKey]. The other
-   * insert's rules hold here too.
-   *
-   * The default throws [UnsupportedOperationException] and stores nothing, since such a store keeps
-   * no reject keys. So a custom store keeps compiling and fails only these inserts.
-   */
-  suspend fun insert(id: EntryId, key: String, payload: E, rejectKey: String) {
-    throw UnsupportedOperationException("This outbox store keeps no reject keys")
-  }
+  suspend fun insert(id: EntryId, key: String, payload: E, rejectKey: String? = null)
 
   /**
    * Compare-and-set. Writes status, attempts, lastError, reverted, retryAt, committed, sentAt and

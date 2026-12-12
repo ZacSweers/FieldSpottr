@@ -351,7 +351,7 @@ interface DataQuery<T> {
    * nothing. For a change that shows at once and survives a restart, use
    * [OptimisticQueryStore.mutate] with an `exchangingSender`.
    */
-  fun save(admission: CancellableAdmission = Admission.Queue, write: suspend () -> T): Operation
+  fun save(admission: NonJoiningAdmission = Admission.Queue, write: suspend () -> T): Operation
 }
 
 /** [DataQuery.requestFetch] with `force = true`: fetches now, as a pull to refresh asks. */

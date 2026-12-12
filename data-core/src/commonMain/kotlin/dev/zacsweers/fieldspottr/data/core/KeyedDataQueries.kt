@@ -84,7 +84,7 @@ interface KeyedDataQueries<K : Any, T> {
    */
   fun save(
     key: K,
-    admission: CancellableAdmission = Admission.Queue,
+    admission: NonJoiningAdmission = Admission.Queue,
     write: suspend () -> T,
   ): Operation
 

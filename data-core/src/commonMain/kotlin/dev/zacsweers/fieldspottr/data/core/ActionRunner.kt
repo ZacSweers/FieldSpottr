@@ -89,7 +89,7 @@ interface ActionRunner {
    */
   fun runCancellable(
     ordering: Ordering = Ordering.Serial,
-    admission: CancellableAdmission = Admission.Queue,
+    admission: NonJoiningAdmission = Admission.Queue,
     block: suspend () -> Unit,
   ): CancellableOperation
 
@@ -124,15 +124,11 @@ interface ActionRunner {
  * What a call to [ActionRunner.run] or [ActionRunner.runCancellable] does when a matching command
  * has not settled, as [ActionRunner.run] describes.
  *
- * [DataQuery.save] takes [Queue] and [Reject] among a query's saves, with a runner command's rules.
- * [Outbox.enqueue] and [OptimisticQueryStore.mutate] take [Queue] and [Reject] too. There a reject
- * key holds while its entry is Queued, Sending or Failed, and frees once it is Sent or Discarded. A
- * command frees its key when it settles, also when it failed. A Failed entry keeps its key, since a
- * retry can still send it.
+ * [DataQuery.save] accepts [Queue] and [Reject] among a query's saves.
  */
 sealed interface Admission {
   /** Starts a new command, which lines up as its ordering says. The default. */
-  data object Queue : CancellableAdmission
+  data object Queue : NonJoiningAdmission
 
   /**
    * Returns the handle of the newest unsettled command on the ordering's key when that command was
@@ -146,15 +142,14 @@ sealed interface Admission {
    * settled, whatever the ordering of either. Otherwise starts a new command that holds the key
    * until it settles.
    */
-  data class Reject(val key: Any) : CancellableAdmission
+  data class Reject(val key: Any) : NonJoiningAdmission
 }
 
 /**
- * The admissions [ActionRunner.runCancellable] takes. It leaves out [Admission.Join], since one
- * holder's cancel would stop a shared command for every caller that shares it. [Outbox.enqueue]
- * takes these for the same reason, since one holder's discard would drop a shared entry.
+ * [ActionRunner.runCancellable] and [DataQuery.save] cannot join an existing command. A cancellable
+ * handle could otherwise stop work shared with another caller.
  */
-sealed interface CancellableAdmission : Admission
+sealed interface NonJoiningAdmission : Admission
 
 /**
  * Why a command never ran: when it was submitted, another command with an equal reject [key] had

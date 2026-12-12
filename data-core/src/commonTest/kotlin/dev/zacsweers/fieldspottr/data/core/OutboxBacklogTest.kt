@@ -73,8 +73,8 @@ class OutboxBacklogTest {
     val release = CompletableDeferred<Unit>()
     val slow =
       object : OutboxStore<String> by rows {
-        override suspend fun insert(id: EntryId, key: String, payload: String) {
-          rows.insert(id, key, payload)
+        override suspend fun insert(id: EntryId, key: String, payload: String, rejectKey: String?) {
+          rows.insert(id, key, payload, rejectKey)
           release.await()
         }
       }

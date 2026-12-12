@@ -3,7 +3,6 @@
 package dev.zacsweers.fieldspottr.data.core.impl
 
 import dev.zacsweers.fieldspottr.data.core.Admission
-import dev.zacsweers.fieldspottr.data.core.CancellableAdmission
 import dev.zacsweers.fieldspottr.data.core.CommandRejectedException
 import dev.zacsweers.fieldspottr.data.core.DelicateDataLayerApi
 import dev.zacsweers.fieldspottr.data.core.Delivery
@@ -19,6 +18,7 @@ import dev.zacsweers.fieldspottr.data.core.OutboxEntry
 import dev.zacsweers.fieldspottr.data.core.OutboxListener
 import dev.zacsweers.fieldspottr.data.core.OutboxListener.SendOutcome
 import dev.zacsweers.fieldspottr.data.core.OutboxOperation
+import dev.zacsweers.fieldspottr.data.core.OutboxOrdering
 import dev.zacsweers.fieldspottr.data.core.OutboxStatus
 import dev.zacsweers.fieldspottr.data.core.OutboxStore
 import dev.zacsweers.fieldspottr.data.core.PayloadCodec
@@ -136,9 +136,9 @@ internal interface OwnedRows<P> {
   fun enqueue(
     id: EntryId,
     payload: P,
-    ordering: Ordering,
+    ordering: OutboxOrdering,
     line: String,
-    admission: CancellableAdmission,
+    rejectKey: String?,
   ): OutboxOperation
 
   fun retryOwned(id: EntryId, check: (P) -> Unit): Operation
@@ -156,18 +156,18 @@ internal class AttachedOutbox<E>(val engine: RealOutbox<E>) : Outbox<E>, OwnedRo
 
   override fun enqueue(
     payload: E,
-    ordering: Ordering,
-    admission: CancellableAdmission,
+    ordering: OutboxOrdering,
+    rejectKey: String?,
   ): OutboxOperation =
-    engine.enqueue(EntryId(Uuid.random().toString()), payload, ordering, WHOLE_QUEUE, admission)
+    engine.enqueue(EntryId(Uuid.random().toString()), payload, ordering, WHOLE_QUEUE, rejectKey)
 
   override fun enqueue(
     id: EntryId,
     payload: E,
-    ordering: Ordering,
+    ordering: OutboxOrdering,
     line: String,
-    admission: CancellableAdmission,
-  ): OutboxOperation = engine.enqueue(id, payload, ordering, line, admission)
+    rejectKey: String?,
+  ): OutboxOperation = engine.enqueue(id, payload, ordering, line, rejectKey)
 
   override fun retry(id: EntryId): Operation = engine.retry(id)
 
@@ -459,9 +459,9 @@ internal class RealOutbox<E>(
    * comes first, so the handle knows it before the row exists. The row key comes from [ordering]
    * and the receiver's default [line], as [rowKeyOf] gives it.
    *
-   * With [Admission.Reject], the stored reject key is its key on [line], as [onLine] gives it. The
-   * runner rejects the call while an earlier command with that key has not settled, which covers a
-   * row whose insert has not returned. The command then reads the rows once and records a rejection
+   * With [rejectKey], the stored reject key is its key on [line], as [onLine] gives it. The runner
+   * rejects the call while an earlier command with that key has not settled, which covers a row
+   * whose insert has not returned. The command then reads the rows once and records a rejection
    * while an unsettled row holds the key, which covers a stored row and a restart.
    *
    * With [OnPrevious.Supersede], once the row is in, the command discards the row before it on its
@@ -470,19 +470,18 @@ internal class RealOutbox<E>(
   fun enqueue(
     id: EntryId,
     payload: E,
-    ordering: Ordering,
+    ordering: OutboxOrdering,
     line: String,
-    admission: CancellableAdmission,
+    rejectKey: String?,
   ): OutboxOperation {
-    requireEntryCanTake(ordering, admission)
     val owner = checkNotNull(attached.load()) { "Outbox $name has no handle" }.owner
     val rowKey = rowKeyOf(ordering, line, id)
-    val rejection = (admission as? Admission.Reject)?.let { CommandRejectedException(it.key) }
-    val rejectKey = rejection?.let { onLine(line, it.key as String) }
-    return tracked(id, Ordering.Keyed(Enqueue(rowKey)), rejectKey, rejection) { attempt ->
+    val rejection = rejectKey?.let(::CommandRejectedException)
+    val persistedKey = rejectKey?.let { onLine(line, it) }
+    return tracked(id, Ordering.Keyed(Enqueue(rowKey)), persistedKey, rejection) { attempt ->
       if (
         rejection != null &&
-          store.entries().first().any { it.rejectKey == rejectKey && !it.status.isSettled }
+          store.entries().first().any { it.rejectKey == persistedKey && !it.status.isSettled }
       ) {
         // Recorded on the attempt, so no failure handler hears of it
         attempt.rejected(rejection)
@@ -493,11 +492,7 @@ internal class RealOutbox<E>(
       withContext(NonCancellable) {
         owner.apply(payload, id)
         rollbackOnFailure({ owner.revert(payload, id) }) {
-          if (rejectKey == null) {
-            store.insert(id, rowKey, payload)
-          } else {
-            store.insert(id, rowKey, payload, rejectKey)
-          }
+          store.insert(id, rowKey, payload, persistedKey)
         }
         events?.invoke { entryQueued(id) }
         // The watcher's list can lag the insert, so a waiter that subscribes once the row is
@@ -507,7 +502,7 @@ internal class RealOutbox<E>(
       }
       // This key's enqueues run in order on this lane, so the map holds the key's newest
       // superseding row. The earlier one is discarded on its own lane, and nothing waits for it.
-      val supersedes = (ordering as? Ordering.Keyed)?.onPrevious == OnPrevious.Supersede
+      val supersedes = ordering is OutboxOrdering.Supersede
       val earlier =
         if (supersedes) {
           superseding.fetchAndUpdate { it.putting(rowKey, id) }[rowKey]
@@ -525,15 +520,16 @@ internal class RealOutbox<E>(
 
   /**
    * The row key of row [id] enqueued with [ordering] on the default line [line]: [line] itself for
-   * [Ordering.Serial], the id for [Ordering.Concurrent], and for [Ordering.Keyed] its key on [line]
-   * as [onLine] gives it, whatever its mode. Stored rows keep their keys, so these formats never
-   * change. [requireEntryCanTake] has checked [ordering].
+   * [OutboxOrdering.Serial], the id for [OutboxOrdering.Concurrent], and for [OutboxOrdering.Keyed]
+   * its key on [line] as [onLine] gives it, whatever its mode. Stored rows keep their keys, so
+   * these formats never change.
    */
-  private fun rowKeyOf(ordering: Ordering, line: String, id: EntryId): String =
+  private fun rowKeyOf(ordering: OutboxOrdering, line: String, id: EntryId): String =
     when (ordering) {
-      Ordering.Serial -> line
-      Ordering.Concurrent -> id.value
-      is Ordering.Keyed -> onLine(line, ordering.key as String)
+      OutboxOrdering.Serial -> line
+      OutboxOrdering.Concurrent -> id.value
+      is OutboxOrdering.Keyed -> onLine(line, ordering.key)
+      is OutboxOrdering.Supersede -> onLine(line, ordering.key)
     }
 
   /**
@@ -1744,32 +1740,6 @@ internal class RealOutbox<E>(
 }
 
 private const val WHOLE_QUEUE = ""
-
-/**
- * Throws [IllegalArgumentException] for an [ordering] or an [admission] that an entry cannot take.
- * It refuses [OnPrevious.Cancel], since a send in flight may have reached the server. It refuses an
- * [Ordering.Keyed] key and an [Admission.Reject] key that is not a `String`, since the key is
- * stored and another type's `toString` can differ after a restart. [RealOutbox.enqueue] and an
- * optimistic store's mutate run it before they change anything, so a refused call leaves nothing
- * for a collector to see.
- */
-internal fun requireEntryCanTake(ordering: Ordering, admission: CancellableAdmission) {
-  if (ordering is Ordering.Keyed) {
-    require(ordering.onPrevious != OnPrevious.Cancel) {
-      "An outbox cannot cancel an earlier entry, since a send in flight may have reached the " +
-        "server. Use OnPrevious.Wait, and discard the earlier entry while it is queued."
-    }
-    require(ordering.key is String) {
-      "An outbox takes only a String key, since the key is stored and the toString of " +
-        "${ordering.key::class} can differ after a restart. Use a String key."
-    }
-  }
-  if (admission is Admission.Reject) {
-    require(admission.key is String) {
-      "An outbox takes only a String reject key, since the key is stored. Use a String key."
-    }
-  }
-}
 
 /**
  * What [OutboxEntry.reply] holds when the server's answer failed to encode, so the commit runs with

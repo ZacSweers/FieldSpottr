@@ -54,16 +54,7 @@ internal class InMemoryOutboxStore<E>(
   // The rows this store's writes ended, for changes
   private val ended = OutboxChangeLog()
 
-  override suspend fun insert(id: EntryId, key: String, payload: E) {
-    insertRow(id, key, payload, rejectKey = null)
-  }
-
-  override suspend fun insert(id: EntryId, key: String, payload: E, rejectKey: String) {
-    insertRow(id, key, payload, rejectKey)
-  }
-
-  /** The one insert path of both [insert]s. */
-  private fun insertRow(id: EntryId, key: String, payload: E, rejectKey: String?) {
+  override suspend fun insert(id: EntryId, key: String, payload: E, rejectKey: String?) {
     val row = OutboxEntry(id, key, payload, OutboxStatus.Queued, rejectKey = rejectKey)
     rows.update { current ->
       val pruned = current.pruned()

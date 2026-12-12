@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.fieldspottr.data.core.impl
 
-import dev.zacsweers.fieldspottr.data.core.CancellableAdmission
 import dev.zacsweers.fieldspottr.data.core.DelicateDataLayerApi
 import dev.zacsweers.fieldspottr.data.core.Delivery
 import dev.zacsweers.fieldspottr.data.core.EntryId
@@ -13,9 +12,9 @@ import dev.zacsweers.fieldspottr.data.core.Operation
 import dev.zacsweers.fieldspottr.data.core.OperationState
 import dev.zacsweers.fieldspottr.data.core.OptimisticQueryStore
 import dev.zacsweers.fieldspottr.data.core.OptimisticQueryStores
-import dev.zacsweers.fieldspottr.data.core.Ordering
 import dev.zacsweers.fieldspottr.data.core.OutboxEntry
 import dev.zacsweers.fieldspottr.data.core.OutboxOperation
+import dev.zacsweers.fieldspottr.data.core.OutboxOrdering
 import dev.zacsweers.fieldspottr.data.core.OutboxStatus
 import dev.zacsweers.fieldspottr.data.core.OutboxStore
 import dev.zacsweers.fieldspottr.data.core.PendingMutation
@@ -131,13 +130,14 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
   /** Joins this set to the outbox engine over [rows] as its handle, once, to build [outbox]. */
   attach: (RowOwner<KeyedMutation<K, M>>) -> OwnedRows<KeyedMutation<K, M>>,
   /**
-   * The default line of a key's rows, which a [Ordering.Keyed] change extends. Keys that are equal
-   * must give the same line, so they share one order however their `toString` reads.
+   * The default line of a key's rows, which a [OutboxOrdering.Keyed] change extends. Keys that are
+   * equal must give the same line, so they share one order however their `toString` reads.
    */
   private val orderKey: (K) -> String,
   /**
-   * Whether the sender can answer with a value. Such a set takes [Ordering.Serial] only, since two
-   * lines could commit their answers out of order and an older answer would replace a newer one.
+   * Whether the sender can answer with a value. Such a set takes [OutboxOrdering.Serial] only,
+   * since two lines could commit their answers out of order and an older answer would replace a
+   * newer one.
    */
   private val replies: Boolean,
   private val base: (key: K) -> QueryStore<T>,
@@ -328,21 +328,20 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
    * Gives the change its row id, records it as Pending, then enqueues its row and follows it. The
    * row's write is registered in [storing] before the change is recorded, so a clear that finds the
    * change also waits for its row, even while this call has not enqueued it yet. A refused
-   * [ordering] or [admission] throws before the change is recorded, so no collector sees it. An
-   * enqueue that throws anyway forgets the change. A rejected change fails its stored milestone, so
-   * it is forgotten like a change whose row could not be stored.
+   * [ordering] throws before the change is recorded, so no collector sees it. An enqueue that
+   * throws anyway forgets the change. A rejected change fails its stored milestone, so it is
+   * forgotten like a change whose row could not be stored.
    */
   override fun mutate(
     key: K,
     mutation: M,
-    ordering: Ordering,
-    admission: CancellableAdmission,
+    ordering: OutboxOrdering,
+    rejectKey: String?,
   ): OutboxOperation {
-    require(!replies || ordering == Ordering.Serial) {
-      "This store's sender can answer with a value, so its changes take Ordering.Serial only. " +
-        "Two lines could commit their answers out of order. Use Ordering.Serial."
+    require(!replies || ordering == OutboxOrdering.Serial) {
+      "This store's sender can answer with a value, so its changes take OutboxOrdering.Serial only. " +
+        "Two lines could commit their answers out of order. Use OutboxOrdering.Serial."
     }
-    requireEntryCanTake(ordering, admission)
     val id = EntryId(Uuid.random().toString())
     val payload = KeyedMutation(key, mutation)
     val write = Storing()
@@ -351,7 +350,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     edit { it.knowing(id, Known(Kind.Pending, payload)) }
     val handle =
       try {
-        outbox.enqueue(id, payload, ordering, line = orderKey(key), admission)
+        outbox.enqueue(id, payload, ordering, line = orderKey(key), rejectKey)
       } catch (e: Throwable) {
         // No row will exist, so nothing waits for it and nothing shows the change
         write.started.complete(Operation.failed(e))
@@ -1287,9 +1286,9 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
 
     override fun mutate(
       mutation: M,
-      ordering: Ordering,
-      admission: CancellableAdmission,
-    ): OutboxOperation = this@RealOptimisticQueryStores.mutate(key, mutation, ordering, admission)
+      ordering: OutboxOrdering,
+      rejectKey: String?,
+    ): OutboxOperation = this@RealOptimisticQueryStores.mutate(key, mutation, ordering, rejectKey)
 
     override val pending: Flow<List<PendingMutation<M>>> =
       this@RealOptimisticQueryStores.pending(key)

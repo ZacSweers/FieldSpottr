@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.fieldspottr.data.core.impl
 
-import dev.zacsweers.fieldspottr.data.core.CancellableAdmission
 import dev.zacsweers.fieldspottr.data.core.DelicateDataLayerApi
 import dev.zacsweers.fieldspottr.data.core.FetchStatus
 import dev.zacsweers.fieldspottr.data.core.Fetched
 import dev.zacsweers.fieldspottr.data.core.KeyedDataQueries
+import dev.zacsweers.fieldspottr.data.core.NonJoiningAdmission
 import dev.zacsweers.fieldspottr.data.core.Operation
 import dev.zacsweers.fieldspottr.data.core.QueryState
 import kotlin.concurrent.atomics.AtomicInt
@@ -120,7 +120,7 @@ internal class RealKeyedDataQueries<K : Any, T>(
 
   override fun save(
     key: K,
-    admission: CancellableAdmission,
+    admission: NonJoiningAdmission,
     write: suspend () -> T,
   ): Operation = command(key) { it.save(admission, write) }
 

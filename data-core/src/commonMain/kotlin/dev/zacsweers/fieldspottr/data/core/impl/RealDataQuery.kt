@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.fieldspottr.data.core.impl
 
-import dev.zacsweers.fieldspottr.data.core.CancellableAdmission
 import dev.zacsweers.fieldspottr.data.core.DataQuery
 import dev.zacsweers.fieldspottr.data.core.DelicateDataLayerApi
 import dev.zacsweers.fieldspottr.data.core.FetchStatus
 import dev.zacsweers.fieldspottr.data.core.Fetched
 import dev.zacsweers.fieldspottr.data.core.Freshness
 import dev.zacsweers.fieldspottr.data.core.KeepsStored
+import dev.zacsweers.fieldspottr.data.core.NonJoiningAdmission
 import dev.zacsweers.fieldspottr.data.core.OnPrevious
 import dev.zacsweers.fieldspottr.data.core.Operation
 import dev.zacsweers.fieldspottr.data.core.OperationState
@@ -709,7 +709,7 @@ internal class RealDataQuery<T>(
    * Whichever comes first counts it out: the write record of its answer, in [settleWrite], or its
    * handle settling without an answer, like after a failure, a stop or a rejection.
    */
-  override fun save(admission: CancellableAdmission, write: suspend () -> T): Operation {
+  override fun save(admission: NonJoiningAdmission, write: suspend () -> T): Operation {
     submissions.update { it + 1 }
     val counted = AtomicBoolean(true)
     progress.update { it.counting(1) }

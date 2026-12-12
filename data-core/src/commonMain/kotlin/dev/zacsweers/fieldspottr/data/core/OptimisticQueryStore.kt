@@ -71,13 +71,14 @@ import kotlinx.serialization.Serializable
 interface OptimisticQueryStore<T, M> : QueryStore<T> {
   /**
    * Shows [mutation] in [data] now, stores it as an entry, and sends it after the entries before it
-   * on its line. [ordering] picks the line among this value's changes, as [Ordering] describes, and
-   * takes what [Outbox.enqueue] takes. Changes on different lines can apply and commit in either
-   * order, so they must commute. A pair that does not can leave the truth wrong until the next
-   * fetch. A store whose sender answers with a value takes [Ordering.Serial] only. A refused
-   * [ordering] throws [IllegalArgumentException], stores nothing and leaves [data] as it was.
+   * on its line. [ordering] picks the line among this value's changes, as [OutboxOrdering]
+   * describes, and takes what [Outbox.enqueue] takes. Changes on different lines can apply and
+   * commit in either order, so they must commute. A pair that does not can leave the truth wrong
+   * until the next fetch. A store whose sender answers with a value takes [OutboxOrdering.Serial]
+   * only. A refused [ordering] throws [IllegalArgumentException], stores nothing and leaves [data]
+   * as it was.
    *
-   * A change that a newer one superseded through [OnPrevious.Supersede] leaves [data] like a
+   * A change that a newer one superseded through [OutboxOrdering.Supersede] leaves [data] like a
    * discarded one. So use `Supersede` for a change that sets a value, since a superseded change
    * that adds to a value is lost.
    *
@@ -91,14 +92,14 @@ interface OptimisticQueryStore<T, M> : QueryStore<T> {
    * [OutboxOperation.stored] settles once the entry is written, for a caller that only needs the
    * change kept.
    *
-   * [admission] applies among this value's changes and takes what [Outbox.enqueue] takes. A change
-   * that [Admission.Reject] rejects can show in [data] until the rejection is known. Then it leaves
-   * [data], and the handle fails with a [CommandRejectedException].
+   * [rejectKey] applies among this value's changes and takes what [Outbox.enqueue] takes. A
+   * duplicate may appear briefly until the outbox checks the key. Then it leaves [data], and the
+   * handle fails with a [CommandRejectedException].
    */
   fun mutate(
     mutation: M,
-    ordering: Ordering = Ordering.Serial,
-    admission: CancellableAdmission = Admission.Queue,
+    ordering: OutboxOrdering = OutboxOrdering.Serial,
+    rejectKey: String? = null,
   ): OutboxOperation
 
   /**
@@ -156,20 +157,20 @@ data class PendingMutation<M>(
 
 /**
  * One [OptimisticQueryStore] per key, all sharing one set of entries. Pass it as the store of a
- * [DataScope.keyed] query, and call [mutate] with the key. With [Ordering.Serial], entries for one
- * key send in order. Keys do not wait on each other.
+ * [DataScope.keyed] query, and call [mutate] with the key. With [OutboxOrdering.Serial], entries
+ * for one key send in order. Keys do not wait on each other.
  */
 @SubclassOptInRequired(DelicateDataLayerApi::class)
 interface OptimisticQueryStores<K : Any, T, M> : (K) -> OptimisticQueryStore<T, M> {
   /**
-   * [OptimisticQueryStore.mutate] on [key]'s store, with [ordering] and [admission] among [key]'s
+   * [OptimisticQueryStore.mutate] on [key]'s store, with [ordering] and [rejectKey] among [key]'s
    * changes. So a reject key on one key never rejects a change on another.
    */
   fun mutate(
     key: K,
     mutation: M,
-    ordering: Ordering = Ordering.Serial,
-    admission: CancellableAdmission = Admission.Queue,
+    ordering: OutboxOrdering = OutboxOrdering.Serial,
+    rejectKey: String? = null,
   ): OutboxOperation
 
   /**

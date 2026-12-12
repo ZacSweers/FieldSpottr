@@ -2,15 +2,14 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.fieldspottr.data.core.impl
 
-import dev.zacsweers.fieldspottr.data.core.CancellableAdmission
 import dev.zacsweers.fieldspottr.data.core.Delivery
 import dev.zacsweers.fieldspottr.data.core.EntryId
 import dev.zacsweers.fieldspottr.data.core.KeyedMutation
 import dev.zacsweers.fieldspottr.data.core.Operation
-import dev.zacsweers.fieldspottr.data.core.Ordering
 import dev.zacsweers.fieldspottr.data.core.OutboxChange
 import dev.zacsweers.fieldspottr.data.core.OutboxEntry
 import dev.zacsweers.fieldspottr.data.core.OutboxOperation
+import dev.zacsweers.fieldspottr.data.core.OutboxOrdering
 import dev.zacsweers.fieldspottr.data.core.OutboxStatus
 import dev.zacsweers.fieldspottr.data.core.OutboxStore
 import kotlin.time.Instant
@@ -49,14 +48,11 @@ private fun <E, P> OutboxEntry<E>.withPayload(payload: P): OutboxEntry<P> =
 internal fun <M> OutboxStore<M>.keyedByUnit(): OutboxStore<KeyedMutation<Unit, M>> {
   val rows = this
   return object : OutboxStore<KeyedMutation<Unit, M>> {
-    override suspend fun insert(id: EntryId, key: String, payload: KeyedMutation<Unit, M>) =
-      rows.insert(id, key, payload.mutation)
-
     override suspend fun insert(
       id: EntryId,
       key: String,
       payload: KeyedMutation<Unit, M>,
-      rejectKey: String,
+      rejectKey: String?,
     ) = rows.insert(id, key, payload.mutation, rejectKey)
 
     override suspend fun update(
@@ -97,10 +93,10 @@ internal fun <M> OwnedRows<M>.keyedByUnit(): OwnedRows<KeyedMutation<Unit, M>> {
     override fun enqueue(
       id: EntryId,
       payload: KeyedMutation<Unit, M>,
-      ordering: Ordering,
+      ordering: OutboxOrdering,
       line: String,
-      admission: CancellableAdmission,
-    ): OutboxOperation = outbox.enqueue(id, payload.mutation, ordering, line, admission)
+      rejectKey: String?,
+    ): OutboxOperation = outbox.enqueue(id, payload.mutation, ordering, line, rejectKey)
 
     override fun retryOwned(id: EntryId, check: (KeyedMutation<Unit, M>) -> Unit): Operation =
       outbox.retryOwned(id) { check(KeyedMutation(Unit, it)) }

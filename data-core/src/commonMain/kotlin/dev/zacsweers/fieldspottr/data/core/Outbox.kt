@@ -202,35 +202,19 @@ interface Outbox<E> {
   val entries: Flow<List<OutboxEntry<E>>>
 
   /**
-   * Runs the handle's `apply`, the optimistic local change, then inserts an entry, in one command.
-   * The entry's id is made first, and `apply` gets it, so the handle knows the change by the id its
-   * entry will have. The entry joins the line [ordering] picks, as [Ordering] describes.
+   * Applies the local change and inserts the row. An insert failure reverts the change.
+   * [OutboxOperation.stored] settles when insertion returns. Delivery can already have started or
+   * finished by then. The operation itself follows the send attempt current at that point.
    *
-   * [ordering] must be [Ordering.Serial], [Ordering.Concurrent], or [Ordering.Keyed] with a
-   * `String` key and [OnPrevious.Wait] or [OnPrevious.Supersede]. Any other throws
-   * [IllegalArgumentException], and nothing runs or is stored.
-   *
-   * If apply throws, nothing is inserted and the handle fails. If the insert throws, the handle's
-   * `revert` undoes the change and the handle fails. Once apply starts, it and the insert finish
-   * even if the outbox's scope stops. [OutboxOperation.stored] settles once the entry is in, before
-   * any send. The handle follows its entry from the moment the insert returns. So when the entry
-   * was sent, failed and retried before then, the handle reports the retry's attempt.
-   *
-   * [admission] is [Admission.Queue], the default, or [Admission.Reject]. With `Reject(key)`, the
-   * call stores nothing while an entry enqueued with an equal reject key is Queued, Sending or
-   * Failed, on any line. The key is stored, so this holds across a restart. A rejected call runs no
-   * `apply` or `revert`, no failure handler hears of it, and its handle and its
-   * [OutboxOperation.stored] fail with a [CommandRejectedException] that holds `key`. A key that is
-   * not a `String` throws [IllegalArgumentException], and nothing runs or is stored. Each `Reject`
-   * call reads the outbox's entries once. The check is made inside one data scope, so a second data
-   * scope over the same store can admit an equal key at the same moment. It takes no
-   * [Admission.Join], since anyone with an entry's id can [discard] it for every caller that shares
-   * it.
+   * With [rejectKey], a queued, sending or failed row holding the same key blocks this call across
+   * all lines, even after restart. A rejection runs neither apply nor revert and fails both handles
+   * with [CommandRejectedException]. The check reads the outstanding entries and is serialized
+   * within one data scope. Separate scopes can race.
    */
   fun enqueue(
     payload: E,
-    ordering: Ordering = Ordering.Serial,
-    admission: CancellableAdmission = Admission.Queue,
+    ordering: OutboxOrdering = OutboxOrdering.Serial,
+    rejectKey: String? = null,
   ): OutboxOperation
 
   /**
@@ -259,18 +243,19 @@ interface Outbox<E> {
 
 /** [Outbox.enqueue] on the line of [key]. */
 fun <E> Outbox<E>.enqueue(payload: E, key: String): OutboxOperation =
-  enqueue(payload, Ordering.Keyed(key))
+  enqueue(payload, OutboxOrdering.Keyed(key))
 
 /**
  * The handle [Outbox.enqueue] and [OptimisticQueryStore.mutate] return. As an [Operation] it
  * follows the entry's send: Succeeded once sent, Failed once rejected for good or out of attempts,
- * Cancelled once discarded. [stored] settles earlier, once the entry is in the store.
+ * Cancelled once discarded. [stored] separately records insertion, even if a fast send finished
+ * first.
  *
  * When the `apply` of [DataScope.outbox] or the insert throws, [stored] and the handle both settle
  * Failed with that failure. When the owner's scope stops before that `apply` starts, both settle
  * Cancelled. When it stops after the entry is stored, [stored] has succeeded, and the handle
- * settles Cancelled while the entry stays for the next data scope. When [Admission.Reject] rejects
- * the call, both settle Failed with a [CommandRejectedException].
+ * settles Cancelled while the entry stays for the next data scope. When a duplicate reject key
+ * rejects the call, both settle Failed with a [CommandRejectedException].
  */
 @SubclassOptInRequired(DelicateDataLayerApi::class)
 interface OutboxOperation : Operation {

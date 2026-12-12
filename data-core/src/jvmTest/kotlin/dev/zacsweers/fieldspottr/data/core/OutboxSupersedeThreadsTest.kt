@@ -214,7 +214,7 @@ class OutboxSupersedeThreadsTest {
     const val PER_THREAD = 5
     val Notes = OutboxKey<String>("notes")
     val TagsByItem = OutboxKey<KeyedMutation<String, Add>>("tagsByItem")
-    val Superseding = Ordering.Keyed("k", OnPrevious.Supersede)
-    val SupersedingX = Ordering.Keyed("x", OnPrevious.Supersede)
+    val Superseding = OutboxOrdering.Supersede("k")
+    val SupersedingX = OutboxOrdering.Supersede("x")
   }
 }

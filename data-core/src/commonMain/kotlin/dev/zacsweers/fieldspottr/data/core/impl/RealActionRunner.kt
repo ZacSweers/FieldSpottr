@@ -5,11 +5,11 @@ package dev.zacsweers.fieldspottr.data.core.impl
 import dev.zacsweers.fieldspottr.data.core.ActionListener
 import dev.zacsweers.fieldspottr.data.core.ActionRunner
 import dev.zacsweers.fieldspottr.data.core.Admission
-import dev.zacsweers.fieldspottr.data.core.CancellableAdmission
 import dev.zacsweers.fieldspottr.data.core.CancellableOperation
 import dev.zacsweers.fieldspottr.data.core.CommandRejectedException
 import dev.zacsweers.fieldspottr.data.core.DelicateDataLayerApi
 import dev.zacsweers.fieldspottr.data.core.DerivedState
+import dev.zacsweers.fieldspottr.data.core.NonJoiningAdmission
 import dev.zacsweers.fieldspottr.data.core.OnPrevious
 import dev.zacsweers.fieldspottr.data.core.Operation
 import dev.zacsweers.fieldspottr.data.core.OperationState
@@ -112,7 +112,7 @@ internal class RealActionRunner(
   // A new command that joins nothing, so its entry is always the cancellable one built here
   override fun runCancellable(
     ordering: Ordering,
-    admission: CancellableAdmission,
+    admission: NonJoiningAdmission,
     block: suspend () -> Unit,
   ): CancellableOperation {
     val rejectKey = (admission as? Admission.Reject)?.key

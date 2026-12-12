@@ -44,7 +44,7 @@ class OutboxRejectKeyThreadsTest {
             .create(owner, setOf(Notes.sender { _, _ -> }))
         val outbox = data.outbox(Notes)
         val rows = stores.open(Notes.name, Notes.serializer)
-        var holder = outbox.enqueue("h", admission = Admission.Reject("k"))
+        var holder = outbox.enqueue("h", rejectKey = "k")
         withTimeout(10_000) { holder.stored.await() }
         repeat(ROUNDS) { round ->
           val barrier = CyclicBarrier(THREADS + 1)
@@ -55,8 +55,7 @@ class OutboxRejectKeyThreadsTest {
               TestThread {
                 barrier.await(10, SECONDS)
                 val line = if (index % 2 == 0) "x" else "y"
-                handles +=
-                  outbox.enqueue("$round-$index", Ordering.Keyed(line), Admission.Reject("k"))
+                handles += outbox.enqueue("$round-$index", OutboxOrdering.Keyed(line), "k")
               }
             } +
               TestThread {
@@ -81,7 +80,7 @@ class OutboxRejectKeyThreadsTest {
           holder =
             stored.singleOrNull()
               ?: (unsettled.singleOrNull()?.let { row -> handles.first { it.id == row.id } }
-                ?: outbox.enqueue("h$round", admission = Admission.Reject("k")).also {
+                ?: outbox.enqueue("h$round", rejectKey = "k").also {
                   withTimeout(10_000) { it.stored.await() }
                 })
         }
@@ -122,8 +121,8 @@ class OutboxRejectKeyThreadsTest {
                 barrier.await(10, SECONDS)
                 val line = if (index % 2 == 0) "x" else "y"
                 val value = if (index % 3 == 0) "w" else "v"
-                val ordering = Ordering.Keyed(line)
-                handles += sets.mutate(value, Add("$round-$index"), ordering, Admission.Reject("k"))
+                val ordering = OutboxOrdering.Keyed(line)
+                handles += sets.mutate(value, Add("$round-$index"), ordering, "k")
               }
             }
           threads.forEach { it.joinOrFail(10_000) }

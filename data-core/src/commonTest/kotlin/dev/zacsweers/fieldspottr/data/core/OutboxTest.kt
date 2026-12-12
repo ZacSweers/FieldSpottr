@@ -166,8 +166,8 @@ class OutboxTest {
   fun `a serial row stores the whole queue's key and a keyed row stores its own key`() = runTest {
     val outbox = outbox(online = false)
 
-    outbox.enqueue("a", Ordering.Serial)
-    outbox.enqueue("b", Ordering.Keyed("a"))
+    outbox.enqueue("a", OutboxOrdering.Serial)
+    outbox.enqueue("b", OutboxOrdering.Keyed("a"))
     outbox.enqueue("c", key = "a")
 
     val rows = outbox.entries.first { it.size == 3 }
@@ -184,7 +184,7 @@ class OutboxTest {
       outbox.entries.first { rows -> rows.any { it.retryAt != null } }
       send.hold("b")
 
-      val b = outbox.enqueue("b", Ordering.Concurrent)
+      val b = outbox.enqueue("b", OutboxOrdering.Concurrent)
 
       val row =
         outbox.entries
@@ -200,24 +200,10 @@ class OutboxTest {
     }
 
   @Test
-  fun `an ordering an entry cannot take throws and runs and stores nothing`() = runTest {
-    var applied = 0
-    val outbox = outbox(online = false, apply = { _, _ -> applied++ })
-
-    for (ordering in listOf(Ordering.Keyed("a", OnPrevious.Cancel), Ordering.Keyed(42))) {
-      assertFailsWith<IllegalArgumentException> { outbox.enqueue("a", ordering) }
-    }
-
-    testScheduler.runCurrent()
-    assertThat(applied).isEqualTo(0)
-    assertThat(outbox.entries.first()).isEmpty()
-  }
-
-  @Test
   fun `a reject key refuses a call while its entry is queued or sending or failed`() = runTest {
     var applied = 0
     val outbox = outbox(online = false, apply = { _, _ -> applied++ })
-    val holder = outbox.enqueue("a", admission = Admission.Reject("k"))
+    val holder = outbox.enqueue("a", rejectKey = "k")
     holder.stored.awaitSucceeded()
 
     assertRefused(outbox, "queued")
@@ -241,15 +227,15 @@ class OutboxTest {
   @Test
   fun `a reject key is free again once its entry is discarded or sent`() = runTest {
     val outbox = outbox(online = false)
-    val discarded = outbox.enqueue("a", admission = Admission.Reject("k"))
+    val discarded = outbox.enqueue("a", rejectKey = "k")
     discarded.stored.awaitSucceeded()
     outbox.discard(discarded.id).awaitSucceeded()
 
-    val sent = outbox.enqueue("b", admission = Admission.Reject("k"))
+    val sent = outbox.enqueue("b", rejectKey = "k")
     sent.stored.awaitSucceeded()
     data.online.value = true
     sent.awaitSucceeded()
-    outbox.enqueue("c", admission = Admission.Reject("k")).awaitSucceeded()
+    outbox.enqueue("c", rejectKey = "k").awaitSucceeded()
 
     assertThat(send.sent).containsExactly("b", "c")
     data.assertNoFailures()
@@ -258,10 +244,10 @@ class OutboxTest {
   @Test
   fun `a reject key refuses a call on another line`() = runTest {
     val outbox = outbox(online = false)
-    outbox.enqueue("a", Ordering.Keyed("x"), Admission.Reject("k")).stored.awaitSucceeded()
+    outbox.enqueue("a", OutboxOrdering.Keyed("x"), "k").stored.awaitSucceeded()
 
     assertRefused(outbox, "serial")
-    assertRefused(outbox, "keyed", Ordering.Keyed("y"))
+    assertRefused(outbox, "keyed", OutboxOrdering.Keyed("y"))
 
     data.assertNoFailures()
   }
@@ -272,7 +258,7 @@ class OutboxTest {
     val owner =
       CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext.job))
     val first = scopes.create(owner, setOf(Notes.sender(send = send))).outbox(Notes)
-    first.enqueue("a", admission = Admission.Reject("k")).stored.awaitSucceeded()
+    first.enqueue("a", rejectKey = "k").stored.awaitSucceeded()
     owner.cancel()
     runCurrent()
 
@@ -289,10 +275,10 @@ class OutboxTest {
     val stores = LaggingOutboxStores(insertReturnsAfter = 10.seconds)
     val rows = stores.open(Rows.name, Rows.serializer)
     val outbox = dataOver(rows, online = false).outbox(Rows)
-    val holder = outbox.enqueue("a", admission = Admission.Reject("k"))
+    val holder = outbox.enqueue("a", rejectKey = "k")
     runCurrent()
 
-    val refused = outbox.enqueue("b", admission = Admission.Reject("k"))
+    val refused = outbox.enqueue("b", rejectKey = "k")
 
     assertThat(refused.assertFailed<CommandRejectedException>().key).isEqualTo("k")
     assertThat(refused.stored.assertFailed<CommandRejectedException>().key).isEqualTo("k")
@@ -302,59 +288,11 @@ class OutboxTest {
   }
 
   @Test
-  fun `a reject key that is not a String throws and runs and stores nothing`() = runTest {
-    var applied = 0
-    val outbox = outbox(online = false, apply = { _, _ -> applied++ })
-
-    assertFailsWith<IllegalArgumentException> {
-      outbox.enqueue("a", admission = Admission.Reject(42))
-    }
-
-    testScheduler.runCurrent()
-    assertThat(applied).isEqualTo(0)
-    assertThat(outbox.entries.first()).isEmpty()
-  }
-
-  @Test
-  fun `a store without reject keys fails a reject write and stores a queue write`() = runTest {
-    val rows = inMemoryOutboxStore<String>()
-    // Overrides only the members without a default body, so the insert with a reject key throws
-    val plain =
-      object : OutboxStore<String> {
-        override fun changes() = rows.changes()
-
-        override suspend fun insert(id: EntryId, key: String, payload: String) =
-          rows.insert(id, key, payload)
-
-        override suspend fun update(entry: OutboxEntry<String>, expected: OutboxStatus) =
-          rows.update(entry, expected)
-
-        override fun entries() = rows.entries()
-
-        override fun entry(id: EntryId) = rows.entry(id)
-      }
-    var applied = 0
-    val scope = dataOver(plain, online = false)
-    val outbox = scope.outbox(Rows, apply = { _, _ -> applied++ }, revert = { _, _ -> applied-- })
-
-    val rejecting = outbox.enqueue("a", admission = Admission.Reject("k"))
-    rejecting.awaitFailed<UnsupportedOperationException>()
-    rejecting.stored.assertFailed<UnsupportedOperationException>()
-    assertThat(applied).isEqualTo(0)
-    outbox.enqueue("b").stored.awaitSucceeded()
-    runCurrent()
-
-    assertThat(applied).isEqualTo(1)
-    assertThat(rows.entries().first().map { it.payload }).containsExactly("b")
-    assertThat(scope.actionFailures.take().single()).isInstanceOf<UnsupportedOperationException>()
-  }
-
-  @Test
   fun `a queue write and a reject write never refuse each other`() = runTest {
     val outbox = outbox(online = false)
 
     outbox.enqueue("a").stored.awaitSucceeded()
-    outbox.enqueue("b", admission = Admission.Reject("k")).stored.awaitSucceeded()
+    outbox.enqueue("b", rejectKey = "k").stored.awaitSucceeded()
     outbox.enqueue("c").stored.awaitSucceeded()
     runCurrent()
 
@@ -367,7 +305,7 @@ class OutboxTest {
     val own = CommandRejectedException("k")
     val outbox = outbox(online = false, apply = { _, _ -> throw own })
 
-    val handle = outbox.enqueue("a", admission = Admission.Reject("k"))
+    val handle = outbox.enqueue("a", rejectKey = "k")
 
     assertThat(handle.awaitFailed<CommandRejectedException>()).isSameInstanceAs(own)
     runCurrent()
@@ -383,9 +321,9 @@ class OutboxTest {
   private suspend fun TestScope.assertRefused(
     outbox: Outbox<String>,
     payload: String,
-    ordering: Ordering = Ordering.Serial,
+    ordering: OutboxOrdering = OutboxOrdering.Serial,
   ) {
-    val handle = outbox.enqueue(payload, ordering, Admission.Reject("k"))
+    val handle = outbox.enqueue(payload, ordering, "k")
     assertThat(handle.awaitFailed<CommandRejectedException>().key).isEqualTo("k")
     assertThat(handle.stored.awaitFailed<CommandRejectedException>().key).isEqualTo("k")
     runCurrent()
@@ -601,7 +539,7 @@ class OutboxTest {
     val outbox = outbox(online = false)
 
     val a = outbox.enqueue("a", Superseding)
-    val b = outbox.enqueue("b", Ordering.Keyed("other", OnPrevious.Supersede))
+    val b = outbox.enqueue("b", OutboxOrdering.Supersede("other"))
     b.stored.awaitSucceeded()
     runCurrent()
     data.online.value = true
@@ -705,8 +643,12 @@ class OutboxTest {
     // Stores nothing and throws, like a full disk
     val full =
       object : OutboxStore<String> by rows {
-        override suspend fun insert(id: EntryId, key: String, payload: String): Unit =
-          throw IllegalStateException("Disk full")
+        override suspend fun insert(
+          id: EntryId,
+          key: String,
+          payload: String,
+          rejectKey: String?,
+        ): Unit = throw IllegalStateException("Disk full")
       }
     var applied = false
     val outbox =
@@ -2378,6 +2320,6 @@ class OutboxTest {
     /** The outbox of tests that keep its rows in a store of their own. */
     val Rows = OutboxKey<String>("rows")
     /** The line "k", where each entry supersedes a waiting one before it that did the same. */
-    val Superseding = Ordering.Keyed("k", OnPrevious.Supersede)
+    val Superseding = OutboxOrdering.Supersede("k")
   }
 }

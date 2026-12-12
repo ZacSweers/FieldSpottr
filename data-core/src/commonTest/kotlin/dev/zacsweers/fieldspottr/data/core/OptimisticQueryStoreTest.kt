@@ -1542,7 +1542,7 @@ class OptimisticQueryStoreTest {
         apply = ::addOnce,
       )
 
-    stores.mutate("x", Add("b"), Ordering.Keyed("y")).stored.awaitSucceeded()
+    stores.mutate("x", Add("b"), OutboxOrdering.Keyed("y")).stored.awaitSucceeded()
     stores.mutate("x", Add("c")).stored.awaitSucceeded()
 
     assertThat(
@@ -1570,9 +1570,9 @@ class OptimisticQueryStoreTest {
 
     // Without the line's length, line "notes" with key "a/b" and line "notes/a" with key "b" join
     // to one name
-    val b = stores.mutate("notes", Add("b"), Ordering.Keyed("a/b"))
+    val b = stores.mutate("notes", Add("b"), OutboxOrdering.Keyed("a/b"))
     stores.pending("notes").first { changes -> changes.any { it.retryAt != null } }
-    val c = stores.mutate("notes/a", Add("c"), Ordering.Keyed("b"))
+    val c = stores.mutate("notes/a", Add("c"), OutboxOrdering.Keyed("b"))
     runCurrent()
 
     assertThat(send.sent).containsExactly(Add("c"))
@@ -1602,10 +1602,10 @@ class OptimisticQueryStoreTest {
     runCurrent()
 
     val withB = seen.size
-    val b = store.mutate(Add("b"), Ordering.Keyed("x"))
+    val b = store.mutate(Add("b"), OutboxOrdering.Keyed("x"))
     store.pending.first { changes -> changes.any { it.retryAt != null } }
     val withC = seen.size
-    val c = store.mutate(Add("c"), Ordering.Keyed("y"))
+    val c = store.mutate(Add("c"), OutboxOrdering.Keyed("y"))
     c.awaitSucceeded()
     runCurrent()
 
@@ -1650,12 +1650,12 @@ class OptimisticQueryStoreTest {
       // The first line's commit fails once, so it lands after the second line's commit
       failNextWrite = true
       val withB = seen.size
-      val b = store.mutate(Add("b"), Ordering.Keyed("x"))
+      val b = store.mutate(Add("b"), OutboxOrdering.Keyed("x"))
       b.awaitSucceeded()
       assertThat(failNextWrite).isFalse()
       advanceTimeBy(100.milliseconds)
       val withC = seen.size
-      store.mutate(Add("c"), Ordering.Keyed("y")).awaitSucceeded()
+      store.mutate(Add("c"), OutboxOrdering.Keyed("y")).awaitSucceeded()
       // The second line's commit landed first, and took the first line's sent change along
       assertThat(truth.data.value?.value).isEqualTo(listOf("a", "b", "c"))
       assertOwed(b.id)
@@ -1678,21 +1678,6 @@ class OptimisticQueryStoreTest {
     val row = checkNotNull(data.outboxStore<Add>("tags").entry(id).first())
     assertThat(row.status).isEqualTo(OutboxStatus.Sent)
     assertThat(row.committed).isFalse()
-  }
-
-  @Test
-  fun `an ordering an entry cannot take throws from mutate and leaves data as it was`() = runTest {
-    val (store, _) = tags(online = false)
-    val before = store.data.first()
-
-    for (ordering in listOf(Ordering.Keyed("x", OnPrevious.Cancel), Ordering.Keyed(42))) {
-      assertFailsWith<IllegalArgumentException> { store.mutate(Add("b"), ordering) }
-    }
-    runCurrent()
-
-    assertThat(store.data.first()).isEqualTo(before)
-    assertThat(data.outboxStore<Add>("tags").entries().first()).isEmpty()
-    data.assertNoFailures()
   }
 
   @Test
@@ -1777,60 +1762,14 @@ class OptimisticQueryStoreTest {
   }
 
   @Test
-  fun `a refused ordering never shows its change to a live collector`() = runTest {
-    data =
-      testDataScope(
-        eager = true,
-        clock = testClock(START),
-        senders = setOf(Tags.sender(send = send)),
-      )
-    truth = QueryStore.inMemory(Fetched(listOf("a"), START))
-    val store = data.optimisticStore(Tags, base = truth, apply = ::addOnce)
-    val seen = mutableListOf<Set<String>?>()
-    backgroundScope.launch { store.data.collect { seen += it?.value?.toSet() } }
-    runCurrent()
-
-    for (ordering in listOf(Ordering.Keyed(42), Ordering.Keyed("x", OnPrevious.Cancel))) {
-      assertFailsWith<IllegalArgumentException> { store.mutate(Add("b"), ordering) }
-    }
-    runCurrent()
-
-    assertThat(seen.filter { "b" in it.orEmpty() }).isEmpty()
-    assertThat(send.attempts).isEmpty()
-  }
-
-  @Test
-  fun `a refused reject key never shows its change to a live collector`() = runTest {
-    data =
-      testDataScope(
-        eager = true,
-        clock = testClock(START),
-        senders = setOf(Tags.sender(send = send)),
-      )
-    truth = QueryStore.inMemory(Fetched(listOf("a"), START))
-    val store = data.optimisticStore(Tags, base = truth, apply = ::addOnce)
-    val seen = mutableListOf<Set<String>?>()
-    backgroundScope.launch { store.data.collect { seen += it?.value?.toSet() } }
-    runCurrent()
-
-    assertFailsWith<IllegalArgumentException> {
-      store.mutate(Add("b"), admission = Admission.Reject(42))
-    }
-    runCurrent()
-
-    assertThat(seen.filter { "b" in it.orEmpty() }).isEmpty()
-    assertThat(send.attempts).isEmpty()
-  }
-
-  @Test
   fun `a rejected change leaves data and pending as they were and fails its handle`() = runTest {
     val (store, _) = tags(online = false)
-    store.mutate(Add("b"), admission = Admission.Reject("k")).stored.awaitSucceeded()
+    store.mutate(Add("b"), rejectKey = "k").stored.awaitSucceeded()
     runCurrent()
     val before = store.data.first()
     val pendingBefore = store.pending.first()
 
-    val rejected = store.mutate(Add("c"), admission = Admission.Reject("k"))
+    val rejected = store.mutate(Add("c"), rejectKey = "k")
 
     assertThat(rejected.awaitFailed<CommandRejectedException>().key).isEqualTo("k")
     runCurrent()
@@ -1846,11 +1785,11 @@ class OptimisticQueryStoreTest {
     val base =
       QueryStore.of(truth.data, write = { _, _ -> error("Disk full") }, clear = truth::clearFetched)
     val store = data.optimisticStore(Tags, base = base, apply = ::addOnce)
-    val sent = store.mutate(Add("b"), admission = Admission.Reject("k"))
+    val sent = store.mutate(Add("b"), rejectKey = "k")
     sent.awaitSucceeded()
     assertOwed(sent.id)
 
-    store.mutate(Add("c"), admission = Admission.Reject("k")).stored.awaitSucceeded()
+    store.mutate(Add("c"), rejectKey = "k").stored.awaitSucceeded()
 
     val failures = data.actionFailures.take()
     assertThat(failures.map { it.message }.distinct()).containsExactly("Disk full")
@@ -1868,8 +1807,8 @@ class OptimisticQueryStoreTest {
         apply = ::addOnce,
       )
 
-    stores.mutate("x", Add("b"), admission = Admission.Reject("k")).stored.awaitSucceeded()
-    stores.mutate("y", Add("c"), admission = Admission.Reject("k")).stored.awaitSucceeded()
+    stores.mutate("x", Add("b"), rejectKey = "k").stored.awaitSucceeded()
+    stores.mutate("y", Add("c"), rejectKey = "k").stored.awaitSucceeded()
 
     assertThat(
         data.outboxStore<KeyedMutation<String, Add>>("tagsByItem").entries().first().map {
@@ -1892,8 +1831,8 @@ class OptimisticQueryStoreTest {
         apply = ::addOnce,
       )
 
-    stores.mutate("notes", Add("b"), admission = Admission.Reject("a/b")).stored.awaitSucceeded()
-    stores.mutate("notes/a", Add("c"), admission = Admission.Reject("b")).stored.awaitSucceeded()
+    stores.mutate("notes", Add("b"), rejectKey = "a/b").stored.awaitSucceeded()
+    stores.mutate("notes/a", Add("c"), rejectKey = "b").stored.awaitSucceeded()
 
     assertThat(
         data.outboxStore<KeyedMutation<String, Add>>("tagsByItem").entries().first().map {
@@ -2607,10 +2546,10 @@ private class HoldingOutboxStores(private val failure: Throwable? = null) : Outb
   override fun <E> open(name: String, serializer: KSerializer<E>): OutboxStore<E> {
     val rows = delegate.open(name, serializer)
     return object : OutboxStore<E> by rows {
-      override suspend fun insert(id: EntryId, key: String, payload: E) {
+      override suspend fun insert(id: EntryId, key: String, payload: E, rejectKey: String?) {
         held.first { !it }
         failure?.let { throw it }
-        rows.insert(id, key, payload)
+        rows.insert(id, key, payload, rejectKey)
       }
     }
   }
@@ -2653,7 +2592,7 @@ private val START = Instant.fromEpochSeconds(1_700_000_000)
 private val Tags = OutboxKey<Add>("tags")
 
 /** The line "x", where each change supersedes a waiting one before it that did the same. */
-private val Superseding = Ordering.Keyed("x", OnPrevious.Supersede)
+private val Superseding = OutboxOrdering.Supersede("x")
 
 /** The tag list's outbox, whose server answers with the list it holds. */
 private val ReplyingTags = OutboxKey.replying<Add, List<String>>("tags")

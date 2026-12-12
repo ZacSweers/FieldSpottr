@@ -155,16 +155,7 @@ class SqlDelightOutboxStore<E>(
   // The rows this store's writes ended, for changes
   private val ended = OutboxChangeLog()
 
-  override suspend fun insert(id: EntryId, key: String, payload: E) {
-    insertRow(id, key, payload, rejectKey = null)
-  }
-
-  override suspend fun insert(id: EntryId, key: String, payload: E, rejectKey: String) {
-    insertRow(id, key, payload, rejectKey)
-  }
-
-  /** The one insert path of both [insert]s. */
-  private suspend fun insertRow(id: EntryId, key: String, payload: E, rejectKey: String?) {
+  override suspend fun insert(id: EntryId, key: String, payload: E, rejectKey: String?) {
     currentCoroutineContext().ensureActive()
     // seq orders the rows. A stored id fails the UNIQUE constraint, which rolls the transaction
     // back. The insert runs to the end once started, as OutboxStore.insert requires.

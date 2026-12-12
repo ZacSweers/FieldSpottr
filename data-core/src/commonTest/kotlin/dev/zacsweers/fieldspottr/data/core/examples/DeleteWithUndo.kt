@@ -265,9 +265,14 @@ class DeleteWithUndoTest {
   private fun rows(insert: suspend () -> Unit): OutboxStore<NoteCommand> {
     val rows = inMemoryOutboxStore<NoteCommand>()
     return object : OutboxStore<NoteCommand> by rows {
-      override suspend fun insert(id: EntryId, key: String, payload: NoteCommand) {
+      override suspend fun insert(
+        id: EntryId,
+        key: String,
+        payload: NoteCommand,
+        rejectKey: String?,
+      ) {
         insert()
-        rows.insert(id, key, payload)
+        rows.insert(id, key, payload, rejectKey)
       }
     }
   }

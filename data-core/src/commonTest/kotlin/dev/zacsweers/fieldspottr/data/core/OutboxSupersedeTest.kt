@@ -81,7 +81,7 @@ class OutboxSupersedeTest {
         null
       }
 
-      outbox.enqueue("x", Ordering.Keyed("k")).awaitSucceeded()
+      outbox.enqueue("x", OutboxOrdering.Keyed("k")).awaitSucceeded()
       gated.await()
       // The drain holds a read of no head on k
       val b = outbox.enqueue("b", Superseding)
@@ -138,9 +138,9 @@ class OutboxSupersedeTest {
     val delegate = InMemoryOutboxStores().open(Rows.name, String.serializer())
     val rows =
       object : OutboxStore<String> by delegate {
-        override suspend fun insert(id: EntryId, key: String, payload: String) {
+        override suspend fun insert(id: EntryId, key: String, payload: String, rejectKey: String?) {
           check(payload != "badInsert") { "Disk full" }
-          delegate.insert(id, key, payload)
+          delegate.insert(id, key, payload, rejectKey)
         }
       }
     val data = dataOver(rows, online = false)
@@ -179,11 +179,11 @@ class OutboxSupersedeTest {
     val data = dataOver(InMemoryOutboxStores().open(Rows.name, String.serializer()), online = false)
     val outbox = data.outbox(Rows, revert = send::revert)
 
-    val holder = outbox.enqueue("h", admission = Admission.Reject("r"))
+    val holder = outbox.enqueue("h", rejectKey = "r")
     val a = outbox.enqueue("a", Superseding)
     a.stored.awaitSucceeded()
     runCurrent()
-    val b = outbox.enqueue("b", Superseding, Admission.Reject("r"))
+    val b = outbox.enqueue("b", Superseding, "r")
     b.awaitFailed<CommandRejectedException>()
     runCurrent()
 
@@ -329,6 +329,6 @@ class OutboxSupersedeTest {
     val START = Instant.fromEpochSeconds(1_700_000_000)
     val Rows = OutboxKey<String>("rows")
     /** The line "k", where each entry supersedes a waiting one before it that did the same. */
-    val Superseding = Ordering.Keyed("k", OnPrevious.Supersede)
+    val Superseding = OutboxOrdering.Supersede("k")
   }
 }
