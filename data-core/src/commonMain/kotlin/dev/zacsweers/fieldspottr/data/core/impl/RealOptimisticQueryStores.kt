@@ -20,7 +20,6 @@ import dev.zacsweers.fieldspottr.data.core.OutboxStore
 import dev.zacsweers.fieldspottr.data.core.PendingMutation
 import dev.zacsweers.fieldspottr.data.core.PermanentFailure
 import dev.zacsweers.fieldspottr.data.core.QueryStore
-import dev.zacsweers.fieldspottr.data.core.runCatchingCancellable
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.AtomicReference
@@ -773,8 +772,8 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
         IllegalStateException(
           "apply is not idempotent for change ${change.value}: applied to a value that " +
             "already holds the change, it changed the value again. An acknowledgement-only " +
-            "outbox needs a change that is safe to apply again, so make apply return such a value " +
-            "unchanged, like an append that skips an item already there. Or use " +
+            "outbox needs a change that is safe to apply again, so make apply return such a " +
+            "value unchanged, like an append that skips an item already there. Or use " +
             "OutboxKey.replying, where the server's answer replaces the truth."
         )
       )

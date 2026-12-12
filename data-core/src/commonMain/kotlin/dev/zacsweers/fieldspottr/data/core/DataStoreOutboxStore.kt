@@ -40,7 +40,7 @@ import okio.SYSTEM
 
 /** The whole log of one outbox, in a small file that DataStore rewrites atomically. */
 @Serializable
-data class OutboxLog(val rows: List<Row> = emptyList()) {
+internal data class OutboxLog(val rows: List<Row> = emptyList()) {
   @Serializable
   data class Row(
     val id: String,
@@ -106,7 +106,7 @@ private object OutboxLogSerializer : OkioSerializer<OutboxLog> {
  * The rest of the outbox keeps working. A single row whose payload no longer decodes is kept, as
  * [OutboxStore.onUndecodable] describes.
  */
-fun outboxDataStore(
+internal fun outboxDataStore(
   scope: CoroutineScope,
   path: () -> Path,
   fileSystem: FileSystem = FileSystem.SYSTEM,
@@ -119,19 +119,24 @@ fun outboxDataStore(
 
 /**
  * One DataStore file per outbox under [directory]. Suits an outbox of a few dozen rows that rewrite
- * as a whole. [scope] needs a dispatcher that suits blocking I/O, as with [outboxDataStore]. A name
+ * as a whole. DataStore does its file I/O in [scope], so give it a dispatcher that suits blocking
+ * I/O, like the app scope plus an I/O dispatcher; cancelling [scope] releases the files. A name
  * becomes one file name in [directory], with any character but letters, digits, `-`, `_` and `.`
  * written as `%XX`, so no name reaches outside it. Names that differ only in case would share one
  * file on a file system that ignores case, like on iOS and macOS, so [open] throws
  * [IllegalArgumentException] for the second such name.
  *
- * Build one set per directory, since DataStore allows one active instance per file, as
- * [outboxDataStore] describes. Each name gets one store for as long as this set lives, and an
- * outbox built again for that name gets the same store.
+ * Build one set per directory, since DataStore allows one active instance per file. Each name gets
+ * one store for as long as this set lives, and an outbox built again for that name gets the same
+ * store.
+ *
+ * A file that does not parse as a log at all, like one cut short by a full disk, is replaced with
+ * an empty log. Its rows are lost then, so their changes never send and their reverts never run,
+ * while the rest of the outbox keeps working.
  *
  * Rows outlive app updates, so change a payload class with care. A new field needs a default value.
  * A renamed field needs `@JsonNames` with the old name, or a default. The default format ignores
- * fields the class no longer has. A row that still fails to decode is handled as
+ * fields the class no longer has. A single row that still fails to decode is kept, as
  * [OutboxStore.onUndecodable] describes.
  */
 @OptIn(ExperimentalAtomicApi::class)
@@ -286,7 +291,7 @@ private const val HEX = "0123456789ABCDEF"
  * Outbox rows in a DataStore file, kept across process death. Each row's payload decodes on its
  * own, so a row that does not decode is handled as [OutboxStore.onUndecodable] describes.
  */
-class DataStoreOutboxStore<E>(
+internal class DataStoreOutboxStore<E>(
   /** From [outboxDataStore], or one the app wires itself. */
   private val dataStore: DataStore<OutboxLog>,
   private val codec: PayloadCodec<E>,

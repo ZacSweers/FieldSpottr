@@ -178,9 +178,8 @@ class SqlDelightOutboxStore<E>(
     val settledAt = clock.now().toEpochMilliseconds().takeIf { entry.isDone }
     return withContext(io) {
       val queries = queries()
-      // Compares the decoded OutboxStatus, as DataStoreOutboxStore.update does. The row is read
-      // outside the transaction, so the transaction below starts with its write, like every other
-      // write in this store.
+      // Compares the decoded OutboxStatus. The row is read outside the transaction, so the
+      // transaction below starts with its write, like every other write in this store.
       val row = queries.byId(outbox, entry.id.value).executeAsOneOrNull()
       if (row == null || row.isExpired() || OutboxStatus(row.status, row.cause) != expected) {
         return@withContext false

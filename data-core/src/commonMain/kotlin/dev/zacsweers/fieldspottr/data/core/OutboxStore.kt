@@ -127,7 +127,7 @@ data class OutboxEntry<out E>(
 
 /**
  * Durable rows for an [Outbox], one row for each entry. The in-memory store is the default, and
- * [DataStoreOutboxStore] keeps rows across process death.
+ * [DataStoreOutboxStores] keeps rows across process death.
  *
  * The outbox drains each key on its own, so calls for different keys can run at the same time. A
  * store over a shared resource, like a database, must handle that.

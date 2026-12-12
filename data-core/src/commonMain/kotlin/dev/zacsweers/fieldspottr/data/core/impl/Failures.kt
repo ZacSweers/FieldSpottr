@@ -1,6 +1,6 @@
 // Copyright (C) 2026 Zac Sweers
 // SPDX-License-Identifier: Apache-2.0
-package dev.zacsweers.fieldspottr.data.core
+package dev.zacsweers.fieldspottr.data.core.impl
 
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -11,7 +11,10 @@ import kotlinx.coroutines.withContext
  * Runs [block] and, if it throws or is cancelled, runs [rollback] before rethrowing. Use it around
  * an optimistic write so the local change is undone whenever the command does not complete.
  */
-suspend fun <T> rollbackOnFailure(rollback: suspend () -> Unit, block: suspend () -> T): T {
+internal suspend fun <T> rollbackOnFailure(
+  rollback: suspend () -> Unit,
+  block: suspend () -> T,
+): T {
   try {
     val result = block()
     // A block that ran NonCancellable can return normally after the scope was cancelled. The
@@ -31,7 +34,7 @@ suspend fun <T> rollbackOnFailure(rollback: suspend () -> Unit, block: suspend (
 }
 
 /** [runCatching] that never swallows its own coroutine's cancellation. */
-suspend inline fun <T> runCatchingCancellable(block: () -> T): Result<T> =
+internal suspend inline fun <T> runCatchingCancellable(block: () -> T): Result<T> =
   try {
     Result.success(block())
   } catch (t: Throwable) {

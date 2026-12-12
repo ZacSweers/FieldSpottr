@@ -17,7 +17,6 @@ import dev.zacsweers.fieldspottr.data.core.QueryListener.FetchOutcome
 import dev.zacsweers.fieldspottr.data.core.QueryState
 import dev.zacsweers.fieldspottr.data.core.QueryStore
 import dev.zacsweers.fieldspottr.data.core.RetryPolicy
-import dev.zacsweers.fieldspottr.data.core.runCatchingCancellable
 import dev.zacsweers.fieldspottr.data.core.sameFetched
 import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicBoolean

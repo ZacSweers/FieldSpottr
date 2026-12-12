@@ -319,8 +319,7 @@ private fun OutboxBacklog.asOf(now: Instant): OutboxBacklog =
  *
  * Every failure handler reaches its parts through [guarded], once: the factory's handlers when the
  * scope is built, and each handler of its own when the part is built. So no part ever calls a
- * handler that can throw, and none has to guard it again. A runner from [newActionRunner] gets its
- * guard in `ActionRunner(...)`, so it passes the factory's raw handler there.
+ * handler that can throw, and none has to guard it again.
  *
  * It builds an outbox engine for each of [senders] when it is built, so their rows drain from then
  * on. A handle builder attaches to the engine of its key.
@@ -349,7 +348,8 @@ private class RealDataScope(
   override fun newActionRunner(
     listener: ActionListener,
     onFailure: ((Throwable) -> Unit)?,
-  ): ActionRunner = ActionRunner(scope, listener, onFailure ?: factory.onFailure)
+  ): ActionRunner =
+    RealActionRunner(scope, eventsOf(scope, listener, ActionListener.None), handlerOf(onFailure))
 
   override fun reportFailure(failure: Throwable) {
     defaultOnFailure(failure)
