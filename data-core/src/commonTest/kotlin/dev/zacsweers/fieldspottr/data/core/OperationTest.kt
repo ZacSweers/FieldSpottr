@@ -2,15 +2,40 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.fieldspottr.data.core
 
+import app.cash.turbine.test
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isSameInstanceAs
+import dev.zacsweers.fieldspottr.data.core.testing.TestOperation
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 
-/** The handles the core hands out already settled. */
 class OperationTest {
+  @Test
+  fun `all waits for queued and running work then reports the first failure in input order`() =
+    runTest {
+      val first = TestOperation()
+      val second = TestOperation()
+      val all = Operation.all(Operation.cancelled, first, second)
+      val result = async { all.await() }
+
+      all.state.test {
+        assertThat(awaitItem()).isEqualTo(OperationState.Queued)
+        second.start()
+        assertThat(awaitItem()).isEqualTo(OperationState.Running)
+        second.fail(IllegalStateException("second"))
+        assertThat(awaitItem()).isEqualTo(OperationState.Queued)
+        assertThat(all.state.value).isEqualTo(OperationState.Queued)
+        val cause = IllegalStateException("first")
+        first.fail(cause)
+        val expected = OperationState.Failed(cause)
+        assertThat(awaitItem()).isEqualTo(expected)
+        assertThat(all.state.value).isEqualTo(expected)
+        assertThat(result.await()).isEqualTo(expected)
+      }
+    }
 
   @Test
   fun `settled aggregation prefers the first failure in input order`() = runTest {

@@ -37,28 +37,24 @@ sealed interface OperationState {
 }
 
 /**
- * A handle on one unit of work, like a command submitted to [ActionRunner] or a query's fetch.
- * [state] says where the work stands, and [await] suspends until it settles. Observing the handle
- * changes nothing, and dropping it never cancels the work.
+ * Observe [state] or call [await] to follow a command, fetch or delivery. Dropping the handle or
+ * cancelling a waiter leaves the work running.
  *
- * A handle settles as soon as its work returns, like right after a store write. The store's
- * collectors may see the new value a moment later. So a screen derives optimistic state from the
- * data it observes, or keeps it in the store, and does not clear it when the handle settles.
+ * A write can finish before a collector sees the new value. Derive optimistic UI from the observed
+ * data so that completing the operation cannot briefly bring back the old value.
  */
 @SubclassOptInRequired(DelicateDataLayerApi::class)
 interface Operation {
-  /** Where the work stands now. It settles once, in a terminal state, and then never changes. */
+  /** The current state. Once terminal, it never changes. */
   val state: StateFlow<OperationState>
 
   /**
-   * Suspends until the work settles and returns how it ended. It returns a state instead of
-   * throwing, so callers branch with `when` and cannot forget the failure case. Called from inside
-   * a command, it throws [IllegalStateException] at once when the handle is that command's own, or
-   * belongs to a command queued behind it on the same key, since that wait would never end.
+   * Wait for the outcome. A failed operation returns [OperationState.Failed]. Use [awaitOrThrow] to
+   * propagate the failure. A cancelled caller gets a `CancellationException` even when the
+   * operation has already finished.
    *
-   * A caller whose coroutine is cancelled gets a `CancellationException`, also when the work has
-   * already settled. So a screen that closed after its work finished never acts on the outcome,
-   * like by navigating away. Every override keeps this rule.
+   * @throws IllegalStateException if a command waits for itself or for a command queued behind it
+   *   on the same key. Neither wait could finish.
    */
   suspend fun await(): OperationState.Terminal {
     currentCoroutineContext().ensureActive()
@@ -66,23 +62,21 @@ interface Operation {
   }
 
   companion object {
-    /** Already succeeded. What a call returns when there is nothing to do. */
+    /** A completed operation for calls that have no work to do. */
     val succeeded: Operation = SettledOperation(OperationState.Succeeded)
 
-    /**
-     * Already cancelled. What a call returns when it drops its work before starting, like a request
-     * that an earlier one already covers.
-     */
+    /** An operation that has already been cancelled. */
     val cancelled: Operation = SettledOperation(OperationState.Cancelled)
 
-    /**
-     * Already failed with [cause]. What a call returns when it rejects its input before any work
-     * starts. No failure handler hears about it, so the caller reports [cause] if it should be
-     * logged.
-     */
+    /** Return a failure without starting work or invoking a failure handler. */
     fun failed(cause: Throwable): Operation = SettledOperation(OperationState.Failed(cause))
 
-    /** One handle over [operations]. Settles once all of them have: failed if any failed. */
+    /**
+     * Return a handle that settles once all [operations] finish, even if one fails. Its outcome is
+     * the first failure in input order, regardless of completion order. With no failures it reports
+     * [OperationState.Cancelled] if any part was cancelled and [OperationState.Succeeded]
+     * otherwise. An empty collection succeeds immediately.
+     */
     fun all(operations: Collection<Operation>): Operation {
       if (operations.isEmpty()) return succeeded
       if (operations.size == 1) return operations.first().withoutCancel()
@@ -96,43 +90,28 @@ interface Operation {
 }
 
 /**
- * A handle on a command from [ActionRunner.run] or [ConflatedActionRunner.run], which its holder
- * can also cancel. Other handles, like a query's fetch or an outbox send, stay plain [Operation]s,
- * since other callers may share the work they follow.
+ * A command returned by [ActionRunner.runCancellable] or [ConflatedActionRunner.runCancellable].
+ * Use [ActionRunner.run] when callers should only be able to wait for shared work.
  */
 @SubclassOptInRequired(DelicateDataLayerApi::class)
 interface CancellableOperation : Operation {
   /**
-   * Queued: the command never starts. Running: its block is cancelled. Settled: nothing happens.
-   * Returns at once. [await] returns after the block has unwound.
+   * Prevent a queued command from starting or cancel a running command. Returns immediately.
+   * [await] returns [OperationState.Cancelled] after cleanup. The next command can then run.
+   * Cancellation skips failure reporting.
    *
-   * A cancelled command settles [OperationState.Cancelled], no failure handler hears about it, and
-   * the next command on its line or key runs. It is safe to call from any thread, and more than
-   * once.
+   * Safe to call repeatedly from any thread. Completed commands keep their outcome.
    */
   fun cancel()
 }
 
-/**
- * A view of this handle that follows the same work and does not implement [CancellableOperation],
- * so no cast reaches `cancel`.
- */
-internal fun Operation.withoutCancel(): Operation = PlainOperation(this)
-
-/** [withoutCancel]'s view. It forwards [await], so the source's own checks still run. */
+/** Hide cancellation even from callers that try to cast the handle back. */
 @OptIn(DelicateDataLayerApi::class)
-private class PlainOperation(private val source: Operation) : Operation {
-  override val state: StateFlow<OperationState>
-    get() = source.state
-
-  override suspend fun await(): OperationState.Terminal = source.await()
-}
+internal fun Operation.withoutCancel(): Operation = object : Operation by this {}
 
 /**
- * [Operation.await], throwing the cause when the work failed. For a command that composes other
- * handles and should fail when one of them does, like a sync over [Operation.all] of its fetches. A
- * cancelled handle is returned, since its outcome is unknown and throwing a cancellation from here
- * would cancel the caller.
+ * Like [Operation.await], but rethrow the original failure. A cancelled operation returns
+ * [OperationState.Cancelled] so the caller can decide whether to continue.
  */
 suspend fun Operation.awaitOrThrow(): OperationState.Terminal {
   val state = await()
@@ -149,9 +128,8 @@ private class SettledOperation(terminal: OperationState.Terminal) : Operation {
 }
 
 /**
- * [Operation.all]'s handle. Awaiting it awaits each part in a child coroutine. A child keeps the
- * caller's context, so a part whose own await checks who is waiting still sees the caller, and a
- * part that could never finish fails the whole await at once.
+ * Await each part concurrently in the caller's context. If a command waits for itself, its own
+ * [Operation.await] can reject the wait immediately even when another part is still queued.
  */
 @OptIn(DelicateDataLayerApi::class)
 private class AllOperation(private val parts: List<Operation>) : Operation {
@@ -166,33 +144,33 @@ private class AllOperation(private val parts: List<Operation>) : Operation {
     terminalOf(parts)?.let {
       return it
     }
-    return combinedTerminal(coroutineScope { parts.map { async { it.await() } }.awaitAll() })
+    val results = coroutineScope { parts.map { async { it.await() } }.awaitAll() }
+    return results.combinedTerminal { it }
   }
 }
 
 private fun combinedState(states: List<OperationState>): OperationState =
-  when {
-    states.all { it is OperationState.Terminal } ->
-      combinedTerminal(states.filterIsInstance<OperationState.Terminal>())
-    states.any { it == OperationState.Running } -> OperationState.Running
-    else -> OperationState.Queued
+  states.combinedTerminal { state ->
+    if (state !is OperationState.Terminal) {
+      return if (OperationState.Running in states) OperationState.Running else OperationState.Queued
+    }
+    state
   }
 
-/** The first failure in input order, else cancelled if any part was, else succeeded. */
-private fun combinedTerminal(states: List<OperationState.Terminal>): OperationState.Terminal =
-  states.firstOrNull { it is OperationState.Failed }
-    ?: states.firstOrNull { it == OperationState.Cancelled }
-    ?: OperationState.Succeeded
+private fun terminalOf(parts: List<Operation>): OperationState.Terminal? = parts.combinedTerminal {
+  it.state.value as? OperationState.Terminal ?: return null
+}
 
-private fun terminalOf(parts: List<Operation>): OperationState.Terminal? {
+/** The first failure in input order, else cancelled if any part was, else succeeded. */
+private inline fun <T> Iterable<T>.combinedTerminal(
+  stateOf: (T) -> OperationState.Terminal
+): OperationState.Terminal {
   var result: OperationState.Terminal = OperationState.Succeeded
-  for (part in parts) {
-    val state = part.state.value as? OperationState.Terminal ?: return null
-    if (
-      result == OperationState.Succeeded ||
-        (state is OperationState.Failed && result !is OperationState.Failed)
-    )
+  for (part in this) {
+    val state = stateOf(part)
+    if (result !is OperationState.Failed && state != OperationState.Succeeded) {
       result = state
+    }
   }
   return result
 }
