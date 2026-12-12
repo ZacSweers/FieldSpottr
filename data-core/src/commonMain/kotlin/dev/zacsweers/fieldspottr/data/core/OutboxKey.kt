@@ -10,8 +10,24 @@ import kotlinx.serialization.serializer
  * acknowledgements or [replying] for a typed replacement [R]. Use the same key when registering the
  * sender and creating the handle. A plain key uses `Nothing` and works with any base value.
  *
- * Keep [name] stable across releases. A rename strands old entries unless the store migrates them.
- * Use one active sender per name and preserve the serialized form of queued changes.
+ * Register the sender when you create the scope. A repository can attach later with
+ * `data.optimisticStore(FavoritesOutboxKey, ...)` as shown in [DataScope.optimisticStore].
+ *
+ * ```kotlin
+ * @Serializable data class FavoriteChange(val group: String, val on: Boolean)
+ *
+ * internal val FavoritesOutboxKey = OutboxKey<FavoriteChange>("favorites")
+ *
+ * fun favoritesSender(api: FavoritesApi): OutboxSender<*> =
+ *   FavoritesOutboxKey.sender { change, id ->
+ *     api.setFavorite(change.group, change.on, idempotencyKey = id.value)
+ *   }
+ *
+ * val data = factory.create(ownerScope, setOf(favoritesSender(api)))
+ * ```
+ *
+ * Use one active sender per name. Keep [name] and the serialized form of queued changes stable
+ * across releases. A rename strands old entries unless the store migrates them.
  *
  * @property serializer encodes each payload for storage.
  */

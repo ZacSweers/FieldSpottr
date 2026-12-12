@@ -88,9 +88,22 @@ interface QueryListener : ActionListener {
  */
 interface OutboxListener {
   /**
-   * Builds a listener for each named outbox in a [DataScope.Factory]. A factory exception fails
-   * creation. Listener callbacks may run concurrently on any calling thread. Keep them brief and
-   * thread-safe. The scope reports a thrown callback without interrupting delivery.
+   * Create a listener for each named outbox. For example, log the outcome of each send attempt.
+   *
+   * ```kotlin
+   * val listeners = OutboxListener.Factory { name ->
+   *   object : OutboxListener {
+   *     override fun sendEnd(id: EntryId, attempt: Int, outcome: OutboxListener.SendOutcome) {
+   *       log("send $name ${id.value} #$attempt $outcome")
+   *     }
+   *   }
+   * }
+   * val factory = DataScope.Factory(onFailure = ::reportFailure, listeners = listeners)
+   * ```
+   *
+   * Throwing from [outbox] fails scope creation. Listener callbacks may run concurrently on any
+   * thread. Keep them brief and thread-safe. The scope reports a thrown callback and continues
+   * delivery.
    */
   fun interface Factory {
     fun outbox(name: String): OutboxListener

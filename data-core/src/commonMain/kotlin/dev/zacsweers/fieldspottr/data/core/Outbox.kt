@@ -114,10 +114,30 @@ class UnreadableEntryException(val outbox: String, val id: EntryId, cause: Throw
  * [DataScope.outbox] for explicit apply and revert callbacks or [DataScope.optimisticStore] for an
  * optimistic query. In-memory stores lose queued work on restart.
  *
- * Senders drain eligible entries in order per key, starting when the scope is created. A transient
- * failure backs off according to [RetryPolicy]. A permanent failure stays available for [retry] or
- * [discard]. Failed entries do not block later work. Local commit or revert can wait for the handle
- * to attach. A failed commit is retried independently.
+ * The sender runs from the moment the scope is created, even before a repository attaches. It sends
+ * the oldest eligible entry on each key when online. [RetryPolicy] decides whether a failure should
+ * retry. Failed entries remain available for [retry] or [discard] and allow the next entry to send.
+ *
+ * ```
+ * Queued ──> Sending ── accepted ──────────> Sent
+ *                ├───── transient failure ─> Queued until retryAt
+ *                └───── permanent failure ─> Failed
+ * ```
+ *
+ * The handle owns local changes. Once the insert commits, the sender can start or even finish
+ * before [OutboxOperation.stored] completes. If insertion fails, the handle reverts the change.
+ *
+ * ```
+ * enqueue ──> apply(payload, id) ──> insert ──> stored
+ *                                     └──────> eligible for delivery
+ *
+ * attach ──> finish outstanding local work in order per key, even offline
+ *            ├── Sent, awaiting commit ──> commit change or reply ──> mark committed
+ *            └── Failed, awaiting undo ──> mark reverted ──> revert(payload, id)
+ * ```
+ *
+ * A failed commit retries locally with backoff. Later local commits on that key wait. The sender
+ * does not repeat a successful request just because its local commit failed.
  *
  * Delivery can repeat after a crash or an unsuccessful status write. Send [EntryId.value] as the
  * server's idempotency key. An operation follows one attempt through its automatic retries. An

@@ -38,6 +38,19 @@ fun <S, R> QueryView<S>.mapState(transform: (S) -> R): QueryView<R> =
  * Combine the latest states of two independent queries after both have emitted. [transform] decides
  * how to represent partial results, errors and timestamps. The inputs can update independently.
  * Commands start on both sources and follow [Operation.all] in argument order.
+ *
+ * ```kotlin
+ * val profile = profiles.view(userId)
+ * val screen = combineQueries(profile, preferences) { person, options ->
+ *   AccountScreenState(person, options)
+ * }
+ * val title = profile.mapState { it.value?.displayName }
+ * val updates = screen.stateAutoFetch
+ * fun refreshScreen() = screen.refresh()
+ * ```
+ *
+ * Collecting `updates` checks each source independently. Refreshing the screen requests both
+ * sources. Refreshing `title` requests only the selected profile.
  */
 fun <A, B, R> combineQueries(
   first: QueryView<A>,

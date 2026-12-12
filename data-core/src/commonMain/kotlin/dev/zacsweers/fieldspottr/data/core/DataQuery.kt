@@ -116,9 +116,31 @@ private class DynamicFreshness(private val rule: (fetchedAt: Instant, now: Insta
  * [state] to observe work started elsewhere. Both pair each value with its fetch status. The four
  * read flows keep stable identities across accesses.
  *
- * Checks, fetches, invalidations and saves run serially on this query. Concurrent readers share
- * work. A forced request can replace an unforced request, and a new invalidation can require a new
- * forced fetch. Handles follow their replacements. Cancelling the owner or the request itself
+ * ```kotlin
+ * val profile = data.query(
+ *   store = QueryStore.inMemory<Profile>(),
+ *   freshness = Freshness.staleAfter(15.minutes),
+ *   fetch = api::profile,
+ * )
+ * val updates = profile.stateAutoFetch
+ * fun onPullToRefresh() = profile.refresh()
+ * ```
+ *
+ * Collecting `updates` checks freshness. Pulling to refresh skips that check. Observers keep the
+ * previous value while a request runs and can still show it if the request fails.
+ *
+ * ```
+ * collect stateAutoFetch ─┐
+ *                         ├─ check store ─ fresh ──> keep current value
+ * fetchIfStale() ─────────┘       │ stale or absent
+ *                                 v
+ * refresh() ──────────────────> fetch ── success ──> conditional write ──> Idle
+ *                                 └───── failure ──> Failed
+ * ```
+ *
+ * Checks, fetches, invalidations and saves run serially on this query. Concurrent requests can
+ * share a fetch. A forced request can replace an unforced request, and a new invalidation can
+ * require a new forced fetch. Handles follow their replacements. Cancelling the owner or request
  * settles an unreplaced operation as cancelled. A timeout inside an active request is a failure.
  *
  * Use [save] when a write returns the full value. Pass an [OptimisticQueryStore] to

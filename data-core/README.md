@@ -123,6 +123,7 @@ For a custom `OutboxStore`, keep queue order stable and check the expected statu
 Add `implementation(project(":data-core-testing"))` to `commonTest`. The testing module includes `testDataScope`, a controllable clock, fakes, operation assertions, `QueryStoreContract` and `OutboxStoreContract`. Subclass the contracts for each adapter and exercise reopen for durable stores.
 
 - [Query examples](src/commonTest/kotlin/dev/zacsweers/fieldspottr/data/core/examples/QueryExamplesTest.kt) exercise both write verbs, independent views and a custom store.
+- [Outbox example](src/commonTest/kotlin/dev/zacsweers/fieldspottr/data/core/examples/OutboxExamplesTest.kt) queues two identical notes offline, discards one by entry ID and records the send attempt when connectivity returns.
 - [Read marker batching](src/commonTest/kotlin/dev/zacsweers/fieldspottr/data/core/examples/ReadMarkerBatching.kt) keeps in-flight markers pending until acknowledgement. A later mark triggers another flush. Pending network work is in memory.
 - [Delete with undo](src/commonTest/kotlin/dev/zacsweers/fieldspottr/data/core/examples/DeleteWithUndo.kt) keeps the undo window local and rebuilds hidden notes from queued deletes after restart. The test reuses the same in-memory store to model a durable queue.
 

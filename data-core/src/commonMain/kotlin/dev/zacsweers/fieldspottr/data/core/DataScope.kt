@@ -142,22 +142,47 @@ interface DataScope {
     keyed(store, { freshness }, maxFetches, retry, onFailure, listener, fetch)
 
   /**
-   * Attach to the sender registered for [key]. Keep this handle for the lifetime of the data scope.
-   * A missing sender, conflicting payload type or second handle fails at construction. Use
-   * [optimisticStore] to project changes over a cached query.
+   * Queue writes with [Outbox.enqueue] and manage their local effects with [apply] and [revert].
+   * Register a [sender] with [Factory.create] using the same [key]. Keep the handle in the
+   * repository that owns the data.
    *
-   * @param apply makes the optimistic change of each payload [Outbox.enqueue] takes, before its
-   *   entry is inserted. A throw inserts nothing and fails the handle. Once admitted, [apply] and
-   *   the entry insert finish together even when the owner stops, so [apply] must be able to finish
-   *   after the scope's other jobs are cancelled. Make the change as the last step of [apply],
-   *   since nothing undoes a change that [apply] made before it threw.
-   * @param revert undoes the optimistic change when an entry fails for good or is discarded, at
-   *   most once per entry. It reads only the payload and the entry's id, so it works after a
-   *   restart too. An entry that failed while no handle was attached reverts once a handle
-   *   attaches.
-   * @param onFailure hears this handle's failures: an apply or revert that throws, and enqueue,
-   *   retry and discard calls that fail. The sender's handler hears the drain's failures. Null uses
-   *   the factory's handler.
+   * ```kotlin
+   * @Serializable data class NoteChange(val text: String)
+   * internal val NotesOutboxKey = OutboxKey<NoteChange>("notes")
+   *
+   * val sender = NotesOutboxKey.sender { change, id ->
+   *   api.save(change, idempotencyKey = id.value)
+   * }
+   * val data = factory.create(ownerScope, setOf(sender))
+   *
+   * private val notes = MutableStateFlow<Map<EntryId, NoteChange>>(emptyMap())
+   * private val outbox =
+   *   data.outbox(
+   *     NotesOutboxKey,
+   *     apply = { change, id -> notes.update { it + (id to change) } },
+   *     revert = { _, id -> notes.update { it - id } },
+   *   )
+   *
+   * fun save(change: NoteChange): OutboxOperation = outbox.enqueue(change)
+   * ```
+   *
+   * Keying notes by [EntryId] lets you undo one addition even if two notes have identical text. The
+   * map lives in memory. Attaching after a restart does not replay [apply]. To restore the list,
+   * load the saved notes and add only queued or sending changes from [Outbox.entries].
+   * [optimisticStore] handles this for you with a durable base and queue.
+   *
+   * A handle lives until the data scope ends. Creating another handle for this name throws, as does
+   * a missing sender or a mismatch in payload or reply type. Share the repository across screens so
+   * they use the same handle.
+   *
+   * @param apply runs before insertion. If it throws, the operation fails without inserting or
+   *   reverting. Make the local edit last. Once admitted, the apply and insert can finish after the
+   *   owner stops, so avoid waiting for other jobs in the scope.
+   * @param revert undoes the edit if insertion fails, the entry fails permanently or the user
+   *   discards it. It runs at most once per entry. A failure before attachment can trigger a revert
+   *   after restart, so rely only on the payload and ID.
+   * @param onFailure receives errors from these callbacks and from enqueue, retry and discard.
+   *   Defaults to the factory handler. The sender reports delivery failures separately.
    */
   fun <E> outbox(
     key: OutboxKey<E, *>,
@@ -172,31 +197,47 @@ interface DataScope {
    * The same ownership rules apply as for [outbox]. A sender that returns a replacement value
    * requires a matching reply type and [OutboxOrdering.Serial].
    *
-   * @param apply returns the value with [mutation] applied. A null input means nothing is stored,
-   *   and a null result removes the value. It runs on the data scope's dispatcher each time the
-   *   truth or the entries change, so keep it cheap and pure. Its other rule depends on how the
-   *   server answers a send.
+   * For the favorites sender in [OutboxKey], set membership explicitly so applying a change twice
+   * has the same effect as applying it once.
    *
-   *   With [Delivery.Acknowledged], the store commits a sent change by applying it to the truth. A
-   *   fetch that overlapped the send, or a commit that runs again after a restart, can pass it a
-   *   value that already holds the change. So it must be idempotent: applying the same change twice
-   *   gives the same value as applying it once, as setting a field does. The first 16 of these
-   *   commits check idempotence with one more call each, and then the check stops.
+   * ```kotlin
+   * private val store =
+   *   data.optimisticStore(
+   *     FavoritesOutboxKey,
+   *     base = QueryStore.inMemory<Set<String>>(),
+   *     apply = { current, change ->
+   *       if (change.on) current.orEmpty() + change.group else current.orEmpty() - change.group
+   *     },
+   *   )
    *
-   *   With [Delivery.Replaced], the server's value becomes the truth, and [apply] only shows the
-   *   changes that still wait. So a change that is not idempotent, like a counter's increment, is
-   *   valid with [exchangingSender], and nothing checks it. When a fetch already holds an increment
-   *   that still waits, the store shows that increment twice, so the count is an estimate until the
-   *   server's answer replaces the truth.
+   * val favorites = data.query(store, Freshness.staleAfter(1.hours), fetch = api::favorites)
    *
-   *   A throw from it is reported to [onFailure] once for as long as the store remembers the
-   *   change, and the store's data keeps flowing without that change. When it throws while a sent
-   *   change is committed, the truth stays as it was and is marked stale, so the next fetch brings
-   *   the server's value. The handle still succeeds, since the server has the change.
+   * fun setFavorite(group: String, on: Boolean) = favorites.mutate(FavoriteChange(group, on))
+   * fun replaceAll(groups: Set<String>) = favorites.save { api.replaceFavorites(groups) }
+   * ```
    *
-   * @param onFailure hears the store's failures: an [apply] that throws or is not idempotent, a
-   *   commit that fails, a stored answer that cannot be decoded, and the store's failed calls. The
-   *   sender's handler hears the drain's failures. Null uses the factory's handler.
+   * Here `replaceFavorites` returns the complete set. A single toggle goes through the outbox so
+   * the user sees it while offline.
+   *
+   * @param apply returns the value after the change. A null input means nothing is stored, and a
+   *   null result removes the value. Keep this function cheap and pure. The store calls it whenever
+   *   the base value or pending entries change.
+   *
+   *   With [Delivery.Acknowledged], the store applies the change to the base on commit. An
+   *   overlapping fetch or a replay after a restart can already include that change. Use an
+   *   idempotent operation such as setting a field. The first 16 commits check this by applying the
+   *   change a second time.
+   *
+   *   With [Delivery.Replaced], the response becomes the base. [apply] only projects outstanding
+   *   changes, so [exchangingSender] can support an increment. A fetch that already includes an
+   *   outstanding increment can briefly show it twice until the replacement arrives.
+   *
+   *   If [apply] throws, the store skips that change and reports the failure once while it
+   *   remembers the change. A failure during commit also marks the base stale for the next fetch.
+   *   The operation still succeeds because the server accepted the change.
+   *
+   * @param onFailure receives errors from the reducer, local commits, reply decoding and store
+   *   operations. Defaults to the factory handler. The sender reports delivery failures separately.
    */
   fun <T, M> optimisticStore(
     key: OutboxKey<M, out T>,
@@ -206,18 +247,23 @@ interface DataScope {
   ): OptimisticQueryStore<T, M>
 
   /**
-   * [optimisticStore] per key, for a [keyed] query. Every key shares the outbox that [key] names,
-   * whose entries are [KeyedMutation]s, so the sender gets the key with the change.
+   * Create an [optimisticStore] for each key of a [keyed] query. Each [KeyedMutation] includes both
+   * the key and the change, so a single sender can handle every key.
    *
-   * ```
-   * internal val PermitsOutboxKey = OutboxKey<KeyedMutation<String, PermitChange>>("permits")
+   * ```kotlin
+   * internal val PermitsOutboxKey = OutboxKey<KeyedMutation<String, Boolean>>("permits")
+   * val sender = PermitsOutboxKey.sender { change, id ->
+   *   api.setPermit(change.key, change.mutation, idempotencyKey = id.value)
+   * }
+   * val data = factory.create(ownerScope, setOf(sender))
+   * val stores = data.optimisticStores(
+   *   PermitsOutboxKey,
+   *   base = QueryStore.inMemoryByKey<String, Boolean>(),
+   *   apply = { _, enabled -> enabled },
+   * )
+   * val permits = data.keyed(stores, Freshness.staleAfter(1.hours), fetch = api::permit)
    *
-   * // The sender, contributed into the set the data scope is created with
-   * PermitsOutboxKey.sender { change, id -> api.set(change.key, change.mutation, id.value) }
-   *
-   * // The handle, in the repository
-   * private val stores =
-   *   data.optimisticStores(PermitsOutboxKey, base = { area -> ... }, apply = ...)
+   * fun enable(area: String) = permits.mutate(area, true)
    * ```
    *
    * [base] runs once per key, and its store serves that key for as long as this set lives. So the

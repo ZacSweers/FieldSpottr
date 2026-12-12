@@ -11,10 +11,25 @@ import kotlinx.serialization.Serializable
  * [DataScope.optimisticStore]. Use it directly or pass it to [DataScope.query] to expose reads,
  * saves and mutations through one [OptimisticDataQuery].
  *
- * Reads wait for the initial outbox snapshot. Pending changes survive overlapping fetches. A
- * permanent failure removes the change from the projection but leaves it in [pending] for retry or
- * discard. After a restart, durable entries rebuild the projection. A sent entry can still be
- * waiting for its local commit.
+ * Each read applies outstanding changes in order. For two changes the visible value is
+ * `apply(apply(base, first), second)`. For example, suppose the user adds two favorites while
+ * offline. The server later accepts one and rejects the other.
+ *
+ * ```
+ *                            base       visible       pending
+ * initial read               {A}        {A}           none
+ * mutate(add B)              {A}        {A, B}        +B
+ * mutate(add C)              {A}        {A, B, C}     +B, +C
+ * commit B                   {A, B}     {A, B, C}     +C
+ * server rejects C           {A, B}     {A, B}        +C (failed)
+ * ```
+ *
+ * The server can acknowledge a change before the store commits it locally. At commit, the store
+ * applies the change to the base or uses the server's replacement value. A permanently failed entry
+ * stays in [pending] for retry or discard and no longer affects the visible value.
+ *
+ * Reads wait for the initial outbox snapshot. Pending changes survive overlapping fetches. After a
+ * restart, durable entries rebuild the projection.
  *
  * Keep the reducer pure and cheap. For acknowledgements without a replacement value, applying the
  * same mutation twice must give the same result. A restart between the base write and the commit

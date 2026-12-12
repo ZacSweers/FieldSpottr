@@ -6,7 +6,7 @@ A toy app for checking field permit status from nycgovparks.org.
 - App Store: https://apps.apple.com/us/app/field-spottr/id6505042655
 - Play Store: https://play.google.com/store/apps/details?id=dev.zacsweers.fieldspottr
 
-[Data core](data-core/README.md) provides the Kotlin Multiplatform queries, optimistic updates and outboxes used by the app. The guide includes storage contracts, runnable examples and instructions for testing custom adapters.
+[Data core](data-core/README.md) provides the Kotlin Multiplatform queries, optimistic updates and outboxes used by the app. The guide includes storage contracts, runnable examples and instructions for testing custom adapters. [FavoritesOutbox](shared/src/commonMain/kotlin/dev/zacsweers/fieldspottr/data/favorites/FavoritesOutbox.kt) shows how the app registers its sender with Metro. [FavoritesRepository](shared/src/commonMain/kotlin/dev/zacsweers/fieldspottr/data/favorites/FavoritesRepository.kt) uses the same key to build an optimistic query.
 
 Data refresh
 ------------
