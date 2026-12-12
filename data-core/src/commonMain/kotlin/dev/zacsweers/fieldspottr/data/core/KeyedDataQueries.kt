@@ -23,6 +23,13 @@ interface KeyedDataQueries<K : Any, T> {
   /** [key]'s [DataQuery.stateAutoFetch]. Collecting this may fetch. */
   fun stateAutoFetch(key: K): Flow<QueryState<T>>
 
+  /** Latest state for each distinct key, in input order. */
+  fun state(keys: Collection<K>): Flow<Map<K, QueryState<T>>> = combinedByKey(keys) { state(it) }
+
+  /** Observe and check freshness for each distinct key. */
+  fun stateAutoFetch(keys: Collection<K>): Flow<Map<K, QueryState<T>>> =
+    combinedByKey(keys) { stateAutoFetch(it) }
+
   /** [key]'s [DataQuery.data]. Collecting it keeps the key's query but starts no work. */
   fun data(key: K): Flow<Fetched<T>?>
 
@@ -116,19 +123,14 @@ interface KeyedDataQueries<K : Any, T> {
  * One map of every distinct key's latest value from [flowFor]. An empty collection of keys emits
  * one empty map.
  */
-private fun <K : Any, T> combinedByKey(
+private inline fun <K : Any, reified S> combinedByKey(
   keys: Collection<K>,
-  flowFor: (K) -> Flow<Fetched<T>?>,
-): Flow<Map<K, Fetched<T>?>> {
+  flowFor: (K) -> Flow<S>,
+): Flow<Map<K, S>> {
   val distinct = keys.distinct()
-  if (distinct.isEmpty()) {
-    return flowOf(emptyMap())
-  }
-  // combine needs a reified element type, which T is not here
-  val flows: List<Flow<Any?>> = distinct.map { flowFor(it) }
-  return combine(flows) { values ->
-    @Suppress("UNCHECKED_CAST")
-    distinct.indices.associate { i -> distinct[i] to values[i] as Fetched<T>? }
+  if (distinct.isEmpty()) return flowOf(emptyMap())
+  return combine(distinct.map { flowFor(it) }) { values ->
+    distinct.indices.associate { i -> distinct[i] to values[i] }
   }
 }
 
@@ -156,3 +158,13 @@ fun <K : Any, T> KeyedDataQueries<K, T>.refresh(keys: Collection<K>): Operation 
 /** [fetchIfStale] for every key. The handle settles once every request has. */
 fun <K : Any, T> KeyedDataQueries<K, T>.fetchIfStale(keys: Collection<K>): Operation =
   requestFetch(keys, force = false)
+
+/** Invalidate and refresh each distinct key, following the fetches in input order. */
+fun <K : Any, T> KeyedDataQueries<K, T>.invalidateAndRefresh(keys: Collection<K>): Operation =
+  Operation.all(keys.distinct().map { invalidateAndRefresh(it) })
+
+/** Force a fetch for each key currently in use. */
+fun <K : Any, T> KeyedDataQueries<K, T>.refreshAll(): Operation = requestFetchAll(true)
+
+/** Check freshness for each key currently in use. */
+fun <K : Any, T> KeyedDataQueries<K, T>.fetchAllIfStale(): Operation = requestFetchAll(false)

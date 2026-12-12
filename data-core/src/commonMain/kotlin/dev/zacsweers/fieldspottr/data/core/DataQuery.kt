@@ -151,7 +151,7 @@ private class DynamicFreshness(private val rule: (fetchedAt: Instant, now: Insta
  * `collectAsState`, does not restart it.
  */
 @SubclassOptInRequired(DelicateDataLayerApi::class)
-interface DataQuery<T> {
+interface DataQuery<T> : QueryView<QueryState<T>> {
   /**
    * The stored value, null before the first fetch, with the fetch status that applies to it. For a
    * screen that shows the data and a loading or error state together. [data] is the same values
@@ -179,7 +179,7 @@ interface DataQuery<T> {
    * match and the values are equal by `==`. So a store that emits equal values again, like a
    * database, emits nothing new here.
    */
-  val state: Flow<QueryState<T>>
+  override val state: Flow<QueryState<T>>
 
   /**
    * [state], plus a freshness check for each collector, for a screen that loads what it shows.
@@ -227,7 +227,7 @@ interface DataQuery<T> {
    * once. Offline, the query still fetches, so a first load fails fast and shows
    * [FetchStatus.Failed].
    */
-  val stateAutoFetch: Flow<QueryState<T>>
+  override val stateAutoFetch: Flow<QueryState<T>>
 
   /**
    * The values of [state] without the status. Collecting it starts no work. It skips a value that
@@ -263,7 +263,7 @@ interface DataQuery<T> {
    * While the store has emitted no value, an unforced request waits for one, and so does a handle
    * queued behind it, like one from [invalidate]. A forced request does not wait.
    */
-  fun requestFetch(force: Boolean): Operation
+  override fun requestFetch(force: Boolean): Operation
 
   /**
    * Marks the stored data stale without fetching, so the next collector fetches. Call it once
@@ -305,7 +305,7 @@ interface DataQuery<T> {
    * While the store has emitted no value, the mark can wait behind an unforced request, as
    * [requestFetch] describes.
    */
-  fun invalidate(): Operation
+  override fun invalidate(): Operation
 
   /**
    * Runs [write], a request whose answer is the complete value this query reads, like a PATCH that
@@ -355,10 +355,10 @@ interface DataQuery<T> {
 }
 
 /** [DataQuery.requestFetch] with `force = true`: fetches now, as a pull to refresh asks. */
-fun <T> DataQuery<T>.refresh(): Operation = requestFetch(force = true)
+fun QueryView<*>.refresh(): Operation = requestFetch(force = true)
 
 /** [DataQuery.requestFetch] with `force = false`: fetches only if the stored data is stale. */
-fun <T> DataQuery<T>.fetchIfStale(): Operation = requestFetch(force = false)
+fun QueryView<*>.fetchIfStale(): Operation = requestFetch(force = false)
 
 /**
  * [DataQuery.invalidate], then a forced [DataQuery.requestFetch], for data on screen that something
@@ -372,7 +372,7 @@ fun <T> DataQuery<T>.fetchIfStale(): Operation = requestFetch(force = false)
  * stays marked stale, that fetch writes its value marked stale, and this call's handle follows that
  * fetch.
  */
-fun <T> DataQuery<T>.invalidateAndRefresh(): Operation {
+fun QueryView<*>.invalidateAndRefresh(): Operation {
   // The mark's handle is dropped. A mark that fails is reported, and the fetch replaces it.
   invalidate()
   return refresh()
