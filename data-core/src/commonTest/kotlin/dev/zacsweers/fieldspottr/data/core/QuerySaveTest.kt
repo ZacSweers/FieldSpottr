@@ -1109,7 +1109,7 @@ class QuerySaveTest {
           .create(
             backgroundScope,
             setOf(
-              SaveCounter.exchangingSender { delta, id ->
+              SaveCounter.sender { delta, id ->
                 replies[id]
                   ?: run {
                     // The server applies the change, the answer is lost, and the sender gives up
@@ -1230,7 +1230,7 @@ class QuerySaveTest {
     val (store, query) =
       optimistic(
         ReplyingSaveTags,
-        ReplyingSaveTags.exchangingSender { add, id ->
+        ReplyingSaveTags.sender { add, id ->
           send(add, id)
           listOf("a", add.tag.uppercase())
         },
@@ -1347,7 +1347,7 @@ class QuerySaveTest {
    * [sender]. Its fetch returns `[a, z]`.
    */
   private fun TestScope.optimistic(
-    key: OutboxKey<Add, out List<String>>,
+    key: OutboxKey<Add, List<String>>,
     sender: OutboxSender<Add>,
     online: Boolean = true,
   ): Pair<OptimisticQueryStore<List<String>, Add>, DataQuery<List<String>>> {
@@ -1369,7 +1369,7 @@ class QuerySaveTest {
     factory: TestDataScopeFactory = testDataScopeFactory(clock = testClock(START)),
     send: suspend (delta: Int) -> Int,
   ): Triple<OptimisticQueryStore<Int, Int>, DataQuery<Int>, InMemoryQueryStore<Int>> {
-    val sender = SaveCounter.exchangingSender { delta, _ -> send(delta) }
+    val sender = SaveCounter.sender { delta, _ -> send(delta) }
     val (store, query) = counterOver(base, SaveCounter, sender, factory)
     return Triple(store, query, base.delegate)
   }
@@ -1389,12 +1389,12 @@ class QuerySaveTest {
     base: QueryStore<Int>,
     send: suspend (delta: Int) -> Int,
   ): Pair<OptimisticQueryStore<Int, Int>, DataQuery<Int>> =
-    counterOver(base, SaveCounter, SaveCounter.exchangingSender { delta, _ -> send(delta) })
+    counterOver(base, SaveCounter, SaveCounter.sender { delta, _ -> send(delta) })
 
   /** [counter] over any [base] store, on the outbox of [key], which [sender] sends. */
   private fun TestScope.counterOver(
     base: QueryStore<Int>,
-    key: OutboxKey<Int, out Int>,
+    key: OutboxKey<Int, Int>,
     sender: OutboxSender<Int>,
     factory: TestDataScopeFactory = testDataScopeFactory(clock = testClock(START)),
   ): Pair<OptimisticQueryStore<Int, Int>, DataQuery<Int>> {

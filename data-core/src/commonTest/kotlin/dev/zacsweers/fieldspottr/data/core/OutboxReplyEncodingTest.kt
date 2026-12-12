@@ -53,7 +53,7 @@ class OutboxReplyEncodingTest {
     val data =
       factory.create(
         backgroundScope,
-        setOf(Unencodable.exchangingSender { _, _ -> listOf("a", "b") }),
+        setOf(Unencodable.sender { _, _ -> listOf("a", "b") }),
       )
     runCurrent()
 
@@ -87,7 +87,7 @@ class OutboxReplyEncodingTest {
     val data =
       factory.create(
         backgroundScope,
-        setOf(Unencodable.exchangingSender { _, _ -> listOf("a", "b") }),
+        setOf(Unencodable.sender { _, _ -> listOf("a", "b") }),
       )
     runCurrent()
     factory.actionFailures.take()

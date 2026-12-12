@@ -233,7 +233,7 @@ interface DataScope {
    *   change a second time.
    *
    *   With [Delivery.Replaced], the response becomes the base. [apply] only projects outstanding
-   *   changes, so [exchangingSender] can support an increment. A fetch that already includes an
+   *   changes, so [OutboxKey.replying] can support an increment. A fetch that already includes an
    *   outstanding increment can briefly show it twice until the replacement arrives.
    *
    *   If [apply] throws, the store skips that change and reports the failure once while it
@@ -244,7 +244,7 @@ interface DataScope {
    *   operations. Defaults to the factory handler. The sender reports delivery failures separately.
    */
   fun <T, M> optimisticStore(
-    key: OutboxKey<M, out T>,
+    key: OutboxKey<M, T>,
     base: QueryStore<T>,
     apply: (current: T?, mutation: M) -> T?,
     onFailure: ((Throwable) -> Unit)? = null,
@@ -282,7 +282,7 @@ interface DataScope {
    * is absent.
    */
   fun <K : Any, T, M> optimisticStores(
-    key: OutboxKey<KeyedMutation<K, M>, out T>,
+    key: OutboxKey<KeyedMutation<K, M>, T>,
     base: (key: K) -> QueryStore<T>,
     keySerializer: KSerializer<K>,
     apply: (current: T?, mutation: M) -> T?,
@@ -405,7 +405,7 @@ interface DataScope {
 
 /** [DataScope.optimisticStores] with the serializer for a `@Serializable` key. */
 inline fun <reified K : Any, T, M> DataScope.optimisticStores(
-  key: OutboxKey<KeyedMutation<K, M>, out T>,
+  key: OutboxKey<KeyedMutation<K, M>, T>,
   noinline base: (key: K) -> QueryStore<T>,
   noinline apply: (current: T?, mutation: M) -> T?,
   noinline onFailure: ((Throwable) -> Unit)? = null,

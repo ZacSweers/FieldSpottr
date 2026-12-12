@@ -64,20 +64,6 @@ class OutboxSenderTest {
   }
 
   @Test
-  fun `the reply builders throw for a plain key`() {
-    val plain = OutboxKey<Add>("plain")
-
-    // A plain key's answer type is Nothing, so these lambdas compile only because they give no
-    // answer
-    assertFailsWith<IllegalArgumentException> {
-      plain.exchangingSender { _, _ -> error("never sent") }
-    }
-    assertFailsWith<IllegalArgumentException> {
-      plain.deliveringSender { _, _ -> Delivery.Acknowledged }
-    }
-  }
-
-  @Test
   fun `a sender with no handle sends the stored rows and the backlog empties`() = runTest {
     val factory = testDataScopeFactory(clock = testClock(START))
     val rows = factory.outboxStore<Add>(Tags.name)
@@ -99,7 +85,7 @@ class OutboxSenderTest {
   @Test
   fun `rows sent before the handle exists commit in order once it attaches`() = runTest {
     val factory = testDataScopeFactory(clock = testClock(START))
-    val rows = factory.outboxStore<Add>(Tags.name)
+    val rows = factory.outboxStore<Add>(ReplyingTags.name)
     for (tag in listOf("b", "c", "d")) {
       rows.insertNew("", Add(tag))
     }
@@ -107,7 +93,7 @@ class OutboxSenderTest {
       factory.create(
         backgroundScope,
         setOf(
-          Tags.deliveringSender { add, _ ->
+          ReplyingTags.deliveringSender { add, _ ->
             // The server answers only c, with what it holds then
             if (add.tag == "c") {
               Delivery.Replaced(listOf("a", "b", "C"))
@@ -124,7 +110,7 @@ class OutboxSenderTest {
       .containsExactly(START, START + 1.milliseconds, START + 2.milliseconds)
 
     val truth = QueryStore.inMemory(Fetched(listOf("a"), START - 1.hours))
-    val store = data.optimisticStore(Tags, base = truth, apply = ::addOnce)
+    val store = data.optimisticStore(ReplyingTags, base = truth, apply = ::addOnce)
 
     store.data.test {
       // The view shows the sent changes from the first value on, through the commits
@@ -147,14 +133,14 @@ class OutboxSenderTest {
   @Test
   fun `owed rows drop their stored answer as they commit in order`() = runTest {
     val factory = testDataScopeFactory(clock = testClock(START))
-    val rows = factory.outboxStore<Add>(Tags.name)
+    val rows = factory.outboxStore<Add>(ReplyingTags.name)
     for (tag in listOf("b", "c")) {
       rows.insertNew("", Add(tag))
     }
     val data =
       factory.create(
         backgroundScope,
-        setOf(Tags.exchangingSender { add, _ -> listOf("a", add.tag.uppercase()) }),
+        setOf(ReplyingTags.sender { add, _ -> listOf("a", add.tag.uppercase()) }),
       )
     val sent = rows.entries().first { list -> list.all { it.status == OutboxStatus.Sent } }
     // Each answer waits on its row for a handle
@@ -162,7 +148,7 @@ class OutboxSenderTest {
     assertThat(sent.map { it.committed }).containsExactly(false, false)
 
     val truth = QueryStore.inMemory(Fetched(listOf("a"), START - 1.hours))
-    data.optimisticStore(Tags, base = truth, apply = ::addOnce)
+    data.optimisticStore(ReplyingTags, base = truth, apply = ::addOnce)
     rows.entries().first { it.isEmpty() }
 
     // c's answer came last, so it is the truth
@@ -177,7 +163,7 @@ class OutboxSenderTest {
 
   @Test
   fun `clear drops the stored answer of a sent row it retires`() = runTest {
-    val inner = InMemoryOutboxStores().open(Tags.name, Add.serializer())
+    val inner = InMemoryOutboxStores().open(ReplyingTags.name, Add.serializer())
     // Holds the handle's read of its owed rows, so no commit runs and clear retires the row
     val gate = CompletableDeferred<Unit>()
     val rows =
@@ -191,10 +177,10 @@ class OutboxSenderTest {
     val data =
       testDataScope(
         clock = testClock(START),
-        senders = setOf(Tags.sender(store = rows) { _, _ -> }),
+        senders = setOf(ReplyingTags.sender(store = rows) { _, _ -> error("unexpected send") }),
       )
     val truth = QueryStore.inMemory(Fetched(listOf("a"), START - 1.hours))
-    val store = data.optimisticStore(Tags, base = truth, apply = ::addOnce)
+    val store = data.optimisticStore(ReplyingTags, base = truth, apply = ::addOnce)
     runCurrent()
     assertThat(rows.entry(id).first()?.reply).isEqualTo("""["a","B"]""")
 
@@ -214,16 +200,18 @@ class OutboxSenderTest {
     val stores = LaggingOutboxStores()
     val factory =
       DataScope.Factory(onFailure = TestFailures(), stores = stores, clock = testClock(START))
-    val rows = stores.delegate.open(Tags.name, Add.serializer())
+    val rows = stores.delegate.open(ReplyingTags.name, Add.serializer())
     val id = sentRow(rows, Add("c"), reply = """["a","C"]""")
-    val sender = Tags.sender { _, _ -> }
+    val sender = ReplyingTags.sender { _, _ -> error("unexpected send") }
 
     // The first process commits the answer into its truth, and the write that marks the row
     // committed fails, so the row keeps its answer
     stores.failCommittedWrite = true
     val first = ownerScope()
     val firstTruth = QueryStore.inMemory(Fetched(listOf("a"), START - 1.hours))
-    factory.create(first, setOf(sender)).optimisticStore(Tags, base = firstTruth, apply = ::addOnce)
+    factory
+      .create(first, setOf(sender))
+      .optimisticStore(ReplyingTags, base = firstTruth, apply = ::addOnce)
     firstTruth.data.first { it?.value == listOf("a", "C") }
     runCurrent()
     val owed = checkNotNull(rows.entry(id).first())
@@ -237,7 +225,7 @@ class OutboxSenderTest {
     factory
       .create(backgroundScope, setOf(sender))
       .optimisticStore(
-        Tags,
+        ReplyingTags,
         base = truth,
         apply = ::addOnce,
       )
@@ -291,16 +279,16 @@ class OutboxSenderTest {
     val stores = LaggingOutboxStores()
     val failures = TestFailures()
     val factory = DataScope.Factory(onFailure = failures, stores = stores, clock = testClock(START))
-    val rows = stores.delegate.open(Tags.name, Add.serializer())
+    val rows = stores.delegate.open(ReplyingTags.name, Add.serializer())
     rows.insertNew("", Add("c"))
     val truth = QueryStore.inMemory(Fetched(listOf("a"), START - 1.hours))
-    val sender = Tags.exchangingSender { _, _ -> listOf("a", "C") }
+    val sender = ReplyingTags.sender { _, _ -> listOf("a", "C") }
 
     val first = ownerScope()
     val firstData = factory.create(first, setOf(sender))
     rows.entries().first { list -> list.all { it.status == OutboxStatus.Sent } }
     stores.failCommittedWrite = true
-    firstData.optimisticStore(Tags, base = truth, apply = ::addOnce)
+    firstData.optimisticStore(ReplyingTags, base = truth, apply = ::addOnce)
     // The row came from no handle of this process, so its commit marks the truth stale
     truth.data.first { it == Fetched(listOf("a", "C"), START, invalidated = true) }
     first.coroutineContext.job.cancelAndJoin()
@@ -310,7 +298,7 @@ class OutboxSenderTest {
     stores.failCommittedWrite = false
     factory
       .create(backgroundScope, setOf(sender))
-      .optimisticStore(Tags, base = truth, apply = ::addOnce)
+      .optimisticStore(ReplyingTags, base = truth, apply = ::addOnce)
     rows.entries().first { it.isEmpty() }
 
     assertThat(truth.data.first()).isEqualTo(Fetched(listOf("a", "C", "z"), START + 1.minutes))
@@ -535,13 +523,17 @@ class OutboxSenderTest {
   @Test
   fun `an answer that cannot be decoded leaves the truth stale and the change in view`() = runTest {
     val factory = testDataScopeFactory(clock = testClock(START))
-    val rows = factory.outboxStore<Add>(Tags.name)
+    val rows = factory.outboxStore<Add>(ReplyingTags.name)
     val id = sentRow(rows, Add("b"), reply = "not json")
-    val data = factory.create(backgroundScope, setOf(Tags.sender { _, _ -> }))
+    val data =
+      factory.create(
+        backgroundScope,
+        setOf(ReplyingTags.sender { _, _ -> error("unexpected send") }),
+      )
     val truth = QueryStore.inMemory(Fetched(listOf("a"), START - 1.hours))
     val own = TestFailures()
 
-    val store = data.optimisticStore(Tags, base = truth, apply = ::addOnce, onFailure = own)
+    val store = data.optimisticStore(ReplyingTags, base = truth, apply = ::addOnce, onFailure = own)
     rows.entry(id).first { it?.committed == true }
     runCurrent()
 
@@ -668,9 +660,9 @@ class OutboxSenderTest {
 
   @Test
   fun `a handle key whose answer type differs from its sender's throws`() = runTest {
-    val replyingSender = OutboxKey.replying<Add, Int>("counter").exchangingSender { _, _ -> 7 }
+    val replyingSender = OutboxKey.replying<Add, Int>("counter").sender { _, _ -> 7 }
     val plainSender = OutboxKey<Add>("plain").sender { _, _ -> }
-    val otherReply = OutboxKey.replying<Add, String>("text").exchangingSender { _, _ -> "x" }
+    val otherReply = OutboxKey.replying<Add, String>("text").sender { _, _ -> "x" }
     val data = testDataScope(senders = setOf(replyingSender, plainSender, otherReply))
     val truth = QueryStore.inMemory(Fetched(listOf("a"), START))
 
@@ -748,7 +740,7 @@ class OutboxSenderTest {
    */
   private suspend fun TestScope.commitAttemptsOver30Minutes(changes: Int): Int {
     var server = 10
-    val sender = Counter.exchangingSender { delta, _ -> server.also { server += delta } + delta }
+    val sender = Counter.sender { delta, _ -> server.also { server += delta } + delta }
     val data = testDataScope(clock = testClock(START), senders = setOf(sender))
     val truth = QueryStore.inMemory(Fetched(10, START - 1.hours))
     var attempts = 0
@@ -797,7 +789,8 @@ class OutboxSenderTest {
           )
         )
         .isTrue()
-      val data = factory.create(backgroundScope, setOf(Counter.sender { _, _ -> }))
+      val data =
+        factory.create(backgroundScope, setOf(Counter.sender { _, _ -> error("unexpected send") }))
       val truth = QueryStore.inMemory(Fetched(10, START - 1.hours))
       val store =
         data.optimisticStore(
@@ -842,7 +835,8 @@ class OutboxSenderTest {
           rows.update(row.copy(status = OutboxStatus.Sent, sentAt = START), OutboxStatus.Queued)
         )
         .isTrue()
-      val data = factory.create(backgroundScope, setOf(Counter.sender { _, _ -> }))
+      val data =
+        factory.create(backgroundScope, setOf(Counter.sender { _, _ -> error("unexpected send") }))
       val truth = QueryStore.inMemory(Fetched(10, START - 1.hours))
 
       stores.failCommittedWrite = true
@@ -879,7 +873,8 @@ class OutboxSenderTest {
         rows.update(row.copy(status = OutboxStatus.Sent, sentAt = START), OutboxStatus.Queued)
       )
       .isTrue()
-    val data = factory.create(backgroundScope, setOf(Counter.sender { _, _ -> }))
+    val data =
+      factory.create(backgroundScope, setOf(Counter.sender { _, _ -> error("unexpected send") }))
     val truth = QueryStore.inMemory(Fetched(10, START - 1.hours))
 
     stores.failCommittedWrite = true
@@ -1048,7 +1043,8 @@ class OutboxSenderTest {
 
   private companion object {
     val START: Instant = Instant.parse("2026-06-10T12:00:00Z")
-    val Tags = OutboxKey.replying<Add, List<String>>("tags")
+    val Tags = OutboxKey<Add>("tags")
+    val ReplyingTags = OutboxKey.replying<Add, List<String>>("tags")
     val Counter = OutboxKey.replying<Int, Int>("counter")
     val Tally = OutboxKey<KeyedMutation<String, Int>>("tally")
 

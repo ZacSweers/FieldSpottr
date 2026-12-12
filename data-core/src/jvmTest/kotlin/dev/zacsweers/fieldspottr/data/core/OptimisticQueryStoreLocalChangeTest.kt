@@ -50,7 +50,7 @@ class OptimisticQueryStoreLocalChangeTest {
             stores = LaggingOutboxStores(insertReturnsAfter = 2.milliseconds),
             clock = Clock.System,
           )
-          .create(scope, setOf(Count.exchangingSender { _, _ -> error("Offline") }))
+          .create(scope, setOf(Count.sender { _, _ -> error("Offline") }))
       // Not idempotent, so a change applied twice shows in the count
       val count =
         data.optimisticStore(

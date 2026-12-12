@@ -48,7 +48,7 @@ class OptimisticQueryStoreReplyTest {
       factory.create(
         backgroundScope,
         setOf(
-          Counter.exchangingSender { change, _ ->
+          Counter.sender { change, _ ->
             server += change.mutation
             server
           }

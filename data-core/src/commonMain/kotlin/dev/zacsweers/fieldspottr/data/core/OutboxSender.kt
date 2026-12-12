@@ -3,13 +3,27 @@
 package dev.zacsweers.fieldspottr.data.core
 
 /**
+ * The server's answer to one send, from [OutboxKey.Replying.deliveringSender].
+ * [OutboxKey.Plain.sender] and [OutboxKey.Replying.sender] build it automatically, so only a sender
+ * that mixes both outcomes needs this type.
+ */
+sealed interface Delivery<out T> {
+  /** Nothing. The change is applied to the truth with `apply`. */
+  data object Acknowledged : Delivery<Nothing>
+
+  /** The value the server holds now. It replaces the truth as fresh data. */
+  data class Replaced<out T>(val value: T) : Delivery<T>
+}
+
+/**
  * Delivers entries for [key]. Register senders in [DataScope.Factory.create] to drain persisted
  * work before repositories attach. Each sender needs a distinct outbox name. Local commit or revert
  * can wait for a handle to attach.
  *
- * Use [sender] for acknowledgements, [exchangingSender] for a full replacement and
- * [deliveringSender] when the server supports both. Move blocking work to an I/O dispatcher. Throw
- * [PermanentFailure] to end delivery for an unrecoverable rejection.
+ * Build one with [OutboxKey.Plain.sender] for acknowledgements, [OutboxKey.Replying.sender] for a
+ * full replacement, or [OutboxKey.Replying.deliveringSender] when the server supports both. Move
+ * blocking work to an I/O dispatcher. Throw [PermanentFailure] to end delivery for an unrecoverable
+ * rejection.
  */
 class OutboxSender<E>
 internal constructor(
@@ -29,112 +43,4 @@ internal constructor(
   internal val onFailure: ((Throwable) -> Unit)?,
 ) {
   override fun toString(): String = "OutboxSender(${key.name})"
-}
-
-/**
- * A sender for a server that answers each send with nothing. Delivery succeeds when [send] returns.
- * An optimistic store then applies the change to its base.
- *
- * ```
- * fun notesSender(api: NotesApi): OutboxSender<*> =
- *   NotesOutboxKey.sender { change, id -> api.save(change, idempotencyKey = id.value) }
- * ```
- *
- * @param store keeps the rows in place of the factory's store set, like rows in an app table.
- *   Nothing claims such a store across data scopes, so give each data scope its own.
- * @param retry decides whether a failed send retries and when. Null uses the factory's policy.
- * @param onFailure hears the drain's failures, as [OutboxSender] describes. Null uses the factory's
- *   handler. The handle has a handler of its own.
- * @param send delivers one payload with its entry's id. The id stays the same across attempts and
- *   restarts, so pass it to the server as the idempotency key.
- */
-fun <E> OutboxKey<E, *>.sender(
-  store: OutboxStore<E>? = null,
-  retry: RetryPolicy? = null,
-  onFailure: ((Throwable) -> Unit)? = null,
-  send: suspend (payload: E, id: EntryId) -> Unit,
-): OutboxSender<E> =
-  OutboxSender(
-    key = this,
-    deliver = { payload, id ->
-      send(payload, id)
-      Delivery.Acknowledged
-    },
-    store = store,
-    retry = retry,
-    onFailure = onFailure,
-  )
-
-/**
- * A sender for a server that answers each send with the value it now holds. An optimistic store
- * replaces its truth with that value as fresh data. Use it for a change that cannot be applied
- * twice safely, like a counter's increment, or for an answer with fields the client cannot compute.
- * The key must come from [OutboxKey.replying], and this throws for a plain key.
- *
- * ```
- * internal val CounterOutboxKey = OutboxKey.replying<CounterChange, Int>("counter")
- *
- * fun counterSender(api: CounterApi): OutboxSender<*> =
- *   CounterOutboxKey.exchangingSender { change, id ->
- *     api.add(change.by, idempotencyKey = id.value)
- *   }
- * ```
- *
- * [store], [retry] and [onFailure] work as in [sender].
- */
-fun <E, R> OutboxKey<E, R>.exchangingSender(
-  store: OutboxStore<E>? = null,
-  retry: RetryPolicy? = null,
-  onFailure: ((Throwable) -> Unit)? = null,
-  exchange: suspend (payload: E, id: EntryId) -> R,
-): OutboxSender<E> {
-  requireReplies("exchangingSender")
-  return OutboxSender(
-    key = this,
-    deliver = { payload, id -> Delivery.Replaced(exchange(payload, id)) },
-    store = store,
-    retry = retry,
-    onFailure = onFailure,
-  )
-}
-
-/**
- * The general sender, for a server that answers some sends with nothing and others with a value.
- * [deliver] returns [Delivery.Acknowledged] to have an optimistic store apply the change itself, or
- * [Delivery.Replaced] to replace the truth with the server's value. The key must come from
- * [OutboxKey.replying], and this throws for a plain key. Use [sender] or [exchangingSender] when
- * every send answers the same way.
- *
- * ```
- * fun draftsSender(api: DraftsApi): OutboxSender<*> =
- *   DraftsOutboxKey.deliveringSender { change, id ->
- *     when (val saved = api.save(change, idempotencyKey = id.value)) {
- *       null -> Delivery.Acknowledged
- *       else -> Delivery.Replaced(saved)
- *     }
- *   }
- * ```
- *
- * [store], [retry] and [onFailure] work as in [sender].
- */
-fun <E, R> OutboxKey<E, R>.deliveringSender(
-  store: OutboxStore<E>? = null,
-  retry: RetryPolicy? = null,
-  onFailure: ((Throwable) -> Unit)? = null,
-  deliver: suspend (payload: E, id: EntryId) -> Delivery<R>,
-): OutboxSender<E> {
-  requireReplies("deliveringSender")
-  return OutboxSender(this, deliver, store, retry, onFailure)
-}
-
-/**
- * Throws unless this key has a reply serializer. The key fixes the answer type at compile time, so
- * a plain key reaches a reply builder only with a lambda that gives no answer, like one that throws
- * or returns [Delivery.Acknowledged]. This check stops that sender.
- */
-private fun OutboxKey<*, *>.requireReplies(builder: String) {
-  require(replySerializer != null) {
-    "$builder needs a key from OutboxKey.replying, so the outbox can store the server's answer. " +
-      "$name is a plain key. Build it with OutboxKey.replying, or use sender."
-  }
 }

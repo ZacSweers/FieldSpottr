@@ -11,7 +11,6 @@ import dev.zacsweers.fieldspottr.data.core.awaitOrThrow
 import dev.zacsweers.fieldspottr.data.core.combineQueries
 import dev.zacsweers.fieldspottr.data.core.mapState
 import dev.zacsweers.fieldspottr.data.core.refresh
-import dev.zacsweers.fieldspottr.data.core.sender
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

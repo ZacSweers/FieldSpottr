@@ -115,7 +115,7 @@ class OptimisticQueryStoreRetentionTest {
     val data =
       factory.create(
         backgroundScope,
-        setOf(UnknownPosts.exchangingSender { star, _ -> Post("answer", star.starred) }),
+        setOf(UnknownPosts.sender { star, _ -> Post("answer", star.starred) }),
       )
     runCurrent()
     assertThat(factory.actionFailures.take().single()).isInstanceOf<SerializationException>()

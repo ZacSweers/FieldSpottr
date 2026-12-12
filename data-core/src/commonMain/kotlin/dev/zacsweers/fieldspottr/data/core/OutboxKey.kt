@@ -31,53 +31,160 @@ import kotlinx.serialization.serializer
  *
  * @property serializer encodes each payload for storage.
  */
-class OutboxKey<E, R>
-@PublishedApi
-internal constructor(
-  val name: String,
-  val serializer: KSerializer<E>,
+sealed class OutboxKey<E, out R>
+private constructor(val name: String, val serializer: KSerializer<E>) {
   /** Encodes the server's answers, or null for a plain key, whose sends answer with nothing. */
-  @PublishedApi internal val replySerializer: KSerializer<R>?,
-) {
+  internal open val replySerializer: KSerializer<out R>?
+    get() = null
+
   override fun toString(): String = "OutboxKey($name)"
 
-  companion object
+  /**
+   * An outbox key whose server answers each send with nothing. Build one with `OutboxKey(name)` and
+   * its sender with [sender].
+   */
+  class Plain<E> internal constructor(name: String, serializer: KSerializer<E>) :
+    OutboxKey<E, Nothing>(name, serializer) {
+    /**
+     * A sender for a server that answers each send with nothing. Delivery succeeds when [send]
+     * returns. An optimistic store then applies the change to its base.
+     *
+     * ```kotlin
+     * fun notesSender(api: NotesApi): OutboxSender<*> =
+     *   NotesOutboxKey.sender { change, id -> api.save(change, idempotencyKey = id.value) }
+     * ```
+     *
+     * @param store keeps the rows in place of the factory's store set, like rows in an app table.
+     *   Nothing claims such a store across data scopes, so give each data scope its own.
+     * @param retry decides whether a failed send retries and when. Null uses the factory's policy.
+     * @param onFailure hears the drain's failures, as [OutboxSender] describes. Null uses the
+     *   factory's handler. The handle has a handler of its own.
+     * @param send delivers one payload with its entry's id. The id stays the same across attempts
+     *   and restarts, so pass it to the server as the idempotency key.
+     */
+    fun sender(
+      store: OutboxStore<E>? = null,
+      retry: RetryPolicy? = null,
+      onFailure: ((Throwable) -> Unit)? = null,
+      send: suspend (payload: E, id: EntryId) -> Unit,
+    ): OutboxSender<E> =
+      OutboxSender(
+        key = this,
+        deliver = { payload, id ->
+          send(payload, id)
+          Delivery.Acknowledged
+        },
+        store = store,
+        retry = retry,
+        onFailure = onFailure,
+      )
+  }
+
+  /**
+   * An outbox key whose server can answer each send with a replacement value of type [R]. Build one
+   * with [OutboxKey.replying] and its sender with [sender] or [deliveringSender].
+   */
+  class Replying<E, R>
+  internal constructor(
+    name: String,
+    serializer: KSerializer<E>,
+    internal override val replySerializer: KSerializer<R>,
+  ) : OutboxKey<E, R>(name, serializer) {
+    /**
+     * A sender for a server that answers each send with the value it now holds. An optimistic store
+     * replaces its truth with that value as fresh data. Use it for a change that cannot be applied
+     * twice safely, like a counter's increment, or for an answer with fields the client cannot
+     * compute.
+     *
+     * ```kotlin
+     * internal val CounterOutboxKey = OutboxKey.replying<CounterChange, Int>("counter")
+     *
+     * fun counterSender(api: CounterApi): OutboxSender<*> =
+     *   CounterOutboxKey.sender { change, id ->
+     *     api.add(change.by, idempotencyKey = id.value)
+     *   }
+     * ```
+     *
+     * [store], [retry] and [onFailure] work as in [Plain.sender].
+     */
+    fun sender(
+      store: OutboxStore<E>? = null,
+      retry: RetryPolicy? = null,
+      onFailure: ((Throwable) -> Unit)? = null,
+      send: suspend (payload: E, id: EntryId) -> R,
+    ): OutboxSender<E> =
+      OutboxSender(
+        key = this,
+        deliver = { payload, id -> Delivery.Replaced(send(payload, id)) },
+        store = store,
+        retry = retry,
+        onFailure = onFailure,
+      )
+
+    /**
+     * The general sender, for a server that answers some sends with nothing and others with a
+     * value. [deliver] returns [Delivery.Acknowledged] to have an optimistic store apply the change
+     * itself, or [Delivery.Replaced] to replace the truth with the server's value. Use [sender]
+     * when every send returns a replacement value.
+     *
+     * ```kotlin
+     * fun draftsSender(api: DraftsApi): OutboxSender<*> =
+     *   DraftsOutboxKey.deliveringSender { change, id ->
+     *     when (val saved = api.save(change, idempotencyKey = id.value)) {
+     *       null -> Delivery.Acknowledged
+     *       else -> Delivery.Replaced(saved)
+     *     }
+     *   }
+     * ```
+     *
+     * [store], [retry] and [onFailure] work as in [Plain.sender].
+     */
+    fun deliveringSender(
+      store: OutboxStore<E>? = null,
+      retry: RetryPolicy? = null,
+      onFailure: ((Throwable) -> Unit)? = null,
+      deliver: suspend (payload: E, id: EntryId) -> Delivery<R>,
+    ): OutboxSender<E> = OutboxSender(this, deliver, store, retry, onFailure)
+  }
+
+  companion object {
+    /**
+     * A key for the outbox called [name], whose server can answer a send with a value of type [R],
+     * like the count a counter holds after an increment. Build its sender with
+     * [OutboxKey.Replying.sender] or [OutboxKey.Replying.deliveringSender]. An optimistic store
+     * over it needs a value type of [R].
+     *
+     * An entry sent while no handle can commit it keeps the answer until a handle attaches. A
+     * sender over the factory's [OutboxStores] encodes it with [OutboxStores.replyCodec]. A sender
+     * with a store of its own encodes it as JSON.
+     *
+     * ```kotlin
+     * internal val CounterOutboxKey = OutboxKey.replying<CounterChange, Int>("counter")
+     * ```
+     */
+    inline fun <reified E, reified R> replying(name: String): Replying<E, R> =
+      replying(name, serializer<E>(), serializer<R>())
+
+    /** [replying] with explicit serializers, for types without a reified serializer. */
+    fun <E, R> replying(
+      name: String,
+      serializer: KSerializer<E>,
+      replySerializer: KSerializer<R>,
+    ): Replying<E, R> = Replying(name, serializer, replySerializer)
+  }
 }
 
 /**
- * A key for the outbox called [name], whose server answers each send with nothing. Its sender is
- * built with [sender].
+ * A key for the outbox called [name], whose server answers each send with nothing. Build its sender
+ * with [OutboxKey.Plain.sender].
  *
- * ```
+ * ```kotlin
  * internal val NotesOutboxKey = OutboxKey<NoteChange>("notes")
  * ```
  */
-inline fun <reified E> OutboxKey(name: String): OutboxKey<E, Nothing> =
+inline fun <reified E> OutboxKey(name: String): OutboxKey.Plain<E> =
   OutboxKey(name, serializer<E>())
 
 /** [OutboxKey] with an explicit [serializer], for a payload type without a reified serializer. */
-fun <E> OutboxKey(name: String, serializer: KSerializer<E>): OutboxKey<E, Nothing> =
-  OutboxKey(name, serializer, replySerializer = null)
-
-/**
- * A key for the outbox called [name], whose server can answer a send with a value of type [R], like
- * the count a counter holds after an increment. Its sender is built with [exchangingSender] or
- * [deliveringSender], and an optimistic store over it needs a value type of [R].
- *
- * An entry sent while no handle can commit it keeps the answer until a handle attaches. A sender
- * over the factory's [OutboxStores] encodes it with [OutboxStores.replyCodec]. A sender with a
- * store of its own encodes it as JSON.
- *
- * ```
- * internal val CounterOutboxKey = OutboxKey.replying<CounterChange, Int>("counter")
- * ```
- */
-inline fun <reified E, reified R> OutboxKey.Companion.replying(name: String): OutboxKey<E, R> =
-  replying(name, serializer<E>(), serializer<R>())
-
-/** [replying] with explicit serializers, for types without a reified serializer. */
-fun <E, R> OutboxKey.Companion.replying(
-  name: String,
-  serializer: KSerializer<E>,
-  replySerializer: KSerializer<R>,
-): OutboxKey<E, R> = OutboxKey(name, serializer, replySerializer)
+fun <E> OutboxKey(name: String, serializer: KSerializer<E>): OutboxKey.Plain<E> =
+  OutboxKey.Plain(name, serializer)

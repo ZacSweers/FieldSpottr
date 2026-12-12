@@ -83,7 +83,7 @@ val change = settings.mutate(ChangeNotifications(true))
 change.stored.awaitOrThrow()
 ```
 
-Here `settingsStore` is the `QueryStore` that holds the confirmed settings and `updated` is the edited value. Keep `apply` pure. A null result removes the projected value. The example needs an existing settings record to project the change. With an acknowledgement-only sender the same mutation can be applied again to an already updated base. Prefer idempotent assignments. For a complete server replacement, use `OutboxKey.replying` and `exchangingSender` with serial ordering. An overlapping save and send can leave the result stale so the next check reconciles it.
+Here `settingsStore` is the `QueryStore` that holds the confirmed settings and `updated` is the edited value. Keep `apply` pure. A null result removes the projected value. The example needs an existing settings record to project the change. With an acknowledgement-only sender the same mutation can be applied again to an already updated base. Prefer idempotent assignments. For a complete server replacement, use `OutboxKey.replying` with `sender` (or `deliveringSender` for mixed responses) and serial ordering. An overlapping save and send can leave the result stale so the next check reconciles it.
 
 ### Delivery milestones
 

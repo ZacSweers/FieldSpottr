@@ -56,7 +56,7 @@ interface OptimisticQueryStore<T, M> : QueryStore<T>, Mutations<M> {
  * A change the server has not confirmed yet. A failed change no longer shows in the store's data
  * until it is retried.
  */
-data class PendingMutation<M>(
+data class PendingMutation<out M>(
   val id: EntryId,
   val mutation: M,
   val status: OutboxStatus.Unsettled,
@@ -82,18 +82,6 @@ interface OptimisticQueryStores<K : Any, T, M> :
  * [OptimisticQueryStore] has no key, and its entries hold the change itself.
  */
 @Serializable data class KeyedMutation<K, M>(val key: K, val mutation: M)
-
-/**
- * The server's answer to one send, from the `deliver` function of [deliveringSender]. [sender] and
- * [exchangingSender] build it, so only a sender that mixes the two needs it.
- */
-sealed interface Delivery<out T> {
-  /** Nothing. The change is applied to the truth with `apply`. */
-  data object Acknowledged : Delivery<Nothing>
-
-  /** The value the server holds now. It replaces the truth as fresh data. */
-  data class Replaced<T>(val value: T) : Delivery<T>
-}
 
 /** Optimistic writes and delivery controls shared by a store and its query. */
 @SubclassOptInRequired(DelicateDataLayerApi::class)

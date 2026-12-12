@@ -35,10 +35,7 @@ import dev.zacsweers.fieldspottr.data.core.PayloadCodec
 import dev.zacsweers.fieldspottr.data.core.UnreadableEntryException
 import dev.zacsweers.fieldspottr.data.core.asCodec
 import dev.zacsweers.fieldspottr.data.core.enqueue
-import dev.zacsweers.fieldspottr.data.core.exchangingSender
 import dev.zacsweers.fieldspottr.data.core.hasUnknownReply
-import dev.zacsweers.fieldspottr.data.core.replying
-import dev.zacsweers.fieldspottr.data.core.sender
 import dev.zacsweers.fieldspottr.data.core.testing.Change
 import dev.zacsweers.fieldspottr.data.core.testing.OLD_CHANGE
 import dev.zacsweers.fieldspottr.data.core.testing.OutboxStoreContract
@@ -720,7 +717,7 @@ class SqlDelightOutboxStoreSizeTest {
     DataScope.Factory(onFailure = failures, stores = stores)
       .create(
         scope,
-        setOf(echo.exchangingSender(onFailure = senderFailures) { _, _ -> "é".repeat(40) }),
+        setOf(echo.sender(onFailure = senderFailures) { _, _ -> "é".repeat(40) }),
       )
     val sent = withTimeout(10.seconds) { rows.entry(id).first { it?.status == OutboxStatus.Sent } }
     scope.cancel()

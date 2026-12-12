@@ -29,7 +29,7 @@ class OptimisticQueryStoreStaleFetchTest {
         clock = testClock(START),
         senders =
           setOf(
-            ReplyingTags.exchangingSender { change, _ ->
+            ReplyingTags.sender { change, _ ->
               listOf("a", change.mutation.tag.uppercase())
             }
           ),

@@ -7,7 +7,6 @@ import dev.zacsweers.fieldspottr.data.core.EntryId
 import dev.zacsweers.fieldspottr.data.core.OutboxKey
 import dev.zacsweers.fieldspottr.data.core.OutboxListener
 import dev.zacsweers.fieldspottr.data.core.awaitOrThrow
-import dev.zacsweers.fieldspottr.data.core.sender
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.flow.MutableStateFlow

@@ -60,7 +60,7 @@ class OptimisticQueryStoreTransitionTest {
     val network = MutableStateFlow(online)
     val server = mutableListOf("a")
     val rejected = mutableSetOf<String>()
-    val sender = TagsOutboxKey.exchangingSender { change, _ ->
+    val sender = TagsOutboxKey.sender { change, _ ->
       val tag = change.mutation
       if (tag.name in rejected) {
         throw PermanentFailure("Rejected ${tag.name}")

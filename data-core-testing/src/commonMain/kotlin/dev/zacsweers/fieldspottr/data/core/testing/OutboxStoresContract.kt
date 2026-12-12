@@ -16,7 +16,6 @@ import dev.zacsweers.fieldspottr.data.core.EntryId
 import dev.zacsweers.fieldspottr.data.core.OutboxStores
 import dev.zacsweers.fieldspottr.data.core.UnreadableEntryException
 import dev.zacsweers.fieldspottr.data.core.enqueue
-import dev.zacsweers.fieldspottr.data.core.sender
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals

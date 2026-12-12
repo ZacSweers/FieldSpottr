@@ -325,7 +325,7 @@ class OptimisticQueryStoreTest {
         senders =
           setOf(
             // The server normalizes what it stores
-            ReplyingTags.exchangingSender { add, _ -> listOf("a", add.tag.uppercase()) }
+            ReplyingTags.sender { add, _ -> listOf("a", add.tag.uppercase()) }
           ),
       )
     val store =
@@ -435,7 +435,7 @@ class OptimisticQueryStoreTest {
   fun `a key keeps one server answer on record however many exchanges it sends`() = runTest {
     // The server stores tags in upper case, so its answer differs from what apply builds
     val server = mutableListOf("a", "z")
-    val sender = ReplyingTagsByItem.exchangingSender { change, _ ->
+    val sender = ReplyingTagsByItem.sender { change, _ ->
       server += change.mutation.tag.uppercase()
       server.toList()
     }
@@ -760,7 +760,7 @@ class OptimisticQueryStoreTest {
     data =
       testDataScope(
         clock = testClock(START),
-        senders = setOf(ReplyingTags.exchangingSender { _, _ -> listOf("confirmed") }),
+        senders = setOf(ReplyingTags.sender { _, _ -> listOf("confirmed") }),
       )
     truth = QueryStore.inMemory(Fetched(listOf("a"), START - 2.hours))
     val gate = CompletableDeferred<Unit>()
@@ -808,7 +808,7 @@ class OptimisticQueryStoreTest {
         senders =
           setOf(
             // The server normalizes what it stores
-            ReplyingTags.exchangingSender { add, _ -> listOf("a", add.tag.uppercase()) }
+            ReplyingTags.sender { add, _ -> listOf("a", add.tag.uppercase()) }
           ),
       )
     truth = QueryStore.inMemory(Fetched(listOf("a"), START - 1.hours))
@@ -1255,7 +1255,7 @@ class OptimisticQueryStoreTest {
         senders =
           setOf(
             // The server normalizes what it stores
-            ReplyingNote.exchangingSender { edit, _ -> checkNotNull(edit.text).uppercase() }
+            ReplyingNote.sender { edit, _ -> checkNotNull(edit.text).uppercase() }
           ),
       )
     val row = MutableStateFlow<Fetched<String>?>(Fetched("draft", START))
@@ -1755,7 +1755,7 @@ class OptimisticQueryStoreTest {
     data =
       testDataScope(
         clock = testClock(START),
-        senders = setOf(ReplyingTags.exchangingSender { _, _ -> listOf("a") }),
+        senders = setOf(ReplyingTags.sender { _, _ -> listOf("a") }),
       )
     truth = QueryStore.inMemory(Fetched(listOf("a"), START))
     val store = data.optimisticStore(ReplyingTags, base = truth, apply = ::addOnce)
@@ -1879,7 +1879,7 @@ class OptimisticQueryStoreTest {
         .create(
           backgroundScope,
           setOf(
-            Bumps.exchangingSender { bump, _ ->
+            Bumps.sender { bump, _ ->
               server += bump.by
               server
             }
@@ -1968,7 +1968,7 @@ class OptimisticQueryStoreTest {
         .create(
           backgroundScope,
           setOf(
-            Bumps.exchangingSender { bump, _ ->
+            Bumps.sender { bump, _ ->
               delay(2.seconds)
               server += bump.by
               server
@@ -2474,8 +2474,7 @@ private class CounterServer(
 }
 
 /** Sends each change of a count to [server], which answers with its count. */
-private fun counterSender(server: CounterServer) =
-  Counter.exchangingSender(exchange = server::exchange)
+private fun counterSender(server: CounterServer) = Counter.sender(send = server::exchange)
 
 /** A count over [base], in a data scope created with [counterSender]. */
 private fun DataScope.counterStore(base: QueryStore<Int>) =
@@ -2514,7 +2513,7 @@ private class TallyServer(
 }
 
 /** Sends each change of a tally to [server], which answers with its tally. */
-private fun tallySender(server: TallyServer) = Tallies.exchangingSender(exchange = server::exchange)
+private fun tallySender(server: TallyServer) = Tallies.sender(send = server::exchange)
 
 /**
  * A tally over [base] with an apply that skips repeats, in a data scope created with [tallySender].
