@@ -40,6 +40,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
+import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentHashMapOf
 import kotlinx.collections.immutable.persistentHashSetOf
 import kotlinx.collections.immutable.persistentMapOf
@@ -623,18 +624,14 @@ internal class RealOutbox<E>(
       failing.update { it.removing(key) }
     }
 
-  /** Drains [key] again after the pause in [failing]. */
+  private fun AtomicReference<PersistentMap<String, Duration>>.nextPause(key: String): Duration =
+    updateAndFetch {
+      it.putting(key, nextStoreRetry(it[key]))
+    }
+    .getValue(key)
+
   private fun drainLater(key: String) {
-    val pause =
-      failing
-        .updateAndFetch { current ->
-          val last = current[key]
-          current.putting(
-            key,
-            nextStoreRetry(last),
-          )
-        }
-        .getValue(key)
+    val pause = failing.nextPause(key)
     scope.launch {
       delay(pause)
       drain(key)
@@ -900,25 +897,8 @@ internal class RealOutbox<E>(
    * on it.
    */
   private fun settleLater(key: String) {
-    while (true) {
-      val due = retryDue.load()
-      if (key in due) {
-        return
-      }
-      if (retryDue.compareAndSet(due, due.adding(key))) {
-        break
-      }
-    }
-    val pause =
-      owedPauses
-        .updateAndFetch { current ->
-          val last = current[key]
-          current.putting(
-            key,
-            nextStoreRetry(last),
-          )
-        }
-        .getValue(key)
+    if (key in retryDue.fetchAndUpdate { it.adding(key) }) return
+    val pause = owedPauses.nextPause(key)
     scope.launch {
       delay(pause)
       retryDue.update { it.removing(key) }

@@ -698,16 +698,21 @@ class OutboxTest {
     val scopes = testDataScopeFactory(online = false)
     val owner =
       CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext.job))
-    val handle = scopes.create(owner, setOf(Notes.sender(send = send))).outbox(Notes).enqueue("a")
-    scopes.outboxStore<String>("notes").entries().first { it.isNotEmpty() }
+    val outbox = scopes.create(owner, setOf(Notes.sender(send = send))).outbox(Notes)
+    val handle = outbox.enqueue("a")
+    val rows = scopes.outboxStore<String>("notes").entries()
+    rows.first { it.isNotEmpty() }
+    val attached = outbox.operation(handle.id)
 
     owner.cancel()
-    testScheduler.runCurrent()
+    runCurrent()
 
     handle.assertCancelled()
-    // The row is in, so the stored milestone stands, and the next owner sends it
+    attached.assertCancelled()
+    outbox.operation(handle.id).assertCancelled()
+    assertThat(outbox.rowsFollowed).isEqualTo(0)
     handle.stored.assertSucceeded()
-    assertThat(scopes.outboxStore<String>("notes").entries().first()).hasSize(1)
+    assertThat(rows.first().single().id).isEqualTo(handle.id)
   }
 
   @Test

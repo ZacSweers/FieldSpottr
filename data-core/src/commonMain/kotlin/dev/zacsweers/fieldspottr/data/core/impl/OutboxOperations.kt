@@ -16,7 +16,6 @@ import dev.zacsweers.fieldspottr.data.core.OutboxStatus
 import dev.zacsweers.fieldspottr.data.core.OutboxStore
 import dev.zacsweers.fieldspottr.data.core.PermanentFailure
 import dev.zacsweers.fieldspottr.data.core.runCatchingCancellable
-import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.fetchAndUpdate
@@ -48,11 +47,11 @@ internal class OutboxOperations<E>(
   private val onFailure: (Throwable) -> Unit,
   private val onRow: suspend (EntryId, suspend () -> Boolean) -> Boolean,
 ) {
-  // The unsettled handles following each row's current attempt, so the attempt's outcome reaches
-  // them and a recheck finds them
-  private val follows = AtomicReference(Follows())
-  // Set once the scope stops, so a handle that starts following later settles at once
-  private val stopped = AtomicBoolean(false)
+  // Null once the scope stops. Switching to null also takes every handle that needs cancellation.
+  private val followers =
+    AtomicReference<PersistentMap<EntryId, PersistentSet<MutableStateFlow<OperationState>>>?>(
+      persistentHashMapOf()
+    )
   // Bounds the handles' row reads in flight
   private val rowReads = Semaphore(MAX_ROW_READS)
   // The outcome of each row this outbox failed for good, until a retry or discard moves the row on,
@@ -69,8 +68,7 @@ internal class OutboxOperations<E>(
     val state = MutableStateFlow<OperationState>(OperationState.Queued)
     // Before the first read, so a change after the read reaches the handle through a recheck
     follow(id, state)
-    val handle = latched(state, id) { stateOf(id, readRow(id)) }
-    return Operation.of(handle)
+    return Operation.of(latched(state, id) { stateOf(id, readRow(id)) })
   }
 
   /**
@@ -90,7 +88,7 @@ internal class OutboxOperations<E>(
     rejection: CommandRejectedException? = null,
     write: suspend (attempt: Attempt) -> Unit,
   ): OutboxOperation {
-    val attempt = Attempt(id, MutableStateFlow(OperationState.Queued))
+    val attempt = Attempt(id)
     val runnerKey = rejectKey?.let(::RejectKey)
     val admission = runnerKey?.let(Admission::Reject) ?: Admission.Queue
     val written = actions.run(ordering, admission) { write(attempt) }
@@ -121,7 +119,8 @@ internal class OutboxOperations<E>(
   }
 
   /** Where a write reports its row, so the handle follows that row's current attempt. */
-  inner class Attempt(val id: EntryId, val state: MutableStateFlow<OperationState>) {
+  inner class Attempt(val id: EntryId) {
+    val state = MutableStateFlow<OperationState>(OperationState.Queued)
     // Whether the row is in the store, for the handle's stored milestone. It succeeds once the
     // write reports the row, and otherwise ends as the write did.
     val stored = MutableStateFlow<OperationState>(OperationState.Queued)
@@ -210,7 +209,7 @@ internal class OutboxOperations<E>(
       runCatchingCancellable {
           store.changes().collect { change ->
             pause = STORE_RETRY_FIRST
-            val followed = follows.load().byRow
+            val followed = followers.load() ?: return@collect
             when (change) {
               OutboxChange.Unknown -> followed.keys.forEach(::recheck)
               is OutboxChange.Rows ->
@@ -263,7 +262,7 @@ internal class OutboxOperations<E>(
    * its handles settle once reads work even when no other write comes.
    */
   private suspend fun recheckOnce(id: EntryId) {
-    if (id !in follows.load().byRow) {
+    if (id !in followers.load().orEmpty()) {
       // No handle waits for the row any more, so its pause goes too
       recheckedAll(id)
       return
@@ -387,24 +386,28 @@ internal class OutboxOperations<E>(
 
   /** How many rows handles follow. For tests, which cannot see a leak otherwise. */
   internal val rowsFollowed: Int
-    get() = follows.load().byRow.size
+    get() = followers.load()?.size ?: 0
 
   /** Follows row [id] with [state]. After the scope stopped, [state] settles Cancelled at once. */
   private fun follow(id: EntryId, state: MutableStateFlow<OperationState>) {
-    follows.update { it.following(id, state) }
-    if (stopped.load()) {
+    val before = followers.fetchAndUpdate { current ->
+      current?.putting(id, (current[id] ?: persistentHashSetOf()).adding(state))
+    }
+    if (before == null) {
       state.update { it.settledOr(OperationState.Cancelled) }
-      unfollow(id, state)
     }
   }
 
   private fun unfollow(id: EntryId, state: MutableStateFlow<OperationState>) {
-    follows.update { it.unfollowing(id, state) }
+    followers.update { current ->
+      val rest = current?.get(id)?.removing(state) ?: return@update current
+      if (rest.isEmpty()) current.removing(id) else current.putting(id, rest)
+    }
   }
 
   /** Shows [state], which is not terminal, on every handle following row [id]. */
   fun showFollowers(id: EntryId, state: OperationState) {
-    follows.load().byRow[id]?.forEach { follower ->
+    followers.load()?.get(id)?.forEach { follower ->
       follower.update { it.settledOr(state) }
     }
   }
@@ -415,19 +418,14 @@ internal class OutboxOperations<E>(
    */
   fun settleFollowers(id: EntryId, outcome: OperationState) {
     backlog.ended(id)
-    val settled = follows.fetchAndUpdate { it.forgetting(id) }.byRow[id] ?: return
+    val settled = followers.fetchAndUpdate { it?.removing(id) }?.get(id) ?: return
     settled.forEach { state -> state.update { it.settledOr(outcome) } }
   }
 
-  /**
-   * Settles every handle Cancelled once the scope stops, and stops hearing of rows the store cannot
-   * decode. The rows stay for the next owner, which hears of the rows the store meets after this.
-   */
   fun stop() {
-    stopped.store(true)
-    val all = follows.exchange(Follows())
-    for (followers in all.byRow.values) {
-      followers.forEach { state -> state.update { it.settledOr(OperationState.Cancelled) } }
+    val all = followers.exchange(null) ?: return
+    for (row in all.values) {
+      row.forEach { state -> state.update { it.settledOr(OperationState.Cancelled) } }
     }
   }
 
@@ -439,26 +437,6 @@ internal class OutboxOperations<E>(
 
   /** A row's recheck pause, and whether a recheck after it is scheduled. */
   private class Recheck(val pause: Duration, val due: Boolean)
-
-  /** Every handle that follows a row's current attempt, by row. */
-  private class Follows(
-    val byRow: PersistentMap<EntryId, PersistentSet<MutableStateFlow<OperationState>>> =
-      persistentHashMapOf()
-  ) {
-    fun following(id: EntryId, state: MutableStateFlow<OperationState>): Follows =
-      Follows(byRow.putting(id, (byRow[id] ?: persistentHashSetOf()).adding(state)))
-
-    fun unfollowing(id: EntryId, state: MutableStateFlow<OperationState>): Follows {
-      val rest = byRow[id]?.removing(state) ?: return this
-      return if (rest.isEmpty()) {
-        forgetting(id)
-      } else {
-        Follows(byRow.putting(id, rest))
-      }
-    }
-
-    fun forgetting(id: EntryId): Follows = Follows(byRow.removing(id))
-  }
 }
 
 // The most row reads for handles that run at once
