@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.fieldspottr.data.core
 
+import dev.zacsweers.fieldspottr.data.core.impl.exponentialDelay
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -73,13 +74,7 @@ interface RetryPolicy {
     ): RetryPolicy {
       require(initial >= Duration.ZERO) { "initial must be nonnegative" }
       return FixedRetryPolicy(maxAttempts, max, retryable) { attempt ->
-        // Doubling a Duration saturates. Stop at the cap even for an unbounded attempt count.
-        var delay = minOf(initial, max)
-        var remaining = attempt - 1
-        while (remaining-- > 0 && delay > Duration.ZERO && delay < max) {
-          delay = minOf(delay * 2, max)
-        }
-        delay
+        exponentialDelay(initial, max, attempt - 1L)
       }
     }
   }

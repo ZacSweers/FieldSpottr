@@ -7,7 +7,7 @@ import dev.zacsweers.fieldspottr.data.core.QueryStore
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
-import kotlin.concurrent.atomics.incrementAndFetch
+import kotlin.concurrent.atomics.update
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -55,7 +55,7 @@ class HeldStoreReadQueryStore<T>(val delegate: QueryStore<T>) : QueryStore<T> by
   }
 
   override val data: Flow<Fetched<T>?> = flow {
-    started.incrementAndFetch()
+    started.update { it + 1 }
     val hold = next.exchange(null)
     if (hold?.where == HeldRead.BeforeSubscribe) {
       hold.gate.await()

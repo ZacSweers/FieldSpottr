@@ -62,8 +62,9 @@ class OptimisticQueryStoreScaleTest {
       data.keyed(store = tags, freshness = Freshness.staleAfter(1.hours)) { key -> listOf(key) }
     val keys = List(KEYS) { "k$it" }
     val collectors = Job(backgroundScope.coroutineContext.job)
+    val observerScope = CoroutineScope(backgroundScope.coroutineContext + collectors)
     for (key in keys) {
-      backgroundScope.launch(collectors) { queries.dataAutoFetch(key).collect {} }
+      observerScope.launch { queries.dataAutoFetch(key).collect {} }
     }
     for (key in keys) {
       queries.dataAutoFetch(key).filterNotNull().first()

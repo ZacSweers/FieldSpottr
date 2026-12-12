@@ -20,7 +20,6 @@ import dev.zacsweers.fieldspottr.data.core.QueryStore
 import dev.zacsweers.fieldspottr.data.core.RetryPolicy
 import dev.zacsweers.fieldspottr.data.core.runCatchingCancellable
 import dev.zacsweers.fieldspottr.data.core.sameFetched
-import dev.zacsweers.fieldspottr.data.core.sameState
 import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.AtomicInt
@@ -29,17 +28,13 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.concurrent.atomics.update
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
@@ -47,17 +42,12 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
-import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -132,11 +122,24 @@ internal class RealDataQuery<T>(
   private val progress = MutableStateFlow(Progress<T>(heldFailure()))
 
   override val stateAutoFetch: Flow<QueryState<T>> = flow {
-    StateObserver(fetches = true).observe(this)
+    // A quiet key at both ends of the initial read can skip the check if the data is fresh.
+    val submitted = submissions.load()
+    val idle = actions.isIdle(ordering)
+    fun start(value: Fetched<T>?): Operation? {
+      val quiet = idle && submissions.load() == submitted
+      val wasOnline = online.value
+      val stale = isStale(value)
+      val check = if (quiet && !stale) null else autoCheck()
+      if (check != null) holds.holdUntilSettled(check)
+      startWatching(check, value, wasOnline)
+      return if (stale) check else null
+    }
+    QueryObservation(::shownValues, progress, ::start, ::stopWatching).observe(this)
   }
 
-  // An observer that starts no check and no watcher, as StateObserver describes
-  override val state: Flow<QueryState<T>> = flow { StateObserver(fetches = false).observe(this) }
+  override val state: Flow<QueryState<T>> = flow {
+    QueryObservation(::shownValues, progress, null, ::stopWatching).observe(this)
+  }
 
   override val data: Flow<Fetched<T>?> = store.data.distinctUntilChanged(::sameFetched)
 
@@ -166,262 +169,6 @@ internal class RealDataQuery<T>(
   private fun heldFailure(): FetchStatus =
     holdOff.heldFailure(clock.now(), online.value)?.let { FetchStatus.Failed(it) }
       ?: FetchStatus.Idle
-
-  /**
-   * One collector of [stateAutoFetch], or of [state] when [fetches] is false. It merges its own
-   * read of the store, the query's [progress] and the end of its first check in one coroutine.
-   *
-   * It shows the status of [progress], with two exceptions. When its first value was stale or
-   * absent and it queued a check, it shows `Fetching` until the check settles or a fetch or a write
-   * shows in [progress]. While a fetch writes, a value that is that write's shows as `Idle` at
-   * once, never beside `Fetching`. Such a value has a fetch time other than that of the value shown
-   * and not before the write's own, or the running fetch's own time and flag and a value other than
-   * the one shown, a first value included. A change of the flag alone, like an invalidation's mark
-   * that the store delivers late, and a change over the same stored value, like an optimistic
-   * change, show with the status as it is, even while the write waits for the store.
-   *
-   * Once the write settles, this collector lines up with the write's record from [settleWrite].
-   * When its latest value matches the record, it shows that value with the new status. Otherwise
-   * its read lags the write, so it shows the record's value, starts its read again and drops what
-   * the old read still delivers. Without a record it starts its read again and shows the new status
-   * with the first value of that read. So it never shows `Idle` before the data of the fetch that
-   * set it.
-   *
-   * With [fetches] false it starts no check and no watcher and is not counted. A fetch reads the
-   * store back only while observers are counted, so this collector then takes the path without a
-   * record. That keeps the same order of values and statuses with no copy of the value kept for it.
-   */
-  private inner class StateObserver(private val fetches: Boolean) {
-    // Read before the store, so a quiet key at both ends means no command ran around the read
-    private val submitted = submissions.load()
-    private val idle = actions.isIdle(ordering)
-    // The id of the newest write record this collector has lined up with. One that settled before
-    // its first read began is in that read.
-    private var handled: Any? = progress.value.wrote?.id
-    // Bumped to start the store read again. Values from an earlier read are dropped.
-    private val reads = MutableStateFlow(0)
-    // This collector's first check, set when its first status shows Fetching on its behalf
-    private val speculation = MutableStateFlow<Operation?>(null)
-    // Set once the first value was handled. A collector that fetches was counted in then.
-    private var started = false
-    private var speculative = false
-    // Set once this collector showed the value of the write in progress, so it shows Idle
-    private var wroteEarly = false
-    // Set while a new read must deliver its first value before a new status shows
-    private var rereading = false
-    // The newest value from the current read, which may not be shown yet
-    private var latest: Fetched<T>? = null
-    // Whether the store showed [latest] with changes the server has not confirmed
-    private var latestUnconfirmed = false
-    private var shown: QueryState<T>? = null
-
-    suspend fun observe(out: FlowCollector<QueryState<T>>) {
-      try {
-        merge(
-            storeReads(),
-            progress.map { StateEvent.Progressed },
-            speculation.filterNotNull().take(1).map { check ->
-              check.state.first { it is OperationState.Terminal }
-              StateEvent.Checked
-            },
-          )
-          .collect { event ->
-            when (event) {
-              is StateEvent.Value -> onValue(event, out)
-              StateEvent.Progressed -> onProgress(out)
-              StateEvent.Checked -> {
-                // A failed check keeps its error, and the query's progress reaches this collector
-                speculation.value = null
-                speculative = false
-                onProgress(out)
-              }
-            }
-          }
-      } finally {
-        if (fetches && started) {
-          stopWatching()
-        }
-      }
-    }
-
-    /**
-     * The store's values, from one collection of the store per number in [reads]. A new number
-     * starts a new collection, and the one before it keeps running until the new one delivers its
-     * first value. So a store that counts its collectors, like one from [QueryStore.inMemoryByKey],
-     * counts this collector through the whole handoff and never drops its key in between. Each
-     * value carries its read's number, and [onValue] drops the values of a read that was replaced.
-     *
-     * A collection ends once a newer one has delivered a value, or once it ends itself. Either way
-     * it then cancels the one before it, so no older collection outlives a newer one.
-     */
-    private fun storeReads(): Flow<StateEvent.Value<T>> = channelFlow {
-      var previous: Job? = null
-      reads.collect { read ->
-        val before = previous
-        previous = launch {
-          try {
-            var first = true
-            shownValues().collect { value ->
-              send(StateEvent.Value(value.fetched, value.unconfirmed, read))
-              if (first) {
-                first = false
-                before?.cancel()
-              }
-            }
-          } finally {
-            before?.cancel()
-          }
-        }
-      }
-    }
-
-    private suspend fun onValue(event: StateEvent.Value<T>, out: FlowCollector<QueryState<T>>) {
-      if (event.read != reads.value) {
-        return
-      }
-      latest = event.value
-      latestUnconfirmed = event.unconfirmed
-      if (!started) {
-        first(event.value, out)
-        return
-      }
-      rereading = false
-      val current = progress.value
-      if (
-        current.writing &&
-          !current.predates(event.value) &&
-          (!sameTime(event.value, shown?.fetched) ||
-            (current.isWriteOf(event.value) && event.value?.value != shown?.fetched?.value))
-      ) {
-        wroteEarly = true
-      }
-      update(current, out)
-    }
-
-    /**
-     * Shows the first value at once, unless a write settled while the first read ran. That write
-     * may be missing from the value, so the collector first lines up with its record, as [settle]
-     * does for later values. Without a record read back, nothing shows until a new read delivers
-     * its first value.
-     *
-     * A collector that fetches first checks its own first value, since the data can go stale
-     * between collectors. The check is a command of its own, so a collector that leaves after one
-     * value, like `first()`, still started it. The first such collector also starts the watcher.
-     */
-    private suspend fun first(value: Fetched<T>?, out: FlowCollector<QueryState<T>>) {
-      if (fetches) {
-        val quiet = idle && submissions.load() == submitted
-        // Read before the check is queued, so the watcher sees a reconnect after that check ran
-        // offline, as watchNetwork describes
-        val wasOnline = online.value
-        // A quiet key had no command queued, running or submitted from before the read until now,
-        // so the value already shows every write this query made and a fresh value needs no check.
-        // Otherwise the collector joins or queues a check that reads the store again in its turn.
-        val check =
-          if (quiet && !isStale(value)) {
-            null
-          } else {
-            autoCheck()
-          }
-        if (check != null) {
-          holds.holdUntilSettled(check)
-        }
-        startWatching(check, value, wasOnline)
-        started = true
-        if (check != null && isStale(value)) {
-          speculative = true
-          speculation.value = check
-        }
-      } else started = true
-      val current = progress.value
-      if (current.isWriteOf(value)) {
-        wroteEarly = true
-      }
-      update(current, out)
-    }
-
-    private suspend fun onProgress(out: FlowCollector<QueryState<T>>) {
-      if (!started) {
-        return
-      }
-      val current = progress.value
-      if (current.status is FetchStatus.Fetching) {
-        speculative = false
-      }
-      if (!current.writing) {
-        wroteEarly = false
-      }
-      update(current, out)
-    }
-
-    /**
-     * Lines this collector up with the write record in [current] when it has not yet, else shows
-     * [latest] with the status [current] shows, unless a new read is still due.
-     */
-    private suspend fun update(current: Progress<T>, out: FlowCollector<QueryState<T>>) {
-      val wrote = current.wrote
-      when {
-        wrote != null && wrote.id !== handled -> settle(wrote, current, out)
-        // The new read's first value shows the status then
-        rereading -> Unit
-        else -> show(latest, current, out)
-      }
-    }
-
-    /** Lines this collector up with [wrote], the write that settled the fetch [current] shows. */
-    private suspend fun settle(
-      wrote: Wrote<T>,
-      current: Progress<T>,
-      out: FlowCollector<QueryState<T>>,
-    ) {
-      handled = wrote.id
-      speculative = false
-      wroteEarly = false
-      when {
-        !wrote.read -> {
-          rereading = true
-          reads.value += 1
-        }
-        sameFetched(latest, wrote.snapshot) -> show(latest, current, out)
-        else -> {
-          latest = wrote.snapshot
-          latestUnconfirmed = wrote.unconfirmed
-          show(latest, current, out)
-          reads.value += 1
-        }
-      }
-    }
-
-    /** Emits [fetched] with the status [current] shows, unless that is what was shown last. */
-    private suspend fun show(
-      fetched: Fetched<T>?,
-      current: Progress<T>,
-      out: FlowCollector<QueryState<T>>,
-    ) {
-      val status =
-        when {
-          current.writing && wroteEarly -> FetchStatus.Idle
-          speculative && current.status !is FetchStatus.Fetching -> FetchStatus.Fetching(false)
-          else -> current.status
-        }
-      // A collector that shows a save's answer early shows that save as done
-      val answered = current.writing && wroteEarly && current.writingSave
-      val saving =
-        latestUnconfirmed ||
-          if (answered) {
-            current.saves > 1
-          } else {
-            current.saves > 0
-          }
-      val next = QueryState(fetched, status, saving)
-      val last = shown
-      if (last != null && sameState(last, next)) {
-        return
-      }
-      shown = next
-      out.emit(next)
-    }
-  }
 
   /**
    * Counts an observer in, and starts the watcher for the first one, whose check is [check], whose
@@ -538,7 +285,7 @@ internal class RealDataQuery<T>(
         firstCheck = null
         onFailure(failure)
         delay(pause)
-        pause = minOf(pause * 2, STORE_RETRY_MAX)
+        pause = nextStoreRetry(pause)
       }
     }
   }
@@ -946,10 +693,10 @@ internal class RealDataQuery<T>(
 
   /**
    * Ends a successful fetch's write phase. Sets `Idle` with a record of the write for each
-   * [StateObserver] to line up with. While any observer is counted, the record holds what the store
-   * shows right after the write. With no observer counted, or when that read fails, collectors read
-   * again on their own. For a save's answer, [counted] is the save's count, which this takes out in
-   * the same change as the record, so collectors line both up.
+   * [QueryObservation] to line up with. While any observer is counted, the record holds what the
+   * store shows right after the write. With no observer counted, or when that read fails,
+   * collectors read again on their own. For a save's answer, [counted] is the save's count, which
+   * this takes out in the same change as the record, so collectors line both up.
    */
   private suspend fun settleWrite(counted: AtomicBoolean? = null) {
     var read = false
@@ -980,7 +727,7 @@ internal class RealDataQuery<T>(
    * [replaceable] fetch leaves [status] to its check, and writes or reports only after it commits,
    * which a forced takeover prevents. A replaceable fetch already taken over never calls [fetch].
    *
-   * From the write until [settleWrite], [progress] shows a write phase for [StateObserver].
+   * From the write until [settleWrite], [progress] shows a write phase for [QueryObservation].
    *
    * A fetch that started before the newest invalidate() call writes its value with the invalidated
    * flag set, as [DataQuery.invalidate] promises. The flag is decided just before the write, so a
@@ -1233,141 +980,6 @@ internal class RealDataQuery<T>(
 
   private class Watching(val observers: Int, val watcher: Job?)
 }
-
-/**
- * What a query's fetches are doing. [writingFetched] is what a successful fetch or save writes,
- * while it writes and reads back what it wrote, or null otherwise. [wrote] is the record of the
- * last settled write, kept without its snapshot once [status] changes, or null before any write.
- * Each instance is new, so a state flow of it emits every change.
- */
-@OptIn(ExperimentalAtomicApi::class)
-private class Progress<T>(
-  val status: FetchStatus,
-  /** Saves called and not settled yet, a running one included. */
-  val saves: Int = 0,
-  val writingFetched: Fetched<T>? = null,
-  /** Whether the write in progress stores a save's answer. */
-  val writingSave: Boolean = false,
-  val wrote: Wrote<T>? = null,
-  /** Set once the store checked the keep rule of the write in progress. */
-  val writingLanded: AtomicBoolean? = null,
-) {
-  /** This progress with [by] more saves. */
-  fun releaseSnapshot(): Progress<T> =
-    if (wrote?.read == true)
-      Progress(status, saves, writingFetched, writingSave, wrote.released(), writingLanded)
-    else this
-
-  fun counting(by: Int): Progress<T> =
-    Progress(status, saves + by, writingFetched, writingSave, wrote, writingLanded)
-
-  /** The time of the write in progress, or null when none runs. */
-  val writingAt: Instant?
-    get() = writingFetched?.fetchedAt
-
-  /** Whether a successful fetch writes now, as [writingFetched] describes. */
-  val writing: Boolean
-    get() = writingFetched != null
-
-  /**
-   * Whether [value] was fetched before the write in progress began, like one a lagging read
-   * delivers late, so it cannot be that write's value. It compares whole milliseconds, since a
-   * durable store, like a SQLite row, can keep the write's own time only to the millisecond.
-   */
-  fun predates(value: Fetched<*>?): Boolean {
-    val at = writingAt
-    val fetchedAt = value?.fetchedAt
-    return at != null &&
-      fetchedAt != null &&
-      fetchedAt.toEpochMilliseconds() < at.toEpochMilliseconds()
-  }
-
-  /**
-   * Whether [value] is the one the write in progress stores: the same flag, and the same time to
-   * the millisecond, since a durable store can keep the time only that far. Once the store checked
-   * the write's keep rule, that is enough, since the store's value may differ from the written one,
-   * like an optimistic store's with changes on top or a store that rounds the value. Before that,
-   * the value must be the written one too, so an older value with the same time does not count.
-   */
-  fun isWriteOf(value: Fetched<*>?): Boolean {
-    val written = writingFetched ?: return false
-    val writtenAt = written.fetchedAt ?: return false
-    if (
-      value == null ||
-        value.invalidated != written.invalidated ||
-        value.fetchedAt?.toEpochMilliseconds() != writtenAt.toEpochMilliseconds()
-    ) {
-      return false
-    }
-    return writingLanded?.load() == true || value.value == written.value
-  }
-}
-
-/**
- * A fetch's write, settled. [snapshot] is what the store showed right after it, and [unconfirmed]
- * whether it showed changes the server has not confirmed, when [read] is true, as
- * [RealDataQuery.settleWrite] describes. [id] stays the same in a [released] copy, so a collector
- * lines up with each write once.
- */
-private class Wrote<T>(
-  val snapshot: Fetched<T>?,
-  val unconfirmed: Boolean,
-  val read: Boolean,
-  val id: Any = Any(),
-) {
-  /** This record without its snapshot, so a collector that lines up with it reads the store. */
-  fun released(): Wrote<T> =
-    if (read) {
-      Wrote(null, unconfirmed = false, read = false, id)
-    } else {
-      this
-    }
-}
-
-/** What one collector of [DataQuery.stateAutoFetch] or [DataQuery.state] reacts to. */
-private sealed interface StateEvent<out T> {
-  /**
-   * A value from the collector's read number [read] of the store, and whether it shows changes the
-   * server has not confirmed.
-   */
-  class Value<T>(val value: Fetched<T>?, val unconfirmed: Boolean, val read: Int) : StateEvent<T>
-
-  /** The query's progress changed. The collector reads the newest. */
-  data object Progressed : StateEvent<Nothing>
-
-  /** The collector's first check settled. */
-  data object Checked : StateEvent<Nothing>
-}
-
-/** [DataQuery.status] as a view of a query's progress, so the two never disagree. */
-@OptIn(ExperimentalForInheritanceCoroutinesApi::class)
-private class StatusView(private val progress: StateFlow<Progress<*>>) : StateFlow<FetchStatus> {
-  override val value: FetchStatus
-    get() = progress.value.status
-
-  override val replayCache: List<FetchStatus>
-    get() = listOf(value)
-
-  override suspend fun collect(collector: FlowCollector<FetchStatus>): Nothing {
-    progress.map { it.status }.distinctUntilChanged().collect(collector)
-    // State flows never complete, so neither does this view
-    awaitCancellation()
-  }
-}
-
-/** Whether [a] and [b] are both absent, or have the same fetch time, whatever their flags. */
-private fun sameTime(a: Fetched<*>?, b: Fetched<*>?): Boolean =
-  if (a == null || b == null) {
-    a == null && b == null
-  } else {
-    a.fetchedAt == b.fetchedAt
-  }
-
-/** The first pause before the watcher collects a failed store again. */
-private val STORE_RETRY_FIRST = 1.seconds
-
-/** The longest pause before the watcher collects a failed store again. */
-private val STORE_RETRY_MAX = 1.minutes
 
 /**
  * Holds that keep a query's owner alive while the query still needs it. The owner is whatever
