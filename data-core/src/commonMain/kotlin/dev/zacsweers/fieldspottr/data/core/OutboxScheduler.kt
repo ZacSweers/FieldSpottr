@@ -44,7 +44,7 @@ sealed interface OutboxBacklog {
  * run, so entries can still wait under a name whose sender no created data scope has yet.
  * Cancelling the drain would strand them, and a drain that finds nothing is cheap, so let it run.
  */
-interface OutboxScheduler {
+fun interface OutboxScheduler {
   /**
    * Called when at least one entry waits. [OutboxBacklog.Ready] means some entry can send now or is
    * sending. [OutboxBacklog.BackingOff] means every waiting entry is backing off, and a drain

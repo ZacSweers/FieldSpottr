@@ -29,6 +29,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -195,6 +196,34 @@ class KeyedDataQueriesTest {
     assertThat(values.status(listOf("a", "b")).first { it is FetchStatus.Failed })
       .isInstanceOf<FetchStatus.Failed>()
     data.fetchFailures.assertSingle<IllegalStateException>()
+  }
+
+  @Test
+  fun `status over many keys skips repeated equal statuses`() = runTest {
+    val gates = mapOf("a" to CompletableDeferred<Unit>(), "b" to CompletableDeferred<Unit>())
+    val values =
+      testDataScope(clock = testClock(START)).keyed<String, String>(
+        store = QueryStore.inMemoryByKey(),
+        freshness = Freshness.staleAfter(1.hours),
+      ) { key ->
+        gates.getValue(key).await()
+        key
+      }
+    val seen = mutableListOf<FetchStatus>()
+    backgroundScope.launch { values.status(listOf("a", "b")).collect { seen += it } }
+    testScheduler.runCurrent()
+
+    values.refresh("a")
+    testScheduler.runCurrent()
+    values.refresh("b")
+    testScheduler.runCurrent()
+    gates.getValue("a").complete(Unit)
+    testScheduler.runCurrent()
+    gates.getValue("b").complete(Unit)
+    testScheduler.runCurrent()
+
+    assertThat(seen)
+      .containsExactly(FetchStatus.Idle, FetchStatus.Fetching(forced = true), FetchStatus.Idle)
   }
 
   @Test

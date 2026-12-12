@@ -23,7 +23,6 @@ import dev.zacsweers.fieldspottr.data.core.PayloadCodec
 import dev.zacsweers.fieldspottr.data.core.PermanentFailure
 import dev.zacsweers.fieldspottr.data.core.RetryPolicy
 import dev.zacsweers.fieldspottr.data.core.UnreadableEntryException
-import dev.zacsweers.fieldspottr.data.core.isSettled
 import dev.zacsweers.fieldspottr.data.core.rollbackOnFailure
 import dev.zacsweers.fieldspottr.data.core.runCatchingCancellable
 import kotlin.concurrent.Volatile

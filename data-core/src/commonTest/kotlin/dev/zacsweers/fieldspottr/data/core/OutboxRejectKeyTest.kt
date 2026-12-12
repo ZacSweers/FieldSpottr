@@ -92,12 +92,12 @@ class OutboxRejectKeyTest {
     val outbox = data.outbox(Rows, apply = { _, _ -> applied++ }, revert = { _, _ -> applied-- })
 
     val holder = outbox.enqueue("a", rejectKey = "k")
-    val next = outbox.enqueue("b", OutboxOrdering.Keyed("y"), "k")
+    val next = outbox.enqueue("b", key = "y", rejectKey = "k")
     holder.awaitFailed<IllegalStateException>()
 
     // b was submitted while a's insert was running, so the runner rejected it
     assertThat(next.awaitFailed<CommandRejectedException>().key).isEqualTo("k")
-    outbox.enqueue("c", OutboxOrdering.Keyed("y"), "k").stored.awaitSucceeded()
+    outbox.enqueue("c", key = "y", rejectKey = "k").stored.awaitSucceeded()
     runCurrent()
     // a's apply was reverted and c's stands
     assertThat(applied).isEqualTo(1)

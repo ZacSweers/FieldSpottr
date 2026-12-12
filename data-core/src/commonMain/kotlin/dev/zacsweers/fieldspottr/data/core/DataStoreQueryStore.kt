@@ -49,13 +49,6 @@ fun <T> DataStore<Fetched<T>?>.asQueryStore(): QueryStore<T> =
   )
 
 /**
- * [asQueryStore] with the record kept in memory, as [CachingQueryStore] describes. Build one per
- * DataStore and share it.
- */
-fun <T> DataStore<Fetched<T>?>.asCachingQueryStore(scope: DataScope): CachingQueryStore<T> =
-  asQueryStore().cachedIn(scope)
-
-/**
  * A DataStore file that holds one fetched value, for [asQueryStore] or [QueryStore.inFile]. The
  * value is written as JSON through [json] beside its fetch time and invalidated flag, so the data
  * stays fresh, or stale, across restarts. A file that holds only the value, from before the store

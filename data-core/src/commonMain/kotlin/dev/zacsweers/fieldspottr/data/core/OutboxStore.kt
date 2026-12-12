@@ -28,6 +28,14 @@ import kotlinx.serialization.descriptors.SerialDescriptor
  * time after [isDone] becomes true for it.
  */
 sealed interface OutboxStatus {
+  /** Whether this status is final: [Sent] or [Discarded]. */
+  val isSettled: Boolean
+    get() = this !is Unsettled
+
+  /** Queued or Sending: the row waits to send, or is in flight. Only such a row can be a head. */
+  val isSendable: Boolean
+    get() = this == Queued || this == Sending
+
   /** A status that is not final: [Queued], [Sending] or [Failed]. A [PendingMutation] has one. */
   sealed interface Unsettled : OutboxStatus
 
@@ -52,15 +60,9 @@ sealed interface OutboxStatus {
 }
 
 /**
- * Whether the entry has reached a final status, [OutboxStatus.Sent] or [OutboxStatus.Discarded].
- */
-val OutboxStatus.isSettled: Boolean
-  get() = this !is OutboxStatus.Unsettled
-
-/**
  * One entry of an outbox: the payload to send, its place in the order and where its send stands.
  */
-data class OutboxEntry<E>(
+data class OutboxEntry<out E>(
   val id: EntryId,
   /** Entries with equal keys send in order. An empty key is the outbox-wide default. */
   val key: String,
@@ -106,22 +108,22 @@ data class OutboxEntry<E>(
    * [Outbox.enqueue] rejects a call with an equal reject key.
    */
   val rejectKey: String? = null,
-)
+) {
+  /**
+   * Whether the entry has no work left: it is Sent and committed, or Discarded. Only such an entry
+   * gets a settled time, and the store prunes it once that time is old enough.
+   */
+  val isDone: Boolean
+    get() = (status == OutboxStatus.Sent && committed) || status == OutboxStatus.Discarded
 
-/**
- * Whether the entry has no work left: it is Sent and committed, or Discarded. Only such an entry
- * gets a settled time, and the store prunes it once that time is old enough.
- */
-val OutboxEntry<*>.isDone: Boolean
-  get() = (status == OutboxStatus.Sent && committed) || status == OutboxStatus.Discarded
-
-/**
- * Whether the entry waits for its outbox's handle: it is Sent and not committed, or Failed and its
- * revert has not run. A handle settles such entries when it attaches, oldest first per key.
- */
-val OutboxEntry<*>.isOwed: Boolean
-  get() =
-    (status == OutboxStatus.Sent && !committed) || (status is OutboxStatus.Failed && !reverted)
+  /**
+   * Whether the entry waits for its outbox's handle: it is Sent and not committed, or Failed and
+   * its revert has not run. A handle settles such entries when it attaches, oldest first per key.
+   */
+  val isOwed: Boolean
+    get() =
+      (status == OutboxStatus.Sent && !committed) || (status is OutboxStatus.Failed && !reverted)
+}
 
 /**
  * Durable rows for an [Outbox], one row for each entry. The in-memory store is the default, and
@@ -341,10 +343,6 @@ internal class OpenedStore<S>(val descriptor: SerialDescriptor, val store: S) {
     return store
   }
 }
-
-/** Queued or Sending: the row waits to send, or is in flight. Only such a row can be a head. */
-val OutboxStatus.isSendable: Boolean
-  get() = this == OutboxStatus.Queued || this == OutboxStatus.Sending
 
 /**
  * A set of [OutboxStore]s keyed by outbox name. The app builds one set and hands it to

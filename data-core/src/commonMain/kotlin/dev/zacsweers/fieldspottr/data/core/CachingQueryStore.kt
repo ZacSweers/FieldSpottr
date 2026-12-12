@@ -22,6 +22,14 @@ fun <T> QueryStore<T>.cachedIn(scope: DataScope): CachingQueryStore<T> =
 
 /** The synchronous state of a [CachingQueryStore]. */
 sealed interface CacheSnapshot<out T> {
+  /** The loaded record, or null while [Loading] or [Empty]. */
+  val fetched: Fetched<T>?
+    get() = null
+
+  /** The loaded value, or null while [Loading], [Empty], or when the stored value is null. */
+  val value: T?
+    get() = fetched?.value
+
   /** Still waiting for the first read. */
   data object Loading : CacheSnapshot<Nothing>
 
@@ -29,12 +37,13 @@ sealed interface CacheSnapshot<out T> {
   data object Empty : CacheSnapshot<Nothing>
 
   /** A record is available. Its value may itself be null. */
-  data class Loaded<T>(val fetched: Fetched<T>) : CacheSnapshot<T>
+  data class Loaded<out T>(override val fetched: Fetched<T>) : CacheSnapshot<T>
 }
 
 /**
- * Loads [backing] once, then serves reads and accepts edits in memory. Share one instance per
- * backing store. Changes made directly to [backing] after the load will not appear here.
+ * Loads [backing] once, then serves reads and accepts edits in memory. Build one with [cachedIn]
+ * and share one instance per backing store. Changes made directly to [backing] after the load will
+ * not appear here.
  *
  * Edits wait for the load and return when visible in memory. A single saver in [scope] writes the
  * newest queued edit after each save. Call [flush] to wait for persistence before stopping the
@@ -43,7 +52,8 @@ sealed interface CacheSnapshot<out T> {
  * The scope reports load and save failures. A failed load starts empty. A failed save leaves the
  * edit in memory and the saver available for another write, even of the same value.
  */
-class CachingQueryStore<T>(private val backing: QueryStore<T>, private val scope: DataScope) :
+class CachingQueryStore<T>
+internal constructor(private val backing: QueryStore<T>, private val scope: DataScope) :
   QueryStore<T> {
   // Null until the load publishes the record. The load and edit write it, edit under the lock.
   private val memory = MutableStateFlow<Record<T>?>(null)
@@ -81,10 +91,6 @@ class CachingQueryStore<T>(private val backing: QueryStore<T>, private val scope
     awaitReady()
     memory.value?.saved?.await()?.getOrThrow()
   }
-
-  /** The current value, or null while loading or when nothing is stored. Never suspends. */
-  val cached: T?
-    get() = memory.value?.fetched?.value
 
   override val data: Flow<Fetched<T>?> = flow {
     awaitReady()

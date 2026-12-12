@@ -37,15 +37,16 @@ interface RetryPolicy {
 
   companion object {
     /**
-     * Retries every failure up to [maxAttempts] attempts in all, waiting [delayFor] the number of
-     * the attempt that failed, counting from 1. [maxDelay] bounds the waits as
-     * [RetryPolicy.maxDelay] describes.
+     * Retries every failure for which [retryable] returns true up to [maxAttempts] attempts in all,
+     * waiting [delayFor] the number of the attempt that failed, counting from 1. [maxDelay] bounds
+     * the waits as [RetryPolicy.maxDelay] describes.
      */
     operator fun invoke(
       maxAttempts: Int = Int.MAX_VALUE,
       maxDelay: Duration = Duration.INFINITE,
+      retryable: (Throwable) -> Boolean = { true },
       delayFor: (attempt: Int) -> Duration,
-    ): RetryPolicy = FixedRetryPolicy(maxAttempts, maxDelay, { true }, delayFor)
+    ): RetryPolicy = FixedRetryPolicy(maxAttempts, maxDelay, retryable, delayFor)
 
     /**
      * Doubles the wait from [initial] after each attempt, up to [max]. By default it never gives
@@ -200,13 +201,14 @@ interface Outbox<E> {
    * Cancelled.
    */
   fun operation(id: EntryId): Operation
-
-  companion object
 }
 
 /** [Outbox.enqueue] on the line of [key]. */
-fun <E> Outbox<E>.enqueue(payload: E, key: String): OutboxOperation =
-  enqueue(payload, OutboxOrdering.Keyed(key))
+fun <E> Outbox<E>.enqueue(
+  payload: E,
+  key: String,
+  rejectKey: String? = null,
+): OutboxOperation = enqueue(payload, OutboxOrdering.Keyed(key), rejectKey)
 
 /**
  * Follows one entry through delivery and automatic retries. Await [stored] for insertion or this

@@ -78,7 +78,7 @@ class CachingQueryStoreContractTest : QueryStoreContract() {
         fileSystem = fileSystem,
       )
     dataStore = file
-    return file.asCachingQueryStore(testDataScope())
+    return file.asQueryStore().cachedIn(testDataScope())
   }
 }
 
@@ -89,11 +89,21 @@ class CachingQueryStoreTest {
     val data = DataScope(backgroundScope) { throw it }
     val store = QueryStore.inMemory<String?>().cachedIn(data)
     assertEquals(CacheSnapshot.Loading, store.snapshot)
+    assertThat(store.snapshot.fetched).isNull()
+    assertThat(store.snapshot.value).isNull()
     store.flush()
     assertEquals(CacheSnapshot.Empty, store.snapshot)
+    assertThat(store.snapshot.fetched).isNull()
+    assertThat(store.snapshot.value).isNull()
     val record = Fetched<String?>(null, FETCHED)
     store.write(record)
     assertEquals(CacheSnapshot.Loaded(record), store.snapshot)
+    assertEquals(record, store.snapshot.fetched)
+    assertThat(store.snapshot.value).isNull()
+    val valueRecord = Fetched<String?>("hello", FETCHED)
+    store.write(valueRecord)
+    assertEquals(valueRecord, store.snapshot.fetched)
+    assertEquals("hello", store.snapshot.value)
     store.clear()
     store.flush()
     assertEquals(CacheSnapshot.Empty, store.snapshot)
@@ -175,11 +185,11 @@ class CachingQueryStoreTest {
         fileSystem = fileSystem,
       )
     val firstData = testDataScope(clock = clock)
-    val first = firstFile.asCachingQueryStore(firstData)
+    val first = firstFile.asQueryStore().cachedIn(firstData)
     val firstQuery = firstData.query(first, freshness, fetch = fetch)
 
     assertThat(first.data.first()).isEqualTo(Fetched("old", fetchedAt = null))
-    assertThat(first.cached).isEqualTo("old")
+    assertThat(first.snapshot.value).isEqualTo("old")
     runCurrent()
     assertThat(fileSystem.read(path) { readByteString() }).isEqualTo(original)
 
@@ -200,7 +210,7 @@ class CachingQueryStoreTest {
         fileSystem = fileSystem,
       )
     val secondData = testDataScope(clock = clock)
-    val second = secondFile.asCachingQueryStore(secondData)
+    val second = secondFile.asQueryStore().cachedIn(secondData)
     val secondQuery = secondData.query(second, freshness, fetch = fetch)
 
     assertThat(second.data.first()).isEqualTo(Fetched("new", fetchedAt))
@@ -214,7 +224,7 @@ class CachingQueryStoreTest {
   }
 
   @Test
-  fun `cached is null and data waits until the load finishes`() = runTest {
+  fun `snapshot is loading and data waits until the load finishes`() = runTest {
     val loaded = CompletableDeferred<Unit>()
     val backing =
       QueryStore.of(
@@ -230,12 +240,13 @@ class CachingQueryStoreTest {
 
     val read = async { store.data.first() }
     runCurrent()
-    assertThat(store.cached).isNull()
+    assertThat(store.snapshot).isEqualTo(CacheSnapshot.Loading)
+    assertThat(store.snapshot.value).isNull()
     assertThat(read.isCompleted).isFalse()
 
     loaded.complete(Unit)
     assertThat(read.await()).isEqualTo(Fetched("a", FETCHED))
-    assertThat(store.cached).isEqualTo("a")
+    assertThat(store.snapshot.value).isEqualTo("a")
   }
 
   @Test
@@ -254,7 +265,7 @@ class CachingQueryStoreTest {
     runCurrent()
 
     assertThat(data.actionFailures.assertSingle<IllegalStateException>()).hasMessage("disk full")
-    assertThat(store.cached).isEqualTo("a")
+    assertThat(store.snapshot.value).isEqualTo("a")
     assertThat(store.data.first()).isEqualTo(Fetched("a", FETCHED))
   }
 
@@ -363,7 +374,7 @@ class CachingQueryStoreTest {
 
     assertThat(write.isCancelled).isTrue()
     assertThat(read.isCancelled).isTrue()
-    assertThat(store.cached).isEqualTo("a")
+    assertThat(store.snapshot.value).isEqualTo("a")
   }
 
   @Test

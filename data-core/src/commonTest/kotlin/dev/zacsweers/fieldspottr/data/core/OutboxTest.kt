@@ -96,6 +96,13 @@ class OutboxTest {
     assertFailsWith<IllegalArgumentException> { RetryPolicy(maxDelay = (-1).seconds) { 1.seconds } }
   }
 
+  @Test
+  fun `custom retry policy honors retryable predicate`() {
+    val policy = RetryPolicy(retryable = { it !is IllegalArgumentException }) { 1.seconds }
+    assertThat(policy.delayAfter(1, IllegalStateException())).isEqualTo(1.seconds)
+    assertThat(policy.delayAfter(1, IllegalArgumentException())).isNull()
+  }
+
   private val send = TestSend<String>()
   private lateinit var data: TestDataScope
 

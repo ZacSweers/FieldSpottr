@@ -25,15 +25,15 @@ data class QueryState<out T>(
   /** When the value was fetched, or null while nothing is stored or it was never fetched. */
   val fetchedAt: Instant?
     get() = fetched?.fetchedAt
-}
 
-/** Maps the value and keeps the other fields. */
-inline fun <T, R> QueryState<T>.map(transform: (T) -> R): QueryState<R> =
-  QueryState(
-    fetched?.let { Fetched(transform(it.value), it.fetchedAt, it.invalidated) },
-    status,
-    isSaving,
-  )
+  /** Maps the value and keeps the other fields. */
+  inline fun <R> map(transform: (T) -> R): QueryState<R> =
+    QueryState(
+      fetched?.let { Fetched(transform(it.value), it.fetchedAt, it.invalidated) },
+      status,
+      isSaving,
+    )
+}
 
 /**
  * Whether [a] and [b] show the same thing: the same status and saving flag, and the same value by
