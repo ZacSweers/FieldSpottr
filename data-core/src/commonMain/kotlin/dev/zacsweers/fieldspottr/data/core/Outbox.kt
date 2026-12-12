@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.fieldspottr.data.core
 
-import kotlin.math.pow
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -53,7 +52,7 @@ interface RetryPolicy {
       maxAttempts: Int = Int.MAX_VALUE,
       maxDelay: Duration = Duration.INFINITE,
       delayFor: (attempt: Int) -> Duration,
-    ): RetryPolicy = FixedRetryPolicy(maxAttempts, maxDelay, delayFor)
+    ): RetryPolicy = FixedRetryPolicy(maxAttempts, maxDelay, { true }, delayFor)
 
     /**
      * Doubles the wait from [initial] after each attempt, up to [max]. By default it never gives
@@ -71,18 +70,18 @@ interface RetryPolicy {
       max: Duration = 5.minutes,
       maxAttempts: Int = Int.MAX_VALUE,
       retryable: (Throwable) -> Boolean = { true },
-    ): RetryPolicy =
-      object : RetryPolicy {
-        override val maxDelay: Duration = max
-
-        override fun delayAfter(attempt: Int, failure: Throwable): Duration? =
-          if (attempt >= maxAttempts || !retryable(failure)) {
-            null
-          } else {
-            // Past 2^30 the doubling only overflows, and max has long since capped it
-            minOf(max, initial * 2.0.pow(minOf(attempt - 1, 30)))
-          }
+    ): RetryPolicy {
+      require(initial >= Duration.ZERO) { "initial must be nonnegative" }
+      return FixedRetryPolicy(maxAttempts, max, retryable) { attempt ->
+        // Doubling a Duration saturates. Stop at the cap even for an unbounded attempt count.
+        var delay = minOf(initial, max)
+        var remaining = attempt - 1
+        while (remaining-- > 0 && delay > Duration.ZERO && delay < max) {
+          delay = minOf(delay * 2, max)
+        }
+        delay
       }
+    }
   }
 }
 
@@ -90,10 +89,16 @@ interface RetryPolicy {
 private class FixedRetryPolicy(
   private val maxAttempts: Int,
   override val maxDelay: Duration,
+  private val retryable: (Throwable) -> Boolean,
   private val delayFor: (attempt: Int) -> Duration,
 ) : RetryPolicy {
+  init {
+    require(maxAttempts > 0) { "maxAttempts must be positive" }
+    require(maxDelay >= Duration.ZERO) { "maxDelay must be nonnegative" }
+  }
+
   override fun delayAfter(attempt: Int, failure: Throwable): Duration? =
-    if (attempt >= maxAttempts) {
+    if (attempt >= maxAttempts || !retryable(failure)) {
       null
     } else {
       delayFor(attempt)

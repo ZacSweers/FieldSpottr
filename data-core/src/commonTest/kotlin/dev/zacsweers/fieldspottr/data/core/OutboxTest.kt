@@ -44,6 +44,7 @@ import kotlin.test.assertFailsWith
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.nanoseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
@@ -75,6 +76,25 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.serializer
 
 class OutboxTest {
+
+  @Test
+  fun `tiny exponential intervals grow all the way to the cap`() {
+    val policy = RetryPolicy.exponential(initial = 1.nanoseconds)
+    val cause = IllegalStateException()
+    assertThat(policy.delayAfter(40, cause)).isEqualTo(5.minutes)
+    assertThat(policy.delayAfter(Int.MAX_VALUE - 1, cause)).isEqualTo(5.minutes)
+    assertThat(RetryPolicy.exponential(initial = 0.seconds).delayAfter(Int.MAX_VALUE - 1, cause))
+      .isEqualTo(0.seconds)
+  }
+
+  @Test
+  fun `invalid retry budgets and delays are rejected`() {
+    assertFailsWith<IllegalArgumentException> { RetryPolicy(0) { 1.seconds } }
+    assertFailsWith<IllegalArgumentException> { RetryPolicy.exponential(maxAttempts = 0) }
+    assertFailsWith<IllegalArgumentException> { RetryPolicy.exponential(initial = (-1).seconds) }
+    assertFailsWith<IllegalArgumentException> { RetryPolicy.exponential(max = (-1).seconds) }
+    assertFailsWith<IllegalArgumentException> { RetryPolicy(maxDelay = (-1).seconds) { 1.seconds } }
+  }
 
   private val send = TestSend<String>()
   private lateinit var data: TestDataScope

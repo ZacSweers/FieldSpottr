@@ -318,6 +318,8 @@ internal class RealKeyedDataQueries<K : Any, T>(
 private class HoldOffs<K>(
   val windows: PersistentMap<K, HoldOff> = persistentHashMapOf(),
   val declined: PersistentMap<K, HoldOff> = persistentMapOf(),
+  // A removal may leave an earlier bound. The next sweep recalculates it once.
+  private val earliestExpiry: Instant = Instant.DISTANT_FUTURE,
 ) {
   val size: Int
     get() = windows.size + declined.size
@@ -330,25 +332,34 @@ private class HoldOffs<K>(
     // Removed first, so a key declined again moves to the end
     var declined = declined.removing(key)
     return when {
-      next == null -> HoldOffs(windows, declined)
+      next == null -> HoldOffs(windows, declined, earliestExpiry)
       next.declined -> {
         declined = declined.putting(key, next)
         if (declined.size > MAX_DECLINED_HOLD_OFFS) {
           declined = declined.removing(declined.keys.first())
         }
-        HoldOffs(windows, declined)
+        HoldOffs(windows, declined, earliestExpiry)
       }
-      else -> HoldOffs(windows.putting(key, next), declined)
+      else ->
+        HoldOffs(
+          windows.putting(key, next),
+          declined,
+          minOf(earliestExpiry, next.until + next.keep),
+        )
     }
   }
 
   /** These records without the spent windows. */
   fun withoutSpent(now: Instant): HoldOffs<K> {
-    if (windows.values.none { now - it.until > it.keep }) {
+    if (now <= earliestExpiry || windows.isEmpty()) {
       return this
     }
     val kept = windows.builder().apply { values.removeAll { now - it.until > it.keep } }.build()
-    return HoldOffs(kept, declined)
+    return HoldOffs(
+      kept,
+      declined,
+      kept.values.minOfOrNull { it.until + it.keep } ?: Instant.DISTANT_FUTURE,
+    )
   }
 }
 

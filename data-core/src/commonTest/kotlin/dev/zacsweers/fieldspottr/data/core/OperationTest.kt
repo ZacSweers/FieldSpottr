@@ -13,6 +13,15 @@ import kotlinx.coroutines.test.runTest
 class OperationTest {
 
   @Test
+  fun `settled aggregation prefers the first failure in input order`() = runTest {
+    val cause = IllegalStateException("first")
+    val all =
+      Operation.all(Operation.cancelled, Operation.failed(cause), Operation.failed(Exception()))
+    assertThat(all.await()).isEqualTo(OperationState.Failed(cause))
+    assertThat(all.state.value).isEqualTo(all.await())
+  }
+
+  @Test
   fun `a failed handle is already failed with its cause`() = runTest {
     val cause = IllegalArgumentException("bad input")
     val handle = Operation.failed(cause)

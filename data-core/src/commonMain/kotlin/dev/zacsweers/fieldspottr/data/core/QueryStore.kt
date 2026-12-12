@@ -315,16 +315,15 @@ class InMemoryQueryStores<K : Any, T> internal constructor(private val maxEntrie
       return this
     }
     // A value never fetched counts as the oldest
-    val droppable =
-      values.entries
-        .filter { it.key != kept && it.key !in collected }
-        .sortedWith(compareBy(nullsFirst()) { it.value.fetchedAt })
+    val droppable = values.entries.asSequence().filter { it.key != kept && it.key !in collected }
+    val oldest = compareBy<Map.Entry<K, Fetched<T>>, Instant?>(nullsFirst()) { it.value.fetchedAt }
     val extra = values.size - maxEntries
-    if (droppable.isEmpty()) {
-      return this
+    if (extra == 1) {
+      val victim = droppable.minWithOrNull(oldest) ?: return this
+      return copy(values = values.removing(victim.key))
     }
     val trimmed = values.builder()
-    droppable.take(extra).forEach { trimmed.remove(it.key) }
+    droppable.sortedWith(oldest).take(extra).forEach { trimmed.remove(it.key) }
     return copy(values = trimmed.build())
   }
 

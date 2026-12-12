@@ -87,12 +87,12 @@ interface Operation {
     fun failed(cause: Throwable): Operation = SettledOperation(OperationState.Failed(cause))
 
     /** One handle over [operations]. Settles once all of them have: failed if any failed. */
-    fun all(operations: Collection<Operation>): Operation =
-      if (operations.isEmpty()) {
-        succeeded
-      } else {
-        AllOperation(operations.toList())
-      }
+    fun all(operations: Collection<Operation>): Operation {
+      if (operations.isEmpty()) return succeeded
+      if (operations.size == 1) return operations.first().withoutCancel()
+      val parts = operations.toList()
+      return terminalOf(parts)?.let(::SettledOperation) ?: AllOperation(parts)
+    }
 
     /** [all] over handles given one by one. */
     fun all(vararg operations: Operation): Operation = all(operations.asList())
@@ -165,8 +165,13 @@ private class AllOperation(private val parts: List<Operation>) : Operation {
       changes = combine(parts.map { it.state }) { combinedState(it.asList()) },
     )
 
-  override suspend fun await(): OperationState.Terminal =
-    combinedTerminal(coroutineScope { parts.map { async { it.await() } }.awaitAll() })
+  override suspend fun await(): OperationState.Terminal {
+    currentCoroutineContext().ensureActive()
+    terminalOf(parts)?.let {
+      return it
+    }
+    return combinedTerminal(coroutineScope { parts.map { async { it.await() } }.awaitAll() })
+  }
 }
 
 /**
@@ -205,3 +210,16 @@ private fun combinedTerminal(states: List<OperationState.Terminal>): OperationSt
   states.firstOrNull { it is OperationState.Failed }
     ?: states.firstOrNull { it == OperationState.Cancelled }
     ?: OperationState.Succeeded
+
+private fun terminalOf(parts: List<Operation>): OperationState.Terminal? {
+  var result: OperationState.Terminal = OperationState.Succeeded
+  for (part in parts) {
+    val state = part.state.value as? OperationState.Terminal ?: return null
+    if (
+      result == OperationState.Succeeded ||
+        (state is OperationState.Failed && result !is OperationState.Failed)
+    )
+      result = state
+  }
+  return result
+}
