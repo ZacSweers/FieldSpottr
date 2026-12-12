@@ -20,7 +20,6 @@ import dev.zacsweers.fieldspottr.data.core.OperationState
 import dev.zacsweers.fieldspottr.data.core.OutboxKey
 import dev.zacsweers.fieldspottr.data.core.OutboxStatus
 import dev.zacsweers.fieldspottr.data.core.enqueue
-import dev.zacsweers.fieldspottr.data.core.impl.MAX_ERROR_CHARS
 import dev.zacsweers.fieldspottr.data.core.sender
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
@@ -60,8 +59,8 @@ class SqlDelightOutboxStoreCursorWindowTest {
         // With the two JSON quotes and the one-byte key, the payload and key are exactly the cap
         val payload = "x".repeat(MAX_OUTBOX_TEXT_BYTES - 3)
         val reply = "y".repeat(MAX_OUTBOX_TEXT_BYTES)
-        // The longest error text the outbox keeps, in three-byte chars
-        val error = "€".repeat(MAX_ERROR_CHARS)
+        // Exercise a 48 KiB error column alongside the maximum payload and reply
+        val error = "€".repeat(16 * 1024)
         val id = EntryId("full")
         store.insert(id, "k", payload)
         val inserted = checkNotNull(store.entry(id).first())

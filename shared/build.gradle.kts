@@ -59,7 +59,7 @@ kotlin {
         implementation(libs.circuit.serialization)
         implementation(libs.circuitx.overlays)
         implementation(libs.circuitx.gestureNav)
-        implementation(libs.androidx.datastore.core.okio)
+        api(project(":data-core"))
         implementation(libs.androidx.datastore.preferences)
         implementation(libs.okio)
         implementation(libs.kotlinx.immutable)
@@ -80,6 +80,7 @@ kotlin {
     }
     commonTest {
       dependencies {
+        implementation(project(":data-core-testing"))
         implementation(kotlin("test"))
         implementation(libs.assertk)
         implementation(libs.coroutines.test)

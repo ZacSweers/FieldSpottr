@@ -1,0 +1,172 @@
+// Copyright (C) 2026 Zac Sweers
+// SPDX-License-Identifier: Apache-2.0
+package dev.zacsweers.fieldspottr.data.core.impl
+
+import dev.zacsweers.fieldspottr.data.core.FetchStatus
+import dev.zacsweers.fieldspottr.data.core.Fetched
+import dev.zacsweers.fieldspottr.data.core.Operation
+import dev.zacsweers.fieldspottr.data.core.OperationState
+import dev.zacsweers.fieldspottr.data.core.QueryState
+import dev.zacsweers.fieldspottr.data.core.sameFetched
+import dev.zacsweers.fieldspottr.data.core.sameState
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.time.Clock
+import kotlin.time.Instant
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.channels.produce
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.produceIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
+
+/**
+ * A store can publish an answer before its write returns or deliver an old read after it returns.
+ * Track the current write for the first case and the last completed revision for the second.
+ */
+internal fun <T> observeQuery(
+  progress: StateFlow<QueryProgress<T>>,
+  read: () -> Flow<ShownValue<T>>,
+  startWatching: ((Fetched<T>?) -> Operation?)? = null,
+  stopWatching: () -> Unit = {},
+): Flow<QueryState<T>> = flow {
+  coroutineScope {
+    var revision = progress.value.revision
+    var reads = subscribe(read())
+    val first = reads.receive()
+    val check = startWatching?.invoke(first.fetched)
+    try {
+      // A stale first value shows Fetching until the check starts a fetch or decides to skip it.
+      var checking = check?.let { operation ->
+        launch { operation.state.first { it is OperationState.Terminal } }
+      }
+      val changes = progress.map { Unit }.conflate().produceIn(this)
+      var latest: ShownValue<T>? = first
+      var visibleWrite = progress.value.write?.takeIf { it.isVisible(null, first) }
+
+      while (true) {
+        val current = progress.value
+        if (current.write !== visibleWrite) visibleWrite = null
+        if (current.status is FetchStatus.Fetching) checking = null
+
+        if (revision != current.revision) {
+          revision = current.revision
+          checking = null
+          val snapshot = current.snapshot
+          if (snapshot == null || !snapshot.matches(latest)) {
+            // Ignore any buffered values from the old subscription. With no snapshot, wait for
+            // the new read before publishing Idle. ShownValue(null, false) is a valid empty read.
+            reads = subscribe(read(), reads)
+            latest = snapshot
+          }
+        }
+        latest?.let { emit(current.state(it, visibleWrite, checking != null)) }
+
+        select<Unit> {
+          changes.onReceive {}
+          checking?.onJoin { checking = null }
+          reads.onReceive { next ->
+            val write = progress.value.write
+            if (write?.isVisible(latest, next) == true) visibleWrite = write
+            latest = next
+          }
+        }
+      }
+    } finally {
+      stopWatching()
+    }
+  }
+}
+  .distinctUntilChanged(::sameState)
+
+private fun ShownValue<*>.matches(other: ShownValue<*>?): Boolean =
+  other != null && unconfirmed == other.unconfirmed && sameFetched(fetched, other.fetched)
+
+/** Keep a keyed store pinned until the replacement subscription has acquired its first value. */
+private fun <T> CoroutineScope.subscribe(
+  values: Flow<T>,
+  previous: ReceiveChannel<T>? = null,
+): ReceiveChannel<T> = produce {
+  var retiring = previous
+  try {
+    values.collect { value ->
+      retiring?.cancel()
+      retiring = null
+      send(value)
+    }
+  } finally {
+    retiring?.cancel()
+  }
+  // A finite store can still be read again on the next write.
+  awaitCancellation()
+}
+
+internal data class QueryProgress<T>(
+  val status: FetchStatus,
+  val saves: Int = 0,
+  val write: QueryWrite<T>? = null,
+  val revision: Long = 0,
+  val snapshot: ShownValue<T>? = null,
+) {
+  fun state(value: ShownValue<T>, visibleWrite: QueryWrite<T>?, checking: Boolean): QueryState<T> {
+    val displayedStatus =
+      when {
+        visibleWrite != null -> FetchStatus.Idle
+        checking -> FetchStatus.Fetching(forced = false)
+        else -> status
+      }
+    val pendingSaves = if (visibleWrite?.isSave == true) saves - 1 else saves
+    return QueryState(value.fetched, displayedStatus, value.unconfirmed || pendingSaves > 0)
+  }
+}
+
+/** A single response being written, including stores which transform the response on write. */
+@OptIn(ExperimentalAtomicApi::class)
+internal class QueryWrite<T>(
+  private val answer: Fetched<T>,
+  val isSave: Boolean,
+  private val clock: Clock,
+) {
+  private val fetchedAt = checkNotNull(answer.fetchedAt)
+  private val checked = AtomicBoolean(false)
+
+  /** A fresh response replaces invalidated data. Otherwise keep any newer usable record. */
+  fun keepsStored(storedAt: Instant?, invalidated: Boolean): Boolean {
+    checked.store(true)
+    return (answer.invalidated || !invalidated) &&
+      storedAt != null &&
+      storedAt > fetchedAt &&
+      storedAt <= clock.now()
+  }
+
+  fun isVisible(previous: ShownValue<T>?, next: ShownValue<T>): Boolean {
+    val record = next.fetched
+    val before = previous?.fetched
+    // Durable stores can round timestamps to whole milliseconds.
+    val writtenAt = fetchedAt.toEpochMilliseconds()
+    val at = record?.fetchedAt?.toEpochMilliseconds()
+    if (at != null && at < writtenAt) return false
+
+    if (previous != null) {
+      if (record == null || before == null) return record !== before
+      if (record.fetchedAt != before.fetchedAt) return true
+      // A delayed invalidation can have the same timestamp as the answer.
+      if (record.value == before.value) return false
+    }
+
+    // Once the store checks the write, it can round the value or overlay pending mutations.
+    return record != null &&
+      at == writtenAt &&
+      record.invalidated == answer.invalidated &&
+      (checked.load() || record.value == answer.value)
+  }
+}

@@ -404,6 +404,7 @@ class OptimisticQueryStoreRestartTest {
         flags.truth.data,
         write = { _, _ -> error("Disk full") },
         clear = flags.truth::clearFetched,
+        invalidate = flags.truth::invalidate,
       )
     // The clock stands still while failed commits wait out their pauses, so both rows send at START
     val store =
@@ -454,6 +455,7 @@ class OptimisticQueryStoreRestartTest {
           flags.truth.writeFetched(fetched, keepsStored)
         },
         clear = flags.truth::clearFetched,
+        invalidate = flags.truth::invalidate,
       )
     val after =
       process()

@@ -24,7 +24,6 @@ import dev.zacsweers.fieldspottr.OutboxRowQueries
 import dev.zacsweers.fieldspottr.createFSDatabase
 import dev.zacsweers.fieldspottr.data.core.DataScope
 import dev.zacsweers.fieldspottr.data.core.EntryId
-import dev.zacsweers.fieldspottr.data.core.OLD_CHANGE
 import dev.zacsweers.fieldspottr.data.core.OperationState
 import dev.zacsweers.fieldspottr.data.core.OutboxChange
 import dev.zacsweers.fieldspottr.data.core.OutboxEntry
@@ -32,19 +31,20 @@ import dev.zacsweers.fieldspottr.data.core.OutboxKey
 import dev.zacsweers.fieldspottr.data.core.OutboxStatus
 import dev.zacsweers.fieldspottr.data.core.OutboxStore
 import dev.zacsweers.fieldspottr.data.core.PayloadCodec
-import dev.zacsweers.fieldspottr.data.core.TaggedFormat
 import dev.zacsweers.fieldspottr.data.core.UnreadableEntryException
 import dev.zacsweers.fieldspottr.data.core.asCodec
-import dev.zacsweers.fieldspottr.data.core.assertOneTypePerName
-import dev.zacsweers.fieldspottr.data.core.assertUnreadableRowIsHandled
 import dev.zacsweers.fieldspottr.data.core.enqueue
 import dev.zacsweers.fieldspottr.data.core.exchangingSender
-import dev.zacsweers.fieldspottr.data.core.impl.UNKNOWN_REPLY
+import dev.zacsweers.fieldspottr.data.core.hasUnknownReply
 import dev.zacsweers.fieldspottr.data.core.replying
 import dev.zacsweers.fieldspottr.data.core.sender
+import dev.zacsweers.fieldspottr.data.core.testing.OLD_CHANGE
 import dev.zacsweers.fieldspottr.data.core.testing.OutboxStoreContract
+import dev.zacsweers.fieldspottr.data.core.testing.TaggedFormat
 import dev.zacsweers.fieldspottr.data.core.testing.TestClock
 import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
+import dev.zacsweers.fieldspottr.data.core.testing.assertOneTypePerName
+import dev.zacsweers.fieldspottr.data.core.testing.assertUnreadableRowIsHandled
 import dev.zacsweers.fieldspottr.data.core.testing.awaitNamed
 import dev.zacsweers.fieldspottr.data.core.testing.changesIn
 import dev.zacsweers.fieldspottr.data.core.testing.discardDirectly
@@ -724,7 +724,7 @@ class SqlDelightOutboxStoreSizeTest {
     val sent = queued.copy(status = OutboxStatus.Sent, reply = "x".repeat(65))
     assertThat(store.update(sent, expected = OutboxStatus.Queued)).isTrue()
 
-    assertThat(store.entry(id).first()?.reply).isEqualTo(UNKNOWN_REPLY)
+    assertThat(store.entry(id).first()?.hasUnknownReply).isEqualTo(true)
   }
 
   @Test
@@ -751,7 +751,7 @@ class SqlDelightOutboxStoreSizeTest {
     val sent = withTimeout(10.seconds) { rows.entry(id).first { it?.status == OutboxStatus.Sent } }
     scope.cancel()
 
-    assertThat(sent?.reply).isEqualTo(UNKNOWN_REPLY)
+    assertThat(sent?.hasUnknownReply).isEqualTo(true)
     senderFailures.assertSingle<IllegalArgumentException>()
     failures.assertNone()
   }

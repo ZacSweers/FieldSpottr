@@ -84,14 +84,14 @@ internal constructor(
   val favorites: Flow<Set<String>> = query.dataAutoFetch.values().map { it.orEmpty() }
 
   /** Changes the server has not confirmed, oldest first, for a badge and for retry. */
-  val unsynced: Flow<List<PendingMutation<FavoriteChange>>> = store.pending
+  val unsynced: Flow<List<PendingMutation<FavoriteChange>>> = query.pending
 
   /** Turns [group]'s favorite [on] or off. The handle settles once the server has it. */
-  fun setFavorite(group: String, on: Boolean): Operation = store.mutate(FavoriteChange(group, on))
+  fun setFavorite(group: String, on: Boolean): Operation = query.mutate(FavoriteChange(group, on))
 
   /** Sends a change the server rejected again. */
-  fun retry(id: EntryId): Operation = store.retry(id)
+  fun retry(id: EntryId): Operation = query.retry(id)
 
   /** Drops a change the server rejected, so [favorites] shows the truth without it. */
-  fun discard(id: EntryId): Operation = store.discard(id)
+  fun discard(id: EntryId): Operation = query.discard(id)
 }
