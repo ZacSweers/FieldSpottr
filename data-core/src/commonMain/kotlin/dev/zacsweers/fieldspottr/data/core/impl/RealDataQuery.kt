@@ -766,37 +766,38 @@ internal class RealDataQuery<T>(
    * coroutine [write] starts that fails, as [runWrite] describes. A mark that fails is reported,
    * and [markStale] keeps the value stale for this query's checks.
    */
-  private suspend fun saveOnce(write: suspend () -> T, counted: AtomicBoolean) {
-    val started = tickets.incrementAndFetch()
-    val markToken = staleMark.fetchStarted()
-    val fetchedAt = clock.now()
-    try {
-      val value = runWrite(write)
-      // A write that ignored cancellation stores nothing once the owner stopped
-      currentCoroutineContext().ensureActive()
-      writeAnswer(value, fetchedAt, started, markToken, counted)
-    } catch (t: Throwable) {
-      // A failed store write ends its write phase, and the status stays as it was
-      if (progress.value.writing) {
-        setStatus(status.value)
-      }
-      if (currentCoroutineContext().isActive) {
-        failedSave = t
-        runCatchingCancellable {
-            markStale {
-              val view = store as? OptimisticView<T>
-              if (view != null) {
-                view.saveFailed()
-              } else {
-                store.invalidate()
+  private suspend fun saveOnce(write: suspend () -> T, counted: AtomicBoolean) =
+    (store as? OptimisticView<T>)?.beginRequest().use {
+      val started = tickets.incrementAndFetch()
+      val markToken = staleMark.fetchStarted()
+      val fetchedAt = clock.now()
+      try {
+        val value = runWrite(write)
+        // A write that ignored cancellation stores nothing once the owner stopped
+        currentCoroutineContext().ensureActive()
+        writeAnswer(value, fetchedAt, started, markToken, counted)
+      } catch (t: Throwable) {
+        // A failed store write ends its write phase, and the status stays as it was
+        if (progress.value.writing) {
+          setStatus(status.value)
+        }
+        if (currentCoroutineContext().isActive) {
+          failedSave = t
+          runCatchingCancellable {
+              markStale {
+                val view = store as? OptimisticView<T>
+                if (view != null) {
+                  view.saveFailed()
+                } else {
+                  store.invalidate()
+                }
               }
             }
-          }
-          .onFailure(onFailure)
+            .onFailure(onFailure)
+        }
+        throw t
       }
-      throw t
     }
-  }
 
   /**
    * Runs [check] on this query's key, so it never races a fetch. A forced request can take the
@@ -979,69 +980,71 @@ internal class RealDataQuery<T>(
     forced: Boolean,
     automatic: Boolean = false,
     replaceable: Check? = null,
-  ) {
-    if (replaceable == null) {
-      setStatus(FetchStatus.Fetching(forced))
-    }
-    // Outside the try, whose catch would only rethrow it, so a fetch reports an end only after a
-    // start
-    if (replaceable != null && replaceable.isReplaced) {
-      throw CancellationException("Replaced by a forced fetch")
-    }
-    try {
-      events?.invoke { fetchStart(forced) }
-      val started = tickets.incrementAndFetch()
-      val markToken = staleMark.fetchStarted()
-      val fetchedAt = clock.now()
-      val value = fetch()
-      // A fetch superseded while it ran never writes, even one whose fetch ignored cancellation
-      currentCoroutineContext().ensureActive()
-      if (replaceable != null && !replaceable.commit()) {
+  ) =
+    (store as? OptimisticView<T>)?.beginRequest().use {
+      if (replaceable == null) {
+        setStatus(FetchStatus.Fetching(forced))
+      }
+      // Outside the try, whose catch would only rethrow it, so a fetch reports an end only after a
+      // start
+      if (replaceable != null && replaceable.isReplaced) {
         throw CancellationException("Replaced by a forced fetch")
       }
-      writeAnswer(value, fetchedAt, started, markToken)
-      events?.invoke { fetchEnd(FetchOutcome.Stored) }
-    } catch (t: Throwable) {
-      // Replaced by a forced fetch, whose check sets the status from here on
-      if (replaceable != null && !replaceable.commit()) {
-        events?.invoke { fetchEnd(FetchOutcome.Superseded) }
-        throw t
-      }
-      // Stopped by its owner or by the fetch itself, or replaced by a newer forced fetch that
-      // starts only after this one ends and then sets its own status
-      if (!currentCoroutineContext().isActive) {
-        setStatus(FetchStatus.Idle)
-        // The runner records a replacement before it cancels this command
-        val outcome =
-          if (currentCommandWasReplaced()) {
-            FetchOutcome.Superseded
-          } else {
-            FetchOutcome.Cancelled
-          }
-        events?.invoke { fetchEnd(outcome) }
-        throw t
-      }
-      // Set before the hold-off, so the status names this failure whatever the policy does
-      setStatus(FetchStatus.Failed(t))
-      events?.invoke { fetchEnd(FetchOutcome.Failed) }
-      if (automatic) {
-        try {
-          val record =
-            holdOff.failed(clock.now(), offline = !online.value, cause = t) { failures ->
-              retry.holdOffWindow(failures, t, onFailure)
-            }
-          events?.invoke { holdOffStart(record.until.takeUnless { record.declined }) }
-        } catch (policyError: Throwable) {
-          // holdOffWindow reports an Exception itself, so only an Error, like TODO()'s, gets here.
-          // The fetch's own failure is reported first, as DataQuery.stateAutoFetch describes.
-          onFetchFailure(t)
-          throw policyError
+      try {
+        events?.invoke { fetchStart(forced) }
+        val started = tickets.incrementAndFetch()
+        val markToken = staleMark.fetchStarted()
+        val fetchedAt = clock.now()
+        val value = fetch()
+        // A fetch superseded while it ran never writes, even one whose fetch ignored cancellation
+        currentCoroutineContext().ensureActive()
+        if (replaceable != null && !replaceable.commit()) {
+          throw CancellationException("Replaced by a forced fetch")
         }
+        writeAnswer(value, fetchedAt, started, markToken)
+        events?.invoke { fetchEnd(FetchOutcome.Stored) }
+      } catch (t: Throwable) {
+        // Replaced by a forced fetch, whose check sets the status from here on
+        if (replaceable != null && !replaceable.commit()) {
+          events?.invoke { fetchEnd(FetchOutcome.Superseded) }
+          throw t
+        }
+        // Stopped by its owner or by the fetch itself, or replaced by a newer forced fetch that
+        // starts only after this one ends and then sets its own status
+        if (!currentCoroutineContext().isActive) {
+          setStatus(FetchStatus.Idle)
+          // The runner records a replacement before it cancels this command
+          val outcome =
+            if (currentCommandWasReplaced()) {
+              FetchOutcome.Superseded
+            } else {
+              FetchOutcome.Cancelled
+            }
+          events?.invoke { fetchEnd(outcome) }
+          throw t
+        }
+        // Set before the hold-off, so the status names this failure whatever the policy does
+        setStatus(FetchStatus.Failed(t))
+        events?.invoke { fetchEnd(FetchOutcome.Failed) }
+        if (automatic) {
+          try {
+            val record =
+              holdOff.failed(clock.now(), offline = !online.value, cause = t) { failures ->
+                retry.holdOffWindow(failures, t, onFailure)
+              }
+            events?.invoke { holdOffStart(record.until.takeUnless { record.declined }) }
+          } catch (policyError: Throwable) {
+            // holdOffWindow reports an Exception itself, so only an Error, like TODO()'s, gets
+            // here.
+            // The fetch's own failure is reported first, as DataQuery.stateAutoFetch describes.
+            onFetchFailure(t)
+            throw policyError
+          }
+        }
+        // The handle settles Failed and the failure reporter hears it
+        throw t
       }
-      // The handle settles Failed and the failure reporter hears it
-      throw t
     }
-  }
 
   /**
    * Writes the [value] that work with start ticket [started] got from the server, as fetched at

@@ -65,6 +65,7 @@ import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -123,6 +124,7 @@ import kotlinx.coroutines.sync.withLock
  */
 @OptIn(DelicateDataLayerApi::class, ExperimentalAtomicApi::class, ExperimentalUuidApi::class)
 internal class RealOptimisticQueryStores<K : Any, T, M>(
+  private val owner: CoroutineScope,
   private val rows: OutboxStore<KeyedMutation<K, M>>,
   /** Joins this set to the outbox engine over [rows] as its handle, once, to build [outbox]. */
   attach: (RowOwner<KeyedMutation<K, M>>) -> OwnedRows<KeyedMutation<K, M>>,
@@ -386,7 +388,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     when (this) {
       OperationState.Succeeded -> Kind.Sent
       is OperationState.Failed -> Kind.Failed
-      OperationState.Cancelled -> Kind.HandedOff
+      OperationState.Cancelled -> if (owner.isActive) Kind.Dropped else Kind.HandedOff
     }
 
   /**
@@ -400,6 +402,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     mark: Mark?,
     applies: (Known<K, M>) -> Boolean = { true },
   ) {
+    if (kind == Kind.Dropped) mutatedHere.update { it.removing(change) }
     val now = clock.now()
     val timer = if (kind == Kind.HandedOff) expiryTimer(change) else null
     val next = edit { s ->
@@ -501,10 +504,15 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
    * by the outcome, in one update. If the requeue itself fails, like on a store error, only the
    * mark goes, and the view falls back to the change's settled state, whatever happened meanwhile.
    */
-  override fun retry(id: EntryId): Operation {
+  override fun retry(id: EntryId): Operation = retry(id, null)
+
+  private fun retry(id: EntryId, key: K?): Operation {
     val mark = Mark(Kind.Pending)
     val change = mark(id, mark)
-    val operation = outbox.retry(id)
+    val operation =
+      outbox.retryOwned(id) {
+        require(key == null || key == it.key) { "Row $id belongs to another key" }
+      }
     if (change != null) {
       sharing.launch {
         val outcome = operation.await()
@@ -525,10 +533,15 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
    * however late the list is, then discards the row. Once the discard succeeds, the change settles
    * Dropped. If it fails, as when the row already sends, only the call's mark goes.
    */
-  override fun discard(id: EntryId): Operation {
+  override fun discard(id: EntryId): Operation = discard(id, null)
+
+  private fun discard(id: EntryId, key: K?): Operation {
     val mark = Mark(Kind.Dropped)
     val change = mark(id, mark)
-    val operation = outbox.discard(id)
+    val operation =
+      outbox.discardOwned(id) {
+        require(key == null || key == it.key) { "Row $id belongs to another key" }
+      }
     if (change != null) {
       sharing.launch {
         if (operation.await() == OperationState.Succeeded) {
@@ -811,7 +824,15 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
       }
     }
     edit { s ->
-      also(s.confirming(key, fetchedAt, now, settledRows = settled.takeUnless { s.watching }))
+      also(
+        s.confirming(
+          key,
+          fetchedAt,
+          now,
+          settledRows = settled.takeUnless { s.watching },
+          active = { k, sentAt -> bases.load()[k]?.requests?.load()?.any { it <= sentAt } == true },
+        )
+      )
     }
   }
 
@@ -996,6 +1017,12 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
   private inner class KeyStore(private val key: K, private val base: Base<T>) :
     OptimisticQueryStore<T, M>, OptimisticView<T> {
     private val truth = base.store
+
+    override fun beginRequest(): AutoCloseable {
+      val start = clock.now()
+      base.requests.update { it.adding(start) }
+      return AutoCloseable { base.requests.update { it.removing(start) } }
+    }
 
     // A value is unconfirmed while its plan applies a change on top of the truth that waits, sends,
     // or was sent and is not in the truth yet. A change committed with an unknown answer is not: it
@@ -1277,14 +1304,14 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
       this@RealOptimisticQueryStores.pending(key)
 
     override fun retry(id: EntryId): Operation =
-      otherKey(id) ?: this@RealOptimisticQueryStores.retry(id)
+      otherKey(id) ?: this@RealOptimisticQueryStores.retry(id, key)
 
     override fun discard(id: EntryId): Operation =
-      otherKey(id) ?: this@RealOptimisticQueryStores.discard(id)
+      otherKey(id) ?: this@RealOptimisticQueryStores.discard(id, key)
 
     /**
-     * A failed handle when the set knows row [id] belongs to another key, else null. A row the set
-     * does not know passes, like before its first row list.
+     * A failed handle when the set knows row [id] belongs to another key, else null. The outbox
+     * validates persisted ownership on the row lane before making a change.
      */
     private fun otherKey(id: EntryId): Operation? {
       val s = state.value
@@ -1767,6 +1794,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
       fetchedAt: Instant?,
       now: Instant,
       settledRows: Set<EntryId>?,
+      active: (K, Instant) -> Boolean,
     ): SetState<K, T, M> {
       val records =
         committed
@@ -1774,7 +1802,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
             val passed = it.passed || (settledRows != null && it.change in settledRows)
             it.marked(confirmed = it.confirmed || it.confirmedBy(key, fetchedAt), passed = passed)
           }
-          .filter { !it.isExpired(now) }
+          .filter { !it.isExpired(now) || active(it.key, it.sentAt) }
           .toPersistentList()
       val gone =
         committed.map { it.change }.filter { change -> records.none { it.change == change } }
@@ -1922,6 +1950,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
   private class Base<T>(open: () -> QueryStore<T>) {
     val store: QueryStore<T> by lazy(open)
     val lock = Mutex()
+    val requests = AtomicReference(persistentListOf<Instant>())
   }
 
   /** A change [mutate] made on [key] in this process, and whether a save overlapped it since. */

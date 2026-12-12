@@ -25,6 +25,9 @@ internal data class ShownValue<out T>(val fetched: Fetched<T>?, val unconfirmed:
 internal interface OptimisticView<T> : QueryStore<T> {
   val shown: Flow<ShownValue<T>>
 
+  /** Keep intervening commits until the request has finished writing its answer. */
+  fun beginRequest(): AutoCloseable
+
   suspend fun writeSaved(fetched: Fetched<T>, keepsStored: KeepsStored)
 
   suspend fun saveFailed()

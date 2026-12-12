@@ -102,9 +102,11 @@ internal fun <M> OwnedRows<M>.keyedByUnit(): OwnedRows<KeyedMutation<Unit, M>> {
       admission: CancellableAdmission,
     ): OutboxOperation = outbox.enqueue(id, payload.mutation, ordering, line, admission)
 
-    override fun retry(id: EntryId): Operation = outbox.retry(id)
+    override fun retryOwned(id: EntryId, check: (KeyedMutation<Unit, M>) -> Unit): Operation =
+      outbox.retryOwned(id) { check(KeyedMutation(Unit, it)) }
 
-    override fun discard(id: EntryId): Operation = outbox.discard(id)
+    override fun discardOwned(id: EntryId, check: (KeyedMutation<Unit, M>) -> Unit): Operation =
+      outbox.discardOwned(id) { check(KeyedMutation(Unit, it)) }
   }
 }
 

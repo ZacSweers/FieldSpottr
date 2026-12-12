@@ -11,6 +11,8 @@ import assertk.assertions.messageContains
 import dev.zacsweers.fieldspottr.data.core.testing.Add
 import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
 import dev.zacsweers.fieldspottr.data.core.testing.addOnce
+import dev.zacsweers.fieldspottr.data.core.testing.insertNew
+import dev.zacsweers.fieldspottr.data.core.testing.move
 import dev.zacsweers.fieldspottr.data.core.testing.testClock
 import kotlin.test.Test
 import kotlin.time.Instant
@@ -21,6 +23,46 @@ import kotlinx.coroutines.test.runTest
 
 /** Retry and discard on a key's store, which act only on that key's rows. */
 class OptimisticQueryStoreRowCallsTest {
+
+  @Test
+  fun `a fresh store checks persisted ownership before retry and discard`() = runTest {
+    val storage = InMemoryOutboxStores()
+    val rows = storage.open(Tags.name, Tags.serializer)
+    val id = rows.insertNew("x", KeyedMutation("x", Add("secret")))
+    rows.move(id, OutboxStatus.Failed("failed"))
+    val sets =
+      DataScope.Factory({}, online = MutableStateFlow(false), stores = storage)
+        .create(backgroundScope, setOf(Tags.sender { _, _ -> }))
+        .optimisticStores(Tags, base = { QueryStore.inMemory<List<String>>() }, apply = ::addOnce)
+    val y = sets("y")
+    val retry = y.retry(id)
+    runCurrent()
+    assertOtherKey(retry.state.value, id)
+    assertOtherKey(y.discard(id).await(), id)
+    assertThat(rows.entry(id).first()?.status).isEqualTo(OutboxStatus.Failed("failed"))
+    assertThat(sets.discard(id).await()).isEqualTo(OperationState.Succeeded)
+  }
+
+  @Test
+  fun `a clear by another owner removes unobserved local changes`() = runTest {
+    val storage = InMemoryOutboxStores()
+    val sets =
+      DataScope.Factory({}, online = MutableStateFlow(false), stores = storage)
+        .create(backgroundScope, setOf(Tags.sender { _, _ -> }))
+        .optimisticStores(
+          Tags,
+          base = { QueryStore.inMemory(Fetched(listOf("a"), START)) },
+          apply = ::addOnce,
+        )
+    val x = sets("x")
+    val op = x.mutate(Add("b"))
+    op.stored.await()
+    storage.clearAll()
+    assertThat(op.await()).isEqualTo(OperationState.Cancelled)
+    runCurrent()
+    assertThat(x.data.first()?.value).isEqualTo(listOf("a"))
+  }
+
   /** Fails unless [operation] failed for naming row [id] of another key, with no payload. */
   private fun assertOtherKey(operation: OperationState?, id: EntryId) {
     val failed = operation as? OperationState.Failed

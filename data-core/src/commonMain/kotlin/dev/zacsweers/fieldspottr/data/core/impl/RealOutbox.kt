@@ -141,9 +141,9 @@ internal interface OwnedRows<P> {
     admission: CancellableAdmission,
   ): OutboxOperation
 
-  fun retry(id: EntryId): Operation
+  fun retryOwned(id: EntryId, check: (P) -> Unit): Operation
 
-  fun discard(id: EntryId): Operation
+  fun discardOwned(id: EntryId, check: (P) -> Unit): Operation
 }
 
 /**
@@ -171,7 +171,11 @@ internal class AttachedOutbox<E>(val engine: RealOutbox<E>) : Outbox<E>, OwnedRo
 
   override fun retry(id: EntryId): Operation = engine.retry(id)
 
+  override fun retryOwned(id: EntryId, check: (E) -> Unit) = engine.retry(id, check)
+
   override fun discard(id: EntryId): Operation = engine.discard(id)
+
+  override fun discardOwned(id: EntryId, check: (E) -> Unit) = engine.discard(id, check)
 
   override fun operation(id: EntryId): Operation = engine.operation(id)
 }
@@ -542,9 +546,10 @@ internal class RealOutbox<E>(
    * [endAttempt] gives. It starts following after the lookup and the requeue, so a store that
    * throws fails this handle with that exception.
    */
-  fun retry(id: EntryId): Operation =
+  fun retry(id: EntryId, checkPayload: (E) -> Unit = {}): Operation =
     tracked(id, Ordering.Keyed(Row(id))) { attempt ->
       val row = store.entry(id).first()
+      if (row != null) checkPayload(row.payload)
       when (row?.status) {
         is OutboxStatus.Failed -> {
           forget(id)
@@ -566,8 +571,8 @@ internal class RealOutbox<E>(
     }
 
   // Its caller does not own the command, so the handle cannot cancel it
-  fun discard(id: EntryId): Operation =
-    actions.run(Ordering.Keyed(Row(id))) { discardRow(id, superseded = false) }
+  fun discard(id: EntryId, checkPayload: (E) -> Unit = {}): Operation =
+    actions.run(Ordering.Keyed(Row(id))) { discardRow(id, superseded = false, checkPayload) }
 
   /**
    * Discards row [id] and reverts its change, unless that already happened. It runs on the row's
@@ -577,12 +582,13 @@ internal class RealOutbox<E>(
    * discarded, a row that is gone or no longer waits is left as it is, and [RowOwner.superseded]
    * hears of the row once its discard landed.
    */
-  private suspend fun discardRow(id: EntryId, superseded: Boolean) {
+  private suspend fun discardRow(id: EntryId, superseded: Boolean, checkPayload: (E) -> Unit = {}) {
     val row = store.entry(id).first()
     if (superseded && row?.status != OutboxStatus.Queued) {
       return
     }
     checkNotNull(row) { "$id is gone" }
+    checkPayload(row.payload)
     val pending = row.status == OutboxStatus.Queued || row.status is OutboxStatus.Failed
     // The reverted mark and the revert are one step, as OutboxEntry.reverted requires
     withContext(NonCancellable) {

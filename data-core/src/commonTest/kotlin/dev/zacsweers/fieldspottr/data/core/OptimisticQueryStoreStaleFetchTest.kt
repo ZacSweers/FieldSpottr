@@ -15,6 +15,9 @@ import kotlin.test.Test
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
 /**
@@ -23,6 +26,31 @@ import kotlinx.coroutines.test.runTest
  * to its value.
  */
 class OptimisticQueryStoreStaleFetchTest {
+
+  @Test
+  fun `a slow query keeps intervening commits when another key prunes`() = runTest {
+    val data = testDataScope(clock = testClock(START), senders = setOf(Tags.sender { _, _ -> }))
+    val base = QueryStore.inMemoryByKey<String, List<String>>()
+    base("x").write(listOf("a"), START - 1.hours)
+    val stores = data.optimisticStores(Tags, base = base, apply = ::addOnce)
+    val release = CompletableDeferred<Unit>()
+    val query =
+      data.query(stores("x"), Freshness.AlwaysStale) {
+        release.await()
+        listOf("a")
+      }
+    val fetch = query.refresh()
+    runCurrent()
+    stores.mutate("x", Add("b")).awaitSucceeded()
+    advanceTimeBy(11.minutes)
+    stores("y").write(listOf("other"), START + 11.minutes)
+    release.complete(Unit)
+    fetch.awaitSucceeded()
+    assertThat(base("x").data.value?.value).isEqualTo(listOf("a", "b"))
+    stores("y").write(listOf("other"), START + 11.minutes)
+    assertThat(stores.committedRecords).isEqualTo(0)
+  }
+
   @Test
   fun `a stale fetch that a server answer replaces lands stale`() = runTest {
     val data =

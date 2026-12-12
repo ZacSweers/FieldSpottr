@@ -590,6 +590,7 @@ private class RealDataScope(
     RealOptimisticQueryStores(
       rows = rows,
       attach = attach,
+      owner = scope,
       orderKey = orderKey,
       replies = replies,
       base = base,
