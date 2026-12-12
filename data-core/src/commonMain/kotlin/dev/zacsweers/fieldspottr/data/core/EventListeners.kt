@@ -5,46 +5,8 @@ package dev.zacsweers.fieldspottr.data.core
 import kotlin.time.Instant
 
 /**
- * Builds the listeners that hear what a data scope's outboxes do, like whether work waits in a
- * line, runs or waits to retry. Pass one to [DataScope.Factory]. Each method runs when its part is
- * built, and the part reports to the listener it returns. A part whose listener is the `None`
- * default does no listener work. A runner or a query takes its listener when it is built, like from
- * [DataScope.newActionRunner], [DataScope.query] or [DataScope.keyed], and the rules here apply to
- * that listener too.
- *
- * ```
- * val listeners =
- *   object : EventListeners {
- *     override fun outbox(name: String): OutboxListener =
- *       object : OutboxListener {
- *         override fun sendEnd(id: EntryId, attempt: Int, outcome: OutboxListener.SendOutcome) {
- *           log("send $name ${id.value} #$attempt: $outcome")
- *         }
- *       }
- *   }
- * ```
- *
- * Callbacks run on the thread where the event happens, which can be the caller's thread or any
- * thread of the data scope's dispatcher. So a listener must be safe to call from any thread, must
- * return fast and must never block. Events from two threads can arrive in either order.
- *
- * A callback that throws does not stop the part. The exception goes where a failure handler's throw
- * goes, as [DataScope.Factory] describes. A method here that throws fails the call that builds the
- * part.
- */
-interface EventListeners {
-  /** The listener of the outbox whose [OutboxKey.name] is [name]. */
-  fun outbox(name: String): OutboxListener = OutboxListener.None
-
-  companion object {
-    /** Builds no listeners. */
-    val None: EventListeners = object : EventListeners {}
-  }
-}
-
-/**
  * Hears the commands of one [ActionRunner], which takes it when it is built. Its callbacks follow
- * the rules in [EventListeners].
+ * the rules in [OutboxListener.Factory].
  */
 interface ActionListener {
   /**
@@ -67,9 +29,9 @@ interface ActionListener {
 
 /**
  * Hears one [DataQuery], which takes it when it is built. Its callbacks follow the rules in
- * [EventListeners]. A query runs its checks, fetches, invalidations and saves one at a time as
- * commands, and reports each one as [ActionListener] describes. A fetch reports between the start
- * and the end of its command. A forced fetch that a newer one replaced ends `Cancelled` in
+ * [OutboxListener.Factory]. A query runs its checks, fetches, invalidations and saves one at a time
+ * as commands, and reports each one as [ActionListener] describes. A fetch reports between the
+ * start and the end of its command. A forced fetch that a newer one replaced ends `Cancelled` in
  * [commandEnd], while its handle follows the newer fetch.
  */
 interface QueryListener : ActionListener {
@@ -125,6 +87,20 @@ interface QueryListener : ActionListener {
  * commit reports no [entryCommitted], and its [sendEnd] tells only how the send ended.
  */
 interface OutboxListener {
+  /**
+   * Builds a listener for each named outbox in a [DataScope.Factory]. A factory exception fails
+   * creation. Listener callbacks may run concurrently on any calling thread. Keep them brief and
+   * thread-safe. The scope reports a thrown callback without interrupting delivery.
+   */
+  fun interface Factory {
+    fun outbox(name: String): OutboxListener
+
+    companion object {
+      /** Disable outbox callbacks. */
+      val None = Factory { OutboxListener.None }
+    }
+  }
+
   /** `enqueue` stored entry [id]. */
   fun entryQueued(id: EntryId) {}
 

@@ -98,6 +98,7 @@ class OutboxOwedReadTest {
           afterTruthWrite?.invoke()
         },
         clear = truth::clearFetched,
+        invalidate = truth::invalidate,
       )
     return dataScope(sender)
       .optimisticStore(Flags, base = base, apply = { _, flag -> flag.on }, onFailure = own)

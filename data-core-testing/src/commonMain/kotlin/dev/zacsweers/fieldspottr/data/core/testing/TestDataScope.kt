@@ -4,9 +4,9 @@ package dev.zacsweers.fieldspottr.data.core.testing
 
 import dev.zacsweers.fieldspottr.data.core.DataScope
 import dev.zacsweers.fieldspottr.data.core.DelicateDataLayerApi
-import dev.zacsweers.fieldspottr.data.core.EventListeners
 import dev.zacsweers.fieldspottr.data.core.InMemoryOutboxStores
 import dev.zacsweers.fieldspottr.data.core.OutboxBacklog
+import dev.zacsweers.fieldspottr.data.core.OutboxListener
 import dev.zacsweers.fieldspottr.data.core.OutboxScheduler
 import dev.zacsweers.fieldspottr.data.core.OutboxSender
 import dev.zacsweers.fieldspottr.data.core.OutboxStore
@@ -147,7 +147,7 @@ fun TestScope.testDataScopeFactory(
   /** The outbox rows. Another factory's rows give a second writer over the same rows. */
   stores: InMemoryOutboxStores = InMemoryOutboxStores(),
   /** Builds a listener for each outbox, like a [RecordingEventListeners]. */
-  listeners: EventListeners = EventListeners.None,
+  listeners: OutboxListener.Factory = OutboxListener.Factory.None,
 ): TestDataScopeFactory {
   val onlineState = MutableStateFlow(online)
   val fetchFailures = TestFailures()
@@ -192,7 +192,7 @@ fun TestScope.testDataScope(
   retry: RetryPolicy = RetryPolicy.exponential(),
   fetchRetry: RetryPolicy = RetryPolicy.exponential(initial = 1.seconds, max = 1.minutes),
   senders: Set<OutboxSender<*>> = emptySet(),
-  listeners: EventListeners = EventListeners.None,
+  listeners: OutboxListener.Factory = OutboxListener.Factory.None,
 ): TestDataScope =
   testDataScopeFactory(eager, clock, online, scheduler, retry, fetchRetry, listeners = listeners)
     .create(backgroundScope, senders)

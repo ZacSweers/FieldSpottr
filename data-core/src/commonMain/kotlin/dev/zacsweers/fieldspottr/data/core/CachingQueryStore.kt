@@ -2,10 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.fieldspottr.data.core
 
-import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,47 +12,66 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** A [CachingQueryStore] over this store, which loads and saves in [scope]. */
 fun <T> QueryStore<T>.cachedIn(scope: DataScope): CachingQueryStore<T> =
   CachingQueryStore(this, scope)
 
+/** The synchronous state of a [CachingQueryStore]. */
+sealed interface CacheSnapshot<out T> {
+  /** Still waiting for the first read. */
+  data object Loading : CacheSnapshot<Nothing>
+
+  /** The read found no record or failed. */
+  data object Empty : CacheSnapshot<Nothing>
+
+  /** A record is available. Its value may itself be null. */
+  data class Loaded<T>(val fetched: Fetched<T>) : CacheSnapshot<T>
+}
+
 /**
- * A [QueryStore] that keeps [backing]'s record in memory, so [cached] reads the current value
- * without suspending. A query over it still reads the whole [Fetched] record to check freshness.
+ * Loads [backing] once, then serves reads and accepts edits in memory. Share one instance per
+ * backing store. Changes made directly to [backing] after the load will not appear here.
  *
- * It loads the saved record once, in [scope]. Until then [data] emits nothing, so the first
- * freshness check waits for the load, and writes wait too. It never reads [backing] again, so share
- * one instance per backing store, and do not write to [backing] past it.
+ * Edits wait for the load and return when visible in memory. A single saver in [scope] writes the
+ * newest queued edit after each save. Call [flush] to wait for persistence before stopping the
+ * scope. Cancellation can lose pending edits and prevents new collections and edits.
  *
- * A write completes when the new value is visible in memory. [scope] then saves each change to
- * [backing] in order, and may skip intermediate values when writes arrive faster than saves. Each
- * write or clear that changes the record is saved, also when it repeats the value before it, so a
- * caller can retry after a failed save. A save or a load that fails goes to
- * [DataScope.reportFailure], timeouts included, and readers keep the value in memory. A failed load
- * counts as an empty record.
- *
- * Cancelling [scope] cancels the calls that wait for the load, and every later collect of [data]
- * and every later edit, since nothing would save an edit then. It can drop a pending save.
+ * The scope reports load and save failures. A failed load starts empty. A failed save leaves the
+ * edit in memory and the saver available for another write, even of the same value.
  */
 class CachingQueryStore<T>(private val backing: QueryStore<T>, private val scope: DataScope) :
   QueryStore<T> {
-  // Null until the load publishes the saved record, so a loaded empty record stays apart
   private val memory = MutableStateFlow<Record<T>?>(null)
-
-  // Completes once memory holds the loaded record. A child of the owner's job, so stopping the
-  // owner cancels it, and with it every call that waits for the load.
   private val ready = CompletableDeferred<Unit>(scope.scope.coroutineContext[Job])
-
-  init {
+  // Only publication and claiming a batch need the lock. Never hold it across backing I/O.
+  private val lock = Mutex()
+  private var pending: CompletableDeferred<Result<Unit>>? = null
+  private val saver =
     scope.scope.launch {
-      val loaded = Record(attempt { backing.data.first() })
-      memory.value = loaded
+      val loaded = runCatchingCancellable { backing.data.first() }.onFailure(scope::reportFailure)
+      memory.value = Record(loaded.getOrNull(), null)
       ready.complete(Unit)
-      save(after = loaded)
+      save()
     }
+
+  /** Inspect the full record synchronously, distinguishing absence from a stored null. */
+  val snapshot: CacheSnapshot<T>
+    get() {
+      val record = memory.value ?: return CacheSnapshot.Loading
+      return record.fetched?.let { CacheSnapshot.Loaded(it) } ?: CacheSnapshot.Empty
+    }
+
+  /**
+   * Wait for the latest accepted edit or its coalesced replacement. Rethrow the save failure
+   * without stopping the saver. Cancelling this call leaves the save running.
+   */
+  suspend fun flush() {
+    awaitReady()
+    memory.value?.saved?.await()?.getOrThrow()
   }
 
   /** The current value, or null while loading or when nothing is stored. Never suspends. */
@@ -67,91 +84,56 @@ class CachingQueryStore<T>(private val backing: QueryStore<T>, private val scope
   }
 
   override suspend fun writeFetched(fetched: Fetched<T>, keepsStored: KeepsStored) {
-    edit { current ->
-      if (current != null && keepsStored(current.fetchedAt, current.invalidated)) {
-        null
-      } else {
-        Record(fetched)
-      }
-    }
+    edit(keepsStored) { fetched }
   }
 
   override suspend fun clearFetched(keepsStored: KeepsStored) {
-    edit { current ->
-      if (current != null && keepsStored(current.fetchedAt, current.invalidated)) {
-        null
-      } else {
-        Record(null)
-      }
-    }
+    edit(keepsStored) { null }
   }
 
   override suspend fun invalidate() {
-    edit { current -> current?.let { Record(it.copy(invalidated = true)) } }
+    edit(keepsStored = { _, _ -> false }, requiresRecord = true) { it?.copy(invalidated = true) }
   }
 
-  /**
-   * Waits for the load, then applies [change] to the record in memory in one update. [change]
-   * returns the record to publish, or null to keep the current one. Each published record is a new
-   * instance, so the saver saves it even when it holds the same value as the record before. It may
-   * run more than once.
-   */
-  private suspend fun edit(change: (current: Fetched<T>?) -> Record<T>?) {
+  private suspend fun edit(
+    keepsStored: KeepsStored,
+    requiresRecord: Boolean = false,
+    change: (Fetched<T>?) -> Fetched<T>?,
+  ) {
     awaitReady()
-    memory.update { record -> change(checkNotNull(record).fetched) ?: record }
+    lock.withLock {
+      val current = checkNotNull(memory.value).fetched
+      if (requiresRecord && current == null) return
+      if (current != null && keepsStored(current.fetchedAt, current.invalidated)) return
+      val saved = pending ?: CompletableDeferred<Result<Unit>>(saver).also { pending = it }
+      memory.value = Record(change(current), saved)
+    }
   }
 
-  /**
-   * Waits for the load. Throws [CancellationException] when the owner stops first, or has stopped
-   * since, because nothing would save an edit then.
-   */
   private suspend fun awaitReady() {
     ready.await()
-    scope.scope.coroutineContext.ensureActive()
+    saver.ensureActive()
   }
 
-  /**
-   * Saves each record that follows [after] to [backing], one at a time and in order. The state flow
-   * keeps only its newest record, so records that change during a save are skipped. [after] is what
-   * [backing] already holds, so it is not written back, and a file the load migrated keeps its
-   * bytes. A failed save leaves the saver running for the next edit.
-   */
-  private suspend fun save(after: Record<T>) {
-    var saved = after
+  private suspend fun save() {
     memory.filterNotNull().collect { record ->
-      if (record === saved) {
-        return@collect
+      val saved = record.saved ?: return@collect
+      lock.withLock {
+        // A newer edit in the same batch will complete the same waiters.
+        if (record !== memory.value) return@collect
+        pending = null
       }
-      saved = record
-      val fetched = record.fetched
-      attempt {
-        if (fetched == null) {
-          backing.clear()
-        } else {
-          backing.write(fetched)
-        }
+      val result = runCatchingCancellable {
+        val fetched = record.fetched
+        if (fetched == null) backing.clear() else backing.write(fetched)
       }
+      saved.complete(result)
+      result.onFailure(scope::reportFailure)
     }
   }
 
-  /**
-   * Runs [call] on [backing], or returns null when it fails. A [CancellationException] while this
-   * coroutine is still active, like a timeout inside [backing], is a failure of the call. So every
-   * failure goes to [DataScope.reportFailure] while the owner runs, and once the owner has stopped,
-   * this throws its cancellation.
-   */
-  private suspend inline fun <R> attempt(call: () -> R): R? =
-    try {
-      call()
-    } catch (e: Throwable) {
-      currentCoroutineContext().ensureActive()
-      scope.reportFailure(e)
-      null
-    }
-
-  /**
-   * The record in memory once loaded, null when nothing is stored. It compares by identity, so
-   * every edit the store accepts reaches the saver as a change.
-   */
-  private class Record<T>(val fetched: Fetched<T>?)
+  private class Record<T>(
+    val fetched: Fetched<T>?,
+    val saved: CompletableDeferred<Result<Unit>>?,
+  )
 }

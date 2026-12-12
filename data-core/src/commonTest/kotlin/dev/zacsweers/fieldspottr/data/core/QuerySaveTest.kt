@@ -235,6 +235,7 @@ class QuerySaveTest {
               cache.writeFetched(fetched, keepsStored)
             },
             clear = cache::clearFetched,
+            invalidate = cache::invalidate,
           )
         )
       val save = query.save { 2 }
@@ -266,6 +267,7 @@ class QuerySaveTest {
             returns.await()
           },
           clear = cache::clearFetched,
+          invalidate = cache::invalidate,
         )
       val query = data.query(store, Freshness.staleAfter(1.hours), fetch = fetch)
       advanceTimeBy(1.minutes)
@@ -299,6 +301,7 @@ class QuerySaveTest {
             returns.await()
           },
           clear = cache::clearFetched,
+          invalidate = cache::invalidate,
         )
       val store = data.optimisticStore<List<String>, Add>(SaveTags, base = base, apply = ::addOnce)
       val query = data.query(store, Freshness.staleAfter(1.hours)) { listOf("a", "z") }
@@ -337,6 +340,7 @@ class QuerySaveTest {
             returns.await()
           },
           clear = cache::clearFetched,
+          invalidate = cache::invalidate,
         )
       val query = data.query(store, Freshness.staleAfter(1.hours)) { error("unused") }
       advanceTimeBy(1.minutes)

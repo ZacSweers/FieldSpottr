@@ -19,6 +19,7 @@ import dev.zacsweers.fieldspottr.data.core.testing.assertSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.awaitFailed
 import dev.zacsweers.fieldspottr.data.core.testing.awaitSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.clearFetched
+import dev.zacsweers.fieldspottr.data.core.testing.invalidateFetched
 import dev.zacsweers.fieldspottr.data.core.testing.testClock
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScopeFactory
@@ -64,6 +65,7 @@ class DataQueryTest {
       write = { fetched, keepsStored ->
         stored.writeFetched(fetched, keepsStored)
       },
+      invalidate = stored::invalidateFetched,
     )
   // One more than what is stored, so each fetch stores a value of its own
   private val fetch = TestFetch { (stored.value?.value ?: 0) + 1 }
@@ -320,6 +322,7 @@ class DataQueryTest {
           }
           row.writeFetched(fetched, keepsStored)
         },
+        invalidate = row::invalidateFetched,
       )
     val freshness = Freshness.staleAfter(1.hours)
     val older = data.query(shared, freshness = freshness) { 1 }
@@ -406,6 +409,7 @@ class DataQueryTest {
           writes += fetched.value
           state.writeFetched(fetched, keepsStored)
         },
+        invalidate = state::invalidateFetched,
       )
     val firstStarted = CompletableDeferred<Unit>()
     val release = CompletableDeferred<Unit>()
@@ -478,6 +482,7 @@ class DataQueryTest {
         write = { fetched, keepsStored ->
           state.writeFetched(fetched, keepsStored)
         },
+        invalidate = state::invalidateFetched,
       )
     val query =
       testDataScope(clock = testClock(START))
@@ -520,6 +525,7 @@ class DataQueryTest {
         write = { fetched, keepsStored ->
           state.writeFetched(fetched, keepsStored)
         },
+        invalidate = state::invalidateFetched,
       )
     val fetchTwo = TestFetch { 2 }
     val query =
@@ -574,6 +580,7 @@ class DataQueryTest {
             values.emit(fetched)
           }
         },
+        invalidate = { error("Unexpected invalidation") },
       )
     fetch.respond = { error("offline") }
     val query =
@@ -742,6 +749,7 @@ class DataQueryTest {
           published.complete(Unit)
           finishWrite.await()
         },
+        invalidate = state::invalidateFetched,
       )
     var calls = 0
     val counting = TestFetch { ++calls }
@@ -849,6 +857,7 @@ class DataQueryTest {
         write = { fetched, keepsStored ->
           state.writeFetched(fetched, keepsStored)
         },
+        invalidate = state::invalidateFetched,
       )
     val handled = mutableListOf<Throwable>()
     val owner =
@@ -891,6 +900,7 @@ class DataQueryTest {
           writes += fetched.value
           state.writeFetched(fetched, keepsStored)
         },
+        invalidate = state::invalidateFetched,
       )
     val firstStarted = CompletableDeferred<Unit>()
     val release = CompletableDeferred<Unit>()
@@ -1790,6 +1800,7 @@ class DataQueryTest {
         write = { fetched, keepsStored ->
           state.writeFetched(fetched, keepsStored)
         },
+        invalidate = state::invalidateFetched,
       )
     data = testDataScope(clock = testClock(START))
     val query = data.query(store, Freshness.staleAfter(1.hours), fetch = fetch)

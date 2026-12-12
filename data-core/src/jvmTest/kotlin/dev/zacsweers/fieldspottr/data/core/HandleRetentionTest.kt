@@ -17,6 +17,7 @@ import dev.zacsweers.fieldspottr.data.core.testing.assertFailed
 import dev.zacsweers.fieldspottr.data.core.testing.assertRunning
 import dev.zacsweers.fieldspottr.data.core.testing.assertSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.clearFetched
+import dev.zacsweers.fieldspottr.data.core.testing.invalidateFetched
 import dev.zacsweers.fieldspottr.data.core.testing.testClock
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.writeFetched
@@ -190,6 +191,7 @@ class HandleRetentionTest {
         write = { fetched, keepsStored ->
           state.writeFetched(fetched, keepsStored)
         },
+        invalidate = state::invalidateFetched,
       )
     var thrown: ResponseException? = null
     val fetch =

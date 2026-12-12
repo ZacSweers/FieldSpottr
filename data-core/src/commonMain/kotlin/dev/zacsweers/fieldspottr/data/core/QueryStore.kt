@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
@@ -151,16 +150,14 @@ interface QueryStore<T> {
      * [write] serves [QueryStore.writeFetched] and [clear] serves [QueryStore.clearFetched]. Each
      * must check `keepsStored` and change the store in one update, as those describe.
      *
-     * Without [invalidate], invalidating reads the value and writes it back with the invalidated
-     * flag set. That is two steps, so a store that other writers share can lose a write between
-     * them. Such a store passes an [invalidate] that sets the flag in one update. The read also
-     * waits for [data] to emit, so a [data] that emits only after a fetch needs an [invalidate].
+     * [invalidate] must mark the current record in one update. Reading from [data] and writing back
+     * a copy can overwrite a concurrent edit.
      */
     fun <T> of(
       data: Flow<Fetched<T>?>,
       write: suspend (fetched: Fetched<T>, keepsStored: KeepsStored) -> Unit,
       clear: suspend (keepsStored: KeepsStored) -> Unit,
-      invalidate: (suspend () -> Unit)? = null,
+      invalidate: suspend () -> Unit,
     ): QueryStore<T> {
       val writer = write
       val clearer = clear
@@ -173,13 +170,7 @@ interface QueryStore<T> {
 
         override suspend fun clearFetched(keepsStored: KeepsStored) = clearer(keepsStored)
 
-        override suspend fun invalidate() {
-          if (invalidator != null) {
-            invalidator()
-          } else {
-            data.first()?.let { writer(it.copy(invalidated = true)) { _, _ -> false } }
-          }
-        }
+        override suspend fun invalidate() = invalidator()
       }
     }
   }

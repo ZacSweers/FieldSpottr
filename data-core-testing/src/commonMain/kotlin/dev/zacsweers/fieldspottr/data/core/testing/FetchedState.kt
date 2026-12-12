@@ -46,3 +46,8 @@ fun <T> MutableStateFlow<Fetched<T>?>.clearFetched(keepsStored: KeepsStored) {
     }
   }
 }
+
+/** Mark the current record stale without overwriting concurrent changes. */
+fun <T> MutableStateFlow<Fetched<T>?>.invalidateFetched() {
+  update { it?.copy(invalidated = true) }
+}

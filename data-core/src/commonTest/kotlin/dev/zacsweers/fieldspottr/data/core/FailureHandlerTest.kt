@@ -16,6 +16,7 @@ import dev.zacsweers.fieldspottr.data.core.testing.TestSend
 import dev.zacsweers.fieldspottr.data.core.testing.awaitFailed
 import dev.zacsweers.fieldspottr.data.core.testing.awaitSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.clearFetched
+import dev.zacsweers.fieldspottr.data.core.testing.invalidateFetched
 import dev.zacsweers.fieldspottr.data.core.testing.testClock
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScopeFactory
@@ -108,6 +109,7 @@ class FailureHandlerTest {
         write = { fetched, keepsStored ->
           state.writeFetched(fetched, keepsStored)
         },
+        invalidate = state::invalidateFetched,
       )
     val factory = testDataScopeFactory(clock = testClock(START))
     val fetch = TestFetch { 2 }

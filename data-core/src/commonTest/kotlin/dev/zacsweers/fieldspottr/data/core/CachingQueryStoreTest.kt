@@ -13,10 +13,15 @@ import assertk.assertions.isTrue
 import dev.zacsweers.fieldspottr.data.core.testing.QueryStoreContract
 import dev.zacsweers.fieldspottr.data.core.testing.TestFetch
 import dev.zacsweers.fieldspottr.data.core.testing.awaitSucceeded
+import dev.zacsweers.fieldspottr.data.core.testing.invalidateFetched
 import dev.zacsweers.fieldspottr.data.core.testing.testClock
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScopeFactory
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertSame
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
@@ -78,6 +83,77 @@ class CachingQueryStoreContractTest : QueryStoreContract() {
 }
 
 class CachingQueryStoreTest {
+
+  @Test
+  fun `snapshot distinguishes initial load empty records and stored null`() = runTest {
+    val data = DataScope(backgroundScope) { throw it }
+    val store = QueryStore.inMemory<String?>().cachedIn(data)
+    assertEquals(CacheSnapshot.Loading, store.snapshot)
+    store.flush()
+    assertEquals(CacheSnapshot.Empty, store.snapshot)
+    val record = Fetched<String?>(null, FETCHED)
+    store.write(record)
+    assertEquals(CacheSnapshot.Loaded(record), store.snapshot)
+    store.clear()
+    store.flush()
+    assertEquals(CacheSnapshot.Empty, store.snapshot)
+  }
+
+  @Test
+  fun `flush follows a coalesced edit and cancelling one waiter does not cancel the save`() =
+    runTest {
+      val release = CompletableDeferred<Unit>()
+      val backing = CountingStore()
+      backing.before += { release.await() }
+      val store = backing.cachedIn(testDataScope())
+      store.write("first", FETCHED)
+      runCurrent()
+      store.write("second", FETCHED)
+      val waiter = async { store.flush() }
+      val cancelled = async { store.flush() }
+      runCurrent()
+      store.write("third", FETCHED)
+      cancelled.cancelAndJoin()
+      assertThat(waiter.isCompleted).isFalse()
+      release.complete(Unit)
+      waiter.await()
+      assertEquals(listOf("first", "third"), backing.writes.map { it.value })
+      assertEquals("third", backing.state.value?.value)
+    }
+
+  @Test
+  fun `flush rethrows a failed save and the next edit can still persist`() = runTest {
+    val failures = mutableListOf<Throwable>()
+    val data = DataScope(backgroundScope) { failures += it }
+    val failure = IllegalStateException("Disk full")
+    val backing = CountingStore()
+    backing.before += { throw failure }
+    val store = backing.cachedIn(data)
+    store.write("first", FETCHED)
+    assertSame(failure, assertFailsWith<IllegalStateException> { store.flush() })
+    assertSame(failure, failures.single())
+    store.write("second", FETCHED)
+    store.flush()
+    assertEquals("second", backing.state.value?.value)
+  }
+
+  @Test
+  fun `stopping the owner cancels flush during a save and while queued`() = runTest {
+    val owner = Job(backgroundScope.coroutineContext[Job])
+    val backing = CountingStore()
+    backing.before += { awaitCancellation() }
+    val store = backing.cachedIn(DataScope(backgroundScope + owner) { throw it })
+    store.write("first", FETCHED)
+    val first = async { store.flush() }
+    runCurrent()
+    store.write("second", FETCHED)
+    val second = async { store.flush() }
+    runCurrent()
+    owner.cancelAndJoin()
+    assertFailsWith<CancellationException> { first.await() }
+    assertFailsWith<CancellationException> { second.await() }
+  }
+
   private val fileSystem = FakeFileSystem()
   private val path = "/store/a.json".toPath()
 
@@ -148,6 +224,7 @@ class CachingQueryStoreTest {
         },
         write = { _, _ -> },
         clear = {},
+        invalidate = { error("Unexpected invalidation") },
       )
     val store = backing.cachedIn(testDataScope())
 
@@ -169,6 +246,7 @@ class CachingQueryStoreTest {
         MutableStateFlow<Fetched<String>?>(null),
         write = { _, _ -> throw IllegalStateException("disk full") },
         clear = {},
+        invalidate = { error("Unexpected invalidation") },
       )
     val store = backing.cachedIn(data)
 
@@ -192,6 +270,7 @@ class CachingQueryStoreTest {
           state.value = fetched
         },
         clear = { state.value = null },
+        invalidate = state::invalidateFetched,
       )
     val store = backing.cachedIn(testDataScope())
 
@@ -213,6 +292,7 @@ class CachingQueryStoreTest {
         flow<Fetched<String>?> { withTimeout(10) { awaitCancellation() } },
         write = { _, _ -> },
         clear = {},
+        invalidate = { error("Unexpected invalidation") },
       )
     val store = backing.cachedIn(data)
 
@@ -255,6 +335,7 @@ class CachingQueryStoreTest {
         },
         write = { _, _ -> },
         clear = {},
+        invalidate = { error("Unexpected invalidation") },
       )
     val store = backing.cachedIn(data)
 

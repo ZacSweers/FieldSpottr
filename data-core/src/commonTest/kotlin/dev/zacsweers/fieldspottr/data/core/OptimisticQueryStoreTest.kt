@@ -38,6 +38,7 @@ import dev.zacsweers.fieldspottr.data.core.testing.awaitFailed
 import dev.zacsweers.fieldspottr.data.core.testing.awaitSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.clearFetched
 import dev.zacsweers.fieldspottr.data.core.testing.insertNew
+import dev.zacsweers.fieldspottr.data.core.testing.invalidateFetched
 import dev.zacsweers.fieldspottr.data.core.testing.testClock
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScopeFactory
@@ -1055,7 +1056,12 @@ class OptimisticQueryStoreTest {
     val backing = QueryStore.inMemory(Fetched(listOf("a"), START))
     val diskFull = IllegalStateException("Disk full")
     val failingWrites =
-      QueryStore.of(backing.data, clear = backing::clearFetched, write = { _, _ -> throw diskFull })
+      QueryStore.of(
+        backing.data,
+        clear = backing::clearFetched,
+        write = { _, _ -> throw diskFull },
+        invalidate = backing::invalidate,
+      )
     val store = data.optimisticStore(Tags, base = failingWrites, apply = ::addOnce)
 
     // The server took the change, so its handle succeeds and its retries are not spent
@@ -1217,6 +1223,7 @@ class OptimisticQueryStoreTest {
         write = { fetched, keepsStored ->
           row.writeFetched(fetched, keepsStored)
         },
+        invalidate = row::invalidateFetched,
       )
     val store =
       data.optimisticStore<String, SetText>(Note, base = base, apply = { _, edit -> edit.text })
@@ -1269,6 +1276,7 @@ class OptimisticQueryStoreTest {
           }
           row.writeFetched(fetched, keepsStored)
         },
+        invalidate = row::invalidateFetched,
       )
     val store =
       data.optimisticStore<String, SetText>(
@@ -1635,6 +1643,7 @@ class OptimisticQueryStoreTest {
             truth.writeFetched(fetched, keepsStored)
           },
           clear = truth::clearFetched,
+          invalidate = truth::invalidate,
         )
       val store = data.optimisticStore(Tags, base = base, apply = ::addOnce)
       val query = data.query(store, Freshness.staleAfter(1.hours), fetch = fetch)
@@ -1783,7 +1792,12 @@ class OptimisticQueryStoreTest {
     data = testDataScope(clock = testClock(START), senders = setOf(Tags.sender(send = send)))
     truth = QueryStore.inMemory(Fetched(listOf("a"), START))
     val base =
-      QueryStore.of(truth.data, write = { _, _ -> error("Disk full") }, clear = truth::clearFetched)
+      QueryStore.of(
+        truth.data,
+        write = { _, _ -> error("Disk full") },
+        clear = truth::clearFetched,
+        invalidate = truth::invalidate,
+      )
     val store = data.optimisticStore(Tags, base = base, apply = ::addOnce)
     val sent = store.mutate(Add("b"), rejectKey = "k")
     sent.awaitSucceeded()

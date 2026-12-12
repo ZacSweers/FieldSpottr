@@ -58,6 +58,7 @@ class OptimisticQueryStoreLinesTest {
         truth.writeFetched(fetched, keepsStored)
       },
       clear = truth::clearFetched,
+      invalidate = truth::invalidate,
     )
 
   /**

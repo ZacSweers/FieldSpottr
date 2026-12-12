@@ -374,7 +374,7 @@ interface DataScope {
        * succeeds. The default waits 1 second after the first failure in a row, doubles the wait up
        * to 1 minute, and never declines.
        *
-       * [listeners] builds a listener for each outbox, as [EventListeners] describes.
+       * [listeners] builds a listener for each outbox, as [OutboxListener.Factory] describes.
        */
       operator fun invoke(
         onFailure: (Throwable) -> Unit,
@@ -385,7 +385,7 @@ interface DataScope {
         clock: Clock = Clock.System,
         retry: RetryPolicy = RetryPolicy.exponential(),
         fetchRetry: RetryPolicy = RetryPolicy.exponential(initial = 1.seconds, max = 1.minutes),
-        listeners: EventListeners = EventListeners.None,
+        listeners: OutboxListener.Factory = OutboxListener.Factory.None,
       ): Factory =
         RealDataScopeFactory(
           onFailure = onFailure,
@@ -401,7 +401,14 @@ interface DataScope {
     }
   }
 
-  companion object
+  companion object {
+    /**
+     * Create a scope with default policies and in-memory outboxes. Use [Factory] for senders or
+     * custom storage.
+     */
+    operator fun invoke(scope: CoroutineScope, onFailure: (Throwable) -> Unit): DataScope =
+      Factory(onFailure).create(scope)
+  }
 }
 
 /** [DataScope.optimisticStores] with the serializer for a `@Serializable` key. */

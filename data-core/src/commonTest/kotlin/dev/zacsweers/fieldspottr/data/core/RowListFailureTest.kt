@@ -14,6 +14,7 @@ import dev.zacsweers.fieldspottr.data.core.testing.TestFetch
 import dev.zacsweers.fieldspottr.data.core.testing.assertRunning
 import dev.zacsweers.fieldspottr.data.core.testing.assertSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.awaitSucceeded
+import dev.zacsweers.fieldspottr.data.core.testing.invalidateFetched
 import dev.zacsweers.fieldspottr.data.core.testing.testClock
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScope
 import kotlin.test.Test
@@ -148,6 +149,7 @@ class RowListFailureTest {
         data = flow<Fetched<Int>?> { awaitCancellation() },
         write = { fetched, _ -> stored.value = fetched },
         clear = { stored.value = null },
+        invalidate = stored::invalidateFetched,
       )
     val data = testDataScope(clock = testClock(START))
     val counter = TestFetch { 1 }

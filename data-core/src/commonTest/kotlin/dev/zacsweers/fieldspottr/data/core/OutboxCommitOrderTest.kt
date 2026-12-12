@@ -110,6 +110,7 @@ class OutboxCommitOrderTest {
           truth.writeFetched(fetched, keepsStored)
         },
         clear = truth::clearFetched,
+        invalidate = truth::invalidate,
       )
     val own = TestFailures()
     val store = data.optimisticStore(Flags, base = diskFull, apply = set, onFailure = own)

@@ -363,6 +363,7 @@ class QueryStateAutoFetchTest {
           emitted.emit(fetched)
         }
       },
+      invalidate = { error("Unexpected invalidation") },
     )
 
   private companion object {

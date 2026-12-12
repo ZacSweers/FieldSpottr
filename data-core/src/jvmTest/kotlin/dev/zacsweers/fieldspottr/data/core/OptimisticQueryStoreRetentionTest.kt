@@ -11,6 +11,7 @@ import dev.zacsweers.fieldspottr.data.core.impl.knownChanges
 import dev.zacsweers.fieldspottr.data.core.testing.awaitSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.clearFetched
 import dev.zacsweers.fieldspottr.data.core.testing.insertNew
+import dev.zacsweers.fieldspottr.data.core.testing.invalidateFetched
 import dev.zacsweers.fieldspottr.data.core.testing.testClock
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScopeFactory
 import dev.zacsweers.fieldspottr.data.core.testing.writeFetched
@@ -59,6 +60,7 @@ class OptimisticQueryStoreRetentionTest {
         write = { fetched, keepsStored ->
           stored.writeFetched(fetched, keepsStored)
         },
+        invalidate = stored::invalidateFetched,
       )
     fun DataScope.posts() =
       optimisticStores(

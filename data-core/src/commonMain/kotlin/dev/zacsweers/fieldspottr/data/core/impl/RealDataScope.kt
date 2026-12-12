@@ -10,7 +10,6 @@ import dev.zacsweers.fieldspottr.data.core.DefaultPayloadFormat
 import dev.zacsweers.fieldspottr.data.core.DelicateDataLayerApi
 import dev.zacsweers.fieldspottr.data.core.Delivery
 import dev.zacsweers.fieldspottr.data.core.EntryId
-import dev.zacsweers.fieldspottr.data.core.EventListeners
 import dev.zacsweers.fieldspottr.data.core.Freshness
 import dev.zacsweers.fieldspottr.data.core.KeyedDataQueries
 import dev.zacsweers.fieldspottr.data.core.KeyedMutation
@@ -91,7 +90,7 @@ internal class RealDataScopeFactory(
   /** The hold-off policy of every query built without one of its own. */
   val fetchRetry: RetryPolicy,
   /** Builds the listener of each outbox. */
-  val listeners: EventListeners,
+  val listeners: OutboxListener.Factory,
 ) : DataScope.Factory {
   // The names of the running outbox senders. This and reported change by compare-and-set only, and
   // nothing observes them, so they need no StateFlow.

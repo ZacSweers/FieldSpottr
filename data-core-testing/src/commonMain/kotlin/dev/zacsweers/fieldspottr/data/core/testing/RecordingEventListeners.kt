@@ -4,7 +4,6 @@ package dev.zacsweers.fieldspottr.data.core.testing
 
 import dev.zacsweers.fieldspottr.data.core.ActionListener
 import dev.zacsweers.fieldspottr.data.core.EntryId
-import dev.zacsweers.fieldspottr.data.core.EventListeners
 import dev.zacsweers.fieldspottr.data.core.Operation
 import dev.zacsweers.fieldspottr.data.core.OperationState
 import dev.zacsweers.fieldspottr.data.core.OutboxListener
@@ -16,13 +15,13 @@ import kotlin.time.Instant
 import kotlinx.collections.immutable.persistentListOf
 
 /**
- * An [EventListeners] that records what every listener it builds hears, for a test to assert on.
- * Its [runner] and [query] listeners record into the same list. Each event names its part, like
- * `runner sync`, `query notes 3` or `outbox changes`, and reads as short text, like `end
+ * An [OutboxListener.Factory] that records what every listener it builds hears, for a test to
+ * assert on. Its [runner] and [query] listeners record into the same list. Each event names its
+ * part, like `runner sync`, `query notes 3` or `outbox changes`, and reads as short text, like `end
  * Succeeded`. It records from any thread.
  */
 @OptIn(ExperimentalAtomicApi::class)
-class RecordingEventListeners : EventListeners {
+class RecordingEventListeners : OutboxListener.Factory {
   /** One event: the part that heard it, what it heard as text, and the handle it carried. */
   data class Heard(val part: String, val event: String, val operation: Operation? = null)
 

@@ -369,6 +369,7 @@ class OutboxSenderTest {
             truth.writeFetched(fetched, keepsStored)
           },
           clear = truth::clearFetched,
+          invalidate = truth::invalidate,
         )
       data.optimisticStore(Tags, base = counted, apply = ::addOnce)
       runCurrent()
@@ -407,6 +408,7 @@ class OutboxSenderTest {
           truth.writeFetched(fetched, keepsStored)
         },
         clear = truth::clearFetched,
+        invalidate = truth::invalidate,
       )
 
     data.optimisticStore(Tags, base = counted, apply = ::addOnce)
@@ -441,6 +443,7 @@ class OutboxSenderTest {
             truth.writeFetched(fetched, keepsStored)
           },
           clear = truth::clearFetched,
+          invalidate = truth::invalidate,
         )
       val own = TestFailures()
       val store = data.optimisticStore(Tags, base = diskFull, apply = ::addOnce, onFailure = own)
@@ -509,6 +512,7 @@ class OutboxSenderTest {
           truth.writeFetched(fetched, keepsStored)
         },
         clear = truth::clearFetched,
+        invalidate = truth::invalidate,
       )
     val store = data.optimisticStore(Tags, base = held, apply = ::addOnce)
 
@@ -602,6 +606,7 @@ class OutboxSenderTest {
             truth.writeFetched(fetched, keepsStored)
           },
           clear = truth::clearFetched,
+          invalidate = truth::invalidate,
         )
       val own = TestFailures()
       val store = data.optimisticStore(Tags, base = diskFull, apply = ::addOnce, onFailure = own)
@@ -757,6 +762,7 @@ class OutboxSenderTest {
           error("Disk full")
         },
         clear = truth::clearFetched,
+        invalidate = truth::invalidate,
       )
     val own = TestFailures()
     val store =

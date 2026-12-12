@@ -3,11 +3,12 @@
 package dev.zacsweers.fieldspottr.data.core
 
 import assertk.assertThat
-import assertk.assertions.containsExactly
+import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import dev.zacsweers.fieldspottr.data.core.testing.QueryStoreContract
 import dev.zacsweers.fieldspottr.data.core.testing.RecordingQueryStore
 import dev.zacsweers.fieldspottr.data.core.testing.clearFetched
+import dev.zacsweers.fieldspottr.data.core.testing.invalidateFetched
 import dev.zacsweers.fieldspottr.data.core.testing.writeFetched
 import kotlin.test.Test
 import kotlin.time.Instant
@@ -35,7 +36,6 @@ class InMemoryByKeyQueryStoreContractTest : QueryStoreContract() {
 }
 
 class ComposedQueryStoreContractTest : QueryStoreContract() {
-  // No invalidate, so this covers the default that rewrites the value with the flag set
   override fun TestScope.newStore(): QueryStore<String> {
     val state = MutableStateFlow<Fetched<String>?>(null)
     return QueryStore.of(
@@ -44,11 +44,12 @@ class ComposedQueryStoreContractTest : QueryStoreContract() {
       write = { fetched, keepsStored ->
         state.writeFetched(fetched, keepsStored)
       },
+      invalidate = state::invalidateFetched,
     )
   }
 
   @Test
-  fun `a store with no invalidate of its own reads once and writes back once`() = runTest {
+  fun `invalidation never reads and rewrites a snapshot`() = runTest {
     val stored = Fetched("a", Instant.parse("2026-06-10T12:00:00Z"))
     val state = MutableStateFlow<Fetched<String>?>(stored)
     var reads = 0
@@ -64,12 +65,13 @@ class ComposedQueryStoreContractTest : QueryStoreContract() {
           writes += fetched
           state.writeFetched(fetched, keepsStored)
         },
+        invalidate = state::invalidateFetched,
       )
 
     store.invalidate()
 
-    assertThat(reads).isEqualTo(1)
-    assertThat(writes).containsExactly(stored.copy(invalidated = true))
+    assertThat(reads).isEqualTo(0)
+    assertThat(writes).isEmpty()
     assertThat(state.value).isEqualTo(stored.copy(invalidated = true))
   }
 }

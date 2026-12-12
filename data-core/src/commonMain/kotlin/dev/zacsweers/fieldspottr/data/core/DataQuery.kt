@@ -296,8 +296,7 @@ interface DataQuery<T> : QueryView<QueryState<T>> {
    *   back. That write lands unmarked, and the mark follows as the next command on the query's key.
    *   A collector can see the value unmarked in between. No request acts on it, since every request
    *   waits for the mark.
-   * - The mark is [QueryStore.invalidate]. A store that sets its flag in one update never loses a
-   *   value another writer stores at the same time. [QueryStore.of] says what its default does.
+   * - [QueryStore.invalidate] marks the current record atomically, preserving concurrent edits.
    * - When the mark fails, the handle fails. This query still reads the data as stale until one of
    *   its fetches or saves writes, also when a keyed set builds the key's query again. Other
    *   queries and the next process read the stored value as it is.
