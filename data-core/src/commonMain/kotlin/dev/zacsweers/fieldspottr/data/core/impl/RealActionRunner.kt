@@ -652,33 +652,48 @@ private class FollowingRunnerOperation(entry: Entry) : RunnerOperation(entry) {
   // The replacement's handle, which [Entry.replaceWith] sets
   @Volatile var followed: Operation? = null
 
-  // The command's own state, then its replacement's once the command ended cancelled with one
+  // Only a cancelled link can be bypassed. Remember the destination so the first handle releases
+  // the intermediate handles, even when the caller only collects state.
+  private fun advance(link: FollowingRunnerOperation, state: OperationState): Operation? {
+    if (state != OperationState.Cancelled) return null
+    val next = link.followed ?: return null
+    if (link !== this) followed = next
+    return next
+  }
+
+  private fun currentState(): OperationState {
+    var link: Operation = this
+    while (link is FollowingRunnerOperation) {
+      val state = link.own.value
+      link = advance(link, state) ?: return state
+    }
+    return link.state.value
+  }
+
   override val state: StateFlow<OperationState> =
     DerivedState(
-      current = {
-        val ended = own.value
-        if (ended == OperationState.Cancelled) {
-          followed?.state?.value ?: ended
-        } else {
-          ended
-        }
-      },
+      current = ::currentState,
       changes =
         flow {
-          emitAll(own.takeWhile { it != OperationState.Cancelled || followed == null })
-          emitAll(checkNotNull(followed).state)
+          var link: Operation = this@FollowingRunnerOperation
+          while (link is FollowingRunnerOperation) {
+            val step = link
+            emitAll(step.own.takeWhile { advance(step, it) == null })
+            link = checkNotNull(step.followed)
+          }
+          emitAll(link.state)
         },
     )
 
-  // Each link runs its own await, so a wait on a command queued behind the caller fails at once
+  private suspend fun awaitOwn() = super.await()
+
   override suspend fun await(): OperationState.Terminal {
-    val ended = super.await()
-    val next = followed
-    return if (ended == OperationState.Cancelled && next != null) {
-      next.await()
-    } else {
-      ended
+    var link: Operation = this
+    while (link is FollowingRunnerOperation) {
+      val ended = link.awaitOwn()
+      link = advance(link, ended) ?: return ended
     }
+    return link.await()
   }
 }
 

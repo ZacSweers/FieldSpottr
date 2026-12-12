@@ -33,6 +33,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -41,6 +42,24 @@ import kotlinx.coroutines.withTimeout
 
 /** What a settled handle keeps reachable, checked by walking the object graph from it. */
 class HandleRetentionTest {
+
+  @Test
+  fun `following a long chain of running replacements is stack safe`() = runTest {
+    val fetch = TestFetch { "done" }
+    fetch.hold()
+    val query = testDataScope().query(QueryStore.inMemory(), Freshness.NeverStale, fetch = fetch)
+    val first = query.invalidateAndRefresh()
+    testScheduler.runCurrent()
+    repeat(2_000) {
+      query.invalidateAndRefresh()
+      testScheduler.runCurrent()
+    }
+    assertThat(first.state.first()).isEqualTo(OperationState.Running)
+    assertThat(first.state.value).isEqualTo(OperationState.Running)
+    fetch.release()
+    assertThat(first.await()).isEqualTo(OperationState.Succeeded)
+    assertThat(first.reaches(query)).isFalse()
+  }
 
   @Test
   fun `leaving the last observer releases the completed write snapshot`() = runTest {
