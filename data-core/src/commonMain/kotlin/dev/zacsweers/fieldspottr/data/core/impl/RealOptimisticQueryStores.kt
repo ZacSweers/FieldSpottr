@@ -190,8 +190,8 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
         edit { it.copy(watching = true) }
         rows.entries().collect { list ->
           val now = clock.now()
-          edit { it.withRows(list, now) }
-          forgetLanded(list)
+          val snapshot = edit { it.withRows(list, now) }
+          forgetLanded(snapshot.listed.keys)
         }
       }
       .retryWhen { cause, attempt ->
@@ -260,12 +260,11 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     }
   }
 
-  /** Forgets each landed commit whose row [list] no longer shows after it showed it. */
-  private fun forgetLanded(list: List<OutboxEntry<KeyedMutation<K, M>>>) {
+  /** Forget a landed commit once its row has appeared and then disappeared. */
+  private fun forgetLanded(ids: Set<EntryId>) {
     if (landed.load().isEmpty()) {
       return
     }
-    val ids = list.mapTo(HashSet()) { it.id }
     landed.update { current ->
       var next = current
       for ((change, shown) in current) {
@@ -506,20 +505,20 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
 
   private fun retry(id: EntryId, key: K?): Operation {
     val mark = MutationMark(MutationStatus.Pending)
-    val change = mark(id, mark)
+    val marked = mark(id, mark)
     val operation =
       outbox.retryOwned(id) {
         require(key == null || key == it.key) { "Row $id belongs to another key" }
       }
-    if (change != null) {
+    if (marked) {
       sharing.launch {
         val outcome = operation.await()
         // A send that failed for good fails with a PermanentFailure. Any other failure means the
         // requeue itself failed, so the row is as it was.
         if (outcome is OperationState.Failed && outcome.cause !is PermanentFailure) {
-          edit { it.unmarking(change, mark) }
+          edit { it.unmarking(id, mark) }
         } else {
-          settle(change, outcome.kindAfter(), mark)
+          settle(id, outcome.kindAfter(), mark)
         }
       }
     }
@@ -535,57 +534,32 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
 
   private fun discard(id: EntryId, key: K?): Operation {
     val mark = MutationMark(MutationStatus.Dropped)
-    val change = mark(id, mark)
+    val marked = mark(id, mark)
     val operation =
       outbox.discardOwned(id) {
         require(key == null || key == it.key) { "Row $id belongs to another key" }
       }
-    if (change != null) {
+    if (marked) {
       sharing.launch {
         if (operation.await() == OperationState.Succeeded) {
-          settle(change, MutationStatus.Dropped, mark)
-          mutatedHere.update { it.removing(change) }
+          settle(id, MutationStatus.Dropped, mark)
         } else {
-          edit { it.unmarking(change, mark) }
+          edit { it.unmarking(id, mark) }
         }
       }
     }
     return operation
   }
 
-  /**
-   * Puts [mark] on row [id]'s change and returns the change, or null when the set cannot tell or
-   * leaves the change unmarked. The set finds the change by the row id that the list or its own
-   * knowledge holds.
-   *
-   * A change with a commit record gets no mark, since the record decides its view. A lagging list
-   * can still show the row of such a change, and a mark would start an entry that nothing forgets.
-   * A change whose row the list shows Sent gets none either, since the server has it. A retry would
-   * settle it Sent, which shows it where the list would not, like over a truth fetched after its
-   * send, and a discard would hide it until the discard fails. A retry adds no mark when the change
-   * is Dropped, since Dropped is final, or when the newest mark is a running discard's, so the
-   * retry cannot show the change while the discard settles.
-   */
-  private fun mark(id: EntryId, mark: MutationMark): EntryId? {
-    var change: EntryId? = null
-    edit { s ->
-      change = id.takeUnless {
-        (it !in s.known && it !in s.listed) ||
-          s.listed[it]?.status == OutboxStatus.Sent ||
-          it in s.committed ||
-          (mark.kind == MutationStatus.Pending && s.known[it]?.kind == MutationStatus.Dropped)
-      }
-      change?.let { s.marking(it, mark) } ?: s
-    }
-    return change
-  }
+  private fun mark(id: EntryId, mark: MutationMark): Boolean =
+    edit { it.marking(id, mark) }.known[id]?.marks?.lastOrNull() === mark
 
   /**
-   * Moves the change in [payload], row [id], into the truth after a successful send that finished
-   * at [sentAt]. [result] is the server's answer, or null when a stored answer could not be
-   * decoded. It does nothing unless the row's status is still [expected], and for a Sent row,
-   * unless it is not committed yet. So a commit repeated after a crash, or one that a clear
-   * overtook, does nothing more and returns false. Otherwise it returns true.
+   * Moves [change] into the truth after a successful send that finished at [sentAt]. [result] is
+   * the server's answer, or null when a stored answer could not be decoded. It does nothing unless
+   * the row's status is still [expected], and for a Sent row, unless it is not committed yet. So a
+   * commit repeated after a crash, or one that a clear overtook, does nothing more and returns
+   * false. Otherwise it returns true.
    *
    * A server answer replaces the truth as fresh data. Otherwise the change is applied to the truth
    * with the earlier sent changes a fetch may have dropped put back, and the truth keeps its fetch
@@ -611,17 +585,16 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
    * send, by the same rule.
    */
   private suspend fun commit(
-    id: EntryId,
+    change: EntryId,
     payload: KeyedMutation<K, M>,
     result: Delivery<T>?,
     sentAt: Instant,
     expected: OutboxStatus,
   ): Boolean {
     val key = payload.key
-    val change = id
     val base = baseFor(key)
     base.lock.withLock {
-      val row = rows.entry(id).first()
+      val row = rows.entry(change).first()
       if (
         row == null || row.status != expected || (expected == OutboxStatus.Sent && row.committed)
       ) {
@@ -647,7 +620,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
       }
       val alreadyFetched = current?.fetchedAt?.isAfterSend(sentAt) == true
       if (result == null) {
-        // MutationMark it stale first, so a mark that fails throws before the record
+        // An unknown reply must leave the truth stale before the record becomes visible.
         base.store.invalidate()
         val record =
           CommittedMutation<K, T, M>(
@@ -683,8 +656,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
               try {
                 projection.applied(projection.withSent(current, sent), payload.mutation)
               } catch (e: Exception) {
-                // MutationMark it stale first, so a mark that fails throws and the commit runs
-                // again
+                // If invalidation fails, retry the commit before dropping the change.
                 base.store.invalidate()
                 val now = clock.now()
                 edit { it.dropping(change, payload, now) }

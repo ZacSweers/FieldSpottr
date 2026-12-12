@@ -59,7 +59,13 @@ internal class KnownMutation<K, M>(
     expiry: Job? = this.expiry,
   ): KnownMutation<K, M> = KnownMutation(settled, payload, shown, since, marks, expiry)
 
-  fun isExpired(now: Instant): Boolean = since != null && now - since >= RECORD_LIFETIME
+  // A pending insert or a sent row awaiting commit can take longer than the retention period.
+  fun isExpired(now: Instant): Boolean =
+    marks.isEmpty() &&
+      settled != MutationStatus.Pending &&
+      settled != MutationStatus.Sent &&
+      since != null &&
+      now - since >= RECORD_LIFETIME
 
   /**
    * Whether no mark holds this change and the list agrees with its settled state, by the table's
@@ -72,9 +78,9 @@ internal class KnownMutation<K, M>(
         null -> true
         MutationStatus.Pending -> false
         MutationStatus.HandedOff -> row != null || passed
-        MutationStatus.Sent -> passed
-        MutationStatus.Failed -> row?.status is OutboxStatus.Failed || passed
+        MutationStatus.Sent,
         MutationStatus.Dropped -> passed
+        MutationStatus.Failed -> row?.status is OutboxStatus.Failed || passed
       }
 }
 
@@ -200,19 +206,14 @@ internal class OptimisticState<K, T, M>(
       records += record
     }
     val next = persistentHashMapOf<K, KeySlice<K, T, M>>().builder()
-    for (key in slices.keys + rowsByKey.keys + knownByKey.keys + recordsByKey.keys) {
+    for (key in rowsByKey.keys + knownByKey.keys + recordsByKey.keys) {
       val slice =
         KeySlice(
           rowsByKey[key].orEmpty(),
           knownByKey[key]?.build() ?: persistentMapOf(),
           recordsByKey[key]?.build() ?: persistentListOf(),
         )
-      val old = slices[key]
-      if (old != null && old.sameAs(slice)) {
-        next[key] = old
-      } else if (!slice.isEmpty) {
-        next[key] = slice
-      }
+      next[key] = slices[key]?.takeIf { it.sameAs(slice) } ?: slice
     }
     return OptimisticState(rows, listed, watching, known, committed, reported, next.build())
   }
@@ -225,11 +226,11 @@ internal class OptimisticState<K, T, M>(
     key: K,
     transform: (CommittedMutation<K, T, M>) -> CommittedMutation<K, T, M>?,
   ): OptimisticState<K, T, M> {
-    val old = slices[key]?.committed ?: return this
-    if (old.isEmpty()) return this
+    val current = slices[key] ?: return this
+    if (current.committed.isEmpty()) return this
     var records = committed
     val own =
-      old
+      current.committed
         .mapNotNull { record ->
           val updated = transform(record)
           records =
@@ -238,7 +239,7 @@ internal class OptimisticState<K, T, M>(
           updated
         }
         .toPersistentList()
-    val slice = (slices[key] ?: KeySlice()).copy(committed = own)
+    val slice = current.copy(committed = own)
     return OptimisticState(rows, listed, watching, known, records, reported, slicesWith(key, slice))
   }
 
@@ -278,10 +279,12 @@ internal class OptimisticState<K, T, M>(
   }
 
   /**
-   * This state with [mark] on [change], starting an entry from the list's row when the set does not
-   * know the change. A state with neither stays as it is.
+   * A retry or discard can mark a known change or a listed row. A sent row or a commit record
+   * already reflects the server's decision, even if the list lags. A retry must also leave a
+   * discarded change hidden while its discard is pending or final.
    */
   fun marking(change: EntryId, mark: MutationMark): OptimisticState<K, T, M> {
+    if (change in committed || listed[change]?.status == OutboxStatus.Sent) return this
     val entry =
       known[change]
         ?: KnownMutation(
@@ -289,6 +292,7 @@ internal class OptimisticState<K, T, M>(
           payload = (listed[change] ?: return this).payload,
           shown = true,
         )
+    if (mark.kind == MutationStatus.Pending && entry.kind == MutationStatus.Dropped) return this
     return knowing(change, entry.copy(marks = entry.marks.adding(mark)))
   }
 
@@ -417,20 +421,12 @@ internal class OptimisticState<K, T, M>(
     list: List<OutboxEntry<KeyedMutation<K, M>>>,
     now: Instant,
   ): OptimisticState<K, T, M> {
-    val listed = LinkedHashMap<EntryId, OutboxEntry<KeyedMutation<K, M>>>()
-    for (row in list) {
-      listed[row.id] = row
-    }
+    val listed = list.associateBy { it.id }
     var known = known
     for ((change, entry) in this.known) {
       val row = listed[change]
       val passed = entry.shown && row == null
-      // A Sent commit may be retried for longer than any lifetime, so only its row decides
-      val expires =
-        entry.settled != MutationStatus.Pending &&
-          entry.settled != MutationStatus.Sent &&
-          entry.isExpired(now)
-      if (entry.listAgrees(row, passed) || (entry.marks.isEmpty() && expires)) {
+      if (entry.listAgrees(row, passed) || entry.isExpired(now)) {
         known = known.removing(change)
       } else if (row != null && !entry.shown) {
         known = known.putting(change, entry.copy(shown = true))
@@ -521,17 +517,15 @@ internal class OptimisticState<K, T, M>(
       }
     }
     var known = known
-    val expired = ArrayList<EntryId>()
     for ((change, entry) in this.known) {
-      val waits = entry.settled == MutationStatus.Pending || entry.settled == MutationStatus.Sent
-      if (entry.marks.isEmpty() && !waits && entry.isExpired(now)) {
+      if (entry.isExpired(now)) {
         known = known.removing(change)
-        expired += change
+        gone += change
       }
     }
     if (known === this.known && records === committed) return this
     val next = rebuilt(known = known, committed = records)
-    return next.copy(reported = next.trimmedReports(gone + expired))
+    return next.copy(reported = next.trimmedReports(gone))
   }
 }
 
