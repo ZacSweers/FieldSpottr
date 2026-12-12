@@ -6,17 +6,16 @@ import assertk.assertThat
 import assertk.assertions.contains
 import assertk.assertions.containsExactly
 import assertk.assertions.containsExactlyInAnyOrder
-import assertk.assertions.hasMessage
-import assertk.assertions.hasSize
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isNotNull
 import assertk.assertions.isNull
+import dev.zacsweers.fieldspottr.data.core.testing.Change
+import dev.zacsweers.fieldspottr.data.core.testing.ChangesOutboxKey
+import dev.zacsweers.fieldspottr.data.core.testing.OLD_CHANGE
 import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
-import dev.zacsweers.fieldspottr.data.core.testing.TestSend
-import dev.zacsweers.fieldspottr.data.core.testing.awaitCancelled
-import dev.zacsweers.fieldspottr.data.core.testing.awaitFailed
+import dev.zacsweers.fieldspottr.data.core.testing.assertUnreadableRowIsHandled
 import dev.zacsweers.fieldspottr.data.core.testing.awaitSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.insertNew
 import dev.zacsweers.fieldspottr.data.core.testing.testClock
@@ -26,10 +25,8 @@ import kotlin.test.Test
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.KSerializer
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
@@ -251,66 +248,6 @@ class UnreadableRowTest {
     /** An outbox over a store of its own, which a store set opened as `changes`. */
     val Labelled = OutboxKey<Change>("labelled")
   }
-}
-
-/** A payload class whose field `on` was called `enabled` before. */
-@Serializable internal data class Change(val group: String, val on: Boolean)
-
-/** A [Change] as the version before the rename stored it, which no longer decodes. */
-internal const val OLD_CHANGE = """{"group":"a","enabled":true}"""
-
-/** The outbox called `changes`, whose stored rows hold [Change]s. */
-private val ChangesOutboxKey = OutboxKey<Change>("changes")
-
-/**
- * Checks an outbox called `changes` over [stores], which hold row [old] on key `k` in a format the
- * outbox cannot decode. Rows enqueued after it, on its key and on another, send. The full list
- * leaves it out. The failure handler hears about it once. [Outbox.operation], [Outbox.retry] and
- * [Outbox.discard] treat it as a row that does not exist.
- */
-internal suspend fun TestScope.assertUnreadableRowIsHandled(stores: OutboxStores, old: EntryId) {
-  val failures = TestFailures()
-  val reported = CompletableDeferred<UnreadableEntryException>()
-  val send = TestSend<Change>()
-  val data =
-    DataScope.Factory(
-        onFailure = { failure ->
-          failures(failure)
-          if (failure is UnreadableEntryException) {
-            reported.complete(failure)
-          }
-        },
-        stores = stores,
-        clock = testClock(),
-      )
-      .create(backgroundScope, setOf(ChangesOutboxKey.sender(send = send)))
-  val outbox = data.outbox(ChangesOutboxKey, revert = send::revert)
-
-  val sameKey = outbox.enqueue(Change("b", on = true), key = "k")
-  val otherKey = outbox.enqueue(Change("c", on = false), key = "other")
-  sameKey.awaitSucceeded()
-  otherKey.awaitSucceeded()
-
-  assertThat(send.sent).containsExactlyInAnyOrder(Change("b", on = true), Change("c", on = false))
-  assertThat(outbox.entries.first()).isEmpty()
-  val report = reported.await()
-  assertThat(report.outbox).isEqualTo("changes")
-  assertThat(report.id).isEqualTo(old)
-  assertThat(report.cause).isNotNull().isInstanceOf<IllegalArgumentException>()
-
-  outbox.operation(old).awaitCancelled()
-  outbox.retry(old).awaitCancelled()
-  assertThat(outbox.entries.first()).isEmpty()
-  // Once, however many times the store read it
-  failures.assertSingle<UnreadableEntryException>()
-  failures.take()
-
-  // A discard fails as for a row that does not exist, and that failure is reported too
-  assertThat(outbox.discard(old).awaitFailed<IllegalStateException>()).hasMessage("$old is gone")
-  assertThat(failures.take().map { it.message }).containsExactly("$old is gone")
-  assertThat(send.reverted).isEmpty()
-  // Only the readable rows were ever attempted
-  assertThat(send.attempts).hasSize(2)
 }
 
 /** Decodes a string, and throws [next] instead from the next decode after it is set. */

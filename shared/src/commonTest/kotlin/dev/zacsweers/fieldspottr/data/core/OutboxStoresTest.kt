@@ -11,6 +11,7 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isSameInstanceAs
 import assertk.assertions.isTrue
+import dev.zacsweers.fieldspottr.data.core.testing.TaggedFormat
 import dev.zacsweers.fieldspottr.data.core.testing.TestSend
 import dev.zacsweers.fieldspottr.data.core.testing.insertNew
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScope
@@ -28,10 +29,7 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.KSerializer
-import kotlinx.serialization.SerializationStrategy
-import kotlinx.serialization.StringFormat
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
@@ -39,7 +37,6 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.modules.SerializersModule
 import okio.FileMetadata
 import okio.FileSystem
 import okio.ForwardingFileSystem
@@ -394,19 +391,6 @@ class OutboxStoresTest {
       return super.listOrNull(dir)
     }
   }
-}
-
-/** JSON behind a prefix, so a test can tell which format encoded a stored payload. */
-internal object TaggedFormat : StringFormat {
-  private const val TAG = "tagged:"
-
-  override val serializersModule: SerializersModule = Json.serializersModule
-
-  override fun <T> encodeToString(serializer: SerializationStrategy<T>, value: T): String =
-    TAG + Json.encodeToString(serializer, value)
-
-  override fun <T> decodeFromString(deserializer: DeserializationStrategy<T>, string: String): T =
-    Json.decodeFromString(deserializer, string.removePrefix(TAG))
 }
 
 /** Fails on any use, so a test that passes shows the store never encoded or decoded with it. */

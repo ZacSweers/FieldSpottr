@@ -5,16 +5,15 @@ package dev.zacsweers.fieldspottr.data.core
 import androidx.datastore.core.DataStore
 import dev.zacsweers.fieldspottr.data.core.testing.OutboxStoreContract
 import dev.zacsweers.fieldspottr.data.core.testing.TestClock
+import dev.zacsweers.fieldspottr.data.core.testing.assertOneTypePerName
 import dev.zacsweers.fieldspottr.data.core.testing.insertNew
 import dev.zacsweers.fieldspottr.data.core.testing.testClock
 import kotlin.test.Test
-import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
-import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Instant
@@ -32,7 +31,6 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import okio.ForwardingFileSystem
@@ -328,23 +326,6 @@ class OutboxStoresPayloadTypeTest {
     fileSystem.createDirectories(directory)
     assertOneTypePerName(DataStoreOutboxStores(backgroundScope, directory, fileSystem = fileSystem))
   }
-}
-
-/**
- * Checks that [stores] returns the same store for a name opened again with a new serializer object
- * of the same type, and throws for a serializer of another type.
- */
-internal fun assertOneTypePerName(stores: OutboxStores) {
-  val first = stores.open("notes", ListSerializer(String.serializer()))
-
-  assertSame(first, stores.open("notes", ListSerializer(String.serializer())))
-  val failure =
-    assertFailsWith<IllegalStateException> {
-      stores.open("notes", ListSerializer(Int.serializer()))
-    }
-  assertContains(failure.message.orEmpty(), "notes")
-  assertContains(failure.message.orEmpty(), "kotlin.String")
-  assertContains(failure.message.orEmpty(), "kotlin.Int")
 }
 
 /** A custom [OutboxStore] that keeps the default [OutboxStore.insert] for reject keys. */

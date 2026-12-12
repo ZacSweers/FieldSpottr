@@ -7,6 +7,8 @@ import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
+import dev.zacsweers.fieldspottr.data.core.testing.Change
+import dev.zacsweers.fieldspottr.data.core.testing.OLD_CHANGE
 import kotlin.test.Test
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch

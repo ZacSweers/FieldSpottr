@@ -1814,13 +1814,14 @@ class OutboxTest {
 
   @Test
   fun `handles of rows a logout clears settle cancelled`() = runTest {
-    val scopes = testDataScopeFactory(online = false)
+    val stores = InMemoryOutboxStores()
+    val scopes = testDataScopeFactory(online = false, stores = stores)
     val outbox = scopes.create(backgroundScope, setOf(Notes.sender(send = send))).outbox(Notes)
     val a = outbox.enqueue("a", key = "k")
     val b = outbox.enqueue("b", key = "k")
     runCurrent()
 
-    scopes.outboxStores.clearAll()
+    stores.clearAll()
     runCurrent()
 
     a.assertCancelled()

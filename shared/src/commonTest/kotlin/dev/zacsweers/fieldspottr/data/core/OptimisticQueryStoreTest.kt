@@ -937,8 +937,9 @@ class OptimisticQueryStoreTest {
    */
   @Test
   fun `changes another writer discards and clears settle their handles cancelled`() = runTest {
-    val scopes = testDataScopeFactory(clock = testClock(START), online = false)
-    val others = testDataScopeFactory(online = false, stores = scopes.outboxStores)
+    val stores = InMemoryOutboxStores()
+    val scopes = testDataScopeFactory(clock = testClock(START), online = false, stores = stores)
+    val others = testDataScopeFactory(online = false, stores = stores)
     val note = QueryStore.inMemory(Fetched("draft", START))
     fun build(factory: TestDataScopeFactory) =
       factory
