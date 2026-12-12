@@ -68,67 +68,7 @@ import kotlinx.serialization.Serializable
  * Built by [DataScope.optimisticStore], or per key by [DataScope.optimisticStores].
  */
 @SubclassOptInRequired(DelicateDataLayerApi::class)
-interface OptimisticQueryStore<T, M> : QueryStore<T> {
-  /**
-   * Shows [mutation] in [data] now, stores it as an entry, and sends it after the entries before it
-   * on its line. [ordering] picks the line among this value's changes, as [OutboxOrdering]
-   * describes, and takes what [Outbox.enqueue] takes. Changes on different lines can apply and
-   * commit in either order, so they must commute. A pair that does not can leave the truth wrong
-   * until the next fetch. A store whose sender answers with a value takes [OutboxOrdering.Serial]
-   * only. A refused [ordering] throws [IllegalArgumentException], stores nothing and leaves [data]
-   * as it was.
-   *
-   * A change that a newer one superseded through [OutboxOrdering.Supersede] leaves [data] like a
-   * discarded one. So use `Supersede` for a change that sets a value, since a superseded change
-   * that adds to a value is lost.
-   *
-   * From the moment this returns, each value [data] computes holds the change until it is sent,
-   * fails or is dropped, also before its entry is stored. A value computed before this call can
-   * still arrive after it. If the entry cannot be stored, the change leaves [data] and the handle
-   * fails.
-   *
-   * The handle follows the entry, and a restart keeps it. It succeeds once sent, fails once
-   * rejected for good or out of attempts, and settles Cancelled once discarded. Its
-   * [OutboxOperation.stored] settles once the entry is written, for a caller that only needs the
-   * change kept.
-   *
-   * [rejectKey] applies among this value's changes and takes what [Outbox.enqueue] takes. A
-   * duplicate may appear briefly until the outbox checks the key. Then it leaves [data], and the
-   * handle fails with a [CommandRejectedException].
-   */
-  fun mutate(
-    mutation: M,
-    ordering: OutboxOrdering = OutboxOrdering.Serial,
-    rejectKey: String? = null,
-  ): OutboxOperation
-
-  /**
-   * Changes the server has not confirmed, oldest first: waiting, sending or failed. It lists stored
-   * entries only, so a change shows here once its entry is stored, a moment after it shows in
-   * [data]. A sent change that waits for its commit is left out, since the server has it. A change
-   * that [discard] or [clear] dropped leaves the list at once.
-   */
-  val pending: Flow<List<PendingMutation<M>>>
-
-  /**
-   * Sends a failed change again, with its attempts reset, or ends a backoff early. From the moment
-   * this returns, each value [data] computes holds the change while the new attempt runs. If the
-   * requeue itself fails, like on a store error, [data] shows the change as it stood without this
-   * call. A change the server already has, whose commit waits, sends nothing again: the handle
-   * succeeds, and [data] keeps showing the change until its commit lands. The handle fails, and
-   * nothing changes, for an entry this store knows is another key's.
-   */
-  fun retry(id: EntryId): Operation
-
-  /**
-   * Drops a waiting or failed change. For a change this store made or an entry it has listed, each
-   * value [data] computes from the moment this returns lacks it. If the entry cannot be discarded,
-   * as when it already sends, the change shows again and the handle fails. The handle fails, and
-   * nothing changes, for an entry this store knows is another key's. The store owns the undo, so a
-   * discarded change leaves [data] and no caller reverts anything.
-   */
-  fun discard(id: EntryId): Operation
-
+interface OptimisticQueryStore<T, M> : QueryStore<T>, Mutations<M> {
   /**
    * Removes the truth and drops every change the server has not confirmed, so nothing sends later,
    * as on logout. Once this returns, each value [data] computes lacks the dropped changes. A send
@@ -161,7 +101,95 @@ data class PendingMutation<M>(
  * for one key send in order. Keys do not wait on each other.
  */
 @SubclassOptInRequired(DelicateDataLayerApi::class)
-interface OptimisticQueryStores<K : Any, T, M> : (K) -> OptimisticQueryStore<T, M> {
+interface OptimisticQueryStores<K : Any, T, M> :
+  (K) -> OptimisticQueryStore<T, M>, KeyedMutations<K, M>
+
+/**
+ * One entry of the outbox of an [OptimisticQueryStores] set: the key and the change. The set's
+ * [OutboxKey] has this as its payload type, so its sender gets the key with the change. A single
+ * [OptimisticQueryStore] has no key, and its entries hold the change itself.
+ */
+@Serializable data class KeyedMutation<K, M>(val key: K, val mutation: M)
+
+/**
+ * The server's answer to one send, from the `deliver` function of [deliveringSender]. [sender] and
+ * [exchangingSender] build it, so only a sender that mixes the two needs it.
+ */
+sealed interface Delivery<out T> {
+  /** Nothing. The change is applied to the truth with `apply`. */
+  data object Acknowledged : Delivery<Nothing>
+
+  /** The value the server holds now. It replaces the truth as fresh data. */
+  data class Replaced<T>(val value: T) : Delivery<T>
+}
+
+/** Optimistic writes and delivery controls shared by a store and its query. */
+@SubclassOptInRequired(DelicateDataLayerApi::class)
+interface Mutations<M> {
+  /**
+   * Shows [mutation] in the query data now, stores it as an entry, and sends it after the entries
+   * before it on its line. [ordering] picks the line among this value's changes, as
+   * [OutboxOrdering] describes, and takes what [Outbox.enqueue] takes. Changes on different lines
+   * can apply and commit in either order, so they must commute. A pair that does not can leave the
+   * truth wrong until the next fetch. A store whose sender answers with a value takes
+   * [OutboxOrdering.Serial] only. A refused [ordering] throws [IllegalArgumentException], stores
+   * nothing and leaves the query data as it was.
+   *
+   * A change that a newer one superseded through [OutboxOrdering.Supersede] leaves the query data
+   * like a discarded one. So use `Supersede` for a change that sets a value, since a superseded
+   * change that adds to a value is lost.
+   *
+   * From the moment this returns, each value the query data computes holds the change until it is
+   * sent, fails or is dropped, also before its entry is stored. A value computed before this call
+   * can still arrive after it. If the entry cannot be stored, the change leaves the query data and
+   * the handle fails.
+   *
+   * The handle follows the entry, and a restart keeps it. It succeeds once sent, fails once
+   * rejected for good or out of attempts, and settles Cancelled once discarded. Its
+   * [OutboxOperation.stored] settles once the entry is written, for a caller that only needs the
+   * change kept.
+   *
+   * [rejectKey] applies among this value's changes and takes what [Outbox.enqueue] takes. A
+   * duplicate may appear briefly until the outbox checks the key. Then it leaves the query data,
+   * and the handle fails with a [CommandRejectedException].
+   */
+  fun mutate(
+    mutation: M,
+    ordering: OutboxOrdering = OutboxOrdering.Serial,
+    rejectKey: String? = null,
+  ): OutboxOperation
+
+  /**
+   * Changes the server has not confirmed, oldest first: waiting, sending or failed. It lists stored
+   * entries only, so a change shows here once its entry is stored, a moment after it shows in the
+   * query data. A sent change that waits for its commit is left out, since the server has it. A
+   * change that [discard] or [OptimisticQueryStore.clear] dropped leaves the list at once.
+   */
+  val pending: Flow<List<PendingMutation<M>>>
+
+  /**
+   * Sends a failed change again, with its attempts reset, or ends a backoff early. From the moment
+   * this returns, each value the query data computes holds the change while the new attempt runs.
+   * If the requeue itself fails, like on a store error, the query data shows the change as it stood
+   * without this call. A change the server already has, whose commit waits, sends nothing again:
+   * the handle succeeds, and the query data keeps showing the change until its commit lands. The
+   * handle fails, and nothing changes, for an entry this store knows is another key's.
+   */
+  fun retry(id: EntryId): Operation
+
+  /**
+   * Drops a waiting or failed change. For a change this store made or an entry it has listed, each
+   * value the query data computes from the moment this returns lacks it. If the entry cannot be
+   * discarded, as when it already sends, the change shows again and the handle fails. The handle
+   * fails, and nothing changes, for an entry this store knows is another key's. The store owns the
+   * undo, so a discarded change leaves the query data and no caller reverts anything.
+   */
+  fun discard(id: EntryId): Operation
+}
+
+/** Optimistic writes across a keyed collection. Entry IDs identify their originating key. */
+@SubclassOptInRequired(DelicateDataLayerApi::class)
+interface KeyedMutations<K : Any, M> {
   /**
    * [OptimisticQueryStore.mutate] on [key]'s store, with [ordering] and [rejectKey] among [key]'s
    * changes. So a reject key on one key never rejects a change on another.
@@ -191,23 +219,4 @@ interface OptimisticQueryStores<K : Any, T, M> : (K) -> OptimisticQueryStore<T, 
 
   /** [OptimisticQueryStore.discard] for an entry from any key. */
   fun discard(id: EntryId): Operation
-}
-
-/**
- * One entry of the outbox of an [OptimisticQueryStores] set: the key and the change. The set's
- * [OutboxKey] has this as its payload type, so its sender gets the key with the change. A single
- * [OptimisticQueryStore] has no key, and its entries hold the change itself.
- */
-@Serializable data class KeyedMutation<K, M>(val key: K, val mutation: M)
-
-/**
- * The server's answer to one send, from the `deliver` function of [deliveringSender]. [sender] and
- * [exchangingSender] build it, so only a sender that mixes the two needs it.
- */
-sealed interface Delivery<out T> {
-  /** Nothing. The change is applied to the truth with `apply`. */
-  data object Acknowledged : Delivery<Nothing>
-
-  /** The value the server holds now. It replaces the truth as fresh data. */
-  data class Replaced<T>(val value: T) : Delivery<T>
 }

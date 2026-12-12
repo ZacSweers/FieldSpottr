@@ -114,6 +114,44 @@ interface DataScope {
   ): KeyedDataQueries<K, T> =
     keyed(store, { freshness }, maxFetches, retry, onFailure, listener, fetch)
 
+  /** Share [store]'s mutations and pending changes with a query over the same data. */
+  fun <T, M> query(
+    store: OptimisticQueryStore<T, M>,
+    freshness: Freshness,
+    retry: RetryPolicy? = null,
+    onFailure: ((Throwable) -> Unit)? = null,
+    listener: QueryListener = QueryListener.None,
+    fetch: suspend () -> T,
+  ): OptimisticDataQuery<T, M> =
+    OptimisticQuery(query<T>(store, freshness, retry, onFailure, listener, fetch), store)
+
+  /** Share [store]'s per-key mutations and delivery controls without retaining idle queries. */
+  fun <K : Any, T, M> keyed(
+    store: OptimisticQueryStores<K, T, M>,
+    freshness: (key: K) -> Freshness,
+    maxFetches: Int = Int.MAX_VALUE,
+    retry: RetryPolicy? = null,
+    onFailure: ((Throwable) -> Unit)? = null,
+    listener: (key: K) -> QueryListener = { QueryListener.None },
+    fetch: suspend (key: K) -> T,
+  ): KeyedOptimisticDataQueries<K, T, M> =
+    KeyedOptimisticQueries(
+      keyed<K, T>(store, freshness, maxFetches, retry, onFailure, listener, fetch),
+      store,
+    )
+
+  /** Use one freshness policy for all keys of an optimistic query. */
+  fun <K : Any, T, M> keyed(
+    store: OptimisticQueryStores<K, T, M>,
+    freshness: Freshness,
+    maxFetches: Int = Int.MAX_VALUE,
+    retry: RetryPolicy? = null,
+    onFailure: ((Throwable) -> Unit)? = null,
+    listener: (key: K) -> QueryListener = { QueryListener.None },
+    fetch: suspend (key: K) -> T,
+  ): KeyedOptimisticDataQueries<K, T, M> =
+    keyed(store, { freshness }, maxFetches, retry, onFailure, listener, fetch)
+
   /**
    * The handle on the outbox that [key] names: writes that must reach the server, kept as entries
    * and sent in order per key, as [Outbox] describes. The sender for [key] in this data scope sends
