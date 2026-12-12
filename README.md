@@ -6,6 +6,8 @@ A toy app for checking field permit status from nycgovparks.org.
 - App Store: https://apps.apple.com/us/app/field-spottr/id6505042655
 - Play Store: https://play.google.com/store/apps/details?id=dev.zacsweers.fieldspottr
 
+[Data core](data-core/README.md) provides the Kotlin Multiplatform queries, optimistic updates and outboxes used by the app. The guide includes storage contracts, runnable examples and instructions for testing custom adapters.
+
 Data refresh
 ------------
 

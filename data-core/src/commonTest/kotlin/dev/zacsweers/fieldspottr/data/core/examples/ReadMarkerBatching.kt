@@ -25,7 +25,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -35,7 +34,8 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 
-// The guide's read-marker batching example, built and tested.
+// The local database tracks the latest read time. Pending network work lives in memory.
+// Use an outbox if delivery must survive a restart.
 
 class ReadMarkerRepository(
   data: DataScope,
@@ -56,29 +56,21 @@ class ReadMarkerRepository(
   fun markRead(channelId: String, readTs: Long): Operation {
     // Replace by id, never regress
     pending.update { it.withNewest(channelId, readTs) }
-    // Local and durable, at once. The query keeps the greater time, so it never regresses either.
+    // Persist on a separate lane. The returned operation follows only the network flush.
     actions.run(Ordering.Keyed(channelId)) { withContext(io) { db.setLastRead(channelId, readTs) } }
     // One flush per burst
     return actions.run(Ordering.Keyed(Flush, OnPrevious.Supersede)) {
       delay(1.seconds)
-      // Offline: hold the key, let later flushes collapse
+      // Hold the key while offline so later flushes coalesce.
       online.first { it }
-      // Take everything, atomically
-      val batch = pending.getAndUpdate { persistentMapOf() }
-      if (batch.isEmpty()) {
-        return@run
-      }
-      try {
-        // One request for the whole batch
-        api.markRead(batch)
-      } catch (t: Throwable) {
-        // Put it back. Each channel keeps the newer of its batch time and any mark since.
-        pending.update { current ->
-          batch.entries.fold(current) { merged, (channelId, readTs) ->
-            merged.withNewest(channelId, readTs)
-          }
+      // Keep in-flight markers visible. Failure leaves the entire batch for the next flush.
+      val batch = pending.value
+      if (batch.isEmpty()) return@run
+      api.markRead(batch)
+      pending.update { current ->
+        batch.entries.fold(current) { remaining, (channel, timestamp) ->
+          if (remaining[channel] == timestamp) remaining.removing(channel) else remaining
         }
-        throw t
       }
     }
   }
@@ -113,6 +105,26 @@ class FakeChatApi : ChatApi {
 }
 
 class ReadMarkerBatchingTest {
+
+  @Test
+  fun `a marker stays unsynced until its own batch succeeds`() = runTest {
+    val markers = repository()
+    val gate = CompletableDeferred<Unit>()
+    api.reply = gate
+    val first = markers.markRead("general", 100)
+    advanceTimeBy(1.seconds)
+    runCurrent()
+    assertThat(api.batches).containsExactly(mapOf("general" to 100L))
+    assertThat(markers.unsynced.first()).isEqualTo(setOf("general"))
+    val newer = markers.markRead("general", 110)
+    api.reply = null
+    gate.complete(Unit)
+    first.awaitSucceeded()
+    assertThat(markers.unsynced.first()).isEqualTo(setOf("general"))
+    newer.awaitSucceeded()
+    assertThat(markers.unsynced.first()).isEmpty()
+  }
+
   private val db = ChannelQueries()
   private val api = FakeChatApi()
 

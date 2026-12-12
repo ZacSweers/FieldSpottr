@@ -14,24 +14,13 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.serializer
 
 /**
- * The entry point for a repository's data work. It builds reads ([query] and [keyed]), a command
- * runner ([newActionRunner]), and handles on writes that must reach the server ([outbox],
- * [optimisticStore] and [optimisticStores]). Everything built here runs in [scope] and stops when
- * that scope is cancelled, so the data scope sets how long the work lives.
+ * Owns queries, action runners and outboxes. For reads and one-shot writes use `DataScope(scope,
+ * onFailure)`. Use [Factory] to register senders, persist queued changes or customize network
+ * state, clocks, listeners and retries.
  *
- * A repository takes one from the graph, or builds one over its own scope with [Factory.create].
- * The factory supplies the failure handlers, clock, outbox stores and network state.
- *
- * Each outbox has two halves that an [OutboxKey] joins. The [OutboxSender]s handed to
- * [Factory.create] send entries, and this scope drains them from its creation, before any
- * repository exists. A repository then builds the handle that writes entries with the same key, and
- * the handle keeps the local state: the optimistic change, the commit of a sent change and the
- * revert of a failed one. A handle needs a sender for its key in this data scope, and each key
- * takes one handle per data scope.
- *
- * These docs use three words. An action is a repository function like `star(id)`. A command is the
- * block that action submits to [ActionRunner.run]. An [Operation] is the handle the caller gets
- * back.
+ * Create one scope per owner. Cancelling [scope] stops its work. Each registered sender can drain
+ * stored entries before a repository attaches. Create one [outbox], [optimisticStore] or
+ * [optimisticStores] handle per [OutboxKey] in the scope to manage local state.
  */
 @SubclassOptInRequired(DelicateDataLayerApi::class)
 interface DataScope {
@@ -153,30 +142,9 @@ interface DataScope {
     keyed(store, { freshness }, maxFetches, retry, onFailure, listener, fetch)
 
   /**
-   * The handle on the outbox that [key] names: writes that must reach the server, kept as entries
-   * and sent in order per key, as [Outbox] describes. The sender for [key] in this data scope sends
-   * the entries, and this handle writes them and keeps their local state.
-   *
-   * ```
-   * internal val NotesOutboxKey = OutboxKey<NoteChange>("notes")
-   *
-   * private val outbox =
-   *   data.outbox(
-   *     NotesOutboxKey,
-   *     apply = { change, _ -> notes.update { it + change } },
-   *     revert = { change, _ -> notes.update { it - change } },
-   *   )
-   *
-   * fun save(change: NoteChange): OutboxOperation = outbox.enqueue(change)
-   * ```
-   *
-   * It throws when this data scope has no sender for [key], when the sender's key has another
-   * payload or answer type, and when [key] already has a handle in this data scope. Build the
-   * sender and the handle from the one [OutboxKey] val.
-   *
-   * A handle lives as long as its data scope and cannot be released. So build it once, in the one
-   * owner of this data. An owner that lives shorter than the data scope, like a screen, creates a
-   * data scope of its own with [Factory.create] and its senders, and builds the handle there.
+   * Attach to the sender registered for [key]. Keep this handle for the lifetime of the data scope.
+   * A missing sender, conflicting payload type or second handle fails at construction. Use
+   * [optimisticStore] to project changes over a cached query.
    *
    * @param apply makes the optimistic change of each payload [Outbox.enqueue] takes, before its
    *   entry is inserted. A throw inserts nothing and fails the handle. Once admitted, [apply] and
@@ -199,36 +167,10 @@ interface DataScope {
   ): Outbox<E>
 
   /**
-   * An [OptimisticQueryStore] over [base], for the outbox that [key] names. [base] holds the truth,
-   * and each change that waits is an entry of the outbox. The sender for [key] in this data scope
-   * sends the entries, and this store commits each sent change into [base]. `clear()` on the store
-   * clears [base] and drops the changes that wait.
-   *
-   * ```
-   * internal val FavoritesOutboxKey = OutboxKey<FavoriteChange>("favorites")
-   *
-   * private val store =
-   *   data.optimisticStore(
-   *     FavoritesOutboxKey,
-   *     base = base,
-   *     apply = { current, change ->
-   *       if (change.on) {
-   *         current.orEmpty() + change.group
-   *       } else {
-   *         current.orEmpty() - change.group
-   *       }
-   *     },
-   *   )
-   * ```
-   *
-   * The sender decides how the server answers. With [sender], a sent change is applied to the truth
-   * with [apply]. With [exchangingSender], the server's value replaces the truth. With
-   * [deliveringSender], each send decides. A key built with [OutboxKey.replying] needs a store
-   * whose value type is the key's answer type. A plain key fits any store.
-   *
-   * It throws as [outbox] does: without a sender for [key], for a sender with another payload type,
-   * and for a second handle on [key] in this data scope. A handle lives as long as its data scope,
-   * as [outbox] describes.
+   * Combine the confirmed value in [base] with queued changes for [key]. Pass the result directly
+   * to [query] for both [DataQuery.save] and [Mutations.mutate], or use it as a standalone store.
+   * The same ownership rules apply as for [outbox]. A sender that returns a replacement value
+   * requires a matching reply type and [OutboxOrdering.Serial].
    *
    * @param apply returns the value with [mutation] applied. A null input means nothing is stored,
    *   and a null result removes the value. It runs on the data scope's dispatcher each time the

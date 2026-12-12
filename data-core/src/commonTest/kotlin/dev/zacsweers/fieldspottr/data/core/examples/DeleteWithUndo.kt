@@ -20,6 +20,7 @@ import dev.zacsweers.fieldspottr.data.core.OutboxStore
 import dev.zacsweers.fieldspottr.data.core.awaitOrThrow
 import dev.zacsweers.fieldspottr.data.core.enqueue
 import dev.zacsweers.fieldspottr.data.core.inMemoryOutboxStore
+import dev.zacsweers.fieldspottr.data.core.isSendable
 import dev.zacsweers.fieldspottr.data.core.sender
 import dev.zacsweers.fieldspottr.data.core.testing.TestDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.assertSucceeded
@@ -27,14 +28,20 @@ import dev.zacsweers.fieldspottr.data.core.testing.awaitCancelled
 import dev.zacsweers.fieldspottr.data.core.testing.awaitFailed
 import dev.zacsweers.fieldspottr.data.core.testing.awaitSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScope
+import dev.zacsweers.fieldspottr.data.core.testing.testDataScopeFactory
 import kotlin.jvm.JvmInline
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -43,7 +50,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
-// The guide's delete-with-undo example, built and tested.
+// The undo window is UI state. Only an inserted row in a durable outbox survives process death.
 
 @Serializable @JvmInline value class NoteId(val value: String)
 
@@ -56,7 +63,7 @@ internal val NoteOutboxKey = OutboxKey<NoteCommand>("notes")
 
 private val UNDO_WINDOW = 5.seconds
 
-// Deletes on the server, then drops the hidden row. The app data scope drains it, also before
+// Deletes on the server, then removes the local note. The app data scope drains it, also before
 // NoteRepository exists.
 internal fun notesSender(
   api: NoteApi,
@@ -71,15 +78,24 @@ internal fun notesSender(
   }
 }
 
-class NoteRepository(
-  data: DataScope,
-  // Lists select WHERE hidden = 0
-  private val db: NoteQueries,
-  private val io: CoroutineDispatcher,
-) {
+class NoteRepository(data: DataScope, db: NoteQueries) {
   private val actions = data.newActionRunner()
-  // A failed insert, or a delete the server rejects for good, brings the note back
-  private val outbox = data.outbox(NoteOutboxKey, revert = { command, _ -> revert(command) })
+  private val outbox = data.outbox(NoteOutboxKey)
+  private val waiting = MutableStateFlow(emptySet<NoteId>())
+
+  // A restart drops tentative hides. Stored deletes stay hidden until sent, discarded or failed.
+  val visible: Flow<Set<NoteId>> =
+    combine(db.notes, waiting, outbox.entries) { notes, undo, rows ->
+      val queued =
+        rows
+          .filter { it.status.isSendable }
+          .map { row ->
+            when (val command = row.payload) {
+              is NoteCommand.Delete -> command.noteId
+            }
+          }
+      notes - undo - queued.toSet()
+    }
 
   /**
    * Hides the note now and queues the server delete once the window passes. The handle settles
@@ -89,19 +105,19 @@ class NoteRepository(
     // Gone from every list at once. An undo cancels the wait.
     val window =
       actions.run(Ordering.Keyed(noteId, OnPrevious.Cancel)) {
-        setHidden(noteId, true)
+        waiting.update { it + noteId }
         delay(UNDO_WINDOW)
       }
     // Waits for the window on the same key. An undo cancels only Cancel commands, so it never
     // cancels this one. A late undo waits behind it and changes nothing.
     val commit =
       actions.run(Ordering.Keyed(noteId)) {
-        if (window.await() == OperationState.Succeeded) {
-          // Fails with the insert's cause, after the outbox's revert brought the note back
-          outbox.enqueue(NoteCommand.Delete(noteId), key = noteId.value).stored.awaitOrThrow()
-        } else {
-          // An undo won, also one that landed as the wait ended
-          setHidden(noteId, false)
+        try {
+          if (window.await() == OperationState.Succeeded) {
+            outbox.enqueue(NoteCommand.Delete(noteId), key = noteId.value).stored.awaitOrThrow()
+          }
+        } finally {
+          waiting.update { it - noteId }
         }
       }
     // Cancelled when an undo won, else how the commit ended
@@ -110,37 +126,15 @@ class NoteRepository(
 
   /** Cancels a delete still inside its window. The block is empty: the Cancel ordering does it. */
   fun undo(noteId: NoteId): Operation = actions.run(Ordering.Keyed(noteId, OnPrevious.Cancel)) {}
-
-  private suspend fun setHidden(noteId: NoteId, hidden: Boolean) =
-    withContext(io) { db.setHidden(noteId, hidden) }
-
-  private suspend fun revert(command: NoteCommand) =
-    when (command) {
-      is NoteCommand.Delete -> setHidden(command.noteId, false)
-    }
 }
 
 interface NoteApi {
   suspend fun delete(noteId: NoteId, idempotencyKey: String)
 }
 
-/** Stands in for the SQLDelight queries. Each note maps to whether it is hidden. */
+/** Stands in for the persisted notes table. */
 class NoteQueries(noteIds: Set<NoteId>) {
-  val notes = MutableStateFlow(noteIds.associateWith { false })
-
-  /** The notes a list shows. */
-  val visible: Set<NoteId>
-    get() = notes.value.filterValues { hidden -> !hidden }.keys
-
-  fun setHidden(noteId: NoteId, hidden: Boolean) {
-    notes.update {
-      if (noteId in it) {
-        it + (noteId to hidden)
-      } else {
-        it
-      }
-    }
-  }
+  val notes = MutableStateFlow(noteIds)
 
   fun delete(noteId: NoteId) {
     notes.update { it - noteId }
@@ -157,6 +151,39 @@ class FakeNoteApi : NoteApi {
 }
 
 class DeleteWithUndoTest {
+
+  @Test
+  fun `reopening after insertion keeps the note hidden and delivers the queued delete`() = runTest {
+    val factory = testDataScopeFactory(online = false)
+    val owner = Job(backgroundScope.coroutineContext[Job])
+    val senders = setOf(notesSender(api, db, StandardTestDispatcher(testScheduler)))
+    val first = NoteRepository(factory.create(backgroundScope + owner, senders), db)
+    first.delete(NOTE).awaitSucceeded()
+    owner.cancelAndJoin()
+    val reopened = factory.create(backgroundScope, senders)
+    assertThat(NoteRepository(reopened, db).visible.first()).isEmpty()
+    assertThat(db.notes.value).isEqualTo(setOf(NOTE))
+    reopened.online.value = true
+    runCurrent()
+    assertThat(api.deleted).containsExactly(NOTE)
+    assertThat(db.notes.value).isEmpty()
+  }
+
+  @Test
+  fun `restarting during undo loses the tentative hide and keeps the note`() = runTest {
+    val factory = testDataScopeFactory(online = false)
+    val io = StandardTestDispatcher(testScheduler)
+    val owner = Job(backgroundScope.coroutineContext[Job])
+    val senders = setOf(notesSender(api, db, io))
+    val first = NoteRepository(factory.create(backgroundScope + owner, senders), db)
+    first.delete(NOTE)
+    advanceTimeBy(UNDO_WINDOW / 2)
+    owner.cancelAndJoin()
+    val reopened = factory.create(backgroundScope, senders)
+    assertThat(NoteRepository(reopened, db).visible.first()).isEqualTo(setOf(NOTE))
+    assertThat(reopened.outboxStore<NoteCommand>(NoteOutboxKey.name).entries().first()).isEmpty()
+  }
+
   private val api = FakeNoteApi()
   private val db = NoteQueries(setOf(NOTE))
   private lateinit var data: TestDataScope
@@ -177,7 +204,7 @@ class DeleteWithUndoTest {
         NoteOutboxKey.sender(store = rows) { _, _ -> }
       }
     data = testDataScope(online = online, senders = setOf(sender))
-    return NoteRepository(data, db, io)
+    return NoteRepository(data, db)
   }
 
   @Test
@@ -186,13 +213,13 @@ class DeleteWithUndoTest {
 
     val delete = notes.delete(NOTE)
     runCurrent()
-    assertThat(db.visible).isEmpty()
+    assertThat(notes.visible.first()).isEmpty()
 
     advanceTimeBy(UNDO_WINDOW / 2)
     notes.undo(NOTE).awaitSucceeded()
 
     delete.awaitCancelled()
-    assertThat(db.visible).isEqualTo(setOf(NOTE))
+    assertThat(notes.visible.first()).isEqualTo(setOf(NOTE))
     advanceTimeBy(UNDO_WINDOW * 2)
     assertThat(data.outboxStore<NoteCommand>(NoteOutboxKey.name).entries().first()).isEmpty()
     assertThat(api.deleted).isEmpty()
@@ -207,7 +234,7 @@ class DeleteWithUndoTest {
     notes.undo(NOTE).awaitSucceeded()
 
     // Stored and waiting for the network, and still hidden
-    assertThat(db.visible).isEmpty()
+    assertThat(notes.visible.first()).isEmpty()
     data.online.value = true
     runCurrent()
     assertThat(api.deleted).containsExactly(NOTE)
@@ -228,7 +255,7 @@ class DeleteWithUndoTest {
 
     delete.awaitSucceeded()
     undo.awaitSucceeded()
-    assertThat(db.visible).isEmpty()
+    assertThat(notes.visible.first()).isEmpty()
     assertThat(rows.entries().first().map { it.payload }).containsExactly(NoteCommand.Delete(NOTE))
   }
 
@@ -258,7 +285,7 @@ class DeleteWithUndoTest {
     val failure = delete.awaitFailed<IllegalStateException>()
     // Stack trace recovery on the JVM can copy the exception, with the original as its cause
     assertThat(generateSequence<Throwable>(failure) { it.cause }.toList()).contains(diskFull)
-    assertThat(db.visible).isEqualTo(setOf(NOTE))
+    assertThat(notes.visible.first()).isEqualTo(setOf(NOTE))
   }
 
   /** Rows in memory whose insert runs [insert] first. */

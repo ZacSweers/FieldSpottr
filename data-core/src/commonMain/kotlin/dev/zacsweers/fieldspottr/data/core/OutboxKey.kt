@@ -6,49 +6,14 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.serializer
 
 /**
- * Names one outbox and its payload type [E], and joins the outbox's two halves: the [OutboxSender]
- * that sends its entries and the handle that writes them, like [DataScope.outbox] or
- * [DataScope.optimisticStore]. [R] is the type of the server's answer, for a key built with
- * [replying]. A plain key has `R = Nothing`, and it fits a store of any value type.
+ * Identifies a stored queue and its payload [E]. Use `OutboxKey<Change>("changes")` for
+ * acknowledgements or [replying] for a typed replacement [R]. Use the same key when registering the
+ * sender and creating the handle. A plain key uses `Nothing` and works with any base value.
  *
- * [R] is invariant, so a sender's answer type is exactly the key's reply type. A sender whose
- * answer has another type does not compile. Parameters that accept a plain key for any value type
- * take `OutboxKey<E, out T>`.
+ * Keep [name] stable across releases. A rename strands old entries unless the store migrates them.
+ * Use one active sender per name and preserve the serialized form of queued changes.
  *
- * A data scope drains every sender it was created with, from the moment it is created, so entries
- * stored before a restart send even before any repository is built. The repository builds the
- * handle later with the same key, and the handle keeps all local state: the optimistic change, the
- * commit of a sent change to the truth, and the revert of a failed one.
- *
- * Keep the payload type, the key and the sender's provider in one file per feature:
- * ```
- * // FavoritesOutbox.kt
- * @Serializable data class FavoriteChange(val group: String, val on: Boolean)
- *
- * internal val FavoritesOutboxKey = OutboxKey<FavoriteChange>("favorites")
- *
- * @ContributesTo(AppScope::class)
- * interface FavoritesOutboxProvider {
- *   @Provides @IntoSet
- *   fun favoritesSender(api: FavoritesApi): OutboxSender<*> =
- *     FavoritesOutboxKey.sender { change, id ->
- *       api.setFavorite(change.group, change.on, idempotencyKey = id.value)
- *     }
- * }
- *
- * // FavoritesRepository.kt
- * private val store =
- *   data.optimisticStore(FavoritesOutboxKey, base = base, apply = { current, change -> ... })
- * ```
- *
- * [name] is the on-disk name of the outbox's rows. Renaming the `val` that holds the key changes
- * nothing stored. Changing [name] strands the entries stored under the old name, since no sender
- * drains them anymore.
- *
- * @property name the outbox's name in its store set. For a sender over the factory's
- *   [OutboxStores], one data scope factory runs one sender per name at a time. A sender with a
- *   store of its own is checked only within its data scope.
- * @property serializer stores each payload as a row.
+ * @property serializer encodes each payload for storage.
  */
 class OutboxKey<E, R>
 @PublishedApi

@@ -9,21 +9,13 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Decides whether a failed send may be retried and how long its entry waits first. One policy owns
- * both decisions, so a policy can read the failure, like a `Retry-After` header on a rate limit.
- * The outbox fails an entry at once on a [PermanentFailure], whatever the policy says.
+ * Controls transient outbox retries and throttles automatic fetches. Return a delay from
+ * [delayAfter], or null to stop. [PermanentFailure] always ends delivery. Explicit fetches bypass
+ * automatic delays.
  *
- * A throw from [delayAfter] goes to the outbox's failure handler, and the entry retries after a
- * short pause, so a broken policy never drops a change. A throw from [maxDelay] is reported too,
- * and the outbox then sets no bound on its waits.
- *
- * A policy also sets how long a query's own fetches hold off after they fail, as
- * [DataQuery.stateAutoFetch] describes. There `attempt` counts the failures in a row. A null wait
- * stops the query's own fetches until a fetch the caller requests succeeds. An [Exception] from
- * either member goes to the query's failure handler, and the query holds off for [maxDelay], or for
- * 1 hour when that has no bound or throws. An [Error] from either member records no hold-off. The
- * fetch's own failure is still reported as a failed fetch, and then the Error fails the fetch's
- * handle and goes to the failure handler.
+ * An outbox reports policy errors and retries with a fallback delay. A query reports a policy
+ * exception and uses [maxDelay] or one hour if unbounded. An error outside [Exception] fails the
+ * query operation without setting a delay. The original fetch failure is still reported.
  */
 interface RetryPolicy {
   /**
@@ -118,74 +110,19 @@ class UnreadableEntryException(val outbox: String, val id: EntryId, cause: Throw
   Exception("Outbox $outbox cannot decode the payload of row ${id.value}", cause)
 
 /**
- * The handle on an outbox: writes that must reach the server, kept as entries in a store and sent
- * in order per key. [DataScope.outbox] builds it with an [OutboxKey], and the [OutboxSender] for
- * that key, which the data scope was created with, sends the entries.
+ * Queues writes for delivery by the [OutboxSender] registered for the same [OutboxKey]. Use
+ * [DataScope.outbox] for explicit apply and revert callbacks or [DataScope.optimisticStore] for an
+ * optimistic query. In-memory stores lose queued work on restart.
  *
- * The two halves split the work. The sender drains entries from the data scope's creation, also
- * before any handle exists, like in a background drain after a restart. The handle keeps the local
- * state: its `apply` makes the optimistic change before the insert, its `revert` undoes the change
- * of an entry that fails for good, and an optimistic store's handle commits each sent change into
- * its truth.
+ * Senders drain eligible entries in order per key, starting when the scope is created. A transient
+ * failure backs off according to [RetryPolicy]. A permanent failure stays available for [retry] or
+ * [discard]. Failed entries do not block later work. Local commit or revert can wait for the handle
+ * to attach. A failed commit is retried independently.
  *
- * A send that fails transiently backs off by its retry policy and tries again. One that fails for
- * good, or that the policy does not retry, fails its entry. The sender's failure handler hears that
- * failure once. A handle on that entry in the same data scope carries the exception in its
- * failure's cause chain, as long as the outbox still remembers it: until the entry is retried or
- * discarded, for the newest 64 such entries. A handle from another data scope, like one [operation]
- * returns after a restart, knows only the stored text.
- *
- * The sender side, from the data scope's creation:
- * ```
- * stored entry --> drain(key), one per key: online, not backing off, sendable entry at the head
- *                      |
- *                      v
- *                   Sending --> send(payload, id)
- *                      |
- *   transient: Queued with retryAt, then a timer drains again
- *   sent, handle ready, no older entry on the key owed:
- *       the handle commits, then Sent and committed
- *       a commit that throws: Sent, not committed, owed, settled again after a pause
- *   sent, otherwise: Sent, not committed, the answer kept on the entry, owed
- *   permanent or not retried, handle ready, no older entry on the key owed:
- *       Failed and reverted, then revert(payload, id)
- *   permanent or not retried, otherwise: Failed, not reverted, owed
- * ```
- *
- * The handle side, from the repository:
- * ```
- * enqueue(payload, ordering) --> id --> apply(payload, id) --> store.insert(id) --> drain(key)
- *
- * attach --> read the owed entries once --> ready --> drain(key) for each key with owed entries
- *
- * a drain of a key with owed entries settles them, oldest first, online or not:
- *   Sent, not committed: commit with the stored answer, then mark committed
- *       a commit that throws: stays owed, later entries on the key wait, settled again after a
- *       pause that doubles while commits keep failing
- *   Failed, not reverted: mark reverted, then revert(payload, id)
- * ```
- *
- * Until a handle is ready, after its first read of the owed entries, a sent entry is written owed
- * and settled at once, so a commit never overtakes an older owed entry on its key.
- *
- * A write that records the end of an attempt, such as the one that marks an entry Sent, can fail on
- * a store error. The entry then stays Sending, the sender's handler hears the failure, and the
- * drain sends the entry again with the same id after a pause that doubles up to 1 minute while the
- * write keeps failing. That send can come before the retry policy's delay. So the server must take
- * the id as an idempotency key. Once a send has returned, that write still runs when the data
- * scope's scope stops.
- *
- * A sent entry that waits for its commit stays in the store, and an optimistic store's data keeps
- * showing its change until the commit lands. A failed entry that waits for its revert stays too.
- * Both wait until a handle attaches in a data scope with their sender, or until
- * [OutboxStores.clearAll]. An entry is done once it is Sent and committed, or Discarded, and only
- * then does the store prune it.
- *
- * Handles follow the entry, and [operation] finds one again after a restart. A handle settles with
- * the attempt it follows, so after a retry an earlier handle keeps its own result. When the data
- * scope's scope stops, unsettled handles settle Cancelled and the entries stay for the next data
- * scope with the sender. Drains start on enqueue, on reconnect, at the data scope's creation, when
- * a handle attaches, and after a pause for a key whose commit failed.
+ * Delivery can repeat after a crash or an unsuccessful status write. Send [EntryId.value] as the
+ * server's idempotency key. An operation follows one attempt through its automatic retries. An
+ * explicit retry returns a new handle. Use [operation] to reattach after restart. Cancellation of
+ * the owner ends its handles and leaves stored entries for the next owner.
  */
 @SubclassOptInRequired(DelicateDataLayerApi::class)
 interface Outbox<E> {
@@ -241,16 +178,13 @@ fun <E> Outbox<E>.enqueue(payload: E, key: String): OutboxOperation =
   enqueue(payload, OutboxOrdering.Keyed(key))
 
 /**
- * The handle [Outbox.enqueue] and [OptimisticQueryStore.mutate] return. As an [Operation] it
- * follows the entry's send: Succeeded once sent, Failed once rejected for good or out of attempts,
- * Cancelled once discarded. [stored] separately records insertion, even if a fast send finished
- * first.
+ * Follows one entry through delivery and automatic retries. Await [stored] for insertion or this
+ * operation for acknowledgement. A fast delivery can finish before [stored] settles.
+ * Acknowledgement can also precede local commit and observation.
  *
- * When the `apply` of [DataScope.outbox] or the insert throws, [stored] and the handle both settle
- * Failed with that failure. When the owner's scope stops before that `apply` starts, both settle
- * Cancelled. When it stops after the entry is stored, [stored] has succeeded, and the handle
- * settles Cancelled while the entry stays for the next data scope. When a duplicate reject key
- * rejects the call, both settle Failed with a [CommandRejectedException].
+ * An apply error, insert error or admission rejection fails both handles. Discarding a queued entry
+ * cancels delivery. Stopping the owner cancels unsettled handles. Stored entries remain eligible
+ * for delivery when a new owner starts.
  */
 @SubclassOptInRequired(DelicateDataLayerApi::class)
 interface OutboxOperation : Operation {

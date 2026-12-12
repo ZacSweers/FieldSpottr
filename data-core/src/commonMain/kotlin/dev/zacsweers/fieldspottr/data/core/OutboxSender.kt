@@ -3,23 +3,13 @@
 package dev.zacsweers.fieldspottr.data.core
 
 /**
- * Sends the entries of the outbox that [key] names. A sender holds no state, so it can exist before
- * any repository does. The app contributes each sender into a `Set<OutboxSender<*>>` and hands the
- * set to [DataScope.Factory.create], and the data scope drains each sender's entries from then on.
+ * Delivers entries for [key]. Register senders in [DataScope.Factory.create] to drain persisted
+ * work before repositories attach. Each sender needs a distinct outbox name. Local commit or revert
+ * can wait for a handle to attach.
  *
- * Build one with [sender], [exchangingSender] or [deliveringSender]:
- * - [sender] for a server that answers each send with nothing. Most outboxes use it.
- * - [exchangingSender] for a server that answers each send with the value it now holds, like a
- *   counter. An optimistic store replaces its truth with that value.
- * - [deliveringSender] for a server that answers some sends with nothing and others with a value.
- *
- * Each data scope takes one sender per key name, and [DataScope.Factory.create] throws for two. A
- * sender that no handle uses is legal: its entries still send, and the entries a handle must still
- * commit or revert wait in the store until a handle attaches.
- *
- * The sender's work runs on the data scope's dispatcher, usually `Dispatchers.Default`. A send that
- * blocks a thread moves that part to an I/O dispatcher with `withContext`. Throw [PermanentFailure]
- * for a rejection that retrying cannot fix.
+ * Use [sender] for acknowledgements, [exchangingSender] for a full replacement and
+ * [deliveringSender] when the server supports both. Move blocking work to an I/O dispatcher. Throw
+ * [PermanentFailure] to end delivery for an unrecoverable rejection.
  */
 class OutboxSender<E>
 internal constructor(
@@ -42,11 +32,10 @@ internal constructor(
 }
 
 /**
- * A sender for a server that answers each send with nothing. Once [send] returns, the entry is
- * sent, and an optimistic store applies the change to its truth with its own `apply`.
+ * Register a sender for acknowledgements without a response body. Delivery succeeds when [send] and
+ * its child coroutines complete. An optimistic store then applies the change to its base.
  *
  * ```
- * @Provides @IntoSet
  * fun notesSender(api: NotesApi): OutboxSender<*> =
  *   NotesOutboxKey.sender { change, id -> api.save(change, idempotencyKey = id.value) }
  * ```
@@ -85,7 +74,6 @@ fun <E> OutboxKey<E, *>.sender(
  * ```
  * internal val CounterOutboxKey = OutboxKey.replying<CounterChange, Int>("counter")
  *
- * @Provides @IntoSet
  * fun counterSender(api: CounterApi): OutboxSender<*> =
  *   CounterOutboxKey.exchangingSender { change, id ->
  *     api.add(change.by, idempotencyKey = id.value)
@@ -118,7 +106,6 @@ fun <E, R> OutboxKey<E, R>.exchangingSender(
  * every send answers the same way.
  *
  * ```
- * @Provides @IntoSet
  * fun draftsSender(api: DraftsApi): OutboxSender<*> =
  *   DraftsOutboxKey.deliveringSender { change, id ->
  *     when (val saved = api.save(change, idempotencyKey = id.value)) {
