@@ -76,18 +76,13 @@ internal class RealKeyedDataQueries<K : Any, T>(
   private val clock: Clock,
   private val build: (key: K, context: KeyContext) -> RealDataQuery<T>,
 ) : KeyedDataQueries<K, T> {
-  // Updated by compare-and-set only. Nothing observes it, so it needs no StateFlow.
   private val entries = AtomicReference(persistentHashMapOf<K, KeyEntry<T>>())
-  // Each key whose automatic fetches failed and have not succeeded since, with the failure. It
-  // outlives the key's query, so a query rebuilt inside the window or after a decline still holds
-  // off, and starts with that failure as its status. Updated by compare-and-set only.
+  // A rebuilt query must still respect the last failure's retry window or decline.
   private val holdOffs = AtomicReference(HoldOffs<K>())
-  // The newest invalidateAll() call, or null before the first. Updated by compare-and-set only.
   private val allInvalidated = AtomicReference<AllInvalidated<K>?>(null)
   // Orders invalidateAll() calls and fetch starts across keys, since clock times can tie
   private val tickets = AtomicLong(0)
-  // Each key whose query's stale mark failed and has not written since, oldest first. It outlives
-  // the key's query, so a query rebuilt for the key still fetches. Updated by compare-and-set only.
+  // A failed invalidation still forces a fetch if the key's query is rebuilt.
   private val marksOwed = AtomicReference(persistentSetOf<K>())
 
   val keysHeld: Int
@@ -163,11 +158,7 @@ internal class RealKeyedDataQueries<K : Any, T>(
     val ticket = tickets.incrementAndFetch()
     val record = AllInvalidated<K>(clock.now(), ticket, persistentSetOf())
     allInvalidated.update { current ->
-      if (current != null && current.ticket > ticket) {
-        current
-      } else {
-        record
-      }
+      if (current != null && current.ticket > ticket) current else record
     }
   }
 
@@ -177,26 +168,26 @@ internal class RealKeyedDataQueries<K : Any, T>(
   private fun acquire(key: K): KeyEntry<T> {
     while (true) {
       val current = entries.load()
-      var entry = current[key]
+      val entry = current[key]
       if (entry == null) {
-        // Building a query starts nothing, so the copy that loses this race is simply dropped
-        val created = KeyEntry({ holds -> build(key, contextFor(key, holds)) }) { remove(key, it) }
-        if (!entries.compareAndSet(current, current.putting(key, created))) {
-          continue
-        }
-        entry = created
-      }
-      if (entry.tryAcquire()) {
+        // The new entry already holds this caller's reference. A losing copy starts no work.
+        val created =
+          KeyEntry(
+            build = { holds ->
+              val context = KeyContext(holds, KeyHoldOff(key), KeyStaleMark(key))
+              build(key, context)
+            },
+            onDropped = { remove(key, it) },
+          )
+        if (entries.compareAndSet(current, current.putting(key, created))) return created
+      } else if (entry.tryAcquire()) {
         return entry
+      } else {
+        // The last holder released the key before this caller could acquire it.
+        remove(key, entry)
       }
-      // Dropped between the load and the acquire: clear it out and build a fresh one
-      remove(key, entry)
     }
   }
-
-  /** What [key]'s query gets from this set, with [holds] on its entry. */
-  private fun contextFor(key: K, holds: QueryHolds): KeyContext =
-    KeyContext(holds, KeyHoldOff(key), KeyStaleMark(key))
 
   /**
    * [key]'s view of [allInvalidated]. Until a fetch that started after the newest call writes, the
@@ -278,13 +269,7 @@ internal class RealKeyedDataQueries<K : Any, T>(
   }
 
   private fun remove(key: K, entry: KeyEntry<T>) {
-    entries.update {
-      if (it[key] === entry) {
-        it.removing(key)
-      } else {
-        it
-      }
-    }
+    entries.update { if (it[key] === entry) it.removing(key) else it }
   }
 
   /**
@@ -389,19 +374,15 @@ private class KeyEntry<T>(
   build: (QueryHolds) -> RealDataQuery<T>,
   private val onDropped: (KeyEntry<T>) -> Unit,
 ) : QueryHolds {
-  // Callers and unfinished operations, or -1 once dropped. A dropped entry is never acquired again.
-  private val holds = AtomicInt(0)
+  // The creator owns the first hold. Once the count reaches zero the entry cannot be revived.
+  private val holds = AtomicInt(1)
   val query = build(this)
 
   override fun tryAcquire(): Boolean {
     while (true) {
       val count = holds.load()
-      if (count < 0) {
-        return false
-      }
-      if (holds.compareAndSet(count, count + 1)) {
-        return true
-      }
+      if (count == 0) return false
+      if (holds.compareAndSet(count, count + 1)) return true
     }
   }
 
@@ -416,8 +397,6 @@ private class KeyEntry<T>(
 
   /** Lets go of one hold, and drops the entry when it was the last. */
   override fun release() {
-    if (holds.decrementAndFetch() == 0 && holds.compareAndSet(0, -1)) {
-      onDropped(this)
-    }
+    if (holds.decrementAndFetch() == 0) onDropped(this)
   }
 }
