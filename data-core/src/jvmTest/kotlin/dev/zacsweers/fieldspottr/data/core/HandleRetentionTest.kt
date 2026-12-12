@@ -8,6 +8,8 @@ import assertk.assertions.isFalse
 import assertk.assertions.isSameInstanceAs
 import assertk.assertions.isTrue
 import dev.zacsweers.fieldspottr.data.core.impl.RealActionRunner
+import dev.zacsweers.fieldspottr.data.core.testing.HeldStoreReadQueryStore
+import dev.zacsweers.fieldspottr.data.core.testing.HeldStoreReadQueryStore.HeldRead
 import dev.zacsweers.fieldspottr.data.core.testing.TestClock
 import dev.zacsweers.fieldspottr.data.core.testing.TestFetch
 import dev.zacsweers.fieldspottr.data.core.testing.assertCancelled
@@ -39,6 +41,28 @@ import kotlinx.coroutines.withTimeout
 
 /** What a settled handle keeps reachable, checked by walking the object graph from it. */
 class HandleRetentionTest {
+
+  @Test
+  fun `leaving the last observer releases the completed write snapshot`() = runTest {
+    for (duringWrite in listOf(false, true)) {
+      val value = ByteArray(1024)
+      val base = QueryStore.inMemory(Fetched(ByteArray(0), TestClock.DEFAULT_START))
+      val store = HeldStoreReadQueryStore(base)
+      val query = testDataScope().query(store, Freshness.NeverStale) { value }
+      val listener = backgroundScope.launch { query.stateAutoFetch.collect {} }
+      testScheduler.runCurrent()
+      if (duringWrite) store.holdNextRead(HeldRead.AfterFirstValue)
+      val op = query.refresh()
+      testScheduler.runCurrent()
+      listener.cancel()
+      testScheduler.runCurrent()
+      store.release()
+      testScheduler.runCurrent()
+      op.assertSucceeded()
+      base.clear()
+      assertThat(query.status.reaches(value)).isFalse()
+    }
+  }
 
   @Test
   fun `a settled handle does not keep its command's inputs`() = runTest {

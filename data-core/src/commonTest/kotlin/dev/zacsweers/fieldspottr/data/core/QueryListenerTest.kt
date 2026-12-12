@@ -200,12 +200,12 @@ class QueryListenerTest {
       "unused"
     }
 
-    query(QueryStore.inMemory()).fetchIfStale()
+    val op = query(QueryStore.inMemory()).fetchIfStale()
     runCurrent()
 
+    assertThat(op.state.value).isEqualTo(OperationState.Cancelled)
     assertThat(heard.filter { it.startsWith("fetched") }).containsExactly("fetched Cancelled")
-    // The fetch runs in a child of the check's command, so the command stays active and fails
-    data.actionFailures.take()
+    data.assertNoFailures()
   }
 
   @Test

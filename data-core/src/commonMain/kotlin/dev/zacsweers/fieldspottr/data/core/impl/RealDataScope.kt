@@ -58,7 +58,6 @@ import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 
@@ -388,16 +387,9 @@ private class RealDataScope(
     // Guarded once for the set, so every key's query shares it
     val own = onFailure?.let { guarded(scope, it) }
     return RealKeyedDataQueries(factory.clock) { key, context ->
-      val keyFetch: suspend () -> T =
-        if (permits == null) {
-          { fetch(key) }
-        } else {
-          // The fetch time is taken before the wait, so a queued fetch never reads as fresher
-          { permits.withPermit { fetch(key) } }
-        }
       newQuery(
         store(key),
-        keyFetch,
+        { fetch(key) },
         freshness(key),
         retry,
         own,
@@ -405,6 +397,7 @@ private class RealDataScope(
         holdOff = context.holdOff,
         staleMark = context.staleMark,
         holds = context.holds,
+        permits = permits,
       )
     }
   }
@@ -618,6 +611,7 @@ private class RealDataScope(
     holdOff: FetchHoldOff = FetchHoldOff.inMemory(),
     staleMark: StaleMark = StaleMark.inMemory(),
     holds: QueryHolds = QueryHolds.None,
+    permits: Semaphore? = null,
   ) =
     RealDataQuery(
       store,
@@ -632,6 +626,7 @@ private class RealDataScope(
       holdOff = holdOff,
       staleMark = staleMark,
       holds = holds,
+      permits = permits,
       events = eventsOf(scope, listener, QueryListener.None),
     )
 }

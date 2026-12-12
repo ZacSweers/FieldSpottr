@@ -62,6 +62,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.sync.Semaphore
 
 /**
  * [DataQuery] over a runner of its own, which orders its checks, fetches and writes on one key. Its
@@ -99,6 +100,7 @@ internal class RealDataQuery<T>(
   private val holds: QueryHolds = QueryHolds.None,
   /** Hears this query's commands and fetches, or null for a query with no listener. */
   private val events: Events<QueryListener>?,
+  private val permits: Semaphore? = null,
 ) : DataQuery<T> {
   private val actions = RealActionRunner(scope, events, ::report)
   // Private, so only this query's commands chain on it
@@ -307,7 +309,6 @@ internal class RealDataQuery<T>(
      * value, like `first()`, still started it. The first such collector also starts the watcher.
      */
     private suspend fun first(value: Fetched<T>?, out: FlowCollector<QueryState<T>>) {
-      started = true
       if (fetches) {
         val quiet = idle && submissions.load() == submitted
         // Read before the check is queued, so the watcher sees a reconnect after that check ran
@@ -326,11 +327,12 @@ internal class RealDataQuery<T>(
           holds.holdUntilSettled(check)
         }
         startWatching(check, value, wasOnline)
+        started = true
         if (check != null && isStale(value)) {
           speculative = true
           speculation.value = check
         }
-      }
+      } else started = true
       val current = progress.value
       if (current.isWriteOf(value)) {
         wroteEarly = true
@@ -464,6 +466,7 @@ internal class RealDataQuery<T>(
       if (watching.compareAndSet(current, next)) {
         if (last) {
           current.watcher?.cancel()
+          progress.update { if (watching.load().observers == 0) it.releaseSnapshot() else it }
         }
         return
       }
@@ -720,14 +723,15 @@ internal class RealDataQuery<T>(
   }
 
   /**
-   * Runs a save's [write] in a scope of its own, so a coroutine it starts that fails throws here
-   * while the owner still runs, in place of cancelling the save. What [write] throws itself is
-   * rethrown as the same instance, which `coroutineScope` could copy. A child whose cleanup throws
-   * something else adds it as suppressed, as a command's child does. A [write] that cancels its own
-   * scope cancels the save, which settles `Cancelled` without a report, as a command that cancels
-   * itself does. A cancellation from something [write] called, like a timeout, is a failure.
+   * Runs a fetch or save callback [write] in a scope of its own, so a coroutine it starts that
+   * fails throws here while the owner still runs, in place of cancelling the save. What [write]
+   * throws itself is rethrown as the same instance, which `coroutineScope` could copy. A child
+   * whose cleanup throws something else adds it as suppressed, as a command's child does. A [write]
+   * that cancels its own scope cancels the save, which settles `Cancelled` without a report, as a
+   * command that cancels itself does. A cancellation from something [write] called, like a timeout,
+   * is a failure.
    */
-  private suspend fun runWrite(write: suspend () -> T): T {
+  private suspend fun runRequest(write: suspend () -> T): T {
     var thrown: Throwable? = null
     try {
       return coroutineScope {
@@ -760,10 +764,10 @@ internal class RealDataQuery<T>(
   }
 
   /**
-   * Runs a save's [write] and stores its answer as a fetch's, as [DataQuery.save] describes.
-   * [counted] is the save's count, which the answer's write record takes out. A failure while the
-   * owner runs marks the stored value stale, since the server may hold the write, as does a
-   * coroutine [write] starts that fails, as [runWrite] describes. A mark that fails is reported,
+   * Runs a fetch or save callback [write] and stores its answer as a fetch's, as [DataQuery.save]
+   * describes. [counted] is the save's count, which the answer's write record takes out. A failure
+   * while the owner runs marks the stored value stale, since the server may hold the write, as does
+   * a coroutine [write] starts that fails, as [runWrite] describes. A mark that fails is reported,
    * and [markStale] keeps the value stale for this query's checks.
    */
   private suspend fun saveOnce(write: suspend () -> T, counted: AtomicBoolean) =
@@ -772,7 +776,7 @@ internal class RealDataQuery<T>(
       val markToken = staleMark.fetchStarted()
       val fetchedAt = clock.now()
       try {
-        val value = runWrite(write)
+        val value = runRequest(write)
         // A write that ignored cancellation stores nothing once the owner stopped
         currentCoroutineContext().ensureActive()
         writeAnswer(value, fetchedAt, started, markToken, counted)
@@ -896,6 +900,7 @@ internal class RealDataQuery<T>(
     }
     setStatus(FetchStatus.Fetching(forced = false))
     var failure: Throwable? = null
+    var selfCancelled = false
     coroutineScope {
       // Undispatched, so a fetch that never suspends finishes in the check's own dispatch
       val attempt =
@@ -907,6 +912,7 @@ internal class RealDataQuery<T>(
               replaceable = check,
             )
           } catch (t: Throwable) {
+            selfCancelled = !isActive && t is CancellationException
             failure = t
           }
         }
@@ -923,6 +929,7 @@ internal class RealDataQuery<T>(
       fetchTakenOver(check)
       return
     }
+    if (selfCancelled) currentCoroutineContext().cancel()
     // Rethrown out here as the same instance, which coroutineScope could copy
     failure?.let { throw it }
   }
@@ -961,7 +968,10 @@ internal class RealDataQuery<T>(
       } else {
         0
       }
-    progress.update { Progress(FetchStatus.Idle, it.saves - answered, wrote = record) }
+    progress.update {
+      val retained = if (watching.load().observers > 0) record else record.released()
+      Progress(FetchStatus.Idle, it.saves - answered, wrote = retained)
+    }
   }
 
   /**
@@ -990,12 +1000,21 @@ internal class RealDataQuery<T>(
       if (replaceable != null && replaceable.isReplaced) {
         throw CancellationException("Replaced by a forced fetch")
       }
+      permits?.acquire()
       try {
-        events?.invoke { fetchStart(forced) }
-        val started = tickets.incrementAndFetch()
-        val markToken = staleMark.fetchStarted()
-        val fetchedAt = clock.now()
-        val value = fetch()
+        val started: Int
+        val markToken: Long
+        val fetchedAt: Instant
+        val value =
+          try {
+            events?.invoke { fetchStart(forced) }
+            started = tickets.incrementAndFetch()
+            markToken = staleMark.fetchStarted()
+            fetchedAt = clock.now()
+            runRequest(fetch)
+          } finally {
+            permits?.release()
+          }
         // A fetch superseded while it ran never writes, even one whose fetch ignored cancellation
         currentCoroutineContext().ensureActive()
         if (replaceable != null && !replaceable.commit()) {
@@ -1234,6 +1253,11 @@ private class Progress<T>(
   val writingLanded: AtomicBoolean? = null,
 ) {
   /** This progress with [by] more saves. */
+  fun releaseSnapshot(): Progress<T> =
+    if (wrote?.read == true)
+      Progress(status, saves, writingFetched, writingSave, wrote.released(), writingLanded)
+    else this
+
   fun counting(by: Int): Progress<T> =
     Progress(status, saves + by, writingFetched, writingSave, wrote, writingLanded)
 

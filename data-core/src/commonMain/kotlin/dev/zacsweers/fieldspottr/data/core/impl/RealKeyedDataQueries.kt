@@ -295,17 +295,16 @@ internal class RealKeyedDataQueries<K : Any, T>(
    */
   private inner class KeyHoldOff(private val key: K) : FetchHoldOff() {
     override fun load(now: Instant): HoldOff? {
-      pruneSpent(now)
+      holdOffs.update { current ->
+        val fresh = current.withoutSpent(clock.now())
+        if (fresh[key]?.isSpent(now) == true) fresh.storing(key, null) else fresh
+      }
       return holdOffs.load()[key]
     }
 
     override fun store(next: HoldOff?, now: Instant) {
-      holdOffs.update { it.withoutSpent(now).storing(key, next) }
+      holdOffs.update { it.withoutSpent(clock.now()).storing(key, next) }
     }
-  }
-
-  private fun pruneSpent(now: Instant) {
-    holdOffs.update { it.withoutSpent(now) }
   }
 }
 
@@ -345,10 +344,10 @@ private class HoldOffs<K>(
 
   /** These records without the spent windows. */
   fun withoutSpent(now: Instant): HoldOffs<K> {
-    if (windows.values.none { it.isSpent(now) }) {
+    if (windows.values.none { now - it.until > it.keep }) {
       return this
     }
-    val kept = windows.builder().apply { values.removeAll { it.isSpent(now) } }.build()
+    val kept = windows.builder().apply { values.removeAll { now - it.until > it.keep } }.build()
     return HoldOffs(kept, declined)
   }
 }
