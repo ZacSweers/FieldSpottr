@@ -4,7 +4,6 @@ package dev.zacsweers.fieldspottr.data.favorites
 
 import dev.zacsweers.fieldspottr.data.core.OutboxKey
 import dev.zacsweers.fieldspottr.data.core.OutboxSender
-import dev.zacsweers.fieldspottr.data.core.sender
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.IntoSet

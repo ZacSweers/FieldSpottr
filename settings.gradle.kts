@@ -72,6 +72,10 @@ rootProject.name = "field-spottr-root"
 
 include(":android")
 
+include(":data-core")
+
+include(":data-core-testing")
+
 include(":generator")
 
 include(":models")

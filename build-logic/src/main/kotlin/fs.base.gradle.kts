@@ -14,12 +14,15 @@ pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
 
     compilerOptions {
       progressiveMode = true
-      optIn.addAll(
+      optIn.add("kotlin.time.ExperimentalTime")
+      freeCompilerArgs.addAll("-Xexpect-actual-classes")
+    }
+
+    pluginManager.withPlugin("org.jetbrains.compose") {
+      compilerOptions.optIn.addAll(
         "androidx.compose.material3.ExperimentalMaterial3Api",
         "androidx.compose.foundation.ExperimentalFoundationApi",
-        "kotlin.time.ExperimentalTime",
       )
-      freeCompilerArgs.addAll("-Xexpect-actual-classes")
     }
 
     targets.withType<KotlinJvmTarget>().configureEach {

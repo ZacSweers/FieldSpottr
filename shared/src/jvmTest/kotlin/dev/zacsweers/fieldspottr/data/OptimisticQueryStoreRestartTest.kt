@@ -21,10 +21,6 @@ import dev.zacsweers.fieldspottr.data.core.OutboxStore
 import dev.zacsweers.fieldspottr.data.core.OutboxStores
 import dev.zacsweers.fieldspottr.data.core.PermanentFailure
 import dev.zacsweers.fieldspottr.data.core.QueryStore
-import dev.zacsweers.fieldspottr.data.core.exchangingSender
-import dev.zacsweers.fieldspottr.data.core.replying
-import dev.zacsweers.fieldspottr.data.core.sender
-import dev.zacsweers.fieldspottr.data.core.testing.Add
 import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
 import dev.zacsweers.fieldspottr.data.core.testing.TestSend
 import dev.zacsweers.fieldspottr.data.core.testing.awaitFailed
@@ -404,6 +400,7 @@ class OptimisticQueryStoreRestartTest {
         flags.truth.data,
         write = { _, _ -> error("Disk full") },
         clear = flags.truth::clearFetched,
+        invalidate = flags.truth::invalidate,
       )
     // The clock stands still while failed commits wait out their pauses, so both rows send at START
     val store =
@@ -454,6 +451,7 @@ class OptimisticQueryStoreRestartTest {
           flags.truth.writeFetched(fetched, keepsStored)
         },
         clear = flags.truth::clearFetched,
+        invalidate = flags.truth::invalidate,
       )
     val after =
       process()
@@ -512,19 +510,22 @@ class OptimisticQueryStoreRestartTest {
   private val replies = MutableStateFlow(0)
 
   /** Answers each change with the tag list the server holds after it. */
-  private fun replyingSender() = ReplyingTags.exchangingSender { add, _ ->
+  private fun replyingSender() = ReplyingTags.sender { add, _ ->
     replies.update { it + 1 }
     listOf("a", add.tag.uppercase())
   }
 
   /** Answers each change with null, as a server that clears the note. */
-  private fun clearingSender() = NullableNote.exchangingSender { _, _ ->
+  private fun clearingSender() = NullableNote.sender { _, _ ->
     replies.update { it + 1 }
     null
   }
 }
 
 private val START = Instant.fromEpochSeconds(1_700_000_000)
+
+/** A change that adds [tag] to a tag list. */
+@Serializable private data class Add(val tag: String)
 
 private val Tags = OutboxKey<Add>("tags")
 
