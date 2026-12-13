@@ -30,9 +30,8 @@ interface KeyedDataQueries<K : Any, T> {
   fun state(keys: Collection<K>): Flow<Map<K, QueryState<T>>> = combinedByKey(keys) { state(it) }
 
   /**
-   * Every key's [stateAutoFetch] in one map, in input order. Collecting it keeps each key's query
-   * but starts no work. Duplicate keys count once, and an empty collection of keys emits one empty
-   * map.
+   * Every key's [stateAutoFetch] in one map, in input order. Collecting this may fetch. Duplicate
+   * keys count once, and an empty collection of keys emits one empty map.
    */
   fun stateAutoFetch(keys: Collection<K>): Flow<Map<K, QueryState<T>>> =
     combinedByKey(keys) { stateAutoFetch(it) }
