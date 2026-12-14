@@ -548,6 +548,7 @@ internal fun decodeAndValidateBbpSource(
   sourceFile: Path,
   imageRoot: Path? = null,
   today: LocalDate = LocalDate.now(bbpZone),
+  allowExpired: Boolean = false,
 ): BbpPier5Source {
   val resolvedSourceFile = resolveExistingPath(sourceFile)
   check(Files.isRegularFile(resolvedSourceFile)) { "BBP source does not exist: $sourceFile" }
@@ -558,7 +559,13 @@ internal fun decodeAndValidateBbpSource(
       throw IllegalArgumentException("Invalid BBP source JSON in $sourceFile: ${e.message}", e)
     }
   val resolvedImageRoot = imageRoot ?: inferRepositoryRoot(resolvedSourceFile)
-  return validateBbpSource(source, resolvedImageRoot, today, verifyImage = true)
+  return validateBbpSource(
+    source,
+    resolvedImageRoot,
+    today,
+    verifyImage = true,
+    allowExpired = allowExpired,
+  )
 }
 
 internal fun encodeBbpSource(source: BbpPier5Source): String {
@@ -570,6 +577,7 @@ private fun validateBbpSource(
   imageRoot: Path?,
   today: LocalDate,
   verifyImage: Boolean,
+  allowExpired: Boolean = false,
 ): BbpPier5Source {
   requireBbp(source.schemaVersion == BBP_SOURCE_SCHEMA_VERSION) {
     "unsupported schemaVersion ${source.schemaVersion}"
@@ -650,7 +658,7 @@ private fun validateBbpSource(
   requireBbp(!validTo.isAfter(validFrom.plusYears(1))) {
     "schedule validity must not exceed one year"
   }
-  requireBbp(!validTo.isBefore(today)) { "candidate expired on $validTo" }
+  requireBbp(allowExpired || !validTo.isBefore(today)) { "candidate expired on $validTo" }
 
   validateBbpProvenance(source.provenance)
   requireBbp(source.blocks.isNotEmpty()) { "blocks must not be empty" }
@@ -1036,7 +1044,12 @@ internal suspend fun runBbpCommand(args: Array<String>): Boolean {
 
   args.stringOption("validate-bbp-source")?.let { sourceFile ->
     val imageRoot = args.stringOption("bbp-image-root")?.let(Path::of) ?: Path.of(".")
-    val source = decodeAndValidateBbpSource(Path.of(sourceFile), imageRoot)
+    val source =
+      decodeAndValidateBbpSource(
+        Path.of(sourceFile),
+        imageRoot,
+        allowExpired = "--allow-expired-bbp-source" in args,
+      )
     println(encodeBbpSource(source))
     return true
   }

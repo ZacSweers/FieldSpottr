@@ -213,16 +213,18 @@ env -u OPENAI_API_KEY \
   FAKE_KERNEL_MODE=bbp-image-block-then-image \
   FAKE_BBP_IMAGE_FILE="$CURRENT_IMAGE" \
   FAKE_BBP_IMAGE_URL="$CURRENT_IMAGE_URL" \
+  FAKE_BBP_GENERATOR_MODE=validate-through-today \
   FAKE_BBP_GENERATOR_LOG="$TEST_DIR/generator.log" \
   GRADLEW="$FAKE_GENERATOR" \
   KERNEL_API_KEY=test-key \
   KERNEL_CLI="$FAKE_KERNEL" \
   "$UPDATER" all >"$unchanged_output" 2>&1
-assert_contains "$unchanged_output" "The checked-in BBP schedule image and URL are current."
+assert_contains "$unchanged_output" "The BBP schedule image and URL are unchanged."
 assert_contains \
   "$unchanged_output" \
   "The checked-in Brooklyn Bridge Park source, image hash, expiry, and generated feed are valid."
 assert_not_contains "$TEST_DIR/generator.log" "--transcribe-bbp-source="
+assert_contains "$TEST_DIR/generator.log" "--generate-bbp-only"
 [[ "$(jq -r '.change' "$TEST_ROOT/build/bbp-refresh/metadata.json")" == "none" ]] ||
   fail "Unchanged BBP fetch did not report change=none"
 [[ "$source_before" == "$(shasum -a 256 "$SOURCE_FILE" | awk '{ print $1 }')" ]] ||
@@ -242,14 +244,20 @@ if FAKE_BBP_GENERATOR_MODE=validate-fail \
 fi
 assert_contains "$invalid_output" "Brooklyn Bridge Park candidate source validation failed."
 
+reset_fake
 expired_output="$TEST_DIR/expired-current.txt"
-if FAKE_BBP_GENERATOR_MODE=validate-expired \
+FAKE_BBP_GENERATOR_MODE=validate-expired \
   FAKE_BBP_GENERATOR_LOG="$TEST_DIR/generator.log" \
+  GITHUB_OUTPUT="$TEST_DIR/expired-outputs.txt" \
   GRADLEW="$FAKE_GENERATOR" \
-  "$UPDATER" prepare >"$expired_output" 2>&1; then
-  fail "Prepare accepted an expired unchanged BBP source"
-fi
-assert_contains "$expired_output" "candidate expired on 2026-01-01"
+  "$UPDATER" prepare >"$expired_output" 2>&1
+assert_contains "$expired_output" "The unchanged Pier 5 schedule expired on 2026-01-01"
+assert_contains "$TEST_DIR/expired-outputs.txt" "prepared=false"
+assert_not_contains "$TEST_DIR/generator.log" "--generate-bbp-only"
+[[ ! -e "$TEST_ROOT/build/bbp-refresh/pr-body.md" ]] ||
+  fail "Expired unchanged schedule produced a publication candidate"
+[[ "$source_before" == "$(shasum -a 256 "$SOURCE_FILE" | awk '{ print $1 }')" ]] ||
+  fail "Expired unchanged schedule modified the checked-in source"
 
 reset_fake
 url_only_image_url="${CURRENT_IMAGE_URL%.*}-canonical-copy.png"
@@ -268,6 +276,11 @@ env -u OPENAI_API_KEY \
   fail "Same image bytes at a new URL did not report change=url"
 url_capture="$TEST_DIR/url-capture"
 unset OPENAI_API_KEY || true
+if FAKE_BBP_GENERATOR_MODE=validate-expired \
+  prepare_into_capture "$url_capture" >"$TEST_DIR/url-only-expired.txt" 2>&1; then
+  fail "Prepare accepted an expired schedule at a new URL"
+fi
+assert_contains "$TEST_DIR/url-only-expired.txt" "candidate expired on 2026-01-01"
 prepare_into_capture "$url_capture" >"$TEST_DIR/url-only-prepare.txt" 2>&1
 [[ "$(jq -r '.imageUrl' "$url_capture/data/bbp/pier5-current.json")" == "$url_only_image_url" ]] ||
   fail "URL-only preparation did not update imageUrl"
@@ -331,6 +344,7 @@ assert_contains "$TEST_DIR/generator.log" "--transcribe-bbp-source="
   fail "Missing second sanitized extraction diagnostic"
 changed_capture="$TEST_DIR/changed-capture"
 prepare_into_capture "$changed_capture" >"$TEST_DIR/changed-prepare.txt" 2>&1
+assert_not_contains "$TEST_DIR/generator.log" "--allow-expired-bbp-source"
 [[ -s "$changed_capture/$changed_image_path" ]] ||
   fail "Changed-content preparation did not install the new hash-named image"
 cmp -s "$changed_image" "$changed_capture/$changed_image_path" ||

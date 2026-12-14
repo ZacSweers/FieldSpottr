@@ -299,7 +299,7 @@ fetch_phase() {
   write_github_output candidate_sha256 "$candidate_sha256"
 
   case "$change" in
-    none) echo "The checked-in BBP schedule image and URL are current." ;;
+    none) echo "The BBP schedule image and URL are unchanged." ;;
     url) echo "The BBP image URL changed, but the downloaded bytes are unchanged." ;;
     content) echo "The BBP schedule image content changed and requires transcription." ;;
   esac
@@ -484,6 +484,9 @@ prepare_phase() {
   cp "$candidate_image" "$staged_image"
 
   args="--validate-bbp-source=$staged_source --bbp-image-root=$STAGED_DIR"
+  if [[ "$change" == "none" ]]; then
+    args+=" --allow-expired-bbp-source"
+  fi
   if ! run_generator "$args" >"$VALIDATED_SOURCE_FILE" 2>"$VALIDATION_LOG"; then
     sed -n '1,200p' "$VALIDATION_LOG" >&2
     fail "Brooklyn Bridge Park candidate source validation failed."
@@ -493,16 +496,6 @@ prepare_phase() {
     fail "Brooklyn Bridge Park validation did not produce a canonical source preview."
   fi
   cp "$VALIDATED_SOURCE_FILE" "$staged_source"
-
-  args="--generate-bbp-only --bbp-source-file=$staged_source --bbp-image-root=$STAGED_DIR --baseline-output=$ROOT --output=$GENERATED_DIR"
-  if ! run_generator "$args" >>"$VALIDATION_LOG" 2>&1; then
-    sed -n '1,240p' "$VALIDATION_LOG" >&2
-    fail "Focused Brooklyn Bridge Park generation failed."
-  fi
-  if [[ ! -s "$GENERATED_DIR/availability/areas/brooklyn-bridge-park.json" ||
-    ! -s "$GENERATED_DIR/availability/manifest.json" ]]; then
-    fail "Focused Brooklyn Bridge Park generation did not produce its validation outputs."
-  fi
 
   local valid_from
   local valid_to
@@ -516,6 +509,22 @@ prepare_phase() {
     --argjson blockCount "$block_count" \
     '. + {validFrom: $validFrom, validTo: $validTo, blockCount: $blockCount}' \
     "$METADATA_FILE" >"$SUMMARY_FILE"
+
+  if [[ "$change" == "none" && "$valid_to" < "$(TZ=America/New_York date +%F)" ]]; then
+    write_github_output prepared false
+    echo "The unchanged Pier 5 schedule expired on $valid_to. Waiting for Brooklyn Bridge Park to publish a new schedule."
+    return 0
+  fi
+
+  args="--generate-bbp-only --bbp-source-file=$staged_source --bbp-image-root=$STAGED_DIR --baseline-output=$ROOT --output=$GENERATED_DIR"
+  if ! run_generator "$args" >>"$VALIDATION_LOG" 2>&1; then
+    sed -n '1,240p' "$VALIDATION_LOG" >&2
+    fail "Focused Brooklyn Bridge Park generation failed."
+  fi
+  if [[ ! -s "$GENERATED_DIR/availability/areas/brooklyn-bridge-park.json" ||
+    ! -s "$GENERATED_DIR/availability/manifest.json" ]]; then
+    fail "Focused Brooklyn Bridge Park generation did not produce its validation outputs."
+  fi
 
   if [[ "$change" == "none" ]]; then
     write_github_output prepared false

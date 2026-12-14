@@ -116,7 +116,7 @@ https://brooklynbridgepark.org/places-to-see/pier-5/
 
 Normal availability refreshes handle a missing, invalid, or expired BBP source by publishing explicit unavailable rows for Pier 5 over the live refresh window. Other providers can still refresh. Valid sources emit daily coverage markers only within their stated dates. The listed blocks are advertised open-play hours, not permits. Inside or outside coverage, hours without a verified open-play window remain unknown unless another row establishes a booking or closure. The new coverage marker makes older clients treat the new feed as unknown instead of mistaking an unlisted window for free time. New clients also ignore the older, mislabeled schedule rows. The app shows "Schedule unavailable" in the day view and "Unknown" in the week view when a selected BBP date has no coverage marker, including dates outside the refresh window. It never treats missing BBP data as free time or extends expired schedule dates. Find a Field excludes BBP recommendations when coverage is missing.
 
-BBP source validation, transcription, preparation, and BBP-only previews remain strict. An invalid candidate still fails before source files can be installed.
+When the official image and URL are unchanged, the updater still validates the source and image hash. If the schedule has expired, it reports the end date and finishes without generating a preview or opening a pull request. A changed image or URL still requires an unexpired schedule. Transcription, manual validation, and BBP-only previews continue to reject expired sources.
 
 For a local check, load `KERNEL_API_KEY` and `OPENAI_API_KEY` from a secure shell environment and run:
 
