@@ -178,9 +178,11 @@ internal class QueryWrite<T>(
    * Whether [next], read after [previous], shows this write's answer, so a collector shows `Idle`
    * with it. A record older than the answer is from before the write. Against a known [previous], a
    * record that appeared, went away or changed its fetch time counts as shown, since it holds
-   * nothing older than the answer. An equal time and value is a change of the flag alone, like a
-   * late invalidation. Otherwise the record must carry the answer's time and flag, and its value
-   * until the store has checked the write, which may round the value or overlay pending mutations.
+   * nothing older than the answer. An equal time and value is a change of the flag alone. A flag
+   * that was set is a late invalidation, which does not count. Only a write clears the flag, so
+   * that record goes to the last check like every other one. There the record must carry the
+   * answer's time and flag, and its value until the store has checked the write, which may round
+   * the value or overlay pending mutations.
    */
   fun isVisible(previous: ShownValue<T>?, next: ShownValue<T>): Boolean {
     val record = next.fetched
@@ -199,8 +201,10 @@ internal class QueryWrite<T>(
       if (record.fetchedAt != before.fetchedAt) {
         return true
       }
-      // A delayed invalidation can have the same timestamp as the answer.
-      if (record.value == before.value) {
+      // A delayed invalidation can have the same timestamp as the answer, so a flag that was set
+      // does not count. Only a write clears the flag, so a flag that was cleared goes on to the
+      // last check.
+      if (record.value == before.value && (record.invalidated || !before.invalidated)) {
         return false
       }
     }
