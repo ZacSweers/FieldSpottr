@@ -51,18 +51,24 @@ case "$generator_args" in
       >"$diagnostics/extraction-2.json"
     ;;
   *--validate-bbp-source=*)
+    source_file="$(option_value validate-bbp-source)"
     case "${FAKE_BBP_GENERATOR_MODE:-success}" in
       validate-fail)
         echo "Invalid BBP source: fake validation failure" >&2
         exit 1
         ;;
-      validate-expired)
-        echo "Invalid BBP source: candidate expired on 2026-01-01" >&2
-        exit 1
+      validate-through-today)
+        jq --arg today "$(TZ=America/New_York date +%F)" '.validTo = $today' "$source_file"
         ;;
+      validate-expired)
+        if [[ "$generator_args" != *--allow-expired-bbp-source* ]]; then
+          echo "Invalid BBP source: candidate expired on 2026-01-01" >&2
+          exit 1
+        fi
+        jq '.validFrom = "2026-01-01" | .validTo = "2026-01-01"' "$source_file"
+        ;;
+      *) jq '.' "$source_file" ;;
     esac
-    source_file="$(option_value validate-bbp-source)"
-    jq '.' "$source_file"
     ;;
   *--generate-bbp-only*)
     if [[ "${FAKE_BBP_GENERATOR_MODE:-success}" == "generate-fail" ]]; then

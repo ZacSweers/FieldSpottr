@@ -289,6 +289,21 @@ class BbpTest {
   }
 
   @Test
+  fun `inspecting an expired schedule still verifies its image`() {
+    val fixture = sourceFixture(validTo = "2026-07-29")
+    val source =
+      decodeAndValidateBbpSource(fixture.sourceFile, fixture.root, testToday, allowExpired = true)
+    assertThat(source.validTo).isEqualTo("2026-07-29")
+
+    Files.writeString(fixture.root.resolve(source.imagePath), "changed")
+    val failure =
+      assertFailsWith<IllegalArgumentException> {
+        decodeAndValidateBbpSource(fixture.sourceFile, fixture.root, testToday, allowExpired = true)
+      }
+    assertThat(failure.message.orEmpty()).contains("imageSha256 does not match")
+  }
+
+  @Test
   fun `source validation permits an exact one-year cross-year range`() {
     val fixture =
       sourceFixture(
