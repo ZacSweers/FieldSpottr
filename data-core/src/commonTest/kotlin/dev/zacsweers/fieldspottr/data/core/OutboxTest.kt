@@ -5,6 +5,7 @@ package dev.zacsweers.fieldspottr.data.core
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.doesNotContain
+import assertk.assertions.each
 import assertk.assertions.hasSize
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
@@ -16,11 +17,13 @@ import assertk.assertions.isNotNull
 import assertk.assertions.isNull
 import assertk.assertions.isSameInstanceAs
 import assertk.assertions.isTrue
+import assertk.assertions.messageContains
 import dev.zacsweers.fieldspottr.data.core.impl.MAX_ERROR_CHARS
 import dev.zacsweers.fieldspottr.data.core.impl.keysSuperseding
 import dev.zacsweers.fieldspottr.data.core.impl.rowsFollowed
 import dev.zacsweers.fieldspottr.data.core.impl.timersHeld
 import dev.zacsweers.fieldspottr.data.core.testing.LaggingOutboxStores
+import dev.zacsweers.fieldspottr.data.core.testing.RecordingEventListeners
 import dev.zacsweers.fieldspottr.data.core.testing.TestClock
 import dev.zacsweers.fieldspottr.data.core.testing.TestDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
@@ -1180,6 +1183,91 @@ class OutboxTest {
       }
 
     assertDrainRecovers(flaky, id)
+  }
+
+  @Test
+  fun `a send whose write of its wait fails still waits before it sends again`() = runTest {
+    send.failTransiently()
+    val rows = inMemoryOutboxStore<String>()
+    var failWait = true
+    // Only the write after a failed send carries a deadline
+    val flaky =
+      object : OutboxStore<String> by rows {
+        override suspend fun update(entry: OutboxEntry<String>, expected: OutboxStatus): Boolean {
+          if (failWait && entry.retryAt != null) {
+            failWait = false
+            throw IllegalStateException("Disk full")
+          }
+          return rows.update(entry, expected)
+        }
+      }
+    val listeners = RecordingEventListeners()
+    val retry = RetryPolicy(maxAttempts = 3) { 10.seconds }
+    val data =
+      testDataScope(
+        clock = testClock(START),
+        senders = setOf(Rows.sender(store = flaky, retry = retry, send = send)),
+        listeners = listeners,
+      )
+    val handle = data.outbox(Rows, revert = send::revert).enqueue("a")
+    testScheduler.runCurrent()
+
+    assertThat(send.attempts).containsExactly("a")
+    assertThat(data.actionFailures.assertSingle<IllegalStateException>())
+      .messageContains("Disk full")
+    val waiting = rows.entries().first().single()
+    assertThat(waiting.status).isEqualTo(OutboxStatus.Queued)
+    assertThat(waiting.attempts).isEqualTo(1)
+    assertThat(waiting.retryAt).isEqualTo(START + 10.seconds)
+    handle.assertQueued()
+
+    // Past the drain's pause after the store failure
+    testScheduler.advanceTimeBy(2.seconds)
+    testScheduler.runCurrent()
+    assertThat(send.attempts).containsExactly("a")
+
+    testScheduler.advanceTimeBy(8.seconds)
+    testScheduler.runCurrent()
+    handle.assertSucceeded()
+    val id = handle.id.value
+    assertThat(listeners.of("outbox rows").filter { it.startsWith("send ") })
+      .containsExactly("send $id #1", "send $id #2")
+  }
+
+  @Test
+  fun `a send whose write of its wait keeps failing sends again once the write lands`() = runTest {
+    send.failTransiently()
+    val rows = inMemoryOutboxStore<String>()
+    var failWaits = true
+    val flaky =
+      object : OutboxStore<String> by rows {
+        override suspend fun update(entry: OutboxEntry<String>, expected: OutboxStatus): Boolean {
+          if (failWaits && entry.retryAt != null) {
+            throw IllegalStateException("Disk full")
+          }
+          return rows.update(entry, expected)
+        }
+      }
+    val retry = RetryPolicy(maxAttempts = 3) { 10.seconds }
+    data = dataOver(flaky, retry = retry, clock = testClock(START))
+    val handle = data.outbox(Rows, revert = send::revert).enqueue("a")
+    testScheduler.runCurrent()
+
+    // Longer than the policy's wait
+    testScheduler.advanceTimeBy(30.seconds)
+    testScheduler.runCurrent()
+    assertThat(send.attempts).containsExactly("a")
+    val reports = data.actionFailures.take()
+    assertThat(reports).isNotEmpty()
+    assertThat(reports).each { it.messageContains("Disk full") }
+
+    failWaits = false
+    // The longest pause after a store failure
+    testScheduler.advanceTimeBy(1.minutes)
+    testScheduler.runCurrent()
+    handle.assertSucceeded()
+    assertThat(send.attempts).containsExactly("a", "a")
+    data.assertNoFailures()
   }
 
   /** The drain fails once with the watcher healthy, so no new row or reconnect starts another. */

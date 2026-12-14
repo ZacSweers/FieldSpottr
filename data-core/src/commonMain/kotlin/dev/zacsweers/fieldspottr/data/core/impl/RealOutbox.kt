@@ -243,6 +243,9 @@ internal class RealOutbox<E>(
   // another ordering joins the key or a drain finds no head on it. Only the key's enqueue lane puts
   // a row here. It lives in memory, so no row stored before a restart is superseded.
   private val superseding = AtomicReference(persistentHashMapOf<String, EntryId>())
+  // The row of each key whose send failed and whose write of its wait threw, as that write stores
+  // it. The key's next drain writes it before it sends.
+  private val unwritten = AtomicReference(persistentMapOf<String, OutboxEntry<E>>())
   // The policy's bound on a wait, read once. A policy that throws here is reported and unbounded.
   private val maxWait: Duration =
     try {
@@ -653,8 +656,13 @@ internal class RealOutbox<E>(
    * The read comes before the timer check and the claim. If it throws, or the owner stops while it
    * runs, the key's timer stays and the head is not sent, so no row is sent and then stored without
    * that send time.
+   *
+   * A wait that [writeWait] could not store is stored first, so the head it leaves Sending is not
+   * sent at once.
    */
   private suspend fun sendHeads(key: String) {
+    // A write needs no network, so this comes before the online check
+    unwritten.load()[key]?.let { writeWait(key, it) }
     var latestOwed: Instant? = null
     var readOwed = false
     while (true) {
@@ -778,12 +786,28 @@ internal class RealOutbox<E>(
             lastError = failure.errorText(),
             retryAt = nextAt,
           )
-        endAttempt(head.id) { store.update(waiting, expected = OutboxStatus.Sending) }
-        operations.showFollowers(head.id, OperationState.Queued)
+        writeWait(key, waiting)
         // The next pass checks that the row is still the head before the timer holds the key
         backOff(key, head.id, nextAt)
       }
     }
+  }
+
+  /**
+   * Stores [waiting], a row on [key] that waits for its next attempt, over its Sending row through
+   * [endAttempt], and shows its handles Queued. A write that throws leaves the row Sending, which a
+   * drain sends at once. So [unwritten] keeps [waiting] until a drain of [key] has stored it, and
+   * the wait holds while this outbox lives.
+   */
+  private suspend fun writeWait(key: String, waiting: OutboxEntry<E>) {
+    try {
+      endAttempt(waiting.id) { store.update(waiting, expected = OutboxStatus.Sending) }
+    } catch (t: Throwable) {
+      unwritten.update { it.putting(key, waiting) }
+      throw t
+    }
+    unwritten.update { it.removing(key) }
+    operations.showFollowers(waiting.id, OperationState.Queued)
   }
 
   /**
@@ -1146,7 +1170,8 @@ internal class RealOutbox<E>(
    * returned. Once a send has ended, this write comes before the drain reads anything, and the
    * owner's stop does not cut it off. So the owner's stop leaves a row Sending only when it comes
    * after the row's claim and before its send has ended. A crash or a store that cannot write
-   * leaves one too, and the next drain sends it again with the same id.
+   * leaves one too, and the next drain sends it again with the same id. A row whose wait could not
+   * be written still waits while this outbox lives, since [writeWait] writes the wait again first.
    *
    * While the owner lives, [block] runs as a step on the row's key through [onRow]. So a [retry]
    * never starts between the write and the settle of the row's handles, a handle the retry
