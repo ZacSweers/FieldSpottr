@@ -409,6 +409,83 @@ class OutboxOwedReadTest {
   }
 
   @Test
+  fun `a stopped owner claims no row after a head read that ignores the stop`() = runTest {
+    val (id, attempts) = stopWhileHeld(HeldCall.HeadRead)
+
+    assertThat(attempts).isEmpty()
+    assertThat(textRows.row(id).status).isEqualTo(OutboxStatus.Queued)
+  }
+
+  @Test
+  fun `a stopped owner starts no send after a claim that ignores the stop`() = runTest {
+    val (id, attempts) = stopWhileHeld(HeldCall.Claim)
+
+    assertThat(attempts).isEmpty()
+    // Sent again on the next start
+    assertThat(textRows.row(id).status).isEqualTo(OutboxStatus.Sending)
+  }
+
+  /** A store call that [stopWhileHeld] holds while the owner stops. */
+  private enum class HeldCall {
+    HeadRead,
+    Claim,
+  }
+
+  /**
+   * Drains one Queued row through a store whose [held] call waits in NonCancellable, as a store
+   * that does not check for cancellation does. The claim waits after its write. The owner stops
+   * while the call waits, and then the call returns. Returns the row's id and the ids the sender
+   * was called with.
+   */
+  private suspend fun TestScope.stopWhileHeld(held: HeldCall): Pair<EntryId, List<EntryId>> {
+    val entered = CompletableDeferred<Unit>()
+    val gate = CompletableDeferred<Unit>()
+    try {
+      suspend fun hold() {
+        if (!entered.isCompleted) {
+          withContext(NonCancellable) {
+            entered.complete(Unit)
+            gate.await()
+          }
+        }
+      }
+      val holding =
+        object : OutboxStore<String> by textRows {
+          override suspend fun head(key: String): OutboxEntry<String>? {
+            if (held == HeldCall.HeadRead) {
+              hold()
+            }
+            return textRows.head(key)
+          }
+
+          override suspend fun update(entry: OutboxEntry<String>, expected: OutboxStatus): Boolean {
+            val wrote = textRows.update(entry, expected)
+            if (held == HeldCall.Claim && entry.status == OutboxStatus.Sending) {
+              hold()
+            }
+            return wrote
+          }
+        }
+      val attempts = mutableListOf<EntryId>()
+      val id = textRows.insertNew("k", "a")
+      dataScope(Rows.sender(store = holding) { _, sent -> attempts += sent })
+      runCurrent()
+      check(entered.isCompleted) { "setup: the drain never reached the held call" }
+
+      ownerJob.cancel()
+      runCurrent()
+      gate.complete(Unit)
+      runCurrent()
+
+      check(ownerJob.isCompleted) { "setup: the owner did not finish" }
+      return id to attempts
+    } finally {
+      gate.complete(Unit)
+      ownerJob.cancel()
+    }
+  }
+
+  @Test
   fun `a stopped owner settles no owed row`() = runTest {
     val gate = CompletableDeferred<Unit>()
     val attempts = mutableListOf<EntryId>()

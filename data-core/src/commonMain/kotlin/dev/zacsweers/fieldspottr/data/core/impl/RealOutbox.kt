@@ -44,6 +44,7 @@ import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
@@ -57,6 +58,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -229,8 +231,11 @@ internal class RealOutbox<E>(
   private val owedKeys = AtomicReference(persistentHashSetOf<String>())
   // Keys whose drain stopped because the network was down, until drainWhenBackOnline drains them
   private val offlineKeys = MutableStateFlow(persistentHashSetOf<String>())
+  // Counts the commands that wrote a row. The watcher reads the heads again after each, and skips a
+  // list read under an older count.
+  private val rowWrites = MutableStateFlow(0)
   // Wake-up timers for keys in backoff. The deadline itself is the row's retryAt. A timer that
-  // fired stays until a drain reads its row as the head, so the drain knows the wait is over.
+  // fired stays until a drain claims its row, so a claim that throws does not start the wait again.
   private val waking = AtomicReference(persistentMapOf<String, Timer>())
   // How long each key whose drain failed waits to try again. A drain that finishes clears it.
   private val failing = AtomicReference(persistentMapOf<String, Duration>())
@@ -293,16 +298,25 @@ internal class RealOutbox<E>(
    * Reports the backlog on every change of the heads and every network change, and starts a drain
    * for new or changed heads while online. A reconnect rechecks every head. A store that fails to
    * report its heads is reported and watched again after a pause, or at once on reconnect, so rows
-   * already stored still send.
+   * already stored still send. It also reads the heads again after each command that wrote a row,
+   * as [rowWritten] explains.
    */
+  @OptIn(ExperimentalCoroutinesApi::class)
   private suspend fun watch() {
     var pause = STORE_RETRY_FIRST
     while (true) {
       var previous = emptyMap<String, Head>()
       var wasUp = false
       runCatchingCancellable {
-          combine(online, store.heads()) { up, heads -> up to heads }
-            .collect { (up, heads) ->
+          val reads = rowWrites.flatMapLatest { writes -> store.heads().map { writes to it } }
+          combine(online, reads) { up, read -> up to read }
+            .collect { (up, read) ->
+              val (writes, heads) = read
+              // A list read before a later command's write would report over that command's
+              // Ready. The list read after that write follows.
+              if (writes != rowWrites.value) {
+                return@collect
+              }
               pause = STORE_RETRY_FIRST
               // Offline too, so a platform can schedule a drain for when the network is back
               onBacklog(backlogOf(heads))
@@ -365,7 +379,7 @@ internal class RealOutbox<E>(
       val until =
         when {
           timer == null -> wakeAt(retryAt, now)
-          // Fired, and the drain it started has not read the row yet
+          // Fired, and the drain it started has not claimed the row yet
           !timer.job.isActive -> return OutboxBacklog.Ready
           else -> timer.wakeAt
         }
@@ -470,9 +484,7 @@ internal class RealOutbox<E>(
           store.insert(id, rowKey, payload, persistedKey)
         }
         events?.invoke { entryQueued(id) }
-        // The watcher's list can lag the insert, so a waiter that subscribes once the row is
-        // stored still sees work owed
-        onBacklog(OutboxBacklog.Ready)
+        rowWritten()
         attempt.started()
       }
       // This key's enqueues run in order on this lane, so the map holds the key's newest
@@ -535,11 +547,13 @@ internal class RealOutbox<E>(
             row.copy(status = OutboxStatus.Queued, attempts = 0, lastError = null, retryAt = null),
             expected = row.status,
           )
+          rowWritten()
         }
         // Backing off: drop the deadline, then the timer
         OutboxStatus.Queued if row.retryAt != null -> {
           store.update(row.copy(retryAt = null), expected = OutboxStatus.Queued)
           cancelTimer(row.key, id)
+          rowWritten()
         }
         else -> Unit
       }
@@ -547,6 +561,18 @@ internal class RealOutbox<E>(
       attempt.started()
       row?.let { drain(it.key) }
     }
+
+  /**
+   * Reports the backlog Ready after a command wrote a row, then has the watcher read the heads
+   * again. The watcher's list can lag the write, so a waiter that subscribes once the write
+   * returned still sees work owed. A list read before the write reports nothing. The new read is at
+   * least as new as the write, so its report replaces this one, also when the write changed no
+   * head, left nothing to send, or the watcher saw the row come and go before the write returned.
+   */
+  private fun rowWritten() {
+    onBacklog(OutboxBacklog.Ready)
+    rowWrites.update { it + 1 }
+  }
 
   // Its caller does not own the command, so the handle cannot cancel it
   fun discard(id: EntryId): Operation =
@@ -589,6 +615,7 @@ internal class RealOutbox<E>(
       // drains without a timer too, since a drain that read this row as the head may be about to
       // start one for it.
       cancelTimer(row.key, id)
+      rowWritten()
       drain(row.key)
       // A throw fails this handle and reaches the handle's handler. The row stays Discarded.
       if (!row.reverted) {
@@ -666,8 +693,6 @@ internal class RealOutbox<E>(
     var latestOwed: Instant? = null
     var readOwed = false
     while (true) {
-      // A store may not check for cancellation, and a stopped owner claims no further row
-      currentCoroutineContext().ensureActive()
       // The one place a drain stops for the network. The checks below come back here.
       if (!online.value) {
         offlineKeys.update { it.adding(key) }
@@ -706,7 +731,8 @@ internal class RealOutbox<E>(
       // left from a row discarded or retried meanwhile is dropped. Wall time can pass a timer's
       // wake time first, like while the device sleeps, so the clock decides too. A timer that
       // fired ends the wait even when the row's deadline still lies ahead, like after the clock
-      // was set back.
+      // was set back. A timer whose wait is over stays until the claim lands, so a claim that
+      // throws does not start the wait again.
       val now = clock.now()
       val timer = waking.load()[key]
       var waited = false
@@ -716,9 +742,10 @@ internal class RealOutbox<E>(
             break
           }
           waited = true
+        } else {
+          timer.job.cancel()
+          dropTimer(key, timer)
         }
-        timer.job.cancel()
-        dropTimer(key, timer)
       }
       val retryAt = head.retryAt
       // Still backing off, perhaps since before a restart. A row left Sending by a dead process
@@ -728,6 +755,8 @@ internal class RealOutbox<E>(
         backOff(key, head.id, retryAt)
         break
       }
+      // A store may not check for cancellation, and a stopped owner claims no further row
+      currentCoroutineContext().ensureActive()
       // The claim checks the status only. It fails when the row was discarded since the read, and
       // the loop reads the head again. A retry of a backing-off row leaves it Queued, so the claim
       // still lands. The claim ends the row's wait, so it clears the deadline, and a deadline the
@@ -736,15 +765,26 @@ internal class RealOutbox<E>(
       if (!store.update(claimed, expected = head.status)) {
         continue
       }
+      // The wait ended with the claim, so the timer kept for it goes now
+      if (timer != null && waited) {
+        timer.job.cancel()
+        dropTimer(key, timer)
+      }
       operations.showFollowers(head.id, OperationState.Running)
       // The claim suspends too, so check the network once more. A send started offline would spend
-      // an attempt for nothing, so the row goes back to Queued with no deadline, and sends at once
-      // on reconnect.
+      // an attempt for nothing. A row that was Queued goes back to Queued with no deadline, and
+      // sends at once on reconnect. A row that was Sending already may have reached the server, so
+      // it stays Sending, out of discard's reach, and sends again on reconnect.
       if (!online.value) {
-        store.update(claimed.copy(status = OutboxStatus.Queued), expected = OutboxStatus.Sending)
-        operations.showFollowers(head.id, OperationState.Queued)
+        if (!sending) {
+          store.update(claimed.copy(status = OutboxStatus.Queued), expected = OutboxStatus.Sending)
+          operations.showFollowers(head.id, OperationState.Queued)
+        }
         continue
       }
+      // The claim may not check for cancellation either, and a stopped owner starts no send. The
+      // row it claimed stays Sending and sends on the next start.
+      currentCoroutineContext().ensureActive()
       val attempts = head.attempts + 1
       events?.invoke { sendStart(head.id, attempts) }
       val result =
@@ -1205,8 +1245,8 @@ internal class RealOutbox<E>(
     val timer = Timer(id, retryAt, wakeAt, wait)
     waking.update { it.putting(key, timer) }
     timer.job.invokeOnCompletion { cause ->
-      // Cancelled by retry(), by discard() or by a drain that found it stale or past its wake
-      // time, and each of those drains itself.
+      // Cancelled by retry(), by discard(), by a drain that found it stale, or by a drain once it
+      // claimed the row. Each of those drains itself.
       if (cause == null) {
         drain(key)
       } else {

@@ -12,6 +12,7 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isLessThan
+import assertk.assertions.isLessThanOrEqualTo
 import assertk.assertions.isNotEmpty
 import assertk.assertions.isNotNull
 import assertk.assertions.isNull
@@ -37,6 +38,7 @@ import dev.zacsweers.fieldspottr.data.core.testing.awaitCancelled
 import dev.zacsweers.fieldspottr.data.core.testing.awaitFailed
 import dev.zacsweers.fieldspottr.data.core.testing.awaitSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.discardDirectly
+import dev.zacsweers.fieldspottr.data.core.testing.frozenClock
 import dev.zacsweers.fieldspottr.data.core.testing.insertNew
 import dev.zacsweers.fieldspottr.data.core.testing.testClock
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScope
@@ -1270,6 +1272,51 @@ class OutboxTest {
     data.assertNoFailures()
   }
 
+  @Test
+  fun `a claim that throws once the wait is over does not wait again`() = runTest {
+    val rows = inMemoryOutboxStore<String>()
+    var claimThrewAt: Long? = null
+    val failingClaim =
+      object : OutboxStore<String> by rows {
+        override suspend fun update(entry: OutboxEntry<String>, expected: OutboxStatus): Boolean {
+          val claim = entry.status == OutboxStatus.Sending && expected == OutboxStatus.Queued
+          if (claim && entry.attempts == 1 && claimThrewAt == null) {
+            claimThrewAt = testScheduler.currentTime
+            throw IllegalStateException("Disk error")
+          }
+          return rows.update(entry, expected)
+        }
+      }
+    val sendTimes = mutableListOf<Long>()
+    send.failTransiently(times = 1)
+    // The clock stands still, so only the policy's bound ends the wait and the deadline stays ahead
+    val retry = RetryPolicy(maxDelay = 5.minutes) { 5.minutes }
+    DataScope.Factory(
+        onFailure = TestFailures(),
+        online = MutableStateFlow(true),
+        clock = frozenClock(START),
+      )
+      .create(
+        backgroundScope,
+        setOf(
+          Rows.sender(store = failingClaim, retry = retry) { payload, id ->
+            sendTimes += testScheduler.currentTime
+            send(payload, id)
+          }
+        ),
+      )
+    rows.insertNew("k", "a")
+    runCurrent()
+    check(sendTimes == listOf(0L)) { "setup: the first send did not run at once" }
+
+    advanceTimeBy(15.minutes)
+    runCurrent()
+
+    val threwAt = checkNotNull(claimThrewAt) { "setup: the claim never threw" }
+    assertThat(sendTimes).hasSize(2)
+    assertThat(sendTimes[1] - threwAt).isLessThanOrEqualTo(5.seconds.inWholeMilliseconds)
+  }
+
   /** The drain fails once with the watcher healthy, so no new row or reconnect starts another. */
   private fun TestScope.assertDrainRecovers(rows: OutboxStore<String>, id: EntryId) {
     val data = dataOver(rows)
@@ -2245,7 +2292,8 @@ class OutboxTest {
           .copy(status = OutboxStatus.Sending, attempts = 1, retryAt = START + 5.minutes)
       assertThat(rows.update(left, expected = OutboxStatus.Queued)).isTrue()
 
-      val sentIds = assertSendsAtOnceAfterDropDuringClaim(rows)
+      // The row may have reached the server, so it stays Sending
+      val sentIds = assertSendsAtOnceAfterDropDuringClaim(rows, afterDrop = OutboxStatus.Sending)
 
       assertThat(sentIds).containsExactly(id)
       // The time offline counted no attempt
@@ -2257,7 +2305,7 @@ class OutboxTest {
     val rows = inMemoryOutboxStore<String>()
     val id = rows.insertNew("k", "a")
 
-    val sentIds = assertSendsAtOnceAfterDropDuringClaim(rows)
+    val sentIds = assertSendsAtOnceAfterDropDuringClaim(rows, afterDrop = OutboxStatus.Queued)
 
     assertThat(sentIds).containsExactly(id)
     assertThat(rows.entry(id).first()?.attempts).isEqualTo(0)
@@ -2265,11 +2313,12 @@ class OutboxTest {
 
   /**
    * Starts an outbox over [rows] whose network drops right after its first claim is written, checks
-   * that the row went back to Queued unsent, then reconnects with no virtual time passing. Returns
+   * that the row is [afterDrop] and unsent, then reconnects with no virtual time passing. Returns
    * the ids sent, in order.
    */
   private suspend fun TestScope.assertSendsAtOnceAfterDropDuringClaim(
-    rows: OutboxStore<String>
+    rows: OutboxStore<String>,
+    afterDrop: OutboxStatus,
   ): List<EntryId> {
     val online = MutableStateFlow(true)
     var claimed = false
@@ -2297,13 +2346,45 @@ class OutboxTest {
       )
     runCurrent()
     assertThat(claimed).isTrue()
-    assertThat(rows.entries().first().single().status).isEqualTo(OutboxStatus.Queued)
+    assertThat(rows.entries().first().single().status).isEqualTo(afterDrop)
     assertThat(sentIds).isEmpty()
 
     online.value = true
     runCurrent()
     assertThat(rows.entries().first().single().status).isEqualTo(OutboxStatus.Sent)
     return sentIds
+  }
+
+  @Test
+  fun `a row left sending cannot be discarded after a drop during its claim`() = runTest {
+    val rows = inMemoryOutboxStore<String>()
+    val id = rows.insertNew("k", "a")
+    // A process claimed the row and died, and the server may have taken its send
+    val left = checkNotNull(rows.entry(id).first()).copy(status = OutboxStatus.Sending)
+    check(rows.update(left, expected = OutboxStatus.Queued)) { "setup: the row was not claimed" }
+    val online = MutableStateFlow(true)
+    var dropped = false
+    val dropOnClaim =
+      object : OutboxStore<String> by rows {
+        override suspend fun update(entry: OutboxEntry<String>, expected: OutboxStatus): Boolean {
+          val wrote = rows.update(entry, expected)
+          val reclaim = entry.status == OutboxStatus.Sending && expected == OutboxStatus.Sending
+          if (reclaim && !dropped) {
+            dropped = true
+            online.value = false
+          }
+          return wrote
+        }
+      }
+    val outbox = outboxOver(dropOnClaim, online)
+    runCurrent()
+    check(dropped) { "setup: the drain never claimed the row" }
+
+    assertThat(rows.entry(id).first()?.status).isEqualTo(OutboxStatus.Sending)
+    assertThat(outbox.discard(id).await()).isInstanceOf<OperationState.Failed>()
+    assertThat(rows.entry(id).first()?.status).isEqualTo(OutboxStatus.Sending)
+    assertThat(send.attempts).isEmpty()
+    assertThat(send.reverted).isEmpty()
   }
 
   @Test
