@@ -111,7 +111,9 @@ interface KeyedDataQueries<K : Any, T> {
    * in use now, with a collector or with work queued or running, are invalidated through their
    * queries, as [invalidate] does. For every other key, this set records the time of the call, and
    * a value fetched at or before that time counts as stale. A fetch in flight now has an earlier
-   * fetch time, so its result counts as stale too.
+   * fetch time, so its result counts as stale too. So does the answer of a change that an
+   * optimistic store set has not committed yet, when that set is the store given to
+   * [DataScope.keyed].
    *
    * The record lives in memory for the rest of the process. The owner of a store that outlives the
    * process, and needs those keys stale after a restart, also marks its own rows, like by setting

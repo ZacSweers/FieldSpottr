@@ -69,11 +69,13 @@ private class AllInvalidated<K : Any>(
  * [KeyedDataQueries] that builds each key's query with [build] on first use and drops it once no
  * caller and no unfinished work holds it, as [KeyEntry] describes. [build] gets the holds the query
  * takes on its entry, and records this set keeps for the key across queries. [clock] times
- * [invalidateAll] calls.
+ * [invalidateAll] calls, and [onInvalidateAll] hears each one first, for a store set that must mark
+ * keys with no query.
  */
 @OptIn(ExperimentalAtomicApi::class, DelicateDataLayerApi::class)
 internal class RealKeyedDataQueries<K : Any, T>(
   private val clock: Clock,
+  private val onInvalidateAll: (() -> Unit)? = null,
   private val build: (key: K, context: KeyContext) -> RealDataQuery<T>,
 ) : KeyedDataQueries<K, T> {
   private val entries = AtomicReference(persistentHashMapOf<K, KeyEntry<T>>())
@@ -140,10 +142,14 @@ internal class RealKeyedDataQueries<K : Any, T>(
   }
 
   /**
-   * Records the call first, so a key whose query is built or dropped while the keys in use are
-   * listed is covered either way.
+   * Records the call before it lists the keys in use, so a key whose query is built or dropped
+   * meanwhile is covered either way.
    */
   override fun invalidateAll(): Operation {
+    // Before the record's time. A commit that read the store set's mark before this call had
+    // finished its send by that time, so the time rule reads its answer as stale. A commit that
+    // reads the mark after this call writes its answer stale itself.
+    onInvalidateAll?.invoke()
     markAllStale()
     return invalidate(entries.load().keys)
   }

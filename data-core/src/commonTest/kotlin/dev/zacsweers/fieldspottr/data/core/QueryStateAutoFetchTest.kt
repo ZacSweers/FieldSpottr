@@ -66,8 +66,6 @@ class QueryStateAutoFetchTest {
 
           override suspend fun writeSaved(fetched: Fetched<Int>, keepsStored: KeepsStored) =
             base.writeFetched(fetched, keepsStored)
-
-          override suspend fun saveFailed() = base.invalidate()
         }
       val query = query(store)
       val states = mutableListOf<QueryState<Int>>()

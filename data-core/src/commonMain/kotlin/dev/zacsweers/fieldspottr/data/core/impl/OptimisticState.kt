@@ -577,8 +577,9 @@ internal class OptimisticState<K, T, M>(
  * The rest keep only the change and its send time, as [withoutValue] and [marked] decide.
  *
  * [shown] says the list showed the row, [passed] that the list has moved past it, and [confirmed]
- * that a fetch from after the send landed. [answerUnknown] says the server's answer could not be
- * decoded, so a truth with this change folded in is an estimate. A record goes when it expires.
+ * that a fetch from after the send landed, which marks a server answer on record stale.
+ * [answerUnknown] says the server's answer could not be decoded, so a truth with this change folded
+ * in is an estimate. A record goes when it expires.
  */
 internal class CommittedMutation<K, T, M>(
   val change: EntryId,
@@ -620,20 +621,30 @@ internal class CommittedMutation<K, T, M>(
   /**
    * This record with its list and fetch marks set. Once it is passed and confirmed, it drops its
    * folds and, unless it keeps a server answer, its own value, as [withoutValue] says. Only a late
-   * reader would need them.
+   * reader would need them. Once it is confirmed, its server answer is marked stale.
    */
   fun marked(
     shown: Boolean = this.shown,
     passed: Boolean = this.passed,
     confirmed: Boolean = this.confirmed,
-  ): CommittedMutation<K, T, M> =
-    if (shown == this.shown && passed == this.passed && confirmed == this.confirmed) {
-      this
-    } else if (passed && confirmed) {
-      copy(shown = shown, passed = true, confirmed = true).withoutValue(newerAnswer = false)
+  ): CommittedMutation<K, T, M> {
+    val next =
+      if (shown == this.shown && passed == this.passed && confirmed == this.confirmed) {
+        this
+      } else if (passed && confirmed) {
+        copy(shown = shown, passed = true, confirmed = true).withoutValue(newerAnswer = false)
+      } else {
+        copy(shown = shown, passed = passed, confirmed = confirmed)
+      }
+    // The value that confirmed this record is newer than a server answer it keeps. So the answer
+    // is only a fallback from here on, and counts as stale wherever it is put back, like once that
+    // value is dropped.
+    return if (confirmed && !this.confirmed) {
+      next.invalidated()
     } else {
-      copy(shown = shown, passed = passed, confirmed = confirmed)
+      next
     }
+  }
 
   /** Whether a truth for [key] fetched at [fetchedAt] read the server after this send. */
   fun confirmedBy(key: K, fetchedAt: Instant?): Boolean =

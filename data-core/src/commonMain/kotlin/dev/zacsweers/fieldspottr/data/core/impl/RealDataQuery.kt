@@ -537,8 +537,7 @@ internal class RealDataQuery<T>(
       }
       if (currentCoroutineContext().isActive) {
         failedSave = t
-        runCatchingCancellable { markStale { optimistic?.saveFailed() ?: store.invalidate() } }
-          .onFailure(onFailure)
+        runCatchingCancellable { markStale { store.invalidate() } }.onFailure(onFailure)
       }
       throw t
     }
