@@ -159,14 +159,21 @@ internal class QueryWrite<T>(
   private val clock: Clock,
 ) {
   private val fetchedAt = checkNotNull(answer.fetchedAt)
+  // Durable stores can round timestamps to whole milliseconds.
+  private val writtenAt = fetchedAt.toEpochMilliseconds()
   private val checked = AtomicBoolean(false)
+  // Whether the record that the store's last check found has the answer's own millisecond
+  private val tied = AtomicBoolean(false)
 
   /**
    * A stored record newer than the answer and not dated ahead of the clock stays, unless it is
    * invalidated and the answer is not. An equal time is this answer's own or as new, so it is
    * replaced. An outdated answer is stale itself, so it also keeps a newer invalidated value.
+   *
+   * It also notes whether the stored record has the answer's own millisecond, for [isVisible].
    */
   fun keepsStored(storedAt: Instant?, invalidated: Boolean): Boolean {
+    tied.store(storedAt?.toEpochMilliseconds() == writtenAt)
     checked.store(true)
     return (answer.invalidated || !invalidated) &&
       storedAt != null &&
@@ -183,12 +190,14 @@ internal class QueryWrite<T>(
    * that record goes to the last check like every other one. There the record must carry the
    * answer's time and flag, and its value until the store has checked the write, which may round
    * the value or overlay pending mutations.
+   *
+   * With no [previous], a late read of the record that the write replaces looks like the answer
+   * when both have one millisecond. So when the store's check found such a record, the record must
+   * carry the answer's value there.
    */
   fun isVisible(previous: ShownValue<T>?, next: ShownValue<T>): Boolean {
     val record = next.fetched
     val before = previous?.fetched
-    // Durable stores can round timestamps to whole milliseconds.
-    val writtenAt = fetchedAt.toEpochMilliseconds()
     val at = record?.fetchedAt?.toEpochMilliseconds()
     if (at != null && at < writtenAt) {
       return false
@@ -209,10 +218,12 @@ internal class QueryWrite<T>(
       }
     }
 
-    // Once the store checks the write, it can round the value or overlay pending mutations.
+    // Once the store checks the write, it can round the value or overlay pending mutations. With
+    // nothing to compare, the time must also tell the answer from the record it replaced.
+    val valueCanDiffer = checked.load() && (previous != null || !tied.load())
     return record != null &&
       at == writtenAt &&
       record.invalidated == answer.invalidated &&
-      (checked.load() || record.value == answer.value)
+      (valueCanDiffer || record.value == answer.value)
   }
 }
