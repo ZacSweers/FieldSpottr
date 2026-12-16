@@ -4,6 +4,7 @@ package dev.zacsweers.fieldspottr.data.core.impl
 
 import dev.zacsweers.fieldspottr.data.core.ActionListener
 import dev.zacsweers.fieldspottr.data.core.ActionRunner
+import dev.zacsweers.fieldspottr.data.core.Admission
 import dev.zacsweers.fieldspottr.data.core.DataQuery
 import dev.zacsweers.fieldspottr.data.core.DataScope
 import dev.zacsweers.fieldspottr.data.core.DefaultPayloadFormat
@@ -13,6 +14,7 @@ import dev.zacsweers.fieldspottr.data.core.EntryId
 import dev.zacsweers.fieldspottr.data.core.Freshness
 import dev.zacsweers.fieldspottr.data.core.KeyedDataQueries
 import dev.zacsweers.fieldspottr.data.core.KeyedMutation
+import dev.zacsweers.fieldspottr.data.core.Operation
 import dev.zacsweers.fieldspottr.data.core.OptimisticQueryStore
 import dev.zacsweers.fieldspottr.data.core.OptimisticQueryStores
 import dev.zacsweers.fieldspottr.data.core.Outbox
@@ -25,6 +27,7 @@ import dev.zacsweers.fieldspottr.data.core.OutboxSender
 import dev.zacsweers.fieldspottr.data.core.OutboxStatus
 import dev.zacsweers.fieldspottr.data.core.OutboxStore
 import dev.zacsweers.fieldspottr.data.core.OutboxStores
+import dev.zacsweers.fieldspottr.data.core.QueryGroup
 import dev.zacsweers.fieldspottr.data.core.QueryListener
 import dev.zacsweers.fieldspottr.data.core.QueryStore
 import dev.zacsweers.fieldspottr.data.core.RetryPolicy
@@ -325,7 +328,7 @@ private fun OutboxBacklog.asOf(now: Instant): OutboxBacklog =
  * on. A handle builder attaches to the engine of its key.
  */
 @OptIn(DelicateDataLayerApi::class, ExperimentalAtomicApi::class)
-private class RealDataScope(
+internal class RealDataScope(
   override val scope: CoroutineScope,
   private val factory: RealDataScopeFactory,
   senders: Set<OutboxSender<*>>,
@@ -348,8 +351,41 @@ private class RealDataScope(
   override fun newActionRunner(
     listener: ActionListener,
     onFailure: ((Throwable) -> Unit)?,
-  ): ActionRunner =
-    RealActionRunner(scope, eventsOf(scope, listener, ActionListener.None), handlerOf(onFailure))
+  ): ActionRunner = newActionRunner(listener, onFailure, group = null)
+
+  /** [newActionRunner] for the writes of [group], or for no group when it is null. */
+  fun newActionRunner(
+    listener: ActionListener,
+    onFailure: ((Throwable) -> Unit)?,
+    group: RealQueryGroup?,
+  ): RealActionRunner =
+    RealActionRunner(
+      scope,
+      eventsOf(scope, listener, ActionListener.None),
+      group,
+      handlerOf(onFailure),
+    )
+
+  override fun newQueryGroup(
+    listener: ActionListener,
+    onFailure: ((Throwable) -> Unit)?,
+  ): QueryGroup = QueryGroup(RealQueryGroup(this, listener, onFailure))
+
+  override fun write(
+    group: QueryGroup,
+    admission: Admission,
+    block: suspend () -> Unit,
+  ): Operation = ownGroup(group).write(admission, block)
+
+  /** [group]'s state, after a check that this data scope built it. */
+  private fun ownGroup(group: QueryGroup): RealQueryGroup {
+    val impl = group.impl
+    require(impl.owner === this) {
+      "This query group belongs to another data scope. Use a group of the data scope that builds " +
+        "the queries and runs the writes."
+    }
+    return impl
+  }
 
   override fun reportFailure(failure: Throwable) {
     defaultOnFailure(failure)
@@ -361,10 +397,14 @@ private class RealDataScope(
     retry: RetryPolicy?,
     onFailure: ((Throwable) -> Unit)?,
     listener: QueryListener,
+    group: QueryGroup?,
     fetch: suspend () -> T,
   ): DataQuery<T> {
+    val groupImpl = group?.let(::ownGroup)
     val own = onFailure?.let { guarded(scope, it) }
-    return newQuery(store, fetch, freshness, retry, own, listener)
+    val query = newQuery(store, fetch, freshness, retry, own, listener, groupImpl)
+    groupImpl?.add(query::invalidate)
+    return query
   }
 
   override fun <K : Any, T> keyed(
@@ -374,9 +414,14 @@ private class RealDataScope(
     retry: RetryPolicy?,
     onFailure: ((Throwable) -> Unit)?,
     listener: (key: K) -> QueryListener,
+    group: QueryGroup?,
     fetch: suspend (key: K) -> T,
   ): KeyedDataQueries<K, T> {
     require(maxFetches > 0) { "maxFetches must be positive, was $maxFetches" }
+    val groupImpl = group?.let(::ownGroup)
+    require(groupImpl == null || store !is OptimisticQueryStores<*, *, *>) {
+      OPTIMISTIC_IN_GROUP
+    }
     val permits =
       if (maxFetches == Int.MAX_VALUE) {
         null
@@ -389,20 +434,25 @@ private class RealDataScope(
     // a query. A set wrapped in another function gets no hook.
     val onInvalidateAll =
       (store as? RealOptimisticQueryStores<*, *, *>)?.let { set -> { set.markAllOverlapped() } }
-    return RealKeyedDataQueries(factory.clock, onInvalidateAll) { key, context ->
-      newQuery(
-        store(key),
-        { fetch(key) },
-        freshness(key),
-        retry,
-        own,
-        listener(key),
-        holdOff = context.holdOff,
-        staleMark = context.staleMark,
-        holds = context.holds,
-        permits = permits,
-      )
-    }
+    val queries =
+      RealKeyedDataQueries<K, T>(factory.clock, onInvalidateAll) { key, context ->
+        newQuery(
+          store(key),
+          { fetch(key) },
+          freshness(key),
+          retry,
+          own,
+          listener(key),
+          groupImpl,
+          holdOff = context.holdOff,
+          staleMark = context.staleMark,
+          holds = context.holds,
+          permits = permits,
+        )
+      }
+    // One function for the whole set, which also reaches keys that have no query now
+    groupImpl?.add(queries::invalidateAll)
+    return queries
   }
 
   /**
@@ -602,7 +652,8 @@ private class RealDataScope(
    * is already guarded, or to the factory's handlers when that is null, and holds off by [retry],
    * or by the factory's `fetchRetry` when that is null. A keyed set passes the [holdOff] record and
    * the [staleMark] rule it keeps per key, and [holds] on the key's entry. [listener] hears its
-   * commands and fetches.
+   * commands and fetches. A query in [group] cannot have an optimistic store, since its outbox
+   * stores answers outside the group's order.
    */
   private fun <T> newQuery(
     store: QueryStore<T>,
@@ -611,12 +662,14 @@ private class RealDataScope(
     retry: RetryPolicy?,
     onFailure: ((Throwable) -> Unit)?,
     listener: QueryListener,
+    group: RealQueryGroup?,
     holdOff: FetchHoldOff = FetchHoldOff.inMemory(),
     staleMark: StaleMark = StaleMark.inMemory(),
     holds: QueryHolds = QueryHolds.None,
     permits: Semaphore? = null,
-  ) =
-    RealDataQuery(
+  ): RealDataQuery<T> {
+    require(group == null || store !is OptimisticQueryStore<*, *>) { OPTIMISTIC_IN_GROUP }
+    return RealDataQuery(
       store,
       fetch,
       freshness,
@@ -631,5 +684,11 @@ private class RealDataScope(
       holds = holds,
       permits = permits,
       events = eventsOf(scope, listener, QueryListener.None),
+      group = group,
     )
+  }
 }
+
+private const val OPTIMISTIC_IN_GROUP =
+  "A query over an optimistic store cannot join a query group, since its outbox stores answers " +
+    "outside the group's order."

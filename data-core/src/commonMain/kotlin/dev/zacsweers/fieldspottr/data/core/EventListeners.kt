@@ -44,7 +44,7 @@ interface ActionListener {
 interface QueryListener : ActionListener {
   /**
    * The query calls its fetch. [forced] is true for a forced request and for a check that one took
-   * over.
+   * over. In a [QueryGroup], one report covers the wait for writes and every run of the fetch.
    */
   fun fetchStart(forced: Boolean) {}
 

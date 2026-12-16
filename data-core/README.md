@@ -12,6 +12,7 @@ Data core is a Kotlin Multiplatform library for cached reads, one-shot actions a
 | Show a change immediately and deliver it later | `query.mutate(change)` over an optimistic store | `stored` follows insertion. The outer operation follows delivery. |
 | Queue a command without a query | `data.outbox(key).enqueue(payload)` | The outbox follows the same insertion and delivery rules. |
 | Run a one-shot action without a complete response | `data.newActionRunner().run { … }` | The action and its children have finished. Invalidate affected queries after success. |
+| Edit the stored data of several queries after a write | `data.write(group) { … }`, with one `data.newQueryGroup()` passed as `group` to all of those queries | The write and its edits have finished. A fetch of the group that overlapped it asks again. |
 | Observe several independent resources together | `combineQueries(a, b) { … }` | Each source retains its own state. Refresh waits for all sources. |
 
 ### Own the work

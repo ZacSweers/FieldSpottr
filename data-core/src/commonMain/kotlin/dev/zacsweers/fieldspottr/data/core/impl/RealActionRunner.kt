@@ -53,6 +53,12 @@ internal class RealActionRunner(
   private val scope: CoroutineScope,
   /** Hears each command's queue, start and end, or null for a runner with no listener. */
   private val events: Events<ActionListener>? = null,
+  /**
+   * The query group whose writes or whose query's commands this runner runs, or null. No command of
+   * a group may wait for another command of the same group, as [requireNotWaitingOnItself]
+   * describes.
+   */
+  val group: RealQueryGroup? = null,
   private val onFailure: (Throwable) -> Unit,
 ) : ActionRunner {
   // Each ordering key's newest unsettled entry, and each reject key's accepted command. Updated by
@@ -75,6 +81,15 @@ internal class RealActionRunner(
     val key = ordering.chainKey ?: return true
     return slots.load()[key] == null
   }
+
+  /**
+   * Completes once every command submitted on [ordering]'s key before this call has finished, or
+   * null when none is left. It is the settlement of the key's newest command, which settles last.
+   * Only a command cancelled while queued settles before the ones ahead of it, and a query group's
+   * writes, the one use, have no handle that can cancel them.
+   */
+  internal fun submitted(ordering: Ordering): Job? =
+    ordering.chainKey?.let { slots.load()[it]?.settled }
 
   /**
    * A command tagged with its join key, which joins the newest command on its key when that one
@@ -480,7 +495,7 @@ internal class RealActionRunner(
  * whose cleanup throws something else adds it as suppressed, so the block's exception is the one
  * reported.
  */
-private suspend fun runScoped(block: suspend () -> Unit): Boolean {
+internal suspend fun runScoped(block: suspend () -> Unit): Boolean {
   var thrown: Throwable? = null
   try {
     coroutineScope {
@@ -725,9 +740,11 @@ private class Holding(val entry: Entry) : AbstractCoroutineContextElement(Holdin
 
 /**
  * Fails at once when a command waits on its own handle, or on a command that can only run after it
- * on the same key, since such a wait never ends. Waits across keys or runners pass, since only a
- * full wait-for graph could tell which of those never end. [Operation.all] awaits each part in a
- * child coroutine that keeps the caller's [Holding], so each part runs this check too.
+ * on the same key, since such a wait never ends. It also fails when both commands belong to one
+ * query group, since a group's work waits for its writes and store calls, which can wait for the
+ * caller in turn. Other waits across keys or runners pass, since only a full wait-for graph could
+ * tell which of those never end. [Operation.all] awaits each part in a child coroutine that keeps
+ * the caller's [Holding], so each part runs this check too.
  */
 @OptIn(ExperimentalAtomicApi::class)
 private suspend fun requireNotWaitingOnItself(entry: Entry) {
@@ -736,6 +753,11 @@ private suspend fun requireNotWaitingOnItself(entry: Entry) {
   check(entry !== holding) {
     "A command awaited its own handle, which would never finish. Await it after the command " +
       "returns, or do not await it."
+  }
+  val group = holding.runner.group
+  check(group == null || group !== entry.runner.group) {
+    "Work of a query group awaited other work of the same group, which may wait for it in turn. " +
+      "Await it after the work returns, or do not await it."
   }
   val sameKey =
     holding.runner === entry.runner && entry.chainKey != null && holding.chainKey == entry.chainKey

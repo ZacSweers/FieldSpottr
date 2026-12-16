@@ -42,6 +42,29 @@ interface DataScope {
   ): ActionRunner
 
   /**
+   * A new [QueryGroup] for queries and writes of this data scope. [listener] hears the group's
+   * writes as commands. Failed writes go to [onFailure], or to the factory's `onFailure` handler
+   * when it is null, as with [newActionRunner].
+   */
+  fun newQueryGroup(
+    listener: ActionListener = ActionListener.None,
+    onFailure: ((Throwable) -> Unit)? = null,
+  ): QueryGroup
+
+  /**
+   * Runs [block] as a write of [group], as [QueryGroup] describes. Send the change to the server
+   * there, and edit the stored data once it answered. Until [block] returns, no other write or save
+   * of the group runs, and none of its queries stores an answer. Skip a value that is not stored,
+   * since its next fetch brings it. Make each edit in one update, since an `invalidate()` can still
+   * mark the stored data meanwhile. [admission] works as in [ActionRunner.run].
+   */
+  fun write(
+    group: QueryGroup,
+    admission: Admission = Admission.Queue,
+    block: suspend () -> Unit,
+  ): Operation
+
+  /**
    * Passes [failure] to the factory's `onFailure` handler, for work over this data scope that has
    * no handler of its own, like a [CachingQueryStore] save that fails. A throw from the handler
    * goes where the factory's handler throws go, so it never reaches the caller.
@@ -58,6 +81,8 @@ interface DataScope {
    * @param onFailure hears every failure this query reports, failed fetches included. Null uses the
    *   factory's handlers.
    * @param listener hears its commands and fetches.
+   * @param group orders this query's fetches with the group's writes, as [QueryGroup] describes.
+   *   Build a group's queries once, before its first write.
    */
   fun <T> query(
     store: QueryStore<T>,
@@ -65,6 +90,7 @@ interface DataScope {
     retry: RetryPolicy? = null,
     onFailure: ((Throwable) -> Unit)? = null,
     listener: QueryListener = QueryListener.None,
+    group: QueryGroup? = null,
     fetch: suspend () -> T,
   ): DataQuery<T>
 
@@ -80,6 +106,14 @@ interface DataScope {
    * each time it builds a key's query, also after it dropped that key's last one. Callers that race
    * to build a key's query can each call it, and only one of those queries runs and reports. A
    * throw from [listener] fails the call that builds the query.
+   *
+   * [group] orders the fetches of every key with the group's writes, as [QueryGroup] describes.
+   * Build a group's queries once, before its first write.
+   *
+   * A fetch that waits for another key's data keeps its [maxFetches] permit meanwhile. So
+   * [maxFetches] must be higher than the number of keys that can wait like this at once, or they
+   * can wait for good. In a group this matters in more timings, since a refresh replaces a running
+   * fetch more often, and its permit then goes to the next key in line.
    */
   fun <K : Any, T> keyed(
     store: (key: K) -> QueryStore<T>,
@@ -88,6 +122,7 @@ interface DataScope {
     retry: RetryPolicy? = null,
     onFailure: ((Throwable) -> Unit)? = null,
     listener: (key: K) -> QueryListener = { QueryListener.None },
+    group: QueryGroup? = null,
     fetch: suspend (key: K) -> T,
   ): KeyedDataQueries<K, T>
 
@@ -99,9 +134,10 @@ interface DataScope {
     retry: RetryPolicy? = null,
     onFailure: ((Throwable) -> Unit)? = null,
     listener: (key: K) -> QueryListener = { QueryListener.None },
+    group: QueryGroup? = null,
     fetch: suspend (key: K) -> T,
   ): KeyedDataQueries<K, T> =
-    keyed(store, { freshness }, maxFetches, retry, onFailure, listener, fetch)
+    keyed(store, { freshness }, maxFetches, retry, onFailure, listener, group, fetch)
 
   /** Share [store]'s mutations and pending changes with a query over the same data. */
   fun <T, M> query(
@@ -112,7 +148,7 @@ interface DataScope {
     listener: QueryListener = QueryListener.None,
     fetch: suspend () -> T,
   ): OptimisticDataQuery<T, M> =
-    OptimisticQuery(query<T>(store, freshness, retry, onFailure, listener, fetch), store)
+    OptimisticQuery(query<T>(store, freshness, retry, onFailure, listener, fetch = fetch), store)
 
   /** [keyed] over an optimistic store set. The result also exposes the set's [KeyedMutations]. */
   fun <K : Any, T, M> keyed(
@@ -125,7 +161,7 @@ interface DataScope {
     fetch: suspend (key: K) -> T,
   ): KeyedOptimisticDataQueries<K, T, M> =
     KeyedOptimisticQueries(
-      keyed<K, T>(store, freshness, maxFetches, retry, onFailure, listener, fetch),
+      keyed<K, T>(store, freshness, maxFetches, retry, onFailure, listener, fetch = fetch),
       store,
     )
 
@@ -139,7 +175,7 @@ interface DataScope {
     listener: (key: K) -> QueryListener = { QueryListener.None },
     fetch: suspend (key: K) -> T,
   ): KeyedOptimisticDataQueries<K, T, M> =
-    keyed(store, { freshness }, maxFetches, retry, onFailure, listener, fetch)
+    keyed(store, { freshness }, maxFetches, retry, onFailure, listener, fetch = fetch)
 
   /**
    * Queue writes with [Outbox.enqueue] and manage their local effects with [apply] and [revert].

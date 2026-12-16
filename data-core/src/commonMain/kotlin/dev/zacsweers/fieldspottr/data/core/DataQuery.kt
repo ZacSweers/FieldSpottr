@@ -236,6 +236,9 @@ interface DataQuery<T> : QueryView<QueryState<T>> {
    * Awaiting a request of this query made inside [write] throws [IllegalStateException], since that
    * request runs after this save.
    *
+   * In a [QueryGroup], a save is also a write of the group. It runs after the [DataScope.write]
+   * calls made before it.
+   *
    * Saves live in memory and have no replay. Use [Mutations.mutate] for a queued optimistic write
    * or [ActionRunner.run] followed by [invalidate] for a request with no full response.
    */

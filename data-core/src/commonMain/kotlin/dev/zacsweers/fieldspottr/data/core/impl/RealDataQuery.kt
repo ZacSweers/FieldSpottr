@@ -92,12 +92,19 @@ internal class RealDataQuery<T>(
   /**
    * Caps the fetches in flight across the queries that share it, or null for no cap. A fetch takes
    * a permit before it records its start ticket and fetch time, so those follow the wait. It frees
-   * the permit once the fetch callback returns or throws, before the store write. Saves take none.
+   * the permit once, right before its store write, or on any other exit. In a [group] it keeps the
+   * permit while a write makes it ask again, since a page that waits for this one's data could
+   * otherwise take it, and both would wait for good. Saves take none.
    */
   private val permits: Semaphore? = null,
+  /**
+   * The query group that orders this query's fetches with its writes, or null. In a group, each
+   * fetch and save runs through it, and its runner's commands cannot await other work of the group.
+   */
+  private val group: RealQueryGroup? = null,
 ) : DataQuery<T> {
   private val optimistic = store as? OptimisticView<T>
-  private val actions = RealActionRunner(scope, events, ::report)
+  private val actions = RealActionRunner(scope, events, group, ::report)
   // Private, so only this query's commands chain on it
   private val key = Any()
   private val ordering = Ordering.Keyed(key)
@@ -342,12 +349,13 @@ internal class RealDataQuery<T>(
    * The search walks past queued invalidations too. A takeover across one marks the stored value
    * before its forced fetch, as [markPassed] describes. That fetch starts after the invalidate()
    * call, so the invalidation then skips its own mark. A forced request never joins a forced
-   * request or takeover made before the newest invalidate() call.
+   * request or takeover made before the newest invalidate() call, or a running one that [canShare]
+   * rules out.
    *
    * A forced request that joins nothing replaces or cancels an older forced fetch only across the
    * checks and invalidations queued between them. So a fetch that a queued save waits for keeps
-   * running, and the save reads its value. It replaces one only after a newer invalidate() call,
-   * since it joins any other, so the older fetch's handle follows it.
+   * running, and the save reads its value. It replaces one only after a newer invalidate() call or
+   * a write of its [group], since it joins any other, so the older fetch's handle follows it.
    */
   private fun fetchNow(): Operation {
     submissions.update { it + 1 }
@@ -357,18 +365,31 @@ internal class RealDataQuery<T>(
       forced,
       joins = { entry ->
         when (val tag = entry.tag) {
-          is ForcedFetch -> tag.requested > lastInvalidation.load()
+          is ForcedFetch -> tag.requested > lastInvalidation.load() && canShare(entry)
           is Check ->
             entry.hasStarted &&
-              tag.joinForced(lastInvalidation.load()) { tickets.incrementAndFetch() }
+              tag.joinForced(
+                lastInvalidation.load(),
+                canShare = { canShare(entry) },
+                nextTicket = { tickets.incrementAndFetch() },
+              )
           else -> false
         }
       },
       passes = { it.tag is Check || it.tag === Invalidation },
     ) {
-      settlingStatus { fetchOnce() }
+      settlingStatus { fetchOnce(forced) }
     }
   }
+
+  /**
+   * Whether a request made now may share the outcome of [entry], a [Request], as far as the [group]
+   * goes. One that has not started yet waits for every write called before now, so it can always be
+   * shared. A started one may have asked the server before a write, as [RealQueryGroup.canShare]
+   * tells.
+   */
+  private fun canShare(entry: Entry): Boolean =
+    group == null || !entry.hasStarted || group.canShare(entry.tag as Request)
 
   /**
    * Runs a command's [block] and never leaves [status] on `Fetching`, however it exits, its own
@@ -389,18 +410,21 @@ internal class RealDataQuery<T>(
 
   /**
    * Joins the newest command on this query's key when it is a forced fetch or a check that
-   * [Check.servesRequest]. Else checks the stored time and fetches if stale.
+   * [Check.servesRequest], and [canShare] allows it. Else checks the stored time and fetches if
+   * stale.
    */
   private fun fetchIfStale(): Operation =
     submitCheck(CheckKind.Requested) {
-      it.tag is ForcedFetch || (it.tag as? Check)?.servesRequest == true
+      (it.tag is ForcedFetch || (it.tag as? Check)?.servesRequest == true) && canShare(it)
     }
 
   /**
    * A collector's check. Single flight: joins the forced fetch or check that is the newest command
-   * on this query's key, else checks the stored time and fetches if stale and not held off.
+   * on this query's key when [canShare] allows it, else checks the stored time and fetches if stale
+   * and not held off.
    */
-  private fun autoCheck(): Operation = submitCheck(CheckKind.Automatic) { it.tag is Request }
+  private fun autoCheck(): Operation =
+    submitCheck(CheckKind.Automatic) { it.tag is Request && canShare(it) }
 
   /**
    * Runs [mark], which marks the stored value stale, and rethrows what it throws. A mark that
@@ -466,7 +490,9 @@ internal class RealDataQuery<T>(
     submissions.update { it + 1 }
     val counted = AtomicBoolean(true)
     progress.update { it.copy(saves = it.saves + 1) }
-    val handle = actions.run(ordering, admission) { saveOnce(write, counted) }
+    // Taken at the call, so the save waits for the group's writes called before it and no later one
+    val earlierWrites = group?.pendingWrites()
+    val handle = actions.run(ordering, admission) { saveOnce(write, counted, earlierWrites) }
     handle.invokeOnSettled {
       if (counted.compareAndSet(true, false)) {
         progress.update { it.copy(saves = it.saves - 1) }
@@ -519,17 +545,26 @@ internal class RealDataQuery<T>(
   /**
    * The server may have accepted a save even if [runRequest] or the local write failed. Mark the
    * value stale so the next check reconciles it. [counted] is the save's count, which the answer's
-   * write record takes out.
+   * write record takes out. [earlierWrites] completes once the writes of the [group] called before
+   * this save have finished.
    */
-  private suspend fun saveOnce(write: suspend () -> T, counted: AtomicBoolean) {
-    val started = tickets.incrementAndFetch()
-    val markToken = staleMark.fetchStarted()
-    val fetchedAt = clock.now()
+  private suspend fun saveOnce(
+    write: suspend () -> T,
+    counted: AtomicBoolean,
+    earlierWrites: Job?,
+  ) {
     try {
-      val value = runRequest(write)
-      // A write that ignored cancellation stores nothing once the owner stopped
-      currentCoroutineContext().ensureActive()
-      writeAnswer(value, fetchedAt, started, markToken, counted)
+      if (group == null) {
+        storeAnswer(requestAnswer(write), counted)
+      } else {
+        earlierWrites?.join()
+        // The ticket and time follow the wait for the save's turn
+        group.change {
+          storeAnswer(requestAnswer(write), counted)
+          true
+        }
+      }
+      settleWrite(counted)
     } catch (t: Throwable) {
       // A failed store write ends its write phase, and the status stays as it was
       if (progress.value.write != null) {
@@ -571,7 +606,7 @@ internal class RealDataQuery<T>(
     // Set before the mark, so the status shows the forced fetch from the takeover on
     setStatus(FetchStatus.Fetching(forced = true))
     markPassed(check)
-    fetchOnce()
+    fetchOnce(check)
   }
 
   /**
@@ -646,7 +681,7 @@ internal class RealDataQuery<T>(
       val attempt =
         launch(start = CoroutineStart.UNDISPATCHED) {
           try {
-            fetchOnce(check)
+            fetchOnce(check, replaceable = check)
           } catch (t: Throwable) {
             selfCancelled = !isActive && t is CancellationException
             failure = t
@@ -722,36 +757,46 @@ internal class RealDataQuery<T>(
    * A fetch that started before the newest invalidate() call writes its value with the invalidated
    * flag set, as [DataQuery.invalidate] promises. The flag is decided just before the write, so a
    * call after that leaves the mark to the invalidation's own turn, which is next on this key.
+   *
+   * In a [group], [request] notes the number of writes each run began after, and the group runs the
+   * request again while writes overlap it, as [RealQueryGroup.fetch] describes. The listener hears
+   * one start and one end for all of those runs. Each run takes a new ticket and fetch time. The
+   * check commits right before the store call, under the group's lock, so a forced request can take
+   * it over until then.
    */
-  private suspend fun fetchOnce(replaceable: Check? = null) {
+  private suspend fun fetchOnce(request: Request, replaceable: Check? = null) {
     if (replaceable == null) {
       setStatus(FetchStatus.Fetching(forced = true))
     } else if (replaceable.isReplaced) {
       throw CancellationException("Replaced by a forced fetch")
     }
     permits?.acquire()
-    try {
-      val started: Int
-      val markToken: Long
-      val fetchedAt: Instant
-      val value =
-        try {
-          events?.invoke { fetchStart(forced = replaceable == null) }
-          started = tickets.incrementAndFetch()
-          markToken = staleMark.fetchStarted()
-          fetchedAt = clock.now()
-          runRequest(fetch)
-        } finally {
-          permits?.release()
-        }
-      // A fetch superseded while it ran never writes, even one whose fetch ignored cancellation
-      currentCoroutineContext().ensureActive()
-      if (replaceable != null && !replaceable.commit()) {
-        throw CancellationException("Replaced by a forced fetch")
+    // Freed once, right before the store write or on any other exit
+    var holdsPermit = permits != null
+    fun releasePermit() {
+      if (holdsPermit) {
+        holdsPermit = false
+        permits?.release()
       }
-      writeAnswer(value, fetchedAt, started, markToken)
+    }
+    try {
+      events?.invoke { fetchStart(forced = replaceable == null) }
+      val storeStep: suspend (Answer<T>) -> Unit = { answer ->
+        releasePermit()
+        if (replaceable != null && !replaceable.commit()) {
+          throw CancellationException("Replaced by a forced fetch")
+        }
+        storeAnswer(answer)
+      }
+      if (group == null) {
+        storeStep(requestAnswer(fetch))
+      } else {
+        group.fetch(request, send = { requestAnswer(fetch) }, store = storeStep)
+      }
+      settleWrite()
       events?.invoke { fetchEnd(FetchOutcome.Stored) }
     } catch (t: Throwable) {
+      releasePermit()
       // Replaced by a forced fetch, whose check sets the status from here on
       if (replaceable != null && !replaceable.commit()) {
         events?.invoke { fetchEnd(FetchOutcome.Superseded) }
@@ -794,34 +839,48 @@ internal class RealDataQuery<T>(
     }
   }
 
+  /** What a fetch or a save got: its [value], and the ticket, token and time it started with. */
+  private class Answer<T>(
+    val value: T,
+    val started: Int,
+    val markToken: Long,
+    val fetchedAt: Instant,
+  )
+
   /**
-   * Writes the [value] that work with start ticket [started] got from the server, as fetched at
-   * [fetchedAt], and settles its write phase. It is the success path of a fetch and of a save,
-   * whose count is [counted]. [markToken] is the [StaleMark] token taken when that work started.
+   * Runs a fetch or save callback [call] through [runRequest], with a new start ticket, [StaleMark]
+   * token and fetch time.
    */
-  private suspend fun writeAnswer(
-    value: T,
-    fetchedAt: Instant,
-    started: Int,
-    markToken: Long,
-    counted: AtomicBoolean? = null,
-  ) {
-    val outdated = lastInvalidation.load() > started
-    val answer = Fetched(value, fetchedAt, invalidated = outdated)
-    val write = QueryWrite(answer, isSave = counted != null, clock = clock)
+  private suspend fun requestAnswer(call: suspend () -> T): Answer<T> {
+    val started = tickets.incrementAndFetch()
+    val markToken = staleMark.fetchStarted()
+    val fetchedAt = clock.now()
+    return Answer(runRequest(call), started, markToken, fetchedAt)
+  }
+
+  /**
+   * Writes the [answer] that a fetch or a save, whose count is [counted], got from the server, and
+   * records it. In a group it runs under the group's lock, so [settleWrite], which reads the store
+   * back for as long as its flow takes, runs after it.
+   */
+  private suspend fun storeAnswer(answer: Answer<T>, counted: AtomicBoolean? = null) {
+    // Work superseded while it ran never writes, even one whose callback ignored cancellation
+    currentCoroutineContext().ensureActive()
+    val outdated = lastInvalidation.load() > answer.started
+    val fetched = Fetched(answer.value, answer.fetchedAt, invalidated = outdated)
+    val write = QueryWrite(fetched, isSave = counted != null, clock = clock)
     progress.update { it.copy(write = write) }
 
     // An optimistic store must reconcile a save with mutations sent during the request.
     if (write.isSave && optimistic != null) {
-      optimistic.writeSaved(answer, write::keepsStored)
+      optimistic.writeSaved(fetched, write::keepsStored)
     } else {
-      store.writeFetched(answer, write::keepsStored)
+      store.writeFetched(fetched, write::keepsStored)
     }
     // Kept data is newer still, so an invalidation requested before this fetch started may skip
-    lastWrite.update { maxOf(it, started) }
-    staleMark.fetchWritten(markToken, fetchedAt, clock.now())
+    lastWrite.update { maxOf(it, answer.started) }
+    staleMark.fetchWritten(answer.markToken, answer.fetchedAt, clock.now())
     holdOff.succeeded(clock.now())
-    settleWrite(counted)
   }
 
   /**
@@ -841,11 +900,14 @@ internal class RealDataQuery<T>(
     }
   }
 
-  /** What a request on this query's key is, so a later request can tell whether to join it. */
-  private sealed interface Request
+  /**
+   * What a request on this query's key is, so a later request can tell whether to join it. In a
+   * group it also notes the writes its newest run began after.
+   */
+  private sealed class Request : GroupRequest()
 
   /** A forced fetch's tag, with the ticket of its request. Its handle follows its replacement. */
-  private class ForcedFetch(val requested: Int) : Request, FollowsReplacement
+  private class ForcedFetch(val requested: Int) : Request(), FollowsReplacement
 
   /** An invalidation's tag, which a forced request's search walks past. */
   private object Invalidation
@@ -868,7 +930,7 @@ internal class RealDataQuery<T>(
    * compare-and-set decides between the check committing and a takeover: a check commits before it
    * writes, reports a failure, or decides not to fetch, and a takeover only wins before then.
    */
-  private class Check(val kind: CheckKind) : Request {
+  private class Check(val kind: CheckKind) : Request() {
     private val state = AtomicReference<CheckState>(CheckState.Open)
 
     /**
@@ -896,10 +958,15 @@ internal class RealDataQuery<T>(
     /**
      * Whether a forced request may share this check's outcome. An open check is taken over with a
      * ticket from [nextTicket], so its forced fetch starts after every invalidation requested so
-     * far. A check taken over earlier is joined only when that takeover came after the invalidation
-     * with ticket [lastInvalidation]. A committed check is never joined.
+     * far, and after every write of a group. A check taken over earlier is joined only when that
+     * takeover came after the invalidation with ticket [lastInvalidation], and [canShare] allows
+     * it. A committed check is never joined.
      */
-    fun joinForced(lastInvalidation: Int, nextTicket: () -> Int): Boolean {
+    fun joinForced(
+      lastInvalidation: Int,
+      canShare: () -> Boolean,
+      nextTicket: () -> Int,
+    ): Boolean {
       while (true) {
         when (val current = state.load()) {
           CheckState.Open -> {
@@ -908,7 +975,7 @@ internal class RealDataQuery<T>(
               return true
             }
           }
-          is CheckState.Replaced -> return current.at > lastInvalidation
+          is CheckState.Replaced -> return current.at > lastInvalidation && canShare()
           CheckState.Committed -> return false
         }
       }
