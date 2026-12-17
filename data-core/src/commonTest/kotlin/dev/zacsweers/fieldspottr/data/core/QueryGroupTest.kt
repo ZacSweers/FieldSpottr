@@ -29,7 +29,9 @@ import dev.zacsweers.fieldspottr.data.core.testing.testDataScopeFactory
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 import kotlin.test.fail
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -38,6 +40,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -62,9 +65,9 @@ class QueryGroupTest {
   private lateinit var data: TestDataScope
   private lateinit var group: QueryGroup
 
-  private fun TestScope.setUp() {
+  private fun TestScope.setUp(waitForFetches: Duration = Duration.ZERO) {
     data = testDataScope(clock = testClock(START))
-    group = data.newQueryGroup()
+    group = data.newQueryGroup(waitForFetches)
   }
 
   /** A school count query in [group], fresh for an hour, that reads [fetch]. */
@@ -890,6 +893,301 @@ class QueryGroupTest {
       )
   }
 
+  // A group whose writes wait for requests in flight
+
+  /** The answer would be gone for good if the device went offline before a second request. */
+  @Test
+  fun `a write that waits for a first load edits its answer without a second request`() = runTest {
+    setUp(waitForFetches = 10.seconds)
+    val rows = QueryStore.inMemory<Counted>()
+    val schools = schools(rows)
+    val request = server.hold(Read.OnSend)
+    val load = schools.fetchIfStale()
+    runCurrent()
+
+    val write = completeTask(rows)
+    advanceTimeBy(5.seconds)
+    runCurrent()
+    write.assertRunning()
+    assertThat(server.count).isEqualTo(0)
+    request.release()
+    runCurrent()
+
+    load.assertSucceeded()
+    write.assertSucceeded()
+    assertThat(rows.count()).isEqualTo(1)
+    assertThat(server.count).isEqualTo(1)
+    assertThat(fetch.callCount).isEqualTo(1)
+  }
+
+  @Test
+  fun `a save waits for the request of another query and edits its answer`() = runTest {
+    setUp(waitForFetches = 10.seconds)
+    val schoolRows = QueryStore.inMemory<Counted>()
+    val schools = schools(schoolRows)
+    val tasks = tasks(QueryStore.inMemory(Fetched(Counted(0, 0), START)))
+    val request = server.hold(Read.OnSend)
+    val load = schools.fetchIfStale()
+    runCurrent()
+
+    val save = tasks.save {
+      server.complete()
+      schoolRows.addCompletion()
+      server.answer()
+    }
+    runCurrent()
+    assertThat(server.count).isEqualTo(0)
+    request.release()
+    runCurrent()
+
+    load.assertSucceeded()
+    save.assertSucceeded()
+    assertThat(schoolRows.count()).isEqualTo(1)
+    assertThat(fetch.callCount).isEqualTo(1)
+  }
+
+  @Test
+  fun `a write that waits for a request begins at once when it fails`() = runTest {
+    setUp(waitForFetches = 10.seconds)
+    val rows = QueryStore.inMemory(Fetched(Counted(0, 0), START))
+    val schools = schools(rows)
+    val request = server.hold(Read.OnSend)
+    val refresh = schools.refresh()
+    runCurrent()
+    val write = completeTask(rows)
+    runCurrent()
+    write.assertRunning()
+    request.fail()
+    runCurrent()
+
+    refresh.assertFailed<ServerFailure>()
+    write.assertSucceeded()
+    assertThat(rows.count()).isEqualTo(server.count)
+  }
+
+  /** One request lands in time and one does not, so the wait is not started over in between. */
+  @Test
+  fun `a request that outlasts the wait of a write is sent again after it`() = runTest {
+    setUp(waitForFetches = 10.seconds)
+    val rows = QueryStore.inMemory<Counted>()
+    val listener = FetchCounter()
+    val schools = data.query(rows, HOUR, listener = listener, group = group, fetch = fetch)
+    val pageRows = QueryStore.inMemoryByKey<Int, Counted>()
+    val pages = pages(pageRows)
+    val quick = server.hold(Read.OnSend, key = 1)
+    val pageLoad = pages.fetchIfStale(1)
+    runCurrent()
+    val slow = server.hold(Read.OnRelease)
+    val load = schools.fetchIfStale()
+    runCurrent()
+
+    val write =
+      data.write(group) {
+        server.complete()
+        rows.addCompletion()
+        pageRows(1).addCompletion()
+      }
+    runCurrent()
+    advanceTimeBy(6.seconds)
+    quick.release()
+    runCurrent()
+    pageLoad.assertSucceeded()
+    advanceTimeBy(4.seconds - 1.milliseconds)
+    runCurrent()
+    write.assertRunning()
+    advanceTimeBy(1.milliseconds)
+    runCurrent()
+    write.assertSucceeded()
+    // This answer already holds the completion
+    slow.release()
+    runCurrent()
+
+    load.assertSucceeded()
+    assertThat(rows.count()).isEqualTo(server.count)
+    assertThat(pageRows(1).count()).isEqualTo(server.count)
+    assertThat(fetch.callCount).isEqualTo(2)
+    assertThat(pageFetch.callCount).isEqualTo(1)
+    assertThat(listener.starts).isEqualTo(1)
+    assertThat(listener.ends).containsExactly(QueryListener.FetchOutcome.Stored)
+  }
+
+  @Test
+  fun `writes queued behind a request that hangs wait for it once`() = runTest {
+    setUp(waitForFetches = 10.seconds)
+    val rows = QueryStore.inMemory(Fetched(Counted(0, 0), START))
+    val schools = schools(rows)
+    server.hold(Read.OnSend)
+    val refresh = schools.refresh()
+    runCurrent()
+
+    val first = completeTask(rows)
+    val second = completeTask(rows)
+    runCurrent()
+    advanceTimeBy(10.seconds)
+    runCurrent()
+
+    first.assertSucceeded()
+    second.assertSucceeded()
+    refresh.assertRunning()
+    assertThat(rows.count()).isEqualTo(server.count)
+  }
+
+  /** The fetch waits for the save's lock when the write is called, so it has sent nothing yet. */
+  @Test
+  fun `a write waits for the request of a fetch that was ahead of it behind a save`() = runTest {
+    setUp(waitForFetches = 10.seconds)
+    val rows = QueryStore.inMemory<Counted>()
+    val schools = schools(rows)
+    val tasks = tasks(QueryStore.inMemory(Fetched(Counted(0, 0), START)))
+    val gate = CompletableDeferred<Unit>()
+    val save = tasks.save {
+      gate.await()
+      server.answer()
+    }
+    runCurrent()
+    val request = server.hold(Read.OnSend)
+    val load = schools.fetchIfStale()
+    runCurrent()
+    assertThat(fetch.callCount).isEqualTo(0)
+    val write = completeTask(rows)
+    runCurrent()
+    gate.complete(Unit)
+    runCurrent()
+    save.assertSucceeded()
+    write.assertRunning()
+    request.release()
+    runCurrent()
+
+    load.assertSucceeded()
+    write.assertSucceeded()
+    assertThat(rows.count()).isEqualTo(1)
+    assertThat(fetch.callCount).isEqualTo(1)
+  }
+
+  /** A save holds back no other query's fetch, so steady requests could hold it back for good. */
+  @Test
+  fun `a save does not wait for a request sent during its wait`() = runTest {
+    setUp(waitForFetches = 10.seconds)
+    val schools = schools(QueryStore.inMemory())
+    val pages = pages(QueryStore.inMemoryByKey())
+    val tasks = tasks(QueryStore.inMemory(Fetched(Counted(0, 0), START)))
+    val request = server.hold(Read.OnSend)
+    schools.fetchIfStale()
+    runCurrent()
+    val save = tasks.save { server.answer() }
+    runCurrent()
+    val later = server.hold(Read.OnSend, key = 1)
+    val pageLoad = pages.fetchIfStale(1)
+    runCurrent()
+    assertThat(pageFetch.callCount).isEqualTo(1)
+    save.assertRunning()
+    request.release()
+    runCurrent()
+
+    save.assertSucceeded()
+    pageLoad.assertRunning()
+    later.release()
+    runCurrent()
+    pageLoad.assertSucceeded()
+  }
+
+  @Test
+  fun `a refresh that replaces an awaited request asks after the write`() = runTest {
+    setUp(waitForFetches = 10.seconds)
+    val rows = QueryStore.inMemory<Counted>()
+    val schools = schools(rows)
+    server.hold(Read.OnSend)
+    val load = schools.fetchIfStale()
+    runCurrent()
+    val write = completeTask(rows)
+    runCurrent()
+    write.assertRunning()
+
+    val refresh = schools.refresh()
+    runCurrent()
+
+    write.assertSucceeded()
+    load.assertSucceeded()
+    refresh.assertSucceeded()
+    assertThat(fetch.callCount).isEqualTo(2)
+    assertThat(rows.count()).isEqualTo(server.count)
+  }
+
+  /** Page 2 waits for page 1, whose fetch waits for the write, and the write waits for page 2. */
+  @Test
+  fun `a fetch that waits for one behind a waiting write lands after the wait`() = runTest {
+    setUp(waitForFetches = 10.seconds)
+    val stores = QueryStore.inMemoryByKey<Int, Counted>()
+    lateinit var pages: KeyedDataQueries<Int, Counted>
+    val gate = CompletableDeferred<Unit>()
+    val waitingFetch =
+      TestKeyedFetch<Int, Counted> { page ->
+        if (page == 2) {
+          gate.await()
+          pages.dataAutoFetch(1).first { it != null }
+        }
+        server.respond(page)
+      }
+    pages = data.keyed(stores, HOUR, maxFetches = 2, group = group, fetch = waitingFetch)
+    val load = pages.fetchIfStale(2)
+    runCurrent()
+    val write =
+      data.write(group) {
+        server.complete()
+        (1..2).forEach { stores(it).addCompletion() }
+      }
+    runCurrent()
+    gate.complete(Unit)
+    runCurrent()
+    write.assertRunning()
+    load.assertRunning()
+    advanceTimeBy(10.seconds)
+    runCurrent()
+
+    write.assertSucceeded()
+    load.assertSucceeded()
+    for (page in 1..2) {
+      assertThat(stores(page).count(), "page $page").isEqualTo(server.count)
+      assertThat(pages.status(page).first(), "page $page").isEqualTo(Idle)
+    }
+  }
+
+  @Test
+  fun `a write never begins when its data scope ends as the wait runs out`() = runTest {
+    val owner =
+      CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext[Job]))
+    data = testDataScopeFactory(clock = testClock(START)).create(owner)
+    group = data.newQueryGroup(waitForFetches = 10.seconds)
+    val rows = QueryStore.inMemory(Fetched(Counted(0, 0), START))
+    val schools = schools(rows)
+    server.hold(Read.OnSend)
+    val refresh = schools.refresh()
+    runCurrent()
+    val write = completeTask(rows)
+    runCurrent()
+    write.assertRunning()
+    // Runs after the wait timed out, and before the write goes on
+    backgroundScope.launch {
+      delay(10.seconds)
+      owner.cancel()
+    }
+    runCurrent()
+    advanceTimeBy(10.seconds)
+    runCurrent()
+
+    write.assertCancelled()
+    refresh.assertCancelled()
+    assertThat(server.count).isEqualTo(0)
+    assertThat(schools.status.value).isEqualTo(Idle)
+  }
+
+  @Test
+  fun `a negative or infinite wait for fetches throws`() = runTest {
+    setUp()
+    assertFailsWith<IllegalArgumentException> { data.newQueryGroup((-1).seconds) }
+    assertFailsWith<IllegalArgumentException> { data.newQueryGroup(Duration.INFINITE) }
+  }
+
   // After a write that may have reached the server, every query of the group is stale
 
   @Test
@@ -1621,7 +1919,7 @@ class QueryGroupTest {
           events += "end $state"
         }
       }
-    group = data.newQueryGroup(listener, failures)
+    group = data.newQueryGroup(listener = listener, onFailure = failures)
     val failure = WriteFailure()
     val write = data.write(group) { throw failure }
     runCurrent()

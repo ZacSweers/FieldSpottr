@@ -760,7 +760,7 @@ internal class RealDataQuery<T>(
    * flag set, as [DataQuery.invalidate] promises. The flag is decided just before the write, so a
    * call after that leaves the mark to the invalidation's own turn, which is next on this key.
    *
-   * In a [group], [request] notes the number of writes each run began after, and the group runs the
+   * In a [group], [request] notes the generation each run was sent in, and the group runs the
    * request again while writes overlap it, as [RealQueryGroup.fetch] describes. The listener hears
    * one start and one end for all of those runs. Each run takes a new ticket and fetch time. The
    * check commits right before the store call, under the group's lock, so a forced request can take
@@ -904,7 +904,7 @@ internal class RealDataQuery<T>(
 
   /**
    * What a request on this query's key is, so a later request can tell whether to join it. In a
-   * group it also notes the writes its newest run began after.
+   * group it also notes the generation its newest run was sent in.
    */
   private sealed class Request : GroupRequest()
 

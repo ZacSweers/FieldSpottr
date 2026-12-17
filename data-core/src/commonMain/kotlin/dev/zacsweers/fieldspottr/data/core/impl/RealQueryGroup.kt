@@ -12,50 +12,68 @@ import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.update
+import kotlin.time.Duration
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.CompletableJob
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** How many runs in a row a fetch may lose to writes before it fails. */
 private const val MAX_RUNS = 10
 
 /**
- * A request of a query in a group: a forced fetch or a check. [noted] is the number of writes and
- * saves that had started when its newest run began, or null before its first run.
+ * A request of a query in a group: a forced fetch or a check. [sentIn] is the group's generation
+ * when its newest run began, or null before its first run.
  */
 internal abstract class GroupRequest {
-  @Volatile var noted: Int? = null
+  @Volatile var sentIn: Job? = null
 }
 
 /**
  * The state behind a [QueryGroup]. It belongs to [owner], the data scope that built it.
  *
  * It keeps the group's writes apart from the answers its queries store. Each write, each save and
- * each store call of a fetch holds [lock], so they run one at a time. [started] counts the writes
- * and saves, so a fetch can tell whether one started during its request. A fetch that finds one
- * drops its answer and asks again. A dropped answer changes nothing, so a change a write made to
- * the stored rows never counts twice.
+ * each store call of a fetch holds [lock], so they run one at a time. Each write and save starts a
+ * new [generation], so a fetch can tell whether one started during its request. A fetch that finds
+ * one drops its answer and asks again. A dropped answer changes nothing, so a change a write made
+ * to the stored rows never counts twice.
+ *
+ * At its turn, a write or a save first gives the requests in flight up to [waitForFetches] to store
+ * their answers. The wait only makes it start later, so the rule above holds with any wait. The
+ * limit keeps the group from hanging when one of those requests needs something that waits for the
+ * write.
  */
 @OptIn(ExperimentalAtomicApi::class)
 internal class RealQueryGroup(
   val owner: RealDataScope,
+  private val waitForFetches: Duration,
   listener: ActionListener,
   onFailure: ((Throwable) -> Unit)?,
 ) {
+  init {
+    require(waitForFetches >= Duration.ZERO && waitForFetches.isFinite()) {
+      "waitForFetches must be nonnegative and finite"
+    }
+  }
+
   /** Orders, admits and reports the group's writes. */
   private val writes = owner.newActionRunner(listener, onFailure, group = this)
 
   private val lock = Mutex()
 
   /**
-   * How many writes and saves have started. Changes only under [lock]. Volatile only for
+   * Stands for the time since the newest write or save started. Each run of a fetch since then has
+   * a child job, which completes when the run ends. Changes only under [lock]. Volatile only for
    * [canShare], which cannot wait for the lock.
    */
-  @Volatile private var started = 0
+  @Volatile private var generation: Job = Job()
 
   /**
    * The invalidate function of each query in the group, added when the query is built. Atomic,
@@ -81,22 +99,39 @@ internal class RealQueryGroup(
   fun pendingWrites(): Job? = writes.submitted(Ordering.Serial)
 
   /**
-   * Runs a write or a save alone. [block] returns false when it cancelled itself. When it fails or
-   * cancels itself, the server may still hold the change, so every query of the group is marked
-   * stale. A save that cancels itself cancels its coroutine, so it marks nothing, as
-   * [DataQuery.save] promises. Neither does work that its owner stopped.
+   * Runs a write or a save alone, after [awaitRequests]. [block] returns false when it cancelled
+   * itself. When it fails or cancels itself, the server may still hold the change, so every query
+   * of the group is marked stale. A save that cancels itself cancels its coroutine, so it marks
+   * nothing, as [DataQuery.save] promises. Neither does work that its owner stopped.
    */
-  suspend fun change(block: suspend () -> Boolean): Boolean = lock.withLock {
-    started++
-    var completed = false
-    try {
-      completed = block()
-    } finally {
-      if (!completed && currentCoroutineContext().isActive) {
-        invalidateQueries()
+  suspend fun change(block: suspend () -> Boolean): Boolean {
+    awaitRequests()
+    return lock.withLock {
+      generation = Job()
+      var completed = false
+      try {
+        completed = block()
+      } finally {
+        if (!completed && currentCoroutineContext().isActive) {
+          invalidateQueries()
+        }
       }
+      completed
     }
-    completed
+  }
+
+  /**
+   * Gives the requests in flight up to [waitForFetches] to store their answers. It reads them once,
+   * so requests sent later cannot hold a save back. The read takes [lock], so it comes after a save
+   * that runs now. The wait goes without it, since each request needs it to store its answer.
+   */
+  private suspend fun awaitRequests() {
+    if (waitForFetches > Duration.ZERO) {
+      val requests = lock.withLock { generation.children.toList() }
+      withTimeoutOrNull(waitForFetches) { requests.joinAll() }
+      // A timeout hides a cancellation that came right after it
+      currentCoroutineContext().ensureActive()
+    }
   }
 
   /**
@@ -107,13 +142,23 @@ internal class RealQueryGroup(
   suspend fun <A> fetch(request: GroupRequest, send: suspend () -> A, store: suspend (A) -> Unit) {
     repeat(MAX_RUNS) {
       pendingWrites()?.join()
-      val before = lock.withLock { started.also { request.noted = it } }
-      val answer = send()
+      val sentIn: Job
+      val run: CompletableJob
       lock.withLock {
-        if (started == before) {
-          store(answer)
-          return
+        sentIn = generation
+        run = Job(parent = sentIn)
+        request.sentIn = sentIn
+      }
+      try {
+        val answer = send()
+        lock.withLock {
+          if (generation === sentIn) {
+            store(answer)
+            return
+          }
         }
+      } finally {
+        run.complete()
       }
     }
     error(
@@ -127,9 +172,9 @@ internal class RealQueryGroup(
    * pending, and [other]'s newest run to have begun after every write so far, or not yet.
    */
   fun canShare(other: GroupRequest): Boolean =
-    // The order matters. A number that is still missing once no write is pending will come after
-    // all of them.
-    pendingWrites() == null && other.noted.let { it == null || it == started }
+    // The order matters. A run that has not begun once no write is pending will begin after all of
+    // them.
+    pendingWrites() == null && other.sentIn.let { it == null || it === generation }
 
   /**
    * Marks every query of the group stale. A function that throws, like one whose rebuilt query has

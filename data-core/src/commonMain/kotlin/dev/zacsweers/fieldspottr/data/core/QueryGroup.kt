@@ -32,8 +32,8 @@ import dev.zacsweers.fieldspottr.data.core.impl.RealQueryGroup
  * write          [ api call ][ edit rows ]
  * ```
  *
- * - [DataScope.write] calls run one at a time, in call order. A write waits only for the writes,
- *   saves and store calls ahead of it, and never for a fetch's request.
+ * - [DataScope.write] calls run one at a time, in call order. A write waits for the writes, saves
+ *   and store calls ahead of it, and by default never for a fetch's request.
  * - A fetch waits for the [DataScope.write] calls made before it. So a refresh made after one never
  *   gets an answer or a failure from before it.
  * - A fetch that runs again keeps its handle and stays [FetchStatus.Fetching]. It costs one more
@@ -43,6 +43,19 @@ import dev.zacsweers.fieldspottr.data.core.impl.RealQueryGroup
  *   stored data of another query. It runs after the [DataScope.write] calls made before it. Work
  *   called after it can still run first, since a save also waits for the earlier commands of its
  *   own query.
+ *
+ * A dropped answer is lost when the second request fails, like after the device went offline. A
+ * first load then leaves no stored count for the write to raise. If keeping that answer matters
+ * more than a quick write, pass `waitForFetches` to [DataScope.newQueryGroup]:
+ * ```
+ * refresh  [ request ][ store ]
+ * write          waits         [ api call ][ edit rows ]
+ * ```
+ *
+ * At its turn, a write or a save then waits until each request in flight has stored its answer,
+ * failed or been cancelled, but no longer than `waitForFetches`. A request that still runs after
+ * that is overlapped, as above, and no later write waits for it. A refresh made after the write
+ * still replaces a running fetch, and the write then goes without that fetch's answer.
  *
  * When a write or a save fails, the server may still hold the change. The group then marks every
  * query of the group stale, as [DataQuery.invalidate] and [KeyedDataQueries.invalidateAll] do. A

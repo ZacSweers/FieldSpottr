@@ -38,6 +38,7 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.update
 import kotlin.coroutines.ContinuationInterceptor
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Instant
 import kotlinx.collections.immutable.persistentHashMapOf
 import kotlinx.collections.immutable.persistentHashSetOf
@@ -367,9 +368,10 @@ internal class RealDataScope(
     )
 
   override fun newQueryGroup(
+    waitForFetches: Duration,
     listener: ActionListener,
     onFailure: ((Throwable) -> Unit)?,
-  ): QueryGroup = QueryGroup(RealQueryGroup(this, listener, onFailure))
+  ): QueryGroup = QueryGroup(RealQueryGroup(this, waitForFetches, listener, onFailure))
 
   override fun write(
     group: QueryGroup,

@@ -4,6 +4,7 @@ package dev.zacsweers.fieldspottr.data.core
 
 import dev.zacsweers.fieldspottr.data.core.impl.RealDataScopeFactory
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
@@ -42,11 +43,16 @@ interface DataScope {
   ): ActionRunner
 
   /**
-   * A new [QueryGroup] for queries and writes of this data scope. [listener] hears the group's
-   * writes as commands. Failed writes go to [onFailure], or to the factory's `onFailure` handler
-   * when it is null, as with [newActionRunner].
+   * A new [QueryGroup] for queries and writes of this data scope. Each write and save of the group
+   * first gives the group's requests in flight up to [waitForFetches] to store their answers, as
+   * [QueryGroup] describes. Zero waits for none. [listener] hears the group's writes as commands.
+   * Failed writes go to [onFailure], or to the factory's `onFailure` handler when it is null, as
+   * with [newActionRunner].
+   *
+   * @throws IllegalArgumentException if [waitForFetches] is negative or infinite
    */
   fun newQueryGroup(
+    waitForFetches: Duration = Duration.ZERO,
     listener: ActionListener = ActionListener.None,
     onFailure: ((Throwable) -> Unit)? = null,
   ): QueryGroup

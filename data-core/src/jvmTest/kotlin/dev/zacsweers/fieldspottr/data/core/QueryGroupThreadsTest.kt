@@ -13,6 +13,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -36,18 +38,33 @@ import kotlinx.coroutines.yield
 class QueryGroupThreadsTest {
   @Test
   fun `random work of one group on six threads never counts a change twice`() {
+    runRounds(waitForFetches = Duration.ZERO)
+  }
+
+  /** Requests take up to a few milliseconds, so some land within the wait and some do not. */
+  @Test
+  fun `random work of a group whose writes wait for fetches never counts a change twice`() {
+    runRounds(waitForFetches = 1.milliseconds)
+  }
+
+  private fun runRounds(waitForFetches: Duration) {
     val seed = Random.nextLong()
     val random = Random(seed)
-    repeat(ROUNDS) { round -> Round(seed, round, random.nextLong()).run() }
+    repeat(ROUNDS) { round -> Round(waitForFetches, seed, round, random.nextLong()).run() }
   }
 
   /** One round of [OPS_PER_THREAD] calls on each of [THREADS] threads, over new queries. */
-  private class Round(private val seed: Long, private val round: Int, private val roundSeed: Long) {
+  private class Round(
+    waitForFetches: Duration,
+    private val seed: Long,
+    private val round: Int,
+    private val roundSeed: Long,
+  ) {
     private val server = Server()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val failures = ConcurrentLinkedQueue<Throwable>()
     private val data = DataScope.Factory(onFailure = { failures += it }).create(scope)
-    private val group = data.newQueryGroup()
+    private val group = data.newQueryGroup(waitForFetches)
     // Orders the calls of every thread, so a refresh knows which write calls returned before it
     private val calls = AtomicLong()
     private val writes = ConcurrentLinkedQueue<WriteCall>()
