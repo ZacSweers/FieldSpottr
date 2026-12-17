@@ -1857,9 +1857,10 @@ private class FetchCounter : QueryListener {
 }
 
 /** Awaits the handle that [start] returns, and returns what the await threw. */
-private suspend fun failureOf(start: () -> Operation): Throwable? = runCatching {
-  start().await()
-}.exceptionOrNull()
+private suspend fun failureOf(start: () -> Operation): Throwable? {
+  val result = runCatching { start().await() }
+  return result.exceptionOrNull()
+}
 
 private fun assertAllIllegalState(thrown: List<Throwable?>) {
   assertThat(thrown.size, "awaits").isGreaterThanOrEqualTo(2)
