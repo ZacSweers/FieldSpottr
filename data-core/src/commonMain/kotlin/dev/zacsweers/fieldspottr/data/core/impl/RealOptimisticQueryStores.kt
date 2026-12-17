@@ -761,7 +761,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     row: Fetched<T>?,
     note: (CommittedMutation<K, T, M>, Landing) -> CommittedMutation<K, T, M>,
   ) {
-    val landing = Landing(base.landings.value + 1, row?.fetchedAt?.toEpochMilliseconds())
+    val landing = Landing(base.landings.value + 1, row?.fetchedAt)
     edit { s -> s.updatingRecords(key) { note(it, landing) } }
     base.landings.value = landing.number
   }

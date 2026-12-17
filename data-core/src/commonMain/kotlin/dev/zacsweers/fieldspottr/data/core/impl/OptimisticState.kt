@@ -8,6 +8,7 @@ import dev.zacsweers.fieldspottr.data.core.KeyedMutation
 import dev.zacsweers.fieldspottr.data.core.OutboxEntry
 import dev.zacsweers.fieldspottr.data.core.OutboxStatus
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.nanoseconds
 import kotlin.time.Instant
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.PersistentMap
@@ -674,12 +675,9 @@ internal class CommittedMutation<K, T, M>(
    * edit may have undone the change in it.
    */
   fun landed(next: Landing): CommittedMutation<K, T, M> {
-    val fetchedAt = next.fetchedAtMillis
     val keepsOlder =
       landing != null &&
-        (fetchedAt == null ||
-          fetchedAt == landing.fetchedAtMillis ||
-          fetchedAt > sentAt.toEpochMilliseconds())
+        (landing.isInRowFrom(next.fetchedAt) || next.fetchedAt?.isAfterSend(sentAt) == true)
     return if (keepsOlder) {
       this
     } else {
@@ -692,13 +690,8 @@ internal class CommittedMutation<K, T, M>(
    * keeps the row's fetch time, and a row that is gone or never fetched comes from no fetch. A row
    * with another fetch time comes from another writer's fetch, which can lack the change.
    */
-  fun landedIn(read: TruthRead<T>): Boolean {
-    if (landing == null || landing.number > read.landings) {
-      return false
-    }
-    val fetchedAt = read.truth?.fetchedAt?.toEpochMilliseconds()
-    return fetchedAt == null || fetchedAt == landing.fetchedAtMillis
-  }
+  fun landedIn(read: TruthRead<T>): Boolean =
+    landing != null && landing.number <= read.landings && landing.isInRowFrom(read.truth?.fetchedAt)
 
   /** This record with its server answer marked stale. A record without one stays as it is. */
   fun invalidated(): CommittedMutation<K, T, M> =
@@ -740,10 +733,21 @@ internal class CommittedMutation<K, T, M>(
 /**
  * The point from which a key's row is known to hold a sent change: a write that brought it
  * returned, or its commit found a row fetched after the send. [number] counts the key's landings
- * from 1. [fetchedAtMillis] is when the row was fetched, or null when it never was. It is in whole
- * milliseconds, since a durable store can round the time it was given.
+ * from 1. [fetchedAt] is when the row was fetched, or null when it never was.
  */
-internal class Landing(val number: Int, val fetchedAtMillis: Long?)
+internal class Landing(val number: Int, val fetchedAt: Instant?) {
+  /**
+   * Whether a row that was fetched at [time] can be the landed one, maybe edited since, or comes
+   * from no fetch. The fetch of another query can begin in the same millisecond, so the times must
+   * be equal. A store can cut the time to whole microseconds or milliseconds, so those count too.
+   */
+  fun isInRowFrom(time: Instant?): Boolean =
+    time == null ||
+      time == fetchedAt ||
+      (fetchedAt != null && (time == fetchedAt.cutTo(1_000) || time == fetchedAt.cutTo(1_000_000)))
+
+  private fun Instant.cutTo(nanos: Int): Instant = this - (nanosecondsOfSecond % nanos).nanoseconds
+}
 
 /**
  * A key's truth as one read of the base store gave it. The read began after the key's first

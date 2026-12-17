@@ -6,7 +6,6 @@ import assertk.assertThat
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import dev.zacsweers.fieldspottr.data.core.testing.LaggingQueryStore
-import dev.zacsweers.fieldspottr.data.core.testing.MillisQueryStore
 import dev.zacsweers.fieldspottr.data.core.testing.TestDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.TestFetch
 import dev.zacsweers.fieldspottr.data.core.testing.awaitSucceeded
@@ -15,9 +14,9 @@ import dev.zacsweers.fieldspottr.data.core.testing.testDataScope
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.microseconds
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.nanoseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.delay
@@ -96,19 +95,33 @@ class OptimisticQueryStoreRowEditTest {
     data.assertNoFailures()
   }
 
-  /** The store reads the answer's time back slightly older than the commit wrote it. */
+  /** The store can read the answer's time back slightly older than the commit wrote it. */
   @Test
   fun `an edit after the server's answer shows over a store that rounds fetch times`() = runTest {
-    val base = MillisQueryStore(Fetched(listOf("a"), START))
-    val store = tags(base, ReplyingTags)
-    data.clock.shift(500.microseconds)
-    store.mutate(Add("b")).awaitSucceeded()
-    runCurrent()
+    // Whole milliseconds, whole microseconds and exact times
+    for (nanos in listOf(1_000_000, 1_000, 1)) {
+      server = listOf("a")
+      val rows = QueryStore.inMemory(Fetched(listOf("a"), START))
+      val base =
+        object : QueryStore<List<String>> by rows {
+          override suspend fun writeFetched(
+            fetched: Fetched<List<String>>,
+            keepsStored: KeepsStored,
+          ) {
+            val at = fetched.fetchedAt?.let { it - (it.nanosecondsOfSecond % nanos).nanoseconds }
+            rows.writeFetched(fetched.copy(fetchedAt = at), keepsStored)
+          }
+        }
+      val store = tags(base, ReplyingTags)
+      data.clock.shift(123_456.nanoseconds)
+      store.mutate(Add("b")).awaitSucceeded()
+      runCurrent()
 
-    base.edit { it + "z" }
-    runCurrent()
-    assertShows(listOf("a", "B", "z"))
-    data.assertNoFailures()
+      rows.edit { it + "z" }
+      runCurrent()
+      assertShows(listOf("a", "B", "z"))
+      data.assertNoFailures()
+    }
   }
 
   @Test
@@ -533,6 +546,56 @@ class OptimisticQueryStoreRowEditTest {
       assertThat(store.data.first()?.value).isEqualTo(listOf("a", "x", "b"))
       data.assertNoFailures()
     }
+
+  /** An edit would have kept the row's exact fetch time, so this row comes from another fetch. */
+  @Test
+  fun `a fetch by another query from the same millisecond still gets the change back`() = runTest {
+    val base = QueryStore.inMemory(Fetched(listOf("a"), START))
+    val store = tags(base)
+    store.mutate(Add("b")).awaitSucceeded()
+    runCurrent()
+
+    base.write(listOf("a"), START + 1.nanoseconds)
+    runCurrent()
+    assertThat(seen.last().first).isEqualTo(listOf("a", "b"))
+    assertThat(store.data.first()?.value).isEqualTo(listOf("a", "b"))
+    data.assertNoFailures()
+  }
+
+  /** The other fetch starts in the millisecond in which the send finished, but after it. */
+  @Test
+  fun `a fetch by another query from right after the send shows as it is`() = runTest {
+    val base = QueryStore.inMemory(Fetched(listOf("a"), START))
+    val store = tags(base)
+    store.mutate(Add("b")).awaitSucceeded()
+    runCurrent()
+
+    // The server removed the change again
+    base.write(listOf("a"), data.clock.now() + 1.nanoseconds)
+    runCurrent()
+    assertShows(listOf("a"))
+    data.assertNoFailures()
+  }
+
+  /** The row keeps the answer's exact time, so it counts as newer than the other query's fetch. */
+  @Test
+  fun `a fetch by another query from just before the send never replaces the answer`() = runTest {
+    val base = QueryStore.inMemory(Fetched(listOf("a"), START))
+    val store = tags(base, ReplyingTags)
+    val slow = TestFetch { listOf("a") }
+    slow.hold()
+    val refresh = data.query(base, Freshness.NeverStale, fetch = slow).requestFetch(force = true)
+    runCurrent()
+    data.clock.shift(1.nanoseconds)
+    store.mutate(Add("b")).awaitSucceeded()
+    slow.release()
+    refresh.awaitSucceeded()
+    runCurrent()
+
+    assertThat(base.data.value?.value).isEqualTo(listOf("a", "B"))
+    assertShows(listOf("a", "B"))
+    data.assertNoFailures()
+  }
 
   @Test
   fun `an edit while the commit's write is owed keeps the change`() = runTest {

@@ -64,7 +64,8 @@ fun <T> Flow<Fetched<T>?>.values(): Flow<T?> = map { it?.value }
  * across restarts. The store alone decides what stays in memory, like the [inMemoryByKey] cap.
  *
  * A store keeps what each write gives it: the value, its fetch time or none, and the invalidated
- * flag. A durable store keeps all three across a restart.
+ * flag. It can cut the time to whole microseconds or milliseconds. A durable store keeps all three
+ * across a restart.
  *
  * A store that evicts values must not evict a key while its [data] is collected. A collected query
  * whose data goes away fetches again at once, so two such keys would then evict and refetch each
