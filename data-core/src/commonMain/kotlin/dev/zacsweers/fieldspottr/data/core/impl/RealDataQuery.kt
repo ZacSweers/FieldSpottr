@@ -699,10 +699,12 @@ internal class RealDataQuery<T>(
         0
       }
     progress.update {
+      val revision = it.revision + 1
+      it.write?.revision = revision
       QueryProgress(
         status = FetchStatus.Idle,
         saves = it.saves - answered,
-        revision = it.revision + 1,
+        revision = revision,
         // The last observer can leave during the readback.
         snapshot =
           if (watching.load() != null) {

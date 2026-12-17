@@ -9,6 +9,7 @@ import dev.zacsweers.fieldspottr.data.core.OperationState
 import dev.zacsweers.fieldspottr.data.core.QueryState
 import dev.zacsweers.fieldspottr.data.core.sameFetched
 import dev.zacsweers.fieldspottr.data.core.sameState
+import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.time.Clock
@@ -60,9 +61,6 @@ internal fun <T> observeQuery(
 
       while (true) {
         val current = progress.value
-        if (current.write !== visibleWrite) {
-          visibleWrite = null
-        }
         if (current.status is FetchStatus.Fetching) {
           checking = null
         }
@@ -75,8 +73,17 @@ internal fun <T> observeQuery(
             // Ignore any buffered values from the old subscription. With no snapshot, wait for
             // the new read before publishing Idle. ShownValue(null, false) is a valid empty read.
             reads = subscribe(read(), reads)
-            latest = snapshot
+            // A value read since this write can be newer than the snapshot, like an edit made
+            // after the snapshot's read began, so it stays until the new read. The fetch times
+            // count too, since isVisible can take another writer's row for the answer.
+            if (visibleWrite?.revision != revision || !latest.isAsNewAs(snapshot)) {
+              latest = snapshot
+              visibleWrite = null
+            }
           }
+        }
+        if (current.write !== visibleWrite) {
+          visibleWrite = null
         }
         latest?.let { emit(current.state(it, visibleWrite, checking != null)) }
 
@@ -102,6 +109,13 @@ internal fun <T> observeQuery(
 private fun ShownValue<*>.matches(other: ShownValue<*>?): Boolean =
   other != null && unconfirmed == other.unconfirmed && sameFetched(fetched, other.fetched)
 
+/** Whether both values were fetched, and the fetch of [other] did not begin after this one's. */
+private fun ShownValue<*>?.isAsNewAs(other: ShownValue<*>?): Boolean {
+  val time = this?.fetched?.fetchedAt
+  val otherTime = other?.fetched?.fetchedAt
+  return time != null && otherTime != null && time >= otherTime
+}
+
 /** Keep a keyed store pinned until the replacement subscription has acquired its first value. */
 private fun <T> CoroutineScope.subscribe(
   values: Flow<T>,
@@ -126,6 +140,8 @@ private fun <T> CoroutineScope.subscribe(
  * writes, and only a completed write moves it. [snapshot] is what the store showed right after that
  * write, read while the query had a watcher. A new status or the last observer leaving clears it. A
  * collector that sees a new [revision] reads the store again unless [snapshot] matches its value.
+ * Until then it shows [snapshot], or its own value if it saw this write and that value comes from
+ * no older fetch.
  */
 internal data class QueryProgress<T>(
   val status: FetchStatus,
@@ -161,6 +177,8 @@ internal class QueryWrite<T>(
   private val fetchedAt = checkNotNull(answer.fetchedAt)
   // Durable stores can round timestamps to whole milliseconds.
   private val writtenAt = fetchedAt.toEpochMilliseconds()
+  /** The [QueryProgress.revision] that this write completed as, or 0 when it did not complete. */
+  @Volatile var revision: Long = 0
   private val checked = AtomicBoolean(false)
   // Whether the record that the store's last check found has the answer's own millisecond
   private val tied = AtomicBoolean(false)
