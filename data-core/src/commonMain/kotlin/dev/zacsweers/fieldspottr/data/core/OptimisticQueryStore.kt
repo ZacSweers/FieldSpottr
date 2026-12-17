@@ -25,8 +25,9 @@ import kotlinx.serialization.Serializable
  * ```
  *
  * The server can acknowledge a change before the store commits it locally. At commit, the store
- * applies the change to the base or uses the server's replacement value. A permanently failed entry
- * stays in [pending] for retry or discard and no longer affects the visible value.
+ * applies the change to the base or uses the server's replacement value. After that, a direct edit
+ * or removal of the base value shows as it is. A permanently failed entry stays in [pending] for
+ * retry or discard and no longer affects the visible value.
  *
  * Reads wait for the initial outbox snapshot. Pending changes survive overlapping fetches. After a
  * restart, durable entries rebuild the projection.

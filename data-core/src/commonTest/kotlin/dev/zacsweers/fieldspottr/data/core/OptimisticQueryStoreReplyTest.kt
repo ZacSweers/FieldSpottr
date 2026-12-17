@@ -175,112 +175,114 @@ class OptimisticQueryStoreReplyTest {
 
   /**
    * Key a's answer of 1, then a forced fetch of 2 that confirms it. A fetch of key b drops key a
-   * from a store that holds one key, so key a's view has nothing stored, and its answer of 1 is
-   * older than the value that went.
+   * from a store that holds one key. The answer of 1 is older than the value that went, and the
+   * store decides what it keeps, so key a shows nothing until it fetches again.
    */
   @Test
-  fun `a key the base store dropped after a refresh shows the older answer as stale`() = runTest {
-    val counts = mutableMapOf("a" to 0, "b" to 5)
-    data =
-      testDataScopeFactory(clock = testClock(START))
-        .create(
-          backgroundScope,
-          setOf(
-            KeyedCounter.sender { change, _ ->
-              counts[change.key] = counts.getValue(change.key) + change.mutation
-              counts.getValue(change.key)
-            }
-          ),
-        )
-    val stores = QueryStore.inMemoryByKey<String, Int>(maxEntries = 1)
-    val sets = data.optimisticStores(KeyedCounter, base = stores, apply = { v, d -> (v ?: 0) + d })
-    val queries =
-      data.keyed(sets, Freshness.NeverStale) { key ->
-        if (key == "a") {
-          fetches++
+  fun `a key the base store dropped after a refresh does not bring the older answer back`() =
+    runTest {
+      val counts = mutableMapOf("a" to 0, "b" to 5)
+      data =
+        testDataScopeFactory(clock = testClock(START))
+          .create(
+            backgroundScope,
+            setOf(
+              KeyedCounter.sender { change, _ ->
+                counts[change.key] = counts.getValue(change.key) + change.mutation
+                counts.getValue(change.key)
+              }
+            ),
+          )
+      val stores = QueryStore.inMemoryByKey<String, Int>(maxEntries = 1)
+      val sets =
+        data.optimisticStores(KeyedCounter, base = stores, apply = { v, d -> (v ?: 0) + d })
+      val queries =
+        data.keyed(sets, Freshness.NeverStale) { key ->
+          if (key == "a") {
+            fetches++
+          }
+          counts.getValue(key)
         }
-        counts.getValue(key)
-      }
-    advanceTimeBy(1.minutes)
-    sets.mutate("a", 1).awaitSucceeded()
-    runCurrent()
-    assertThat(stores("a").data.value?.value).isEqualTo(1)
-    advanceTimeBy(1.minutes)
-    counts["a"] = 2
-    queries.requestFetch("a", force = true).awaitSucceeded()
-    runCurrent()
-    assertThat(stores("a").data.value?.value).isEqualTo(2)
-    advanceTimeBy(1.minutes)
-    queries.requestFetch("b", force = true).awaitSucceeded()
-    runCurrent()
-    assertThat(stores("a").data.value).isNull()
+      advanceTimeBy(1.minutes)
+      sets.mutate("a", 1).awaitSucceeded()
+      runCurrent()
+      assertThat(stores("a").data.value?.value).isEqualTo(1)
+      advanceTimeBy(1.minutes)
+      counts["a"] = 2
+      queries.requestFetch("a", force = true).awaitSucceeded()
+      runCurrent()
+      assertThat(stores("a").data.value?.value).isEqualTo(2)
+      advanceTimeBy(1.minutes)
+      queries.requestFetch("b", force = true).awaitSucceeded()
+      runCurrent()
+      assertThat(stores("a").data.value).isNull()
 
-    assertThat(queries.data("a").first())
-      .isEqualTo(Fetched(1, START + 1.minutes, invalidated = true))
-    queries.requestFetch("a", force = false).awaitSucceeded()
-    runCurrent()
-    assertThat(fetches).isEqualTo(2)
-    assertThat(queries.data("a").first()?.value).isEqualTo(2)
-  }
+      assertThat(queries.data("a").first()).isNull()
+      queries.requestFetch("a", force = false).awaitSucceeded()
+      runCurrent()
+      assertThat(fetches).isEqualTo(2)
+      assertThat(queries.data("a").first()?.value).isEqualTo(2)
+    }
 
   /**
    * Key a's answer of 1, then a forced fetch of 5 that confirms it. A fetch of key b drops key a
-   * from a store that holds one key. An acknowledged +1 then commits over nothing stored, so its
-   * fold starts from the answer of 1, which is older than the value that went.
+   * from a store that holds one key. An acknowledged +1 then commits over nothing stored, so it
+   * stores a value that was never fetched, and the next check fetches.
    */
   @Test
-  fun `a commit over a key dropped after a refresh stores the older answer as stale`() = runTest {
-    val counts = mutableMapOf("a" to 0, "b" to 5)
-    var replying = true
-    data =
-      testDataScopeFactory(clock = testClock(START))
-        .create(
-          backgroundScope,
-          setOf(
-            DeliveringCounter.deliveringSender { change, _ ->
-              counts[change.key] = counts.getValue(change.key) + change.mutation
-              if (replying) {
-                Delivery.Replaced(counts.getValue(change.key))
-              } else {
-                Delivery.Acknowledged
+  fun `a commit over a key dropped after a refresh does not start from the older answer`() =
+    runTest {
+      val counts = mutableMapOf("a" to 0, "b" to 5)
+      var replying = true
+      data =
+        testDataScopeFactory(clock = testClock(START))
+          .create(
+            backgroundScope,
+            setOf(
+              DeliveringCounter.deliveringSender { change, _ ->
+                counts[change.key] = counts.getValue(change.key) + change.mutation
+                if (replying) {
+                  Delivery.Replaced(counts.getValue(change.key))
+                } else {
+                  Delivery.Acknowledged
+                }
               }
-            }
-          ),
-        )
-    val stores = QueryStore.inMemoryByKey<String, Int>(maxEntries = 1)
-    val sets =
-      data.optimisticStores(DeliveringCounter, base = stores, apply = { v, d -> (v ?: 0) + d })
-    val queries =
-      data.keyed(sets, Freshness.NeverStale) { key ->
-        if (key == "a") {
-          fetches++
+            ),
+          )
+      val stores = QueryStore.inMemoryByKey<String, Int>(maxEntries = 1)
+      val sets =
+        data.optimisticStores(DeliveringCounter, base = stores, apply = { v, d -> (v ?: 0) + d })
+      val queries =
+        data.keyed(sets, Freshness.NeverStale) { key ->
+          if (key == "a") {
+            fetches++
+          }
+          counts.getValue(key)
         }
-        counts.getValue(key)
-      }
-    advanceTimeBy(1.minutes)
-    sets.mutate("a", 1).awaitSucceeded()
-    runCurrent()
-    advanceTimeBy(1.minutes)
-    counts["a"] = 5
-    queries.requestFetch("a", force = true).awaitSucceeded()
-    runCurrent()
-    advanceTimeBy(1.minutes)
-    queries.requestFetch("b", force = true).awaitSucceeded()
-    runCurrent()
-    assertThat(stores("a").data.value).isNull()
+      advanceTimeBy(1.minutes)
+      sets.mutate("a", 1).awaitSucceeded()
+      runCurrent()
+      advanceTimeBy(1.minutes)
+      counts["a"] = 5
+      queries.requestFetch("a", force = true).awaitSucceeded()
+      runCurrent()
+      advanceTimeBy(1.minutes)
+      queries.requestFetch("b", force = true).awaitSucceeded()
+      runCurrent()
+      assertThat(stores("a").data.value).isNull()
 
-    advanceTimeBy(1.minutes)
-    replying = false
-    sets.mutate("a", 1).awaitSucceeded()
-    runCurrent()
-    assertThat(stores("a").data.value).isEqualTo(Fetched(2, START + 1.minutes, invalidated = true))
-    // A fetch that starts in the send's last millisecond cannot prove it read the change
-    advanceTimeBy(1.seconds)
-    queries.requestFetch("a", force = false).awaitSucceeded()
-    runCurrent()
-    assertThat(fetches).isEqualTo(2)
-    assertThat(stores("a").data.value?.value).isEqualTo(6)
-  }
+      advanceTimeBy(1.minutes)
+      replying = false
+      sets.mutate("a", 1).awaitSucceeded()
+      runCurrent()
+      assertThat(stores("a").data.value).isEqualTo(Fetched(1, fetchedAt = null))
+      // A fetch that starts in the send's last millisecond cannot prove it read the change
+      advanceTimeBy(1.seconds)
+      queries.requestFetch("a", force = false).awaitSucceeded()
+      runCurrent()
+      assertThat(fetches).isEqualTo(2)
+      assertThat(stores("a").data.value?.value).isEqualTo(6)
+    }
 
   /**
    * The answer of 1, then a fetch of 2 that confirms it, then a clear. The answer is older than the
@@ -347,11 +349,11 @@ class OptimisticQueryStoreReplyTest {
   /**
    * The answer of 1, whose commit fails to read its row once, so it writes no record. A fetch of 3
    * from after the send lands before the commit runs again and finds it. The commit's record then
-   * keeps the answer of 1, which is older than the fetched value, so once that value is dropped the
-   * answer shows stale.
+   * keeps the answer of 1, which is older than the fetched value, so it does not show once that
+   * value is dropped.
    */
   @Test
-  fun `a commit that finds a newer fetch keeps its answer stale once the key is dropped`() =
+  fun `a commit that finds a newer fetch does not bring its answer back once the key is dropped`() =
     runTest {
       val rows = EntryFailingStores()
       val failures = TestFailures()
@@ -400,7 +402,7 @@ class OptimisticQueryStoreReplyTest {
       // Like a store that drops an idle key
       truth.update { null }
 
-      assertThat(store.data.first()).isEqualTo(Fetched(1, START + 1.minutes, invalidated = true))
+      assertThat(store.data.first()).isNull()
       query.requestFetch(force = false).awaitSucceeded()
       assertThat(fetches).isEqualTo(2)
       assertThat(store.data.first()?.value).isEqualTo(3)

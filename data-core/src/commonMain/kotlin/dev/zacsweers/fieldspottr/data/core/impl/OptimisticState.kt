@@ -572,6 +572,9 @@ internal class OptimisticState<K, T, M>(
  * change back: [truth] itself when [replaced] says the server answered with it, else the change
  * applied again. [folded] is the value the newest overlapping fetch was written as.
  *
+ * [landing] is set once the row is known to hold the change. From then on the row is right as it
+ * is, also when another writer edits or removes it, as [landedIn] describes.
+ *
  * Records stay small. Only the newest record on a key keeps its value and its fold, and a record of
  * a server answer keeps its answer while it is the newest answer, since a slow fetch gets it back.
  * The rest keep only the change and its send time, as [withoutValue] and [marked] decide.
@@ -594,6 +597,7 @@ internal class CommittedMutation<K, T, M>(
   val passed: Boolean = false,
   val confirmed: Boolean = false,
   val answerUnknown: Boolean = false,
+  val landing: Landing? = null,
 ) {
   private fun copy(
     truth: Fetched<T>? = this.truth,
@@ -602,6 +606,7 @@ internal class CommittedMutation<K, T, M>(
     shown: Boolean = this.shown,
     passed: Boolean = this.passed,
     confirmed: Boolean = this.confirmed,
+    landing: Landing? = this.landing,
   ): CommittedMutation<K, T, M> =
     CommittedMutation(
       change,
@@ -616,6 +621,7 @@ internal class CommittedMutation<K, T, M>(
       passed,
       confirmed,
       answerUnknown,
+      landing,
     )
 
   /**
@@ -637,8 +643,8 @@ internal class CommittedMutation<K, T, M>(
         copy(shown = shown, passed = passed, confirmed = confirmed)
       }
     // The value that confirmed this record is newer than a server answer it keeps. So the answer
-    // is only a fallback from here on, and counts as stale wherever it is put back, like once that
-    // value is dropped.
+    // is only a fallback from here on, and counts as stale wherever it is put back, like by a
+    // clear through the store.
     return if (confirmed && !this.confirmed) {
       next.invalidated()
     } else {
@@ -659,6 +665,39 @@ internal class CommittedMutation<K, T, M>(
   fun isHeldBy(stored: Fetched<T>?): Boolean {
     return (hasValue && (truth == null) == (stored == null) && truth?.value == stored?.value) ||
       folded?.holds(stored) == true
+  }
+
+  /**
+   * This record after [next], a landing in a row with its change in it. An older landing stays when
+   * the row kept its fetch time, was never fetched, or was fetched after the send, since the change
+   * needs no newer one there. A late reader can still have the row of the older landing, and an
+   * edit may have undone the change in it.
+   */
+  fun landed(next: Landing): CommittedMutation<K, T, M> {
+    val fetchedAt = next.fetchedAtMillis
+    val keepsOlder =
+      landing != null &&
+        (fetchedAt == null ||
+          fetchedAt == landing.fetchedAtMillis ||
+          fetchedAt > sentAt.toEpochMilliseconds())
+    return if (keepsOlder) {
+      this
+    } else {
+      copy(landing = next)
+    }
+  }
+
+  /**
+   * Whether this change landed in the row that [read] gave, so the row is right as it is. An edit
+   * keeps the row's fetch time, and a row that is gone or never fetched comes from no fetch. A row
+   * with another fetch time comes from another writer's fetch, which can lack the change.
+   */
+  fun landedIn(read: TruthRead<T>): Boolean {
+    if (landing == null || landing.number > read.landings) {
+      return false
+    }
+    val fetchedAt = read.truth?.fetchedAt?.toEpochMilliseconds()
+    return fetchedAt == null || fetchedAt == landing.fetchedAtMillis
   }
 
   /** This record with its server answer marked stale. A record without one stays as it is. */
@@ -697,6 +736,20 @@ internal class CommittedMutation<K, T, M>(
   /** Whether the send is old enough at [now] that no fetch from before it still runs. */
   fun isExpired(now: Instant): Boolean = now - sentAt >= RECORD_LIFETIME
 }
+
+/**
+ * The point from which a key's row is known to hold a sent change: a write that brought it
+ * returned, or its commit found a row fetched after the send. [number] counts the key's landings
+ * from 1. [fetchedAtMillis] is when the row was fetched, or null when it never was. It is in whole
+ * milliseconds, since a durable store can round the time it was given.
+ */
+internal class Landing(val number: Int, val fetchedAtMillis: Long?)
+
+/**
+ * A key's truth as one read of the base store gave it. The read began after the key's first
+ * [landings] landings, so the truth can be from before any later one.
+ */
+internal class TruthRead<T>(val truth: Fetched<T>?, val landings: Int)
 
 /**
  * The value a fetch was written as, or nothing stored when the folded changes removed it. It keeps

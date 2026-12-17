@@ -27,6 +27,7 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.fetchAndIncrement
 import kotlin.concurrent.atomics.update
 import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlin.uuid.ExperimentalUuidApi
@@ -39,6 +40,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -110,6 +113,10 @@ import kotlinx.coroutines.sync.withLock
  * its row. Two cases fall outside the records, which is why [apply] must be idempotent, as
  * [checkIdempotent] describes. With several lines on one value, a change whose commit write failed
  * can be carried into the truth by another line's commit and then applied again by its own retry.
+ *
+ * Once a commit's write returned, its change landed. Another writer can then edit or remove the
+ * row, and views and later commits take the row as it is. A row from another writer's fetch that
+ * read the server before the send still gets the change back.
  *
  * The query's fetch and the outbox's commit both write a key's truth, and they take turns on the
  * key's [Base.lock].
@@ -591,10 +598,10 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
    * time. Either write is marked stale when a save's answer landed on the key or the key was
    * invalidated while the change could still reach the server, or when this set did not make the
    * change in this process, since a save may have landed where it was made. So is a write that is,
-   * or starts from, a server answer that its record marks stale, like one that a newer fetch
-   * confirmed before the store dropped the fetched value. A truth fetched after the send already
-   * holds the change, so it stays as it is. The record then keeps a server answer marked stale, or
-   * no value, since that truth may lack another line's change whose write is owed.
+   * or starts from, a server answer that its record marks stale, like one that was invalidated
+   * while its commit was owed. A truth fetched after the send already holds the change, so it stays
+   * as it is. The record then keeps a server answer marked stale, or no value, since that truth may
+   * lack another line's change whose write is owed.
    *
    * Two failures end the commit without the change written, since a retry cannot fix them, and both
    * mark the truth stale, so the next fetch brings the server's value with the change in it. An
@@ -685,7 +692,8 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
           else -> {
             val folded =
               try {
-                projection.applied(projection.withSent(current, sent), payload.mutation)
+                val read = TruthRead(current, base.landings.value)
+                projection.applied(projection.withSent(read, sent), payload.mutation)
               } catch (e: Exception) {
                 // If invalidation fails, retry the commit before dropping the change.
                 base.store.invalidate()
@@ -726,23 +734,36 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
         }
       }
       landed.update { it.putting(change, false) }
-      // This record's value tells views that the store holds every change before it too, so the
-      // key's older records need only what a slow fetch folds back in. A record without a value
-      // comes from a commit that wrote nothing, so it changes no other record, and an older record
-      // whose write landed stays held by its own value.
-      if (record.hasValue) {
-        edit { s ->
-          s.updatingRecords(key) {
-            if (it.change != change) {
-              it.withoutValue(newerAnswer = replaced)
-            } else {
-              it
-            }
-          }
+      // The store holds this change now, and every change before it too, so the key's older records
+      // need only what a slow fetch folds back in. A record without a value comes from a commit
+      // that wrote nothing, so it changes no other record.
+      noteLanding(key, base, next ?: current) { it, landing ->
+        if (it.change == change) {
+          it.landed(landing)
+        } else if (record.hasValue) {
+          it.withoutValue(newerAnswer = replaced).landed(landing)
+        } else {
+          it
         }
       }
     }
     return true
+  }
+
+  /**
+   * Counts a new [Landing] in [key]'s truth, and every view then reads the truth again. [row] is
+   * what was written, removed or found there, and [note] gives the landing to each record whose
+   * change is in it. This runs on the key's lock, after the write returned.
+   */
+  private fun noteLanding(
+    key: K,
+    base: Base<T>,
+    row: Fetched<T>?,
+    note: (CommittedMutation<K, T, M>, Landing) -> CommittedMutation<K, T, M>,
+  ) {
+    val landing = Landing(base.landings.value + 1, row?.fetchedAt?.toEpochMilliseconds())
+    edit { s -> s.updatingRecords(key) { note(it, landing) } }
+    base.landings.value = landing.number
   }
 
   /**
@@ -909,30 +930,32 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     // shows as an estimate on a truth marked stale, which only a fetch replaces.
     override val shown: Flow<ShownValue<T>> = flow {
       // What this collection's last overlay was given and planned. The overlay reads only the
-      // truth and the key's slice, so the same truth and slice instance give the last value again,
+      // truth and the key's slice, so the same read and slice instance give the last value again,
       // or a value that the next truth replaces, and are skipped by an identity check. A slice
       // change that leaves the plan as it was, like a row that moves from Queued to Sending, runs
       // no apply. A state without rows runs no overlay and keeps these, so the next list compares
       // against the inputs of the last value sent.
-      var lastEmitted: Fetched<T>? = null
+      var lastRead: TruthRead<T>? = null
       var lastSlice: KeySlice<K, T, M>? = null
       var lastPlan: OptimisticProjection.Plan<T, M>? = null
+      val latest = MutableStateFlow<TruthRead<T>?>(null)
       // The combine collects the truth and the state in two coroutines, so the state it passes can
-      // be older or newer than the truth it passes. So the state only wakes the view, and the
-      // overlay reads the newest state, which holds every record and fold mark of the truths this
-      // collection has seen, since each lands in the state before its truth write.
+      // be older or newer than the truth it passes. So both only wake the view. The overlay reads
+      // the newest truth first and then the newest state, which holds every record and fold mark of
+      // that truth, since each lands in the state before its truth write.
       val views =
-        combineTransform(truth.data, state, watching) { emitted, _, _ ->
+        combineTransform(latest, state, watching) { _, _, _ ->
+          val read = latest.value
           val current = state.value
-          if (current.rows == null) {
+          if (read == null || current.rows == null) {
             return@combineTransform
           }
           val slice = current.slice(key)
-          if (lastPlan != null && emitted === lastEmitted && slice === lastSlice) {
+          if (read === lastRead && slice === lastSlice) {
             return@combineTransform
           }
-          val plan = projection.plan(emitted, slice)
-          lastEmitted = emitted
+          val plan = projection.plan(read, slice)
+          lastRead = read
           lastSlice = slice
           if (plan == lastPlan) {
             return@combineTransform
@@ -940,10 +963,57 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
           lastPlan = plan
           emit(ShownValue(projection.project(plan), unconfirmed = plan.changes.any { it.waits }))
         }
-      emitAll(views)
+      coroutineScope {
+        followTruth(latest)
+        emitAll(views)
+      }
     }
       .distinctUntilChanged()
       .flowOn(context)
+
+    /**
+     * Keeps [latest] at the truth for one view, in the view's own scope. A truth from before a
+     * landing can look like one where an edit undid the change, and only a read that began after
+     * the landing tells the two apart. So each landing starts a new read. From then on the older
+     * one only keeps the key in use, until the new one has a value. So a capped store never drops
+     * the key of a view, and the view never goes back to an older truth.
+     */
+    private fun CoroutineScope.followTruth(latest: MutableStateFlow<TruthRead<T>?>) {
+      val view = this
+      launch {
+        // How many landings came before the newest read
+        val newest = AtomicInt(0)
+        var older: Job? = null
+        base.landings.collect { landings ->
+          newest.store(landings)
+          val read =
+            launch(start = CoroutineStart.UNDISPATCHED) {
+              try {
+                truth.data.collect { value ->
+                  latest.update {
+                    if (newest.load() > landings) {
+                      it
+                    } else {
+                      TruthRead(value, landings)
+                    }
+                  }
+                }
+              } catch (e: CancellationException) {
+                // Thrown by the store itself, like for a timeout. It would end only this read and
+                // leave the view waiting, so it ends the view, as every other failure does.
+                if (isActive) {
+                  view.cancel(e)
+                }
+                throw e
+              }
+            }
+          // Landings can come faster than reads, so each read gets to its first value
+          latest.first { it?.landings == landings }
+          older?.cancel()
+          older = read
+        }
+      }
+    }
 
     override val data: Flow<Fetched<T>?> = shown.map { it.fetched }.distinctUntilChanged()
 
@@ -1012,7 +1082,8 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
             state.value.slice(key)?.committed.orEmpty().filter { record ->
               fetched?.fetchedAt.let { it == null || record.sentAt >= it }
             }
-          val folded = projection.withSent(fetched, sentSince)
+          // The server's value, so no landing is in it
+          val folded = projection.withSent(TruthRead(fetched, landings = 0), sentSince)
           // A server answer on record replaces the fetched value with its own, which is stale only
           // when the answer carries its own stale mark, from an invalidation or from a later value
           // that confirmed it. A write marked stale stays stale all the same. So does a write
@@ -1051,6 +1122,10 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
             truth.clearFetched(tracked)
           } else {
             truth.writeFetched(next, tracked)
+          }
+          if (newest != null && !kept) {
+            // The server's value held the changes sent before it, and the rest were put back
+            noteLanding(key, base, next) { it, landing -> it.landed(landing) }
           }
           if (saved && kept) {
             truth.invalidate()
@@ -1198,6 +1273,10 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
   private class Base<T>(open: () -> QueryStore<T>) {
     val store: QueryStore<T> by lazy(open)
     val lock = Mutex()
+    /**
+     * The number of the newest [Landing] in [store]'s row, from 0. It changes only under [lock].
+     */
+    val landings = MutableStateFlow(0)
   }
 
   private class Storing {
