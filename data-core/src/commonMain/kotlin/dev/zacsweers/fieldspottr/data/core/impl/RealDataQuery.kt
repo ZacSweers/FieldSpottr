@@ -732,6 +732,11 @@ internal class RealDataQuery<T>(
       throw CancellationException("Replaced by a forced fetch")
     }
     permits?.acquire()
+    if (!scope.isActive) {
+      // Only for an owner that stopped. A fetch that was cancelled itself frees the permit below.
+      permits?.release()
+      ensureOwnerActive(scope)
+    }
     try {
       val started: Int
       val markToken: Long

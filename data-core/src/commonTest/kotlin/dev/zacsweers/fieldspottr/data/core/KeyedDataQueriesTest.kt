@@ -19,9 +19,12 @@ import dev.zacsweers.fieldspottr.data.core.impl.keysOwingMarks
 import dev.zacsweers.fieldspottr.data.core.impl.keysRemembered
 import dev.zacsweers.fieldspottr.data.core.testing.TestDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.TestKeyedFetch
+import dev.zacsweers.fieldspottr.data.core.testing.assertCancelled
+import dev.zacsweers.fieldspottr.data.core.testing.assertSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.awaitSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.testClock
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScope
+import dev.zacsweers.fieldspottr.data.core.testing.testDataScopeFactory
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
@@ -32,12 +35,15 @@ import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -185,6 +191,67 @@ class KeyedDataQueriesTest {
     combined.await()
     assertThat(fetch.maxRunning).isEqualTo(1)
     assertThat(fetch.calls).hasSize(2)
+  }
+
+  @Test
+  fun `a fetch that waits for a permit never starts once its owner has stopped`() = runTest {
+    val owner =
+      CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext.job))
+    fetch.hold()
+    // Eager, so the running fetch unwinds inside cancel() and frees its permit for the waiting one
+    val values =
+      testDataScopeFactory(eager = true, clock = testClock(START))
+        .create(owner)
+        .keyed(
+          store = QueryStore.inMemoryByKey(),
+          freshness = Freshness.staleAfter(1.hours),
+          maxFetches = 1,
+          fetch = fetch,
+        )
+    val running = values.requestFetch("a", force = true)
+    val waiting = values.requestFetch("b", force = true)
+
+    owner.cancel()
+    testScheduler.runCurrent()
+
+    assertThat(fetch.calls).containsExactly("a")
+    running.assertCancelled()
+    waiting.assertCancelled()
+  }
+
+  @Test
+  fun `a fetch cancelled before it takes a permit gives the permit back`() = runTest {
+    val owner =
+      CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext.job))
+    var cancels = true
+    val values =
+      testDataScopeFactory(clock = testClock(START))
+        .create(owner)
+        .keyed(
+          store = QueryStore.inMemoryByKey(),
+          freshness = Freshness.staleAfter(1.hours),
+          maxFetches = 1,
+          listener = {
+            object : QueryListener {
+              // Cancels the first fetch's command as it starts, so the fetch reaches the permit
+              // already cancelled while its owner stays active
+              override fun commandStart(operation: Operation) {
+                if (cancels) {
+                  cancels = false
+                  owner.coroutineContext.cancelChildren()
+                }
+              }
+            }
+          },
+          fetch = fetch,
+        )
+    val cancelled = values.requestFetch("a", force = true)
+    testScheduler.runCurrent()
+    cancelled.assertCancelled()
+
+    val next = values.requestFetch("b", force = true)
+    testScheduler.runCurrent()
+    next.assertSucceeded()
   }
 
   @Test
