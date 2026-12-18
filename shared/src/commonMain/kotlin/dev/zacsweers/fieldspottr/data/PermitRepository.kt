@@ -65,7 +65,7 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.Json
@@ -347,7 +347,7 @@ internal constructor(
         val minMillis = result.minDate
         val maxMillis = result.maxDate
         if (minMillis != null && maxMillis != null) {
-          val tz = TimeZone.currentSystemDefault()
+          val tz = TimeZoneContext.System.currentTimeZone()
           val min = Instant.fromEpochMilliseconds(minMillis).toLocalDateTime(tz).date
           val max = Instant.fromEpochMilliseconds(maxMillis).toLocalDateTime(tz).date
           min to max

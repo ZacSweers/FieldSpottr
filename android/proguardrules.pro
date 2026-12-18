@@ -66,3 +66,6 @@
 -dontwarn androidx.window.sidecar.SidecarInterface
 -dontwarn androidx.window.sidecar.SidecarProvider
 -dontwarn androidx.window.sidecar.SidecarWindowLayoutInfo
+
+# kotlinx-datetime 0.9.0 uses this only for the database version in JvmTimeZone.toString().
+-dontwarn java.time.zone.ZoneRulesProvider

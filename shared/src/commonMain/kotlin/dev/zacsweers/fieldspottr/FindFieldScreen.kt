@@ -112,7 +112,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.atStartOfDayIn
 
 @Immutable
@@ -310,7 +310,7 @@ fun FindFieldPresenter(
             fixedTitle = group.name,
             fixedSubtitle = subtitle,
             selectedDate =
-              selectedDate.atStartOfDayIn(TimeZone.currentSystemDefault()).epochSeconds,
+              selectedDate.atStartOfDayIn(TimeZoneContext.System.currentTimeZone()).epochSeconds,
           )
         )
       }
@@ -343,7 +343,8 @@ fun FindField(state: FindFieldScreen.State, modifier: Modifier = Modifier) {
   LaunchedEffect(state.selectedDate) {
     val area = currentOpenArea ?: return@LaunchedEffect
     val group = area.initialGroup ?: return@LaunchedEffect
-    val listDate = state.selectedDate.atStartOfDayIn(TimeZone.currentSystemDefault()).epochSeconds
+    val listDate =
+      state.selectedDate.atStartOfDayIn(TimeZoneContext.System.currentTimeZone()).epochSeconds
     if (area.selectedDate != listDate) {
       state.eventSink(FindFieldScreen.Event.NavigateToArea(group))
     }
