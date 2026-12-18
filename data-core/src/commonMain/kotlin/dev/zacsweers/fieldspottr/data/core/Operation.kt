@@ -54,7 +54,8 @@ interface Operation {
    * operation has already finished.
    *
    * @throws IllegalStateException if a command waits for itself or for a command queued behind it
-   *   on the same key. Neither wait could finish.
+   *   on the same key, or if work of a [QueryGroup] waits for other unsettled work of that group.
+   *   Such a wait might never finish.
    */
   suspend fun await(): OperationState.Terminal {
     currentCoroutineContext().ensureActive()

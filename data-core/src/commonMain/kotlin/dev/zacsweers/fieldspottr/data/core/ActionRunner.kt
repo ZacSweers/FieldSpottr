@@ -115,7 +115,11 @@ interface ActionRunner {
         } else {
           guarded(scope, onFailure)
         }
-      return RealActionRunner(scope, eventsOf(scope, listener, ActionListener.None), handler)
+      return RealActionRunner(
+        scope,
+        eventsOf(scope, listener, ActionListener.None),
+        onFailure = handler,
+      )
     }
   }
 }
