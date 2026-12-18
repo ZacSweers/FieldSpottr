@@ -4,18 +4,23 @@ package dev.zacsweers.fieldspottr.data
 
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
+import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.contains
 import assertk.assertions.doesNotContain
 import assertk.assertions.isEqualTo
+import assertk.assertions.isInstanceOf
 import assertk.assertions.isNull
+import assertk.assertions.messageContains
 import dev.zacsweers.fieldspottr.FSDatabase
 import dev.zacsweers.fieldspottr.createFSDatabase
 import dev.zacsweers.fieldspottr.data.core.EntryId
 import dev.zacsweers.fieldspottr.data.core.asCodec
 import dev.zacsweers.fieldspottr.ensureOutboxRejectKeyColumn
 import dev.zacsweers.fieldspottr.fileSqliteDriver
+import dev.zacsweers.fieldspottr.sqliteDriverProperties
 import java.nio.file.Files
+import java.sql.SQLException
 import kotlin.io.path.absolutePathString
 import kotlin.io.path.deleteIfExists
 import kotlin.test.Test
@@ -81,6 +86,30 @@ class OutboxRejectKeyColumnTest {
     // The column is there already, so the second call changes nothing
     driver.ensureOutboxRejectKeyColumn()
     assertThat(driver.columns()).isEqualTo(columns)
+  }
+
+  @Test
+  fun `a failure that leaves the column missing is thrown`() = runTest {
+    driver.execute(null, OUTBOX_ROW_BEFORE_REJECT_KEYS, 0).await()
+    // Gives up on a lock at once
+    val impatient =
+      fileSqliteDriver(
+        file.absolutePathString(),
+        sqliteDriverProperties().apply { setProperty("busy_timeout", "0") },
+      )
+    try {
+      driver.createFSDatabase().transaction {
+        // The first statement takes the write lock, as a write of another running app would
+        driver.execute(null, "DELETE FROM outboxRow", 0).await()
+
+        assertFailure { impatient.ensureOutboxRejectKeyColumn() }
+          .isInstanceOf<SQLException>()
+          .messageContains("SQLITE_BUSY")
+      }
+    } finally {
+      impatient.close()
+    }
+    assertThat(driver.columns()).doesNotContain("rejectKey")
   }
 
   /** The column names of `outboxRow`, in table order. */
