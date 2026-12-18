@@ -364,7 +364,7 @@ internal class RealDataScope(
       scope,
       eventsOf(scope, listener, ActionListener.None),
       group,
-      handlerOf(onFailure),
+      onFailure = handlerOf(onFailure),
     )
 
   override fun newQueryGroup(

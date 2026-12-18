@@ -37,9 +37,10 @@ interface ActionListener {
 /**
  * Hears one [DataQuery], which takes it when it is built. Its callbacks follow the rules in
  * [ActionListener]. A query runs its checks, fetches, invalidations and saves one at a time as
- * commands, and reports each one as [ActionListener] describes. A fetch reports between the start
- * and the end of its command. A forced fetch that a newer one replaced ends `Cancelled` in
- * [commandEnd], while its handle follows the newer fetch.
+ * commands, and reports each one as [ActionListener] describes. The command of a save with an
+ * `afterSave` ends after that has run, so the next command can start before it ends. A fetch
+ * reports between the start and the end of its command. A forced fetch that a newer one replaced
+ * ends `Cancelled` in [commandEnd], while its handle follows the newer fetch.
  */
 interface QueryListener : ActionListener {
   /**

@@ -142,6 +142,17 @@ class QueryExamplesTest {
     store.clear()
     assertEquals(null, row.value)
   }
+
+  @Test
+  fun `print a document revision once its save is stored`() = runTest {
+    val api = DocumentsApi()
+    val printer = Printer()
+    val repository = DocumentRepository(DataScope(backgroundScope) { throw it }, api, printer)
+    val revision = Revision(2, "Second draft")
+    repository.saveAndPrint(revision).awaitOrThrow()
+    assertEquals(revision, repository.documents.state.first().value)
+    assertEquals(listOf(revision), printer.printed)
+  }
 }
 
 private data class Task(val id: Int, val schoolIds: Set<Int>, val done: Boolean)
@@ -180,6 +191,42 @@ private class SchoolsApi {
     }
     return task
   }
+}
+
+private data class Revision(val number: Int, val text: String)
+
+/** A server that keeps the newest revision of one document. */
+private class DocumentsApi {
+  private var latest = Revision(1, "First draft")
+
+  fun load(): Revision = latest
+
+  fun save(revision: Revision): Revision {
+    latest = revision
+    return latest
+  }
+}
+
+/** Records what it printed. */
+private class Printer {
+  val printed = mutableListOf<Revision>()
+
+  fun print(revision: Revision) {
+    printed += revision
+  }
+}
+
+/** One document whose saved revisions print once their answer is stored. */
+private class DocumentRepository(
+  data: DataScope,
+  private val api: DocumentsApi,
+  private val printer: Printer,
+) {
+  val documents = data.query(QueryStore.inMemory<Revision>(), FRESHNESS) { api.load() }
+
+  /** The handle settles once the revision is stored and printed. */
+  fun saveAndPrint(revision: Revision): Operation =
+    documents.save(afterSave = { printer.print(revision) }) { api.save(revision) }
 }
 
 /**

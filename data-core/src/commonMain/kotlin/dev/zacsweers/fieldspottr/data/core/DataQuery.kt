@@ -223,7 +223,8 @@ interface DataQuery<T> : QueryView<QueryState<T>> {
 
   /**
    * Run [write] once and store its complete response. The operation succeeds after the conditional
-   * store write. Earlier commands finish first and later fetches cannot supersede a save. Use
+   * store write, or after [afterSave] when there is one. Earlier commands finish first, apart from
+   * an [afterSave] that still runs, and later fetches cannot supersede a save. Use
    * [Admission.Reject] to decline a duplicate save while the same admission key is busy.
    *
    * The response uses the request start time. A newer stored value wins. Invalidation during the
@@ -236,14 +237,42 @@ interface DataQuery<T> : QueryView<QueryState<T>> {
    * Awaiting a request of this query made inside [write] throws [IllegalStateException], since that
    * request runs after this save.
    *
+   * [afterSave] runs once after a save that succeeded, also when a newer stored value won, and
+   * reads what is stored when it runs. The handle stays `Running` until it ends, while `isSaving`
+   * ends at the store write, and later saves and fetches never wait for it. The [afterSave] calls
+   * of this query run one at a time, in the order of their store writes. A save that fails, is
+   * rejected or is cancelled skips it. When it fails, the failure is reported once, the operation
+   * fails with [AfterSaveException], and the stored value is not marked stale. When it cancels
+   * itself, or the data scope ends before it has finished, the operation ends `Cancelled` and the
+   * store keeps its value. A reject key stays taken until it ends. Use it for work that belongs to
+   * this one save, like printing the saved revision. Work that follows the stored value, like
+   * rescheduling reminders, belongs in a collector of [data], which also covers a refresh and a
+   * restart.
+   *
+   * [afterSave] may await later requests of this query and work of its [QueryGroup]. Awaiting a
+   * later save that has an [afterSave] throws [IllegalStateException], since that one waits for
+   * this one. So does awaiting, in a fetch or in [write], a save whose [afterSave] has not ended,
+   * since it may wait for the caller in turn.
+   *
    * In a [QueryGroup], a save is also a write of the group. It runs after the [DataScope.write]
    * calls made before it.
    *
    * Saves live in memory and have no replay. Use [Mutations.mutate] for a queued optimistic write
    * or [ActionRunner.run] followed by [invalidate] for a request with no full response.
    */
-  fun save(admission: NonJoiningAdmission = Admission.Queue, write: suspend () -> T): Operation
+  fun save(
+    admission: NonJoiningAdmission = Admission.Queue,
+    afterSave: (suspend () -> Unit)? = null,
+    write: suspend () -> T,
+  ): Operation
 }
+
+/**
+ * Why a save's handle failed although the save itself succeeded: its `afterSave` threw [cause]. Do
+ * not send the save again.
+ */
+class AfterSaveException(cause: Throwable) :
+  Exception("The save succeeded, and its afterSave failed", cause)
 
 /** [QueryView.requestFetch] with `force = true`: fetches now, as a pull to refresh asks. */
 fun QueryView<*>.refresh(): Operation = requestFetch(force = true)
