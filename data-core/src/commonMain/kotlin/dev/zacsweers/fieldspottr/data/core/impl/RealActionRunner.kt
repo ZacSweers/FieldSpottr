@@ -24,6 +24,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -364,7 +366,7 @@ internal class RealActionRunner(
     val job =
       scope.launch(Holding(entry), CoroutineStart.LAZY) {
         waitForTurn(entry)
-        ensureActive()
+        ensureOwnerActive(scope)
         // Superseded while waiting
         if (!entry.claim.compareAndSet(Claim.Undecided, Claim.Started)) {
           entry.state.value = OperationState.Cancelled
@@ -809,6 +811,19 @@ internal fun Operation.invokeOnSettled(handler: () -> Unit) {
  */
 internal suspend fun currentCommandWasReplaced(): Boolean =
   currentCoroutineContext()[Holding]?.entry?.isReplaced == true
+
+/**
+ * Cancels the work that runs this coroutine when [owner] has stopped. An owner that stops cancels
+ * its work one after another. On a dispatcher that resumes at once, work that waited for other work
+ * of the owner goes on when that work ends, before the owner reaches it. So each such wait calls
+ * this before it goes on.
+ */
+internal suspend fun ensureOwnerActive(owner: CoroutineScope) {
+  if (!owner.isActive) {
+    currentCoroutineContext().cancel()
+  }
+  currentCoroutineContext().ensureActive()
+}
 
 internal enum class Claim {
   Undecided,

@@ -794,6 +794,26 @@ class QuerySaveTest {
   }
 
   @Test
+  fun `a queued save never sends once its owner has stopped`() = runTest {
+    val owner =
+      CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext.job))
+    // Eager, so the running save unwinds inside cancel() and frees the queued save's turn
+    val factory = testDataScopeFactory(eager = true, clock = testClock(START))
+    val store = QueryStore.inMemory(Fetched(1, START))
+    val query = factory.create(owner).query(store, Freshness.staleAfter(1.hours), fetch = fetch)
+    val running = query.save { awaitCancellation() }
+    val queued = query.save { write() }
+
+    owner.cancel()
+    runCurrent()
+    assertThat(write.callCount).isEqualTo(0)
+    assertThat(running.state.value).isEqualTo(OperationState.Cancelled)
+    assertThat(queued.state.value).isEqualTo(OperationState.Cancelled)
+    assertThat(store.data.value).isEqualTo(Fetched(1, START))
+    factory.assertNoFailures()
+  }
+
+  @Test
   fun `an estimate stored inside a save shows until the answer`() = runTest {
     val store = QueryStore.inMemory(Fetched(1, START))
     val query = query(store)
