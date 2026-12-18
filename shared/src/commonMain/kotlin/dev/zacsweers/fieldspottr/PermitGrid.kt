@@ -87,7 +87,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 
 private val GridHorizontalPadding = 16.dp
@@ -815,7 +815,9 @@ private fun Modifier.nowIndicator(
   itemHeight: Dp,
   horizontalScrollState: ScrollState,
 ): Modifier {
-  val now = remember { Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()) }
+  val now = remember {
+    Clock.System.now().toLocalDateTime(TimeZoneContext.System.currentTimeZone())
+  }
   val isToday = selectedDate == now.date
   if (!isToday) return this
 

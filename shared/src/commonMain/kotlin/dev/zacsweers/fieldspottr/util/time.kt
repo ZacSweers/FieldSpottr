@@ -13,13 +13,14 @@ import kotlinx.coroutines.delay
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.format.Padding
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 
-private val NYC_TZ = TimeZone.of("America/New_York")
+private val NYC_TZ = TimeZoneContext.System.get("America/New_York")
 
 private val EventTimeFormatter = LocalDateTime.Format {
   amPmHour(padding = Padding.NONE)
@@ -37,7 +38,7 @@ fun LocalDateTime.formatNoAmPm(): String {
 }
 
 fun LocalDateTime.toNyInstant(): Instant {
-  return toInstant(NYC_TZ)
+  return toInstant(NYC_TZ, TransitionHandler.USE_OFFSET_BEFORE)
 }
 
 fun LocalDate.atStartOfDayInNy(): Instant {

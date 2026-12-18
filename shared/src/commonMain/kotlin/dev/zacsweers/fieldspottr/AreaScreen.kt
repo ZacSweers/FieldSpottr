@@ -81,7 +81,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 
 @CircuitSerializable(AppScope::class)
@@ -151,7 +151,7 @@ fun AreaPresenter(
   var selectedDate by retain {
     mutableStateOf(
       (screen.selectedDate?.let { Instant.fromEpochSeconds(it) } ?: System.now())
-        .toLocalDateTime(TimeZone.currentSystemDefault())
+        .toLocalDateTime(TimeZoneContext.System.currentTimeZone())
         .date
     )
   }
@@ -223,7 +223,7 @@ fun AreaPresenter(
     liveAvailability = permitData?.liveAvailability,
     isMissingPendingData =
       permitData?.isMissingPendingData == true &&
-        selectedDate >= System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date,
+        selectedDate >= System.now().toLocalDateTime(TimeZoneContext.System.currentTimeZone()).date,
     lastUpdated = lastUpdatedText,
     permitDateRange = permitDateRange,
     weather = weather,

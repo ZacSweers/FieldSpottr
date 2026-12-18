@@ -80,7 +80,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 
 @CircuitSerializable(AppScope::class)
@@ -161,7 +161,7 @@ fun PermitGridPresenter(
   val areas by repository.areas.collectAsRetainedState(Areas.default)
 
   var gridDate by retain {
-    mutableStateOf(System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date)
+    mutableStateOf(System.now().toLocalDateTime(TimeZoneContext.System.currentTimeZone()).date)
   }
   val scope = rememberCoroutineScope()
   val defaultGroup by preferencesStore.defaultGroup.collectAsRetainedState(null)
@@ -238,7 +238,7 @@ fun PermitGridPresenter(
             areas,
             selectedGroup,
             gridDate,
-            today = System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date,
+            today = System.now().toLocalDateTime(TimeZoneContext.System.currentTimeZone()).date,
           )
         }
       } else {
@@ -258,7 +258,7 @@ fun PermitGridPresenter(
     liveAvailability = permitData?.liveAvailability,
     isMissingPendingData =
       permitData?.isMissingPendingData == true &&
-        gridDate >= System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date,
+        gridDate >= System.now().toLocalDateTime(TimeZoneContext.System.currentTimeZone()).date,
     lastUpdated = lastUpdatedText,
     permitDateRange = permitDateRange,
     weather = weather,
@@ -357,7 +357,7 @@ fun PermitGrid(state: PermitGridScreen.State, modifier: Modifier = Modifier) {
         // Rain callout for the selected date, when relevant
         val rainCallout =
           remember(state.weather, state.date) {
-            val today = System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+            val today = System.now().toLocalDateTime(TimeZoneContext.System.currentTimeZone()).date
             val fromHour = if (state.date == today) currentNyHour() else 6
             state.weather?.nextRainyHour(state.date, fromHour)?.let { hourly ->
               "Rain ~${formatHour12(hourly.hour)}"
