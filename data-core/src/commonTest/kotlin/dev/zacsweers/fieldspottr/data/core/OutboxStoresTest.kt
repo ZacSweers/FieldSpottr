@@ -262,7 +262,7 @@ class OutboxStoresTest {
     val directory = "/outbox".toPath()
     fileSystem.createDirectories(directory)
     val stores = DataStoreOutboxStores(backgroundScope, directory, fileSystem = fileSystem)
-    stores.open("Upload", String.serializer())
+    val _ = stores.open("Upload", String.serializer())
 
     val failure =
       assertFailsWith<IllegalArgumentException> { stores.open("upload", String.serializer()) }

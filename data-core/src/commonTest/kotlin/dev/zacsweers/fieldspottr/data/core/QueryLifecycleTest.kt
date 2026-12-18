@@ -122,11 +122,12 @@ class QueryLifecycleTest {
     queries.data("b").first()
     val window = HoldOffWindow(10.seconds, 10.seconds)
     val error = IllegalStateException("failure")
-    records.getValue("a").failed(data.clock.now(), false, error) {
-      data.clock.shift(1.seconds)
-      records.getValue("b").failed(data.clock.now(), false, error) { window }
-      window
-    }
+    val _ =
+      records.getValue("a").failed(data.clock.now(), false, error) {
+        data.clock.shift(1.seconds)
+        val _ = records.getValue("b").failed(data.clock.now(), false, error) { window }
+        window
+      }
     assertTrue(records.getValue("b").holdsOff(data.clock.now(), true))
   }
 }

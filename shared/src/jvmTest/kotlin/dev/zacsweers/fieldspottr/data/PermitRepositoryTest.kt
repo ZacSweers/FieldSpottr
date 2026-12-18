@@ -266,8 +266,8 @@ class PermitRepositoryTest {
   @Test
   fun `permitsFlow returns the correct permits`() = runTest {
     temporaryDatabase.db().transaction {
-      temporaryDatabase.db().fsdbQueries.addPermit(morningPermit)
-      temporaryDatabase.db().fsdbQueries.addPermit(afternoonPermit)
+      val _ = temporaryDatabase.db().fsdbQueries.addPermit(morningPermit)
+      val _ = temporaryDatabase.db().fsdbQueries.addPermit(afternoonPermit)
     }
 
     val permits = repository.permitsFlow(testDate, testGroup).first()
@@ -295,8 +295,8 @@ class PermitRepositoryTest {
             start = nextMidnight,
             end = nextMidnight + 24.hours.inWholeMilliseconds,
           )
-        temporaryDatabase.db().fsdbQueries.addPermit(latePermit)
-        temporaryDatabase.db().fsdbQueries.addPermit(nextCoverage)
+        val _ = temporaryDatabase.db().fsdbQueries.addPermit(latePermit)
+        val _ = temporaryDatabase.db().fsdbQueries.addPermit(nextCoverage)
         assertThat(repository.permitsFlow(date, testGroup).first()).isEqualTo(listOf(latePermit))
       }
     }
@@ -315,9 +315,9 @@ class PermitRepositoryTest {
     val startingAtWindowEnd =
       morningPermit.copy(recordId = 10L, start = 11.pm, end = 11.pm + 1.hours.inWholeMilliseconds)
     temporaryDatabase.db().transaction {
-      temporaryDatabase.db().fsdbQueries.addPermit(eveningPermit)
-      temporaryDatabase.db().fsdbQueries.addPermit(endingAtWindowStart)
-      temporaryDatabase.db().fsdbQueries.addPermit(startingAtWindowEnd)
+      val _ = temporaryDatabase.db().fsdbQueries.addPermit(eveningPermit)
+      val _ = temporaryDatabase.db().fsdbQueries.addPermit(endingAtWindowStart)
+      val _ = temporaryDatabase.db().fsdbQueries.addPermit(startingAtWindowEnd)
     }
 
     val permits = repository.allPermitsInWindow(testDate, startHour = 18, endHour = 23).first()
@@ -334,7 +334,7 @@ class PermitRepositoryTest {
         end = 11.pm + 1.hours.inWholeMilliseconds,
         name = "Late Permit",
       )
-    temporaryDatabase.db().fsdbQueries.addPermit(latePermit)
+    val _ = temporaryDatabase.db().fsdbQueries.addPermit(latePermit)
 
     val permits = repository.allPermitsInWindow(testDate, startHour = 18, endHour = 24).first()
 
@@ -344,8 +344,8 @@ class PermitRepositoryTest {
   @Test
   fun `ensure time query is inclusive start`() = runTest {
     temporaryDatabase.db().transaction {
-      temporaryDatabase.db().fsdbQueries.addPermit(midnightPermit)
-      temporaryDatabase.db().fsdbQueries.addPermit(noonPermit)
+      val _ = temporaryDatabase.db().fsdbQueries.addPermit(midnightPermit)
+      val _ = temporaryDatabase.db().fsdbQueries.addPermit(noonPermit)
     }
 
     // Test the query with the exact parameters used by permitsFlow
@@ -375,7 +375,7 @@ class PermitRepositoryTest {
         org = testOrg,
       )
 
-    temporaryDatabase.db().fsdbQueries.addPermit(testPermit)
+    val _ = temporaryDatabase.db().fsdbQueries.addPermit(testPermit)
 
     val permits = repository.permitsFlow(testDate, testGroup).first()
     assertThat(permits).hasSize(1)
@@ -633,7 +633,7 @@ class PermitRepositoryTest {
 
   @Test
   fun `area feed import replaces prior rows for the area`() = runTest {
-    temporaryDatabase.db().fsdbQueries.addPermit(morningPermit)
+    val _ = temporaryDatabase.db().fsdbQueries.addPermit(morningPermit)
     val feed =
       AvailabilityAreaFeed(
         areaName = "TestArea",
@@ -808,7 +808,7 @@ class PermitRepositoryTest {
 
   @Test
   fun `refresh failed area feed keeps prior area rows`() = runTest {
-    temporaryDatabase.db().fsdbQueries.addPermit(morningPermit)
+    val _ = temporaryDatabase.db().fsdbQueries.addPermit(morningPermit)
     val routes =
       mutableMapOf(
         rawGithubPath("areas.json") to TestResponse(testAreasJson()),
@@ -847,16 +847,18 @@ class PermitRepositoryTest {
     val now = START.toEpochMilliseconds()
     writeCachedAreas()
     writeCachedManifest("hash-1")
-    temporaryDatabase
-      .db()
-      .fsdbQueries
-      .setMetadata("last_areas_app_version", BuildConfig.VERSION_CODE.toString())
-    temporaryDatabase.db().fsdbQueries.setMetadata("last_areas_fetch_at", now.toString())
-    temporaryDatabase.db().fsdbQueries.setMetadata("last_manifest_fetch_at", now.toString())
-    temporaryDatabase
-      .db()
-      .fsdbQueries
-      .setMetadata("last_manifest_app_version", BuildConfig.VERSION_CODE.toString())
+    val _ =
+      temporaryDatabase
+        .db()
+        .fsdbQueries
+        .setMetadata("last_areas_app_version", BuildConfig.VERSION_CODE.toString())
+    val _ = temporaryDatabase.db().fsdbQueries.setMetadata("last_areas_fetch_at", now.toString())
+    val _ = temporaryDatabase.db().fsdbQueries.setMetadata("last_manifest_fetch_at", now.toString())
+    val _ =
+      temporaryDatabase
+        .db()
+        .fsdbQueries
+        .setMetadata("last_manifest_app_version", BuildConfig.VERSION_CODE.toString())
     repository.importAreaFeed(
       downloadedFeed("Cached Permit"),
       cachedManifest("hash-1").areas.single(),
@@ -880,12 +882,15 @@ class PermitRepositoryTest {
     val oldFetch = START.toEpochMilliseconds() - 2.hours.inWholeMilliseconds
     writeCachedAreas()
     writeCachedManifest("hash-1")
-    temporaryDatabase
-      .db()
-      .fsdbQueries
-      .setMetadata("last_areas_app_version", BuildConfig.VERSION_CODE.toString())
-    temporaryDatabase.db().fsdbQueries.setMetadata("last_areas_fetch_at", oldFetch.toString())
-    temporaryDatabase.db().fsdbQueries.setMetadata("last_manifest_fetch_at", oldFetch.toString())
+    val _ =
+      temporaryDatabase
+        .db()
+        .fsdbQueries
+        .setMetadata("last_areas_app_version", BuildConfig.VERSION_CODE.toString())
+    val _ =
+      temporaryDatabase.db().fsdbQueries.setMetadata("last_areas_fetch_at", oldFetch.toString())
+    val _ =
+      temporaryDatabase.db().fsdbQueries.setMetadata("last_manifest_fetch_at", oldFetch.toString())
     repository.importAreaFeed(
       downloadedFeed("Cached Permit"),
       cachedManifest("hash-1").areas.single(),
@@ -916,12 +921,15 @@ class PermitRepositoryTest {
     val oldFetch = START.toEpochMilliseconds() - 2.hours.inWholeMilliseconds
     writeCachedAreas()
     writeCachedManifest("hash-1")
-    temporaryDatabase
-      .db()
-      .fsdbQueries
-      .setMetadata("last_areas_app_version", BuildConfig.VERSION_CODE.toString())
-    temporaryDatabase.db().fsdbQueries.setMetadata("last_areas_fetch_at", oldFetch.toString())
-    temporaryDatabase.db().fsdbQueries.setMetadata("last_manifest_fetch_at", oldFetch.toString())
+    val _ =
+      temporaryDatabase
+        .db()
+        .fsdbQueries
+        .setMetadata("last_areas_app_version", BuildConfig.VERSION_CODE.toString())
+    val _ =
+      temporaryDatabase.db().fsdbQueries.setMetadata("last_areas_fetch_at", oldFetch.toString())
+    val _ =
+      temporaryDatabase.db().fsdbQueries.setMetadata("last_manifest_fetch_at", oldFetch.toString())
     repository.importAreaFeed(
       downloadedFeed("Cached Permit"),
       cachedManifest("hash-1").areas.single(),
@@ -953,10 +961,10 @@ class PermitRepositoryTest {
     writeCachedAreas()
     writeCachedManifest("hash-2")
     val queries = temporaryDatabase.db().fsdbQueries
-    queries.setMetadata("last_areas_app_version", BuildConfig.VERSION_CODE.toString())
-    queries.setMetadata("last_areas_fetch_at", now.toString())
-    queries.setMetadata("last_manifest_app_version", BuildConfig.VERSION_CODE.toString())
-    queries.setMetadata("last_manifest_fetch_at", now.toString())
+    val _ = queries.setMetadata("last_areas_app_version", BuildConfig.VERSION_CODE.toString())
+    val _ = queries.setMetadata("last_areas_fetch_at", now.toString())
+    val _ = queries.setMetadata("last_manifest_app_version", BuildConfig.VERSION_CODE.toString())
+    val _ = queries.setMetadata("last_manifest_fetch_at", now.toString())
     repository.importAreaFeed(
       downloadedFeed("Cached Permit"),
       cachedManifest("hash-1").areas.single(),
@@ -988,7 +996,7 @@ class PermitRepositoryTest {
       assertThat(syncRepository.loadingMessage.first())
         .isEqualTo("Failed to fetch areas. Please check connection and try again.")
 
-      temporaryDatabase.db().fsdbQueries.addPermit(morningPermit)
+      val _ = temporaryDatabase.db().fsdbQueries.addPermit(morningPermit)
       syncRepository.refresh().awaitFailed<Throwable>()
       assertThat(syncRepository.loadingMessage.first()).isEqualTo(null)
     } finally {
@@ -1066,14 +1074,14 @@ class PermitRepositoryTest {
       )
 
     temporaryDatabase.db().transaction {
-      temporaryDatabase.db().fsdbQueries.addPermit(area1Permit)
-      temporaryDatabase.db().fsdbQueries.addPermit(area2Permit)
+      val _ = temporaryDatabase.db().fsdbQueries.addPermit(area1Permit)
+      val _ = temporaryDatabase.db().fsdbQueries.addPermit(area2Permit)
     }
 
     val allPermitsBefore = temporaryDatabase.db().fsdbQueries.getAllPermits().executeAsList()
     assertThat(allPermitsBefore).hasSize(2)
 
-    temporaryDatabase.db().fsdbQueries.deleteAreaPermits("Area1")
+    val _ = temporaryDatabase.db().fsdbQueries.deleteAreaPermits("Area1")
 
     val allPermitsAfter = temporaryDatabase.db().fsdbQueries.getAllPermits().executeAsList()
     assertThat(allPermitsAfter).hasSize(1)

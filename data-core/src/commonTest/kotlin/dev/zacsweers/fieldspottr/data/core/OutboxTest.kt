@@ -875,7 +875,7 @@ class OutboxTest {
       }
     val data = dataOver(flaky)
 
-    data.outbox(Rows)
+    val _ = data.outbox(Rows)
     testScheduler.runCurrent()
     data.actionFailures.assertSingle<IllegalStateException>()
     testScheduler.advanceTimeBy(1.minutes)
@@ -1291,20 +1291,21 @@ class OutboxTest {
     send.failTransiently(times = 1)
     // The clock stands still, so only the policy's bound ends the wait and the deadline stays ahead
     val retry = RetryPolicy(maxDelay = 5.minutes) { 5.minutes }
-    DataScope.Factory(
-        onFailure = TestFailures(),
-        online = MutableStateFlow(true),
-        clock = frozenClock(START),
-      )
-      .create(
-        backgroundScope,
-        setOf(
-          Rows.sender(store = failingClaim, retry = retry) { payload, id ->
-            sendTimes += testScheduler.currentTime
-            send(payload, id)
-          }
-        ),
-      )
+    val _ =
+      DataScope.Factory(
+          onFailure = TestFailures(),
+          online = MutableStateFlow(true),
+          clock = frozenClock(START),
+        )
+        .create(
+          backgroundScope,
+          setOf(
+            Rows.sender(store = failingClaim, retry = retry) { payload, id ->
+              sendTimes += testScheduler.currentTime
+              send(payload, id)
+            }
+          ),
+        )
     rows.insertNew("k", "a")
     runCurrent()
     check(sendTimes == listOf(0L)) { "setup: the first send did not run at once" }
@@ -1391,7 +1392,7 @@ class OutboxTest {
     val sending = row.copy(status = OutboxStatus.Sending, retryAt = START + 5.minutes)
     assertThat(rows.update(sending, expected = OutboxStatus.Queued)).isTrue()
 
-    dataOver(rows, clock = testClock(START)).outbox(Rows)
+    val _ = dataOver(rows, clock = testClock(START)).outbox(Rows)
     runCurrent()
 
     assertThat(send.sent).containsExactly("a")
@@ -1505,7 +1506,7 @@ class OutboxTest {
     val scopes = testDataScopeFactory()
     val owner =
       CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext.job))
-    scopes.create(owner, setOf(Notes.sender(send = send)))
+    val _ = scopes.create(owner, setOf(Notes.sender(send = send)))
 
     assertFailsWith<IllegalStateException> {
       scopes.create(backgroundScope, setOf(Notes.sender(send = send)))
@@ -1526,7 +1527,7 @@ class OutboxTest {
     val data = testDataScope(senders = setOf(Notes.sender(send = send)))
 
     assertFailsWith<IllegalStateException> { data.outbox(Changes) }
-    data.outbox(Notes)
+    val _ = data.outbox(Notes)
     assertFailsWith<IllegalStateException> { data.outbox(Notes) }
   }
 
@@ -1650,7 +1651,8 @@ class OutboxTest {
     val id = rows.insertNew("k", "a")
     val row = checkNotNull(rows.entry(id).first())
     // Written while the device clock was an hour ahead
-    rows.update(row.copy(attempts = 1, retryAt = START + 1.hours), OutboxStatus.Queued)
+    assertThat(rows.update(row.copy(attempts = 1, retryAt = START + 1.hours), OutboxStatus.Queued))
+      .isTrue()
     val factory = testDataScopeFactory(clock = testClock(START))
     val outbox =
       factory
@@ -1691,7 +1693,7 @@ class OutboxTest {
   @Test
   fun `a row another writer inserts is sent`() = runTest {
     val rows = inMemoryOutboxStore<String>()
-    dataOver(rows).outbox(Rows)
+    val _ = dataOver(rows).outbox(Rows)
     runCurrent()
 
     rows.insertNew("k", "a")
@@ -1712,7 +1714,8 @@ class OutboxTest {
 
     // Like an optimistic store's clear, which writes the rows itself
     for (row in rows.entries().first().filter { it.key == "k" }) {
-      rows.update(row.copy(status = OutboxStatus.Discarded), OutboxStatus.Queued)
+      assertThat(rows.update(row.copy(status = OutboxStatus.Discarded), OutboxStatus.Queued))
+        .isTrue()
     }
     runCurrent()
 
@@ -2038,7 +2041,8 @@ class OutboxTest {
     // Another writer discards the key's rows while row reads fail, so the recheck learns nothing
     failReads = true
     for (row in rows.entries().first()) {
-      rows.update(row.copy(status = OutboxStatus.Discarded), OutboxStatus.Queued)
+      assertThat(rows.update(row.copy(status = OutboxStatus.Discarded), OutboxStatus.Queued))
+        .isTrue()
     }
     runCurrent()
     a.assertQueued()
@@ -2104,7 +2108,8 @@ class OutboxTest {
     assertThat(outbox.timersHeld).isEqualTo(1)
 
     // As an optimistic store's clear discards a key's rows, through the store
-    rows.update(row.copy(status = OutboxStatus.Discarded, reverted = true), row.status)
+    assertThat(rows.update(row.copy(status = OutboxStatus.Discarded, reverted = true), row.status))
+      .isTrue()
     advanceTimeBy(5.seconds)
     runCurrent()
 
@@ -2124,7 +2129,10 @@ class OutboxTest {
       val row = rows.entries().first().single()
 
       data.online.value = false
-      rows.update(row.copy(status = OutboxStatus.Discarded, reverted = true), row.status)
+      assertThat(
+          rows.update(row.copy(status = OutboxStatus.Discarded, reverted = true), row.status)
+        )
+        .isTrue()
       advanceTimeBy(5.seconds)
       runCurrent()
       data.online.value = true
@@ -2138,8 +2146,9 @@ class OutboxTest {
     val rows = inMemoryOutboxStore<String>()
     val online = DropOnce(MutableStateFlow(true))
     val failures = TestFailures()
-    DataScope.Factory(onFailure = failures, online = online, clock = testClock())
-      .create(backgroundScope, setOf(Rows.sender(store = rows, send = send)))
+    val _ =
+      DataScope.Factory(onFailure = failures, online = online, clock = testClock())
+        .create(backgroundScope, setOf(Rows.sender(store = rows, send = send)))
     runCurrent()
 
     // The drain this row starts reads the network as down, and no collector ever sees the drop
@@ -2199,7 +2208,7 @@ class OutboxTest {
     rows.insertNew("k", "b")
     // The head backs off for an hour and has no timer yet, as after a restart
     val waiting = checkNotNull(rows.entry(head).first()).copy(retryAt = START + 1.hours)
-    rows.update(waiting, expected = OutboxStatus.Queued)
+    assertThat(rows.update(waiting, expected = OutboxStatus.Queued)).isTrue()
     val attaching = CompletableDeferred<Unit>()
     val lookupReached = CompletableDeferred<Unit>()
     val finishLookup = CompletableDeferred<Unit>()
@@ -2334,16 +2343,17 @@ class OutboxTest {
         }
       }
     val sentIds = mutableListOf<EntryId>()
-    DataScope.Factory(onFailure = TestFailures(), online = online, clock = testClock(START))
-      .create(
-        backgroundScope,
-        setOf(
-          Rows.sender(store = dropOnClaim) { payload, id ->
-            sentIds += id
-            send(payload, id)
-          }
-        ),
-      )
+    val _ =
+      DataScope.Factory(onFailure = TestFailures(), online = online, clock = testClock(START))
+        .create(
+          backgroundScope,
+          setOf(
+            Rows.sender(store = dropOnClaim) { payload, id ->
+              sentIds += id
+              send(payload, id)
+            }
+          ),
+        )
     runCurrent()
     assertThat(claimed).isTrue()
     assertThat(rows.entries().first().single().status).isEqualTo(afterDrop)

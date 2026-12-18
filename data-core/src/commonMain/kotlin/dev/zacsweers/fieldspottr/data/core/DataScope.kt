@@ -64,6 +64,7 @@ interface DataScope {
    * since its next fetch brings it. Make each edit in one update, since an `invalidate()` can still
    * mark the stored data meanwhile. [admission] works as in [ActionRunner.run].
    */
+  @IgnorableReturnValue
   fun write(
     group: QueryGroup,
     admission: Admission = Admission.Queue,

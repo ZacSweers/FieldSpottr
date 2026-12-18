@@ -70,7 +70,7 @@ class OutboxSenderTest {
     rows.insertNew("", Add("b"))
     val send = TestSend<Add>()
 
-    factory.create(backgroundScope, setOf(Tags.sender(send = send)))
+    val _ = factory.create(backgroundScope, setOf(Tags.sender(send = send)))
 
     assertThat(factory.backlog.first { it == OutboxBacklog.Empty }).isEqualTo(OutboxBacklog.Empty)
     assertThat(send.sent).containsExactly(Add("b"))
@@ -148,7 +148,7 @@ class OutboxSenderTest {
     assertThat(sent.map { it.committed }).containsExactly(false, false)
 
     val truth = QueryStore.inMemory(Fetched(listOf("a"), START - 1.hours))
-    data.optimisticStore(ReplyingTags, base = truth, apply = ::addOnce)
+    val _ = data.optimisticStore(ReplyingTags, base = truth, apply = ::addOnce)
     rows.entries().first { it.isEmpty() }
 
     // c's answer came last, so it is the truth
@@ -209,9 +209,10 @@ class OutboxSenderTest {
     stores.failCommittedWrite = true
     val first = ownerScope()
     val firstTruth = QueryStore.inMemory(Fetched(listOf("a"), START - 1.hours))
-    factory
-      .create(first, setOf(sender))
-      .optimisticStore(ReplyingTags, base = firstTruth, apply = ::addOnce)
+    val _ =
+      factory
+        .create(first, setOf(sender))
+        .optimisticStore(ReplyingTags, base = firstTruth, apply = ::addOnce)
     firstTruth.data.first { it?.value == listOf("a", "C") }
     runCurrent()
     val owed = checkNotNull(rows.entry(id).first())
@@ -222,13 +223,14 @@ class OutboxSenderTest {
     // The next process commits the same answer into a truth that lacks it, then drops it
     stores.failCommittedWrite = false
     val truth = QueryStore.inMemory(Fetched(listOf("a"), START - 1.hours))
-    factory
-      .create(backgroundScope, setOf(sender))
-      .optimisticStore(
-        ReplyingTags,
-        base = truth,
-        apply = ::addOnce,
-      )
+    val _ =
+      factory
+        .create(backgroundScope, setOf(sender))
+        .optimisticStore(
+          ReplyingTags,
+          base = truth,
+          apply = ::addOnce,
+        )
     rows.entries().first { it.isEmpty() }
 
     // Marked stale, since the row came from an earlier process, which may have saved over it
@@ -257,16 +259,17 @@ class OutboxSenderTest {
       val firstData = factory.create(first, setOf(sender))
       rows.entries().first { list -> list.all { it.status == OutboxStatus.Sent } }
       stores.failCommittedWrite = true
-      firstData.optimisticStore(Tags, base = truth, apply = ::addOnce)
+      val _ = firstData.optimisticStore(Tags, base = truth, apply = ::addOnce)
       truth.data.first { it?.value == listOf("a", "b") }
       first.coroutineContext.job.cancelAndJoin()
       assertThat(rows.owed().map { it.payload }).containsExactly(Add("b"), Add("c"))
 
       // The next process commits both again, and b, already in the truth, stays once
       stores.failCommittedWrite = false
-      factory
-        .create(backgroundScope, setOf(sender))
-        .optimisticStore(Tags, base = truth, apply = ::addOnce)
+      val _ =
+        factory
+          .create(backgroundScope, setOf(sender))
+          .optimisticStore(Tags, base = truth, apply = ::addOnce)
       rows.entries().first { it.isEmpty() }
 
       assertThat(truth.data.first()?.value).isEqualTo(listOf("a", "b", "c"))
@@ -288,7 +291,7 @@ class OutboxSenderTest {
     val firstData = factory.create(first, setOf(sender))
     rows.entries().first { list -> list.all { it.status == OutboxStatus.Sent } }
     stores.failCommittedWrite = true
-    firstData.optimisticStore(ReplyingTags, base = truth, apply = ::addOnce)
+    val _ = firstData.optimisticStore(ReplyingTags, base = truth, apply = ::addOnce)
     // The row came from no handle of this process, so its commit marks the truth stale
     truth.data.first { it == Fetched(listOf("a", "C"), START, invalidated = true) }
     first.coroutineContext.job.cancelAndJoin()
@@ -296,9 +299,10 @@ class OutboxSenderTest {
     truth.write(listOf("a", "C", "z"), START + 1.minutes)
 
     stores.failCommittedWrite = false
-    factory
-      .create(backgroundScope, setOf(sender))
-      .optimisticStore(ReplyingTags, base = truth, apply = ::addOnce)
+    val _ =
+      factory
+        .create(backgroundScope, setOf(sender))
+        .optimisticStore(ReplyingTags, base = truth, apply = ::addOnce)
     rows.entries().first { it.isEmpty() }
 
     assertThat(truth.data.first()).isEqualTo(Fetched(listOf("a", "C", "z"), START + 1.minutes))
@@ -317,15 +321,16 @@ class OutboxSenderTest {
     val data = factory.create(first, setOf(Tags.sender(send = send)))
     val failed = rows.entry(id).first { it?.status is OutboxStatus.Failed }
     assertThat(failed?.reverted).isEqualTo(false)
-    data.outbox(Tags, revert = { add, _ -> reverted += add })
+    val _ = data.outbox(Tags, revert = { add, _ -> reverted += add })
     rows.entry(id).first { it?.reverted == true }
     assertThat(reverted).containsExactly(Add("b"))
     first.coroutineContext.job.cancelAndJoin()
 
     // A later handle finds the row reverted, so it reverts nothing
-    factory
-      .create(backgroundScope, setOf(Tags.sender(send = send)))
-      .outbox(Tags, revert = { add, _ -> reverted += add })
+    val _ =
+      factory
+        .create(backgroundScope, setOf(Tags.sender(send = send)))
+        .outbox(Tags, revert = { add, _ -> reverted += add })
     runCurrent()
     assertThat(reverted).containsExactly(Add("b"))
     assertThat(factory.actionFailures.take().single()).isInstanceOf<PermanentFailure>()
@@ -357,7 +362,7 @@ class OutboxSenderTest {
           clear = truth::clearFetched,
           invalidate = truth::invalidate,
         )
-      data.optimisticStore(Tags, base = counted, apply = ::addOnce)
+      val _ = data.optimisticStore(Tags, base = counted, apply = ::addOnce)
       runCurrent()
       send.release(Add("y"))
       rows.entries().first { it.isEmpty() }
@@ -397,7 +402,7 @@ class OutboxSenderTest {
         invalidate = truth::invalidate,
       )
 
-    data.optimisticStore(Tags, base = counted, apply = ::addOnce)
+    val _ = data.optimisticStore(Tags, base = counted, apply = ::addOnce)
     runCurrent()
 
     // y waits in its send, and x has already committed
@@ -714,7 +719,7 @@ class OutboxSenderTest {
         senders = setOf(Tags.sender(store = counting) { _, _ -> }),
       )
 
-    data.outbox(Tags)
+    val _ = data.outbox(Tags)
     runCurrent()
 
     assertThat(inner.owed()).isEmpty()
@@ -878,12 +883,13 @@ class OutboxSenderTest {
     val truth = QueryStore.inMemory(Fetched(10, START - 1.hours))
 
     stores.failCommittedWrite = true
-    data.optimisticStore(
-      Counter,
-      base = truth,
-      apply = { current, delta -> (current ?: 0) + delta },
-      onFailure = {},
-    )
+    val _ =
+      data.optimisticStore(
+        Counter,
+        base = truth,
+        apply = { current, delta -> (current ?: 0) + delta },
+        onFailure = {},
+      )
     advanceTimeBy(30.minutes)
 
     assertThat(truth.data.first()?.value).isEqualTo(11)
@@ -1029,6 +1035,7 @@ class OutboxSenderTest {
     CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext.job))
 
   /** Stores [add] as a row that sent at [START] and waits for its commit, and returns its id. */
+  @IgnorableReturnValue
   private suspend fun sentRow(
     rows: OutboxStore<Add>,
     add: Add,

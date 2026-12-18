@@ -11,6 +11,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import java.sql.SQLException
 import java.util.Properties
 import kotlin.io.path.absolutePathString
 
@@ -33,16 +34,38 @@ class JvmSqlDriverFactory(private val appDirs: FSAppDirs) : SqlDriverFactory {
 }
 
 private suspend fun SqlDriver.ensureDbPermitOverlayColumns() {
-  runCatching {
-    execute(null, "ALTER TABLE dbPermit ADD COLUMN isOverlap INTEGER NOT NULL DEFAULT 0", 0).await()
-  }
-  runCatching { execute(null, "ALTER TABLE dbPermit ADD COLUMN advisory TEXT", 0).await() }
+  ensureColumn("dbPermit", "isOverlap", "INTEGER NOT NULL DEFAULT 0")
+  ensureColumn("dbPermit", "advisory", "TEXT")
 }
 
 /** Adds the column from 5.sqm, since this driver creates the schema and never migrates it. */
 internal suspend fun SqlDriver.ensureOutboxRejectKeyColumn() {
-  runCatching { execute(null, "ALTER TABLE outboxRow ADD COLUMN rejectKey TEXT", 0).await() }
+  ensureColumn("outboxRow", "rejectKey", "TEXT")
 }
+
+/**
+ * Adds [column] to [table] unless the table has it. The ALTER fails when the column is there, which
+ * is the usual case, since the schema creates a new table with it. A failure that leaves the column
+ * missing, like a database another process has locked, is thrown.
+ */
+private suspend fun SqlDriver.ensureColumn(table: String, column: String, definition: String) {
+  try {
+    execute(null, "ALTER TABLE $table ADD COLUMN $column $definition", 0).await()
+  } catch (e: SQLException) {
+    if (!hasColumn(table, column)) {
+      throw e
+    }
+  }
+}
+
+private suspend fun SqlDriver.hasColumn(table: String, column: String): Boolean =
+  executeQuery(
+      identifier = null,
+      sql = "SELECT 1 FROM pragma_table_info('$table') WHERE name = '$column'",
+      mapper = { cursor -> cursor.next() },
+      parameters = 0,
+    )
+    .await()
 
 /**
  * A driver for the database file at [path], with [properties]. Each transaction takes the write

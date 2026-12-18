@@ -19,10 +19,10 @@ interface QueryView<out S> {
   val stateAutoFetch: Flow<S>
 
   /** Request every source, bypassing freshness when [force] is true. */
-  fun requestFetch(force: Boolean): Operation
+  @IgnorableReturnValue fun requestFetch(force: Boolean): Operation
 
   /** Mark every source stale without requesting a fetch. */
-  fun invalidate(): Operation
+  @IgnorableReturnValue fun invalidate(): Operation
 }
 
 /** Project each state while retaining refresh and invalidation of the source. */

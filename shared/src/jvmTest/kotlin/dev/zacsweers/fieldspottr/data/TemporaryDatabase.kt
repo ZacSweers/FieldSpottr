@@ -51,12 +51,12 @@ class TemporaryDatabase<T>(
   }
 
   /**
-   * Closes the current driver and opens a new one over the same file, then returns the database
-   * over it. Everything the new driver reads comes from the file. It does not run the schema again,
-   * so the tables and rows stay as the last driver left them. Stop all work on the old database
-   * first, since its driver is closed.
+   * Closes the current driver and opens a new one over the same file. From then on, [db] returns
+   * the database over it. Everything the new driver reads comes from the file. It does not run the
+   * schema again, so the tables and rows stay as the last driver left them. Stop all work on the
+   * old database first, since its driver is closed.
    */
-  suspend fun reopen(): T {
+  suspend fun reopen() {
     lazyDb.await()
     val path = checkNotNull(file)
     checkNotNull(driver).close()
@@ -64,7 +64,6 @@ class TemporaryDatabase<T>(
     val instance = databaseConstructor(driver)
     this.driver = driver
     this.dbBacker = instance
-    return instance
   }
 
   override fun after() {

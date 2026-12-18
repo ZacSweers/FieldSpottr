@@ -113,7 +113,7 @@ class SqlDelightOutboxStoreTest : OutboxStoreContract() {
 
   // What SqlDelightOutboxStores.clearAll does for each store it opened
   override suspend fun TestScope.clearAll(store: OutboxStore<String>) {
-    temporaryDatabase.db().outboxRowQueries.deleteAll()
+    val _ = temporaryDatabase.db().outboxRowQueries.deleteAll()
     (store as SqlDelightOutboxStore<String>).recordCleared()
   }
 
@@ -123,7 +123,8 @@ class SqlDelightOutboxStoreTest : OutboxStoreContract() {
     key: String,
   ): EntryId {
     val id = EntryId("unreadable")
-    temporaryDatabase.db().outboxRowQueries.insert(id.value, "test", key, """{"a":1}""", null)
+    val _ =
+      temporaryDatabase.db().outboxRowQueries.insert(id.value, "test", key, """{"a":1}""", null)
     return id
   }
 
@@ -160,25 +161,26 @@ class SqlDelightOutboxStoreTest : OutboxStoreContract() {
       )
     val id = store.insertNew("k", "a")
     // As a newer version would write it
-    db
-      .await()
-      .outboxRowQueries
-      .compareAndSet(
-        status = "archived",
-        cause = null,
-        attempts = 0,
-        lastError = null,
-        reverted = 0,
-        retryAt = null,
-        settledAt = null,
-        committed = 0,
-        sentAt = null,
-        reply = null,
-        outbox = "future",
-        id = id.value,
-        expectedStatus = "queued",
-        expectedCause = null,
-      )
+    val _ =
+      db
+        .await()
+        .outboxRowQueries
+        .compareAndSet(
+          status = "archived",
+          cause = null,
+          attempts = 0,
+          lastError = null,
+          reverted = 0,
+          retryAt = null,
+          settledAt = null,
+          committed = 0,
+          sentAt = null,
+          reply = null,
+          outbox = "future",
+          id = id.value,
+          expectedStatus = "queued",
+          expectedCause = null,
+        )
     val row = checkNotNull(store.entry(id).first())
 
     assertThat(row.status).isInstanceOf<OutboxStatus.Failed>()
@@ -193,22 +195,23 @@ class SqlDelightOutboxStoreTest : OutboxStoreContract() {
     val id = store.insertNew("k", "a")
     store.insertNew("j", "b")
     // As a newer version would write it, with a readable payload and no revert run yet
-    queries.compareAndSet(
-      status = "archived",
-      cause = null,
-      attempts = 0,
-      lastError = null,
-      reverted = 0,
-      retryAt = null,
-      settledAt = null,
-      committed = 0,
-      sentAt = null,
-      reply = null,
-      outbox = "test",
-      id = id.value,
-      expectedStatus = "queued",
-      expectedCause = null,
-    )
+    val _ =
+      queries.compareAndSet(
+        status = "archived",
+        cause = null,
+        attempts = 0,
+        lastError = null,
+        reverted = 0,
+        retryAt = null,
+        settledAt = null,
+        committed = 0,
+        sentAt = null,
+        reply = null,
+        outbox = "test",
+        id = id.value,
+        expectedStatus = "queued",
+        expectedCause = null,
+      )
 
     assertThat(store.entry(id).first()?.status).isNotNull().isInstanceOf<OutboxStatus.Failed>()
     assertThat(store.owed().map { it.id }).isEqualTo(listOf(id))
@@ -239,12 +242,13 @@ class SqlDelightOutboxStoreTest : OutboxStoreContract() {
     val id = store.insertNew("k", "a")
     val row = checkNotNull(store.entry(id).first())
 
-    store.update(row.copy(status = OutboxStatus.Sending), OutboxStatus.Queued)
+    // The test checks only the dispatcher this write opens its queries on
+    val _ = store.update(row.copy(status = OutboxStatus.Sending), OutboxStatus.Queued)
     store.entries().first()
     store.heads().first()
-    store.head("k")
-    store.owed()
-    store.owed("k")
+    val _ = store.head("k")
+    val _ = store.owed()
+    val _ = store.owed("k")
 
     assertThat(outside.get()).isEqualTo(0L)
   }
@@ -286,16 +290,17 @@ class SqlDelightOutboxStoresTest : OutboxStoresContract() {
     key: String,
     payload: String,
   ): OutboxStores {
-    temporaryDatabase
-      .db()
-      .outboxRowQueries
-      .insert(
-        id = id.value,
-        outbox = outbox,
-        orderingKey = key,
-        payload = payload,
-        rejectKey = null,
-      )
+    val _ =
+      temporaryDatabase
+        .db()
+        .outboxRowQueries
+        .insert(
+          id = id.value,
+          outbox = outbox,
+          orderingKey = key,
+          payload = payload,
+          rejectKey = null,
+        )
     return newStores()
   }
 }
@@ -307,18 +312,19 @@ class SqlDelightUnreadableRowTest {
   @Test
   fun `an old row stays in the table after it is reported`() = runTest {
     val queries = temporaryDatabase.db().outboxRowQueries
-    queries.insert(
-      id = "old",
-      outbox = "changes",
-      orderingKey = "k",
-      payload = OLD_CHANGE,
-      rejectKey = null,
-    )
+    val _ =
+      queries.insert(
+        id = "old",
+        outbox = "changes",
+        orderingKey = "k",
+        payload = OLD_CHANGE,
+        rejectKey = null,
+      )
     val store =
       SqlDelightOutboxStores({ temporaryDatabase.db().outboxRowQueries }, Dispatchers.IO)
         .open("changes", Change.serializer())
     val reported = CompletableDeferred<EntryId>()
-    store.onUndecodable { id, _ -> reported.complete(id) }
+    val _ = store.onUndecodable { id, _ -> reported.complete(id) }
 
     assertThat(store.entries().first()).isEmpty()
     assertThat(reported.await()).isEqualTo(EntryId("old"))
@@ -330,36 +336,39 @@ class SqlDelightUnreadableRowTest {
   @Test
   fun `a failed row that does not decode is reported like a queued one`() = runBlocking {
     val queries = temporaryDatabase.db().outboxRowQueries
-    queries.insert(
-      id = "queued",
-      outbox = "changes",
-      orderingKey = "k",
-      payload = OLD_CHANGE,
-      rejectKey = null,
-    )
-    queries.insert(
-      id = "failed",
-      outbox = "changes",
-      orderingKey = "k",
-      payload = OLD_CHANGE,
-      rejectKey = null,
-    )
-    queries.compareAndSet(
-      status = "failed",
-      cause = "Rejected",
-      attempts = 1,
-      lastError = null,
-      reverted = 1,
-      retryAt = null,
-      settledAt = null,
-      committed = 0,
-      sentAt = null,
-      reply = null,
-      outbox = "changes",
-      id = "failed",
-      expectedStatus = "queued",
-      expectedCause = null,
-    )
+    val _ =
+      queries.insert(
+        id = "queued",
+        outbox = "changes",
+        orderingKey = "k",
+        payload = OLD_CHANGE,
+        rejectKey = null,
+      )
+    val _ =
+      queries.insert(
+        id = "failed",
+        outbox = "changes",
+        orderingKey = "k",
+        payload = OLD_CHANGE,
+        rejectKey = null,
+      )
+    val _ =
+      queries.compareAndSet(
+        status = "failed",
+        cause = "Rejected",
+        attempts = 1,
+        lastError = null,
+        reverted = 1,
+        retryAt = null,
+        settledAt = null,
+        committed = 0,
+        sentAt = null,
+        reply = null,
+        outbox = "changes",
+        id = "failed",
+        expectedStatus = "queued",
+        expectedCause = null,
+      )
     val failures = TestFailures()
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val data =
@@ -714,11 +723,12 @@ class SqlDelightOutboxStoreSizeTest {
     val senderFailures = TestFailures()
 
     // No handle is attached, so the row is written Sent with its answer
-    DataScope.Factory(onFailure = failures, stores = stores)
-      .create(
-        scope,
-        setOf(echo.sender(onFailure = senderFailures) { _, _ -> "é".repeat(40) }),
-      )
+    val _ =
+      DataScope.Factory(onFailure = failures, stores = stores)
+        .create(
+          scope,
+          setOf(echo.sender(onFailure = senderFailures) { _, _ -> "é".repeat(40) }),
+        )
     val sent = withTimeout(10.seconds) { rows.entry(id).first { it?.status == OutboxStatus.Sent } }
     scope.cancel()
 

@@ -691,7 +691,8 @@ class OptimisticQueryStoreTest {
     val rows = scopes.outboxStore<Add>("tags")
     rows.insertNew(key = "", payload = Add("b"))
     val row = rows.entries().first().single()
-    rows.update(row.copy(status = OutboxStatus.Sending), expected = OutboxStatus.Queued)
+    assertThat(rows.update(row.copy(status = OutboxStatus.Sending), expected = OutboxStatus.Queued))
+      .isTrue()
 
     data =
       scopes.create(
@@ -1133,7 +1134,10 @@ class OptimisticQueryStoreTest {
       val rows = scopes.outboxStore<Int>("count")
       rows.insertNew(key = "", payload = 1)
       val row = rows.entries().first().single()
-      rows.update(row.copy(status = OutboxStatus.Sending), expected = OutboxStatus.Queued)
+      assertThat(
+          rows.update(row.copy(status = OutboxStatus.Sending), expected = OutboxStatus.Queued)
+        )
+        .isTrue()
       val server = CounterServer(count = 1, applied = setOf(row.id))
 
       data = scopes.create(backgroundScope, setOf(counterSender(server)))

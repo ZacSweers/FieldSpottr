@@ -77,11 +77,12 @@ interface KeyedDataQueries<K : Any, T> {
    * [DataQuery.requestFetch] for [key]. An unforced request suits work that needs a key's data
    * fresh without collecting it, like a sync.
    */
-  fun requestFetch(key: K, force: Boolean): Operation
+  @IgnorableReturnValue fun requestFetch(key: K, force: Boolean): Operation
 
   /**
    * [requestFetch] for every key. The handle settles once every request has, failed if any failed.
    */
+  @IgnorableReturnValue
   fun requestFetch(keys: Collection<K>, force: Boolean): Operation =
     Operation.all(keys.distinct().map { requestFetch(it, force) })
 
@@ -89,7 +90,7 @@ interface KeyedDataQueries<K : Any, T> {
    * [key]'s [DataQuery.invalidate]. The mark lives in the store, so it holds even though nothing is
    * collecting the key.
    */
-  fun invalidate(key: K): Operation
+  @IgnorableReturnValue fun invalidate(key: K): Operation
 
   /**
    * [DataQuery.save] on [key]'s query, which stays built until the save settles. [admission]
@@ -97,6 +98,7 @@ interface KeyedDataQueries<K : Any, T> {
    * `maxFetches` does not limit saves. Each key's `afterSave` calls run in their own order, so two
    * keys never wait for each other.
    */
+  @IgnorableReturnValue
   fun save(
     key: K,
     admission: NonJoiningAdmission = Admission.Queue,
@@ -105,6 +107,7 @@ interface KeyedDataQueries<K : Any, T> {
   ): Operation
 
   /** Marks every key's stored data stale without fetching. */
+  @IgnorableReturnValue
   fun invalidate(keys: Collection<K>): Operation =
     Operation.all(keys.distinct().map { invalidate(it) })
 
@@ -121,13 +124,13 @@ interface KeyedDataQueries<K : Any, T> {
    * process, and needs those keys stale after a restart, also marks its own rows, like by setting
    * their invalidated flag. The handle settles once the keys in use are marked.
    */
-  fun invalidateAll(): Operation
+  @IgnorableReturnValue fun invalidateAll(): Operation
 
   /**
    * [requestFetch] for every key in use now, with a collector or with work queued or running. The
    * handle settles once every request has, failed if any failed.
    */
-  fun requestFetchAll(force: Boolean): Operation
+  @IgnorableReturnValue fun requestFetchAll(force: Boolean): Operation
 }
 
 /**
@@ -148,9 +151,11 @@ private inline fun <K : Any, reified S> combinedByKey(
 }
 
 /** [KeyedDataQueries.requestFetch] for [key] with `force = true`: fetches now. */
+@IgnorableReturnValue
 fun <K : Any, T> KeyedDataQueries<K, T>.refresh(key: K): Operation = requestFetch(key, force = true)
 
 /** [KeyedDataQueries.requestFetch] for [key] with `force = false`: fetches only if stale. */
+@IgnorableReturnValue
 fun <K : Any, T> KeyedDataQueries<K, T>.fetchIfStale(key: K): Operation =
   requestFetch(key, force = false)
 
@@ -159,25 +164,31 @@ fun <K : Any, T> KeyedDataQueries<K, T>.fetchIfStale(key: K): Operation =
  * handle follows the fetch. A later call for [key] stops this call's fetch, and this call's handle
  * then follows the later call's fetch.
  */
+@IgnorableReturnValue
 fun <K : Any, T> KeyedDataQueries<K, T>.invalidateAndRefresh(key: K): Operation {
   invalidate(key)
   return refresh(key)
 }
 
 /** [refresh] for every key. The handle settles once every request has, failed if any failed. */
+@IgnorableReturnValue
 fun <K : Any, T> KeyedDataQueries<K, T>.refresh(keys: Collection<K>): Operation =
   requestFetch(keys, force = true)
 
 /** [fetchIfStale] for every key. The handle settles once every request has. */
+@IgnorableReturnValue
 fun <K : Any, T> KeyedDataQueries<K, T>.fetchIfStale(keys: Collection<K>): Operation =
   requestFetch(keys, force = false)
 
 /** Invalidate and refresh each distinct key, following the fetches in input order. */
+@IgnorableReturnValue
 fun <K : Any, T> KeyedDataQueries<K, T>.invalidateAndRefresh(keys: Collection<K>): Operation =
   Operation.all(keys.distinct().map { invalidateAndRefresh(it) })
 
 /** Force a fetch for each key currently in use. */
+@IgnorableReturnValue
 fun <K : Any, T> KeyedDataQueries<K, T>.refreshAll(): Operation = requestFetchAll(true)
 
 /** Check freshness for each key currently in use. */
+@IgnorableReturnValue
 fun <K : Any, T> KeyedDataQueries<K, T>.fetchAllIfStale(): Operation = requestFetchAll(false)

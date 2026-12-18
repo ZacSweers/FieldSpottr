@@ -256,10 +256,13 @@ class OptimisticQueryStoreLinesTest {
     for ((line, tag) in listOf("2:{}/x" to "b", "2:{}/y" to "c")) {
       val id = rows.insertNew(key = line, payload = KeyedMutation(Unit, Add(tag)))
       val row = checkNotNull(rows.entry(id).first())
-      rows.update(
-        row.copy(status = OutboxStatus.Sent, sentAt = START + 1.seconds, committed = false),
-        expected = OutboxStatus.Queued,
-      )
+      assertThat(
+          rows.update(
+            row.copy(status = OutboxStatus.Sent, sentAt = START + 1.seconds, committed = false),
+            expected = OutboxStatus.Queued,
+          )
+        )
+        .isTrue()
     }
     advanceTimeBy(2.seconds)
     val data = scopes.create(backgroundScope, setOf(UnitTags.sender { _, _ -> }))

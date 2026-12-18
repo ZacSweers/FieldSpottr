@@ -73,6 +73,7 @@ interface ActionRunner {
    * looked up by `hashCode` and `equals`, like a map key. So a call costs the same however many
    * commands wait.
    */
+  @IgnorableReturnValue
   fun run(
     ordering: Ordering = Ordering.Serial,
     admission: Admission = Admission.Queue,
@@ -185,6 +186,7 @@ interface ConflatedActionRunner {
    * [runCancellable], with a handle that no holder can cancel, as with [ActionRunner.run]. By
    * default it wraps the cancellable handle in a plain view of it.
    */
+  @IgnorableReturnValue
   fun run(block: suspend () -> Unit): Operation = runCancellable(block).withoutCancel()
 }
 

@@ -261,7 +261,7 @@ class OutboxBacklogTest {
     val senders = setOf(Flaky.sender(store = flaky, send = send))
 
     assertFailsWith<IllegalStateException> { factory.create(backgroundScope, senders) }
-    factory.create(backgroundScope, senders).outbox(Flaky)
+    val _ = factory.create(backgroundScope, senders).outbox(Flaky)
     runCurrent()
 
     // Only the outbox that was built counts, so the backlog still reports
@@ -379,10 +379,11 @@ class OutboxBacklogTest {
           }
         }
 
-      factory.create(
-        backgroundScope,
-        setOf(Changes.sender(send = send), Flaky.sender(store = slow, send = send)),
-      )
+      val _ =
+        factory.create(
+          backgroundScope,
+          setOf(Changes.sender(send = send), Flaky.sender(store = slow, send = send)),
+        )
       runCurrent()
 
       assertThat(scheduler.calls).containsExactly(BackingOff(START + 5.minutes))

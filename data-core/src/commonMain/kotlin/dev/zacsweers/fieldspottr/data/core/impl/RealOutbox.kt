@@ -543,15 +543,23 @@ internal class RealOutbox<E>(
       when (row?.status) {
         is OutboxStatus.Failed -> {
           operations.forget(id)
-          store.update(
-            row.copy(status = OutboxStatus.Queued, attempts = 0, lastError = null, retryAt = null),
-            expected = row.status,
-          )
+          // A row that changed or went since the read is left as it is
+          val _ =
+            store.update(
+              row.copy(
+                status = OutboxStatus.Queued,
+                attempts = 0,
+                lastError = null,
+                retryAt = null,
+              ),
+              expected = row.status,
+            )
           rowWritten()
         }
-        // Backing off: drop the deadline, then the timer
+        // Backing off: drop the deadline, then the timer. A row that left Queued since the read no
+        // longer waits for its deadline.
         OutboxStatus.Queued if row.retryAt != null -> {
-          store.update(row.copy(retryAt = null), expected = OutboxStatus.Queued)
+          val _ = store.update(row.copy(retryAt = null), expected = OutboxStatus.Queued)
           cancelTimer(row.key, id)
           rowWritten()
         }
@@ -631,7 +639,7 @@ internal class RealOutbox<E>(
    * on a store failure, is reported and tried again after a pause, since no new row or reconnect
    * may come to start another.
    */
-  private fun drain(key: String): Operation =
+  private fun drain(key: String) {
     drains.run(Ordering.Keyed(Drain(key), OnPrevious.Supersede)) {
       try {
         sendQueued(key)
@@ -644,6 +652,7 @@ internal class RealOutbox<E>(
       }
       failing.update { it.removing(key) }
     }
+  }
 
   /** Stores [key]'s next pause in this map, as [nextStoreRetry] gives it, and returns it. */
   private fun AtomicReference<PersistentMap<String, Duration>>.nextPause(key: String): Duration =
@@ -777,7 +786,13 @@ internal class RealOutbox<E>(
       // it stays Sending, out of discard's reach, and sends again on reconnect.
       if (!online.value) {
         if (!sending) {
-          store.update(claimed.copy(status = OutboxStatus.Queued), expected = OutboxStatus.Sending)
+          // A row that a clear discarded fails the status check, and the next pass reads the head
+          // again
+          val _ =
+            store.update(
+              claimed.copy(status = OutboxStatus.Queued),
+              expected = OutboxStatus.Sending,
+            )
           operations.showFollowers(head.id, OperationState.Queued)
         }
         continue
@@ -841,7 +856,8 @@ internal class RealOutbox<E>(
    */
   private suspend fun writeWait(key: String, waiting: OutboxEntry<E>) {
     try {
-      endAttempt(waiting.id) { store.update(waiting, expected = OutboxStatus.Sending) }
+      // A row that a clear discarded fails the status check, and has no wait to store
+      val _ = endAttempt(waiting.id) { store.update(waiting, expected = OutboxStatus.Sending) }
     } catch (t: Throwable) {
       unwritten.update { it.putting(key, waiting) }
       throw t
@@ -1268,11 +1284,10 @@ internal class RealOutbox<E>(
   }
 
   /** Cancels [key]'s timer if it waits for row [id]. */
-  private fun cancelTimer(key: String, id: EntryId): Boolean {
-    val timer = waking.load()[key]?.takeIf { it.id == id } ?: return false
+  private fun cancelTimer(key: String, id: EntryId) {
+    val timer = waking.load()[key]?.takeIf { it.id == id } ?: return
     timer.job.cancel()
     dropTimer(key, timer)
-    return true
   }
 
   /** How many backoff timers this outbox holds. For tests, which cannot see a leak otherwise. */
