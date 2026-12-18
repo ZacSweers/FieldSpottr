@@ -24,6 +24,7 @@ import dev.zacsweers.fieldspottr.data.core.testing.awaitSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScopeFactory
 import kotlin.test.Test
+import kotlin.test.assertFailsWith
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -175,6 +176,14 @@ class ActionRunnerTest {
     assertThat(ran).isEqualTo(0)
     running.assertCancelled()
     queued.assertCancelled()
+  }
+
+  @Test
+  fun `a command that gives up its key joins nothing`() = runTest {
+    val actions = RealActionRunner(backgroundScope, onFailure = {})
+    assertFailsWith<IllegalArgumentException> {
+      actions.run(Ordering.Serial, Admission.Join("x"), releasable = true) {}
+    }
   }
 
   @Test

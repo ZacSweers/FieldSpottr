@@ -94,11 +94,13 @@ interface KeyedDataQueries<K : Any, T> {
   /**
    * [DataQuery.save] on [key]'s query, which stays built until the save settles. [admission]
    * applies among [key]'s saves, so a reject key on one key never rejects another key's save.
-   * `maxFetches` does not limit saves.
+   * `maxFetches` does not limit saves. Each key's `afterSave` calls run in their own order, so two
+   * keys never wait for each other.
    */
   fun save(
     key: K,
     admission: NonJoiningAdmission = Admission.Queue,
+    afterSave: (suspend () -> Unit)? = null,
     write: suspend () -> T,
   ): Operation
 

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.fieldspottr.data.core.impl
 
+import dev.zacsweers.fieldspottr.data.core.AfterSaveException
 import dev.zacsweers.fieldspottr.data.core.DataQuery
 import dev.zacsweers.fieldspottr.data.core.DelicateDataLayerApi
 import dev.zacsweers.fieldspottr.data.core.FetchStatus
@@ -32,6 +33,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
@@ -52,6 +54,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.withContext
 
 /**
  * [DataQuery] over a runner of its own, which orders its checks, fetches and writes on one key. Its
@@ -104,7 +107,8 @@ internal class RealDataQuery<T>(
   private val group: RealQueryGroup? = null,
 ) : DataQuery<T> {
   private val optimistic = store as? OptimisticView<T>
-  private val actions = RealActionRunner(scope, events, group, ::report)
+  private val actions =
+    RealActionRunner(scope, events, group, onReleasedFailure = onFailure, onFailure = ::report)
   // Private, so only this query's commands chain on it
   private val key = Any()
   private val ordering = Ordering.Keyed(key)
@@ -121,6 +125,9 @@ internal class RealDataQuery<T>(
   // The failure of the save whose command is settling, for report(). Only a save on this query's
   // key sets it, and the runner reports before the next command on the key starts.
   @Volatile private var failedSave: Throwable? = null
+  // The settlement of the newest save that reached its follow-up. Only a save's command reads and
+  // writes it, while it holds this query's key.
+  @Volatile private var newestFollowUp: Job? = null
   // The ticket of the newest invalidate() request whose mark ran, skipped, or was tried by a
   // takeover. Only moves forward.
   private val lastMarked = AtomicInt(0)
@@ -486,13 +493,31 @@ internal class RealDataQuery<T>(
    * Whichever comes first counts it out: the write record of its answer, in [settleWrite], or its
    * handle settling without an answer, like after a failure, a stop or a rejection.
    */
-  override fun save(admission: NonJoiningAdmission, write: suspend () -> T): Operation {
+  override fun save(
+    admission: NonJoiningAdmission,
+    afterSave: (suspend () -> Unit)?,
+    write: suspend () -> T,
+  ): Operation {
     submissions.update { it + 1 }
     val counted = AtomicBoolean(true)
     progress.update { it.copy(saves = it.saves + 1) }
     // Taken at the call, so the save waits for the group's writes called before it and no later one
     val earlierWrites = group?.pendingWrites()
-    val handle = actions.run(ordering, admission) { saveOnce(write, counted, earlierWrites) }
+    val handle =
+      if (afterSave == null) {
+        actions.run(ordering, admission) { saveOnce(write, counted, earlierWrites) }
+      } else {
+        actions.run(ordering, admission, releasable = true) {
+          // Waits for the coroutines that the save started, so none of them can fail the save
+          // after its follow-up ran
+          if (runScoped { saveOnce(write, counted, earlierWrites) }) {
+            runAfterSave(afterSave)
+          } else {
+            // The save cancelled itself, so its command does too
+            currentCoroutineContext().cancel()
+          }
+        }
+      }
     handle.invokeOnSettled {
       if (counted.compareAndSet(true, false)) {
         progress.update { it.copy(saves = it.saves - 1) }
@@ -575,6 +600,36 @@ internal class RealDataQuery<T>(
         runCatchingCancellable { markStale { store.invalidate() } }.onFailure(onFailure)
       }
       throw t
+    }
+  }
+
+  /**
+   * Runs a save's [afterSave] once the save has succeeded. While the command still holds this
+   * query's key, it takes its place behind the newest save that reached its follow-up, so
+   * follow-ups run one at a time in the order of their store writes. Then it gives up the key, so
+   * later fetches and saves never wait for a follow-up. It goes on once the save ahead has settled.
+   *
+   * A failure is wrapped in [AfterSaveException] and goes to [onFailure] without [report], since
+   * the save itself succeeded. A follow-up that cancels itself cancels the command.
+   */
+  private suspend fun runAfterSave(afterSave: suspend () -> Unit) {
+    val command = currentCommand()
+    val earlier = newestFollowUp
+    newestFollowUp = command.settled
+    command.released.complete()
+    // A command cancelled here still waits, so the follow-up behind it never passes the one ahead
+    withContext(NonCancellable) { earlier?.join() }
+    ensureOwnerActive(scope)
+    val finished =
+      try {
+        runScoped(afterSave)
+      } catch (t: Throwable) {
+        // This command's own cancellation
+        currentCoroutineContext().ensureActive()
+        throw AfterSaveException(t)
+      }
+    if (!finished) {
+      currentCoroutineContext().cancel()
     }
   }
 
