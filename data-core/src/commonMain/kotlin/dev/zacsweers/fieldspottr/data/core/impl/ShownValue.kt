@@ -15,8 +15,7 @@ internal data class ShownValue<out T>(val fetched: Fetched<T>?, val unconfirmed:
  * A key of an optimistic store, as a query sees it. [shown] emits each value of the store's data
  * with whether it shows changes the server has not confirmed, so a query never pairs a value with
  * the flag of another. [writeSaved] is [writeFetched] for the answer of a [DataQuery.save], which
- * is a write the server may order either way against a change in flight, and [saveFailed] is
- * [invalidate] after a save that failed, which the server may still hold.
+ * is a write the server may order either way against a change in flight.
  *
  * It is internal on purpose: a store that wraps another, like one that delegates with `by` and
  * overrides its data, does not implement it, so a query over it reads that store's own data, shows
@@ -26,6 +25,4 @@ internal interface OptimisticView<T> : QueryStore<T> {
   val shown: Flow<ShownValue<T>>
 
   suspend fun writeSaved(fetched: Fetched<T>, keepsStored: KeepsStored)
-
-  suspend fun saveFailed()
 }

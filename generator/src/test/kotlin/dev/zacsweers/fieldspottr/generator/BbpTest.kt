@@ -892,6 +892,7 @@ class BbpTest {
     val sourceFile: Path,
     val source: BbpPier5Source,
   ) {
+    @IgnorableReturnValue
     fun writeSource(updated: BbpPier5Source): Path {
       Files.writeString(sourceFile, testJson.encodeToString(updated))
       return sourceFile

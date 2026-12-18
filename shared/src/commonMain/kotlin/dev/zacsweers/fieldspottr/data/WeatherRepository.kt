@@ -219,7 +219,7 @@ internal constructor(
   }
 
   /** Fetches now, even when the stored forecast is fresh. */
-  fun refresh(): Operation = query.refresh()
+  @IgnorableReturnValue fun refresh(): Operation = query.refresh()
 
   private suspend fun fetchForecast(): OpenMeteoResponse {
     val response = client.value.get(OPEN_METEO_URL)

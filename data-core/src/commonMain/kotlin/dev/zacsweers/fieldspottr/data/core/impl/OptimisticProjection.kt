@@ -13,31 +13,36 @@ internal class OptimisticProjection<K, T, M>(
   private val reportApply: (EntryId, Exception, () -> String) -> Unit,
 ) {
   /**
-   * [stored] with every sent change it may lack put back, oldest first, as [sentPlan] plans it. A
-   * change whose [apply] throws is left out.
+   * The truth of [read] with every sent change it may lack put back, oldest first, as [sentPlan]
+   * plans it. A change whose [apply] throws is left out.
    */
-  fun withSent(stored: Fetched<T>?, sent: List<CommittedMutation<K, T, M>>): Fetched<T>? =
-    project(sentPlan(stored, sent, ArrayList()))
+  fun withSent(read: TruthRead<T>, sent: List<CommittedMutation<K, T, M>>): Fetched<T>? =
+    project(sentPlan(read, sent, ArrayList()))
 
   /**
-   * The plan that puts back on [stored] every sent change it may lack, oldest first. It adds those
-   * changes to [changes] and returns the plan over them.
+   * The plan that puts back on the truth of [read] every sent change it may lack, oldest first. It
+   * adds those changes to [changes] and returns the plan over them.
    *
-   * [stored] holds a sent change when that change's commit or a later one wrote it, since each
-   * commit carries the earlier changes, or when it was fetched after the send. Any other sent
-   * change is missing: [stored] came from a fetch that read the server too early, or from a commit
-   * whose write has not landed. A missing server answer holds everything sent before it, so the
-   * newest one replaces [stored], and only the changes after it are applied again.
+   * The truth holds a sent change when that change's commit or a later one wrote it, since each
+   * commit carries the earlier changes, or when it was fetched after the send. Comparing values
+   * tells that only until another writer edits the row, and from a change's landing on,
+   * [CommittedMutation.landedIn] does. Any other sent change is missing: the truth came from a
+   * fetch that read the server too early, or from before a commit's write. A missing server answer
+   * holds everything sent before it, so the newest one replaces the truth, and only the changes
+   * after it are applied again.
    */
   private fun sentPlan(
-    stored: Fetched<T>?,
+    read: TruthRead<T>,
     sent: List<CommittedMutation<K, T, M>>,
     changes: MutableList<Planned<M>>,
   ): Plan<T, M> {
+    val stored = read.truth
     // The newest record whose change the store holds. Every record up to it is in the truth.
     val held = sent.indexOfLast { it.isHeldBy(stored) }
     val missing = sent.filterIndexed { index, record ->
-      index > held && stored?.fetchedAt.let { it == null || it <= record.sentAt }
+      index > held &&
+        !record.landedIn(read) &&
+        stored?.fetchedAt.let { it == null || it <= record.sentAt }
     }
     val answer = missing.indexOfLast { it.replaced && it.hasValue }
     val start =
@@ -55,7 +60,7 @@ internal class OptimisticProjection<K, T, M>(
   }
 
   /**
-   * The plan of a key's view of [stored] with its [slice]: records first, then the list's rows in
+   * The plan of a key's view of [read] with its [slice]: records first, then the list's rows in
    * queue order, then the changes the set knows that the list does not show yet, in the order the
    * set learned of them. Each change applies at most once, and whether it applies follows the table
    * in the KDoc of [RealOptimisticQueryStores].
@@ -66,12 +71,12 @@ internal class OptimisticProjection<K, T, M>(
    * in order, so its row comes after every row of its line the list shows. A row of another line
    * can apply in either order, which is why changes on different lines must commute.
    */
-  fun plan(stored: Fetched<T>?, slice: KeySlice<K, T, M>?): Plan<T, M> {
+  fun plan(read: TruthRead<T>, slice: KeySlice<K, T, M>?): Plan<T, M> {
     if (slice == null) {
-      return Plan(stored, emptyList())
+      return Plan(read.truth, emptyList())
     }
     val changes = ArrayList<Planned<M>>()
-    val plan = sentPlan(stored, slice.committed, changes)
+    val plan = sentPlan(read, slice.committed, changes)
     val recorded = slice.committed.mapTo(HashSet()) { it.change }
     val listed = HashSet<EntryId>(slice.rows.size)
     for (row in slice.rows) {
@@ -80,7 +85,7 @@ internal class OptimisticProjection<K, T, M>(
       if (change in recorded) {
         continue
       }
-      val shows = slice.known[change]?.kind?.shows ?: row.shows(stored)
+      val shows = slice.known[change]?.kind?.shows ?: row.shows(read.truth)
       if (shows) {
         changes += Planned(change, row.payload.mutation)
       }

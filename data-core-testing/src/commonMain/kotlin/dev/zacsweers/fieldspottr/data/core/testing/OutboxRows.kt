@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
  * inserts. For tests that write rows straight into a store.
  */
 @OptIn(ExperimentalUuidApi::class)
+@IgnorableReturnValue
 suspend fun <E> OutboxStore<E>.insertNew(key: String, payload: E): EntryId {
   val id = EntryId(Uuid.random().toString())
   insert(id, key, payload)

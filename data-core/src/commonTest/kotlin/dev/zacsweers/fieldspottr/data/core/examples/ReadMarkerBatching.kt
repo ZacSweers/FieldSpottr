@@ -53,6 +53,7 @@ class ReadMarkerRepository(
   /** Channels whose newest read marker the server has not acknowledged yet. */
   val unsynced: Flow<Set<String>> = pending.map { it.keys }.distinctUntilChanged()
 
+  @IgnorableReturnValue
   fun markRead(channelId: String, readTs: Long): Operation {
     // Replace by id, never regress
     pending.update { it.withNewest(channelId, readTs) }

@@ -313,9 +313,10 @@ class OutboxSupersedeTest {
     advanceTimeBy(1.seconds)
     runCurrent()
 
-    factory
-      .create(backgroundScope, setOf(Rows.sender(send = send)))
-      .outbox(Rows, revert = send::revert)
+    val _ =
+      factory
+        .create(backgroundScope, setOf(Rows.sender(send = send)))
+        .outbox(Rows, revert = send::revert)
     online.value = true
     runCurrent()
     advanceTimeBy(1.seconds)

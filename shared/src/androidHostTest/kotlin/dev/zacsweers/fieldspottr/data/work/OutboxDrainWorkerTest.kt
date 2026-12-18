@@ -74,7 +74,8 @@ class OutboxDrainWorkerTest {
       TestListenableWorkerBuilder<OutboxDrainWorker>(context)
         .setWorkerFactory(
           OutboxDrainWorkerFactory(factory) {
-            factory.create(backgroundScope, setOf(Notes.sender { payload, _ -> sent += payload }))
+            val _ =
+              factory.create(backgroundScope, setOf(Notes.sender { payload, _ -> sent += payload }))
           }
         )
         .build()

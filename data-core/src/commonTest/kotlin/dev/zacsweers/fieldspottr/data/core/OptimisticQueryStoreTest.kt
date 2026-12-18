@@ -568,6 +568,32 @@ class OptimisticQueryStoreTest {
     data.assertNoFailures()
   }
 
+  /** Both keys are on screen, so the base store holds one more value than its cap. */
+  @Test
+  fun `a change that lands keeps its key in a capped base store`() = runTest {
+    data = testDataScope(clock = testClock(START), senders = setOf(tagsByItemSender()))
+    val base = QueryStore.inMemoryByKey<String, List<String>>(maxEntries = 1)
+    val stores =
+      data.optimisticStores<String, List<String>, Add>(
+        TagsByItem,
+        base = base,
+        apply = ::addOnce,
+      )
+    val seen = mutableListOf<List<String>?>()
+    backgroundScope.launch { stores("x").data.collect { seen += it?.value } }
+    backgroundScope.launch { stores("y").data.collect {} }
+    runCurrent()
+    base("x").write(listOf("x"), START)
+    base("y").write(listOf("y"), START)
+    runCurrent()
+    stores.mutate("x", Add("b")).awaitSucceeded()
+    runCurrent()
+
+    assertThat(seen).containsExactly(null, listOf("x"), listOf("x", "b"))
+    assertThat(base("x").data.value?.value).isEqualTo(listOf("x", "b"))
+    data.assertNoFailures()
+  }
+
   @Test
   fun `keyed stores change one key and leave the rest alone`() = runTest {
     data = testDataScope(clock = testClock(START), senders = setOf(tagsByItemSender()))
@@ -665,7 +691,8 @@ class OptimisticQueryStoreTest {
     val rows = scopes.outboxStore<Add>("tags")
     rows.insertNew(key = "", payload = Add("b"))
     val row = rows.entries().first().single()
-    rows.update(row.copy(status = OutboxStatus.Sending), expected = OutboxStatus.Queued)
+    assertThat(rows.update(row.copy(status = OutboxStatus.Sending), expected = OutboxStatus.Queued))
+      .isTrue()
 
     data =
       scopes.create(
@@ -1107,7 +1134,10 @@ class OptimisticQueryStoreTest {
       val rows = scopes.outboxStore<Int>("count")
       rows.insertNew(key = "", payload = 1)
       val row = rows.entries().first().single()
-      rows.update(row.copy(status = OutboxStatus.Sending), expected = OutboxStatus.Queued)
+      assertThat(
+          rows.update(row.copy(status = OutboxStatus.Sending), expected = OutboxStatus.Queued)
+        )
+        .isTrue()
       val server = CounterServer(count = 1, applied = setOf(row.id))
 
       data = scopes.create(backgroundScope, setOf(counterSender(server)))

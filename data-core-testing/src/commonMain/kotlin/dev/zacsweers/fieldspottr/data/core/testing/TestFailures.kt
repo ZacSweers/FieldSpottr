@@ -28,7 +28,7 @@ class TestFailures : (Throwable) -> Unit {
   }
 
   /** The failures so far, which this then forgets, so a later assertion sees only new ones. */
-  fun take(): List<Throwable> = recorded.exchange(persistentListOf())
+  @IgnorableReturnValue fun take(): List<Throwable> = recorded.exchange(persistentListOf())
 
   /** Fails the test if anything failed, with the first failure as the cause. */
   fun assertNone() {
@@ -39,6 +39,7 @@ class TestFailures : (Throwable) -> Unit {
   }
 
   /** Fails the test unless exactly one failure was recorded and it is a [T]. Returns it. */
+  @IgnorableReturnValue
   inline fun <reified T : Throwable> assertSingle(): T {
     val current = all
     if (current.size != 1) {

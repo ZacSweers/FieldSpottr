@@ -100,7 +100,7 @@ interface PermitRepository {
   fun prewarm()
 
   /** Syncs everything now, even what is fresh. */
-  fun refresh(): Operation
+  @IgnorableReturnValue fun refresh(): Operation
 
   fun permitsByGroup(group: String, org: String, start: LocalDate): Flow<List<DbPermit>>
 
@@ -293,7 +293,7 @@ internal constructor(
   }
 
   /** The sync [prewarm] starts, with its handle. */
-  internal fun syncIfStale(): Operation = sync(force = false)
+  @IgnorableReturnValue internal fun syncIfStale(): Operation = sync(force = false)
 
   override fun refresh(): Operation {
     showBuiltInAreas.value = false
@@ -586,55 +586,57 @@ internal constructor(
         if (stored != null && stored.hash == area.hash && stored.keeps(keepsStored)) {
           return@transactionRetryingConflicts
         }
-        fsdbQueries.deleteAreaPermits(areaName)
+        val _ = fsdbQueries.deleteAreaPermits(areaName)
         rows.forEach { row ->
           if (row.end <= row.start) {
             return@forEach
           }
-          fsdbQueries.addPermit(
-            DbPermit(
-              recordId =
-                hashOf(
-                    row.sourceId ?: area.hash,
-                    row.areaName ?: areaName,
-                    row.groupName,
-                    row.fieldId,
-                    row.start,
-                    row.end,
-                  )
-                  .toLong(),
-              area = row.areaName ?: areaName,
-              groupName = row.groupName,
-              start = row.start,
-              end = row.end,
-              fieldId = row.fieldId,
-              type = row.kind,
-              name = row.title,
-              org = row.org,
-              status = row.status,
-              isOverlap =
-                if (row.isOverlap) {
-                  1L
-                } else {
-                  0L
-                },
-              advisory = row.advisoryText,
+          val _ =
+            fsdbQueries.addPermit(
+              DbPermit(
+                recordId =
+                  hashOf(
+                      row.sourceId ?: area.hash,
+                      row.areaName ?: areaName,
+                      row.groupName,
+                      row.fieldId,
+                      row.start,
+                      row.end,
+                    )
+                    .toLong(),
+                area = row.areaName ?: areaName,
+                groupName = row.groupName,
+                start = row.start,
+                end = row.end,
+                fieldId = row.fieldId,
+                type = row.kind,
+                name = row.title,
+                org = row.org,
+                status = row.status,
+                isOverlap =
+                  if (row.isOverlap) {
+                    1L
+                  } else {
+                    0L
+                  },
+                advisory = row.advisoryText,
+              )
             )
-          )
         }
         if (fetchedAt != null) {
-          fsdbQueries.updateAreaOp(DbArea(areaName, fetchedAt.toEpochMilliseconds()))
+          val _ = fsdbQueries.updateAreaOp(DbArea(areaName, fetchedAt.toEpochMilliseconds()))
         }
-        fsdbQueries.upsertAreaFeed(
-          areaFeedRow(
-            name = areaName,
-            areaName = areaName,
-            generatedAt = feed.generatedAt ?: area.generatedAt,
-            hash = area.hash,
-            fetchedAt = fetchedAt,
-            invalidated = invalidated,
+        val _ =
+          fsdbQueries.upsertAreaFeed(
+            areaFeedRow(
+              name = areaName,
+              areaName = areaName,
+              generatedAt = feed.generatedAt ?: area.generatedAt,
+              hash = area.hash,
+              fetchedAt = fetchedAt,
+              invalidated = invalidated,
+            )
           )
-        )
       }
     }
   }
@@ -655,8 +657,8 @@ internal constructor(
         if (stored != null && stored.hash == area.hash && stored.keeps(keepsStored)) {
           return@transactionRetryingConflicts
         }
-        fsdbQueries.deleteAreaPermits(areaName)
-        fsdbQueries.deleteAreaFeed(areaName)
+        val _ = fsdbQueries.deleteAreaPermits(areaName)
+        val _ = fsdbQueries.deleteAreaFeed(areaName)
       }
     }
   }
@@ -665,7 +667,9 @@ internal constructor(
    * Sets [name]'s invalidated flag in one UPDATE, so it never loses a write that lands meanwhile.
    */
   private suspend fun FSDatabase.invalidateAreaFeed(name: String) {
-    transactionRetryingConflicts { fsdbQueries.invalidateAreaFeed(name) }
+    transactionRetryingConflicts {
+      val _ = fsdbQueries.invalidateAreaFeed(name)
+    }
   }
 
   /** Whether the stored row stays, from its fetch time and flag alone. */

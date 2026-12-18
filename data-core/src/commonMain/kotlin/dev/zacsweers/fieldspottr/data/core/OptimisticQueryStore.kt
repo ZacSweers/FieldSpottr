@@ -25,8 +25,9 @@ import kotlinx.serialization.Serializable
  * ```
  *
  * The server can acknowledge a change before the store commits it locally. At commit, the store
- * applies the change to the base or uses the server's replacement value. A permanently failed entry
- * stays in [pending] for retry or discard and no longer affects the visible value.
+ * applies the change to the base or uses the server's replacement value. After that, a direct edit
+ * or removal of the base value shows as it is. A permanently failed entry stays in [pending] for
+ * retry or discard and no longer affects the visible value.
  *
  * Reads wait for the initial outbox snapshot. Pending changes survive overlapping fetches. After a
  * restart, durable entries rebuild the projection.
@@ -101,6 +102,7 @@ interface Mutations<M> {
    * for good or out of attempts, and settles Cancelled once the change is discarded or its data
    * scope ends.
    */
+  @IgnorableReturnValue
   fun mutate(
     mutation: M,
     ordering: OutboxOrdering = OutboxOrdering.Serial,
@@ -119,14 +121,14 @@ interface Mutations<M> {
    * is outstanding, the operation succeeds without sending again. The handle fails, and nothing
    * changes, for an entry this store knows is another key's.
    */
-  fun retry(id: EntryId): Operation
+  @IgnorableReturnValue fun retry(id: EntryId): Operation
 
   /**
    * Drop a queued or failed change. Known changes leave the projection immediately. A failed
    * discard restores the change. The handle fails, and nothing changes, for an entry this store
    * knows is another key's.
    */
-  fun discard(id: EntryId): Operation
+  @IgnorableReturnValue fun discard(id: EntryId): Operation
 }
 
 /** Optimistic writes across a keyed collection. Each entry records its key. */
@@ -136,6 +138,7 @@ interface KeyedMutations<K : Any, M> {
    * [OptimisticQueryStore.mutate] on [key]'s store, with [ordering] and [rejectKey] among [key]'s
    * changes. So a reject key on one key never rejects a change on another.
    */
+  @IgnorableReturnValue
   fun mutate(
     key: K,
     mutation: M,
@@ -157,8 +160,8 @@ interface KeyedMutations<K : Any, M> {
   val pendingCount: Flow<Int>
 
   /** [OptimisticQueryStore.retry] for an entry from any key. */
-  fun retry(id: EntryId): Operation
+  @IgnorableReturnValue fun retry(id: EntryId): Operation
 
   /** [OptimisticQueryStore.discard] for an entry from any key. */
-  fun discard(id: EntryId): Operation
+  @IgnorableReturnValue fun discard(id: EntryId): Operation
 }

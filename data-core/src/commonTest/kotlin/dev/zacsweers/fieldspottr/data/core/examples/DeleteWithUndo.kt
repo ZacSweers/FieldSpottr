@@ -99,6 +99,7 @@ class NoteRepository(data: DataScope, db: NoteQueries) {
    * Hides the note now and queues the server delete once the window passes. The handle settles
    * Cancelled when an undo won, and succeeds once the row is stored.
    */
+  @IgnorableReturnValue
   fun delete(noteId: NoteId): Operation {
     // Gone from every list at once. An undo cancels the wait.
     val window =
@@ -123,6 +124,7 @@ class NoteRepository(data: DataScope, db: NoteQueries) {
   }
 
   /** Cancels a delete still inside its window. The block is empty: the Cancel ordering does it. */
+  @IgnorableReturnValue
   fun undo(noteId: NoteId): Operation = actions.run(Ordering.Keyed(noteId, OnPrevious.Cancel)) {}
 }
 

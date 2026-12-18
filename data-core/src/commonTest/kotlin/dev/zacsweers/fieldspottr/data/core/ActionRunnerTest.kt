@@ -24,6 +24,7 @@ import dev.zacsweers.fieldspottr.data.core.testing.awaitSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScopeFactory
 import kotlin.test.Test
+import kotlin.test.assertFailsWith
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -157,6 +158,32 @@ class ActionRunnerTest {
     handles.forEach { it.assertCancelled() }
     assertThat(ran).isEqualTo(0)
     assertThat(actions.keysHeld).isEqualTo(0)
+  }
+
+  @Test
+  fun `a queued command never starts once its owner has stopped`() = runTest {
+    val owner =
+      CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext.job))
+    // Eager, so the running command unwinds inside cancel() and frees the queued command's turn
+    val actions = testDataScopeFactory(eager = true).create(owner).newActionRunner()
+    var ran = 0
+    val running = actions.run { awaitCancellation() }
+    val queued = actions.run { ran++ }
+
+    owner.cancel()
+    testScheduler.runCurrent()
+
+    assertThat(ran).isEqualTo(0)
+    running.assertCancelled()
+    queued.assertCancelled()
+  }
+
+  @Test
+  fun `a command that gives up its key joins nothing`() = runTest {
+    val actions = RealActionRunner(backgroundScope, onFailure = {})
+    assertFailsWith<IllegalArgumentException> {
+      actions.run(Ordering.Serial, Admission.Join("x"), releasable = true) {}
+    }
   }
 
   @Test

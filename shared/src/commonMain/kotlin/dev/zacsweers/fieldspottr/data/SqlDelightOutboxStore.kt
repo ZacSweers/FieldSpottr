@@ -108,7 +108,7 @@ class SqlDelightOutboxStores(
   // One table holds every outbox's rows, so one statement clears them all
   override suspend fun clearAll() {
     withContext(io) {
-      queries().deleteAll()
+      val _ = queries().deleteAll()
       // Right after the delete, with no suspension between, so a cancelled caller cannot skip them.
       // A failed delete skips them, so the rows that did not decode stay reported.
       for (store in opened.stores) {
@@ -167,8 +167,8 @@ class SqlDelightOutboxStore<E>(
         }
         val queries = queries()
         queries.transaction {
-          queries.pruneSettled(outbox, cutoff())
-          queries.insert(id.value, outbox, key, encoded, rejectKey)
+          val _ = queries.pruneSettled(outbox, cutoff())
+          val _ = queries.insert(id.value, outbox, key, encoded, rejectKey)
         }
       }
     }
@@ -196,34 +196,35 @@ class SqlDelightOutboxStore<E>(
       val written = queries.transactionWithResult {
         // Deletes the expired rows first, so a row that expired since the read is gone and the
         // write below finds nothing
-        queries.pruneSettled(outbox, cutoff())
+        val _ = queries.pruneSettled(outbox, cutoff())
         // The WHERE on what was read makes the write a compare-and-set. changes() reports it.
-        queries.compareAndSet(
-          status = entry.status.storedName,
-          cause = entry.status.storedCause,
-          attempts = entry.attempts.toLong(),
-          lastError = entry.lastError,
-          reverted =
-            if (entry.reverted) {
-              1L
-            } else {
-              0L
-            },
-          retryAt = entry.retryAt?.toEpochMilliseconds(),
-          settledAt = settledAt,
-          committed =
-            if (entry.committed) {
-              1L
-            } else {
-              0L
-            },
-          sentAt = entry.sentAt?.toEpochMilliseconds(),
-          reply = reply,
-          outbox = outbox,
-          id = entry.id.value,
-          expectedStatus = row.status,
-          expectedCause = row.cause,
-        )
+        val _ =
+          queries.compareAndSet(
+            status = entry.status.storedName,
+            cause = entry.status.storedCause,
+            attempts = entry.attempts.toLong(),
+            lastError = entry.lastError,
+            reverted =
+              if (entry.reverted) {
+                1L
+              } else {
+                0L
+              },
+            retryAt = entry.retryAt?.toEpochMilliseconds(),
+            settledAt = settledAt,
+            committed =
+              if (entry.committed) {
+                1L
+              } else {
+                0L
+              },
+            sentAt = entry.sentAt?.toEpochMilliseconds(),
+            reply = reply,
+            outbox = outbox,
+            id = entry.id.value,
+            expectedStatus = row.status,
+            expectedCause = row.cause,
+          )
         queries.changes().executeAsOne() > 0
       }
       // Right after the commit, as OutboxChangeLog requires

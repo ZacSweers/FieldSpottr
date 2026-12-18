@@ -79,9 +79,15 @@ class FindFieldScreenTest {
 
   @Test
   fun `windows must use whole hours in order`() {
-    assertFailure { TimeWindow("x", "Half", 17 * 60 + 30, 19 * 60) }
-    assertFailure { TimeWindow.custom("x", "Backwards", 20, 17) }
-    assertFailure { TimeWindow.custom("x", "Too late", 20, 25) }
+    assertFailure {
+      val _ = TimeWindow("x", "Half", 17 * 60 + 30, 19 * 60)
+    }
+    assertFailure {
+      val _ = TimeWindow.custom("x", "Backwards", 20, 17)
+    }
+    assertFailure {
+      val _ = TimeWindow.custom("x", "Too late", 20, 25)
+    }
   }
 
   @Test

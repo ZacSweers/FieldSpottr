@@ -111,12 +111,12 @@ internal class StampedFileStore<T : Any>(
     database.transaction {
       val queries = database.fsdbQueries
       if (fetchedAt == null) {
-        queries.deleteMetadata(fetchedAtKey)
+        val _ = queries.deleteMetadata(fetchedAtKey)
       } else {
-        queries.setMetadata(fetchedAtKey, fetchedAt.toEpochMilliseconds().toString())
+        val _ = queries.setMetadata(fetchedAtKey, fetchedAt.toEpochMilliseconds().toString())
       }
-      queries.setMetadata(invalidatedKey, invalidated.toString())
-      queries.setMetadata(appVersionKey, BuildConfig.VERSION_CODE.toString())
+      val _ = queries.setMetadata(invalidatedKey, invalidated.toString())
+      val _ = queries.setMetadata(appVersionKey, BuildConfig.VERSION_CODE.toString())
     }
   }
 

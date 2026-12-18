@@ -53,20 +53,25 @@ internal fun FSDatabase.areaFeedQueryStore(
       fetchedAt = { it.storedFetchedAt },
       invalidated = { it.feedInvalidated != 0L },
       write = { fetched ->
-        queries.upsertAreaFeed(
-          areaFeedRow(
-            name = name,
-            areaName = name,
-            generatedAt = null,
-            hash = fetched.value,
-            fetchedAt = fetched.fetchedAt,
-            invalidated = fetched.invalidated,
+        val _ =
+          queries.upsertAreaFeed(
+            areaFeedRow(
+              name = name,
+              areaName = name,
+              generatedAt = null,
+              hash = fetched.value,
+              fetchedAt = fetched.fetchedAt,
+              invalidated = fetched.invalidated,
+            )
           )
-        )
         afterWrite()
       },
-      clear = { queries.deleteAreaFeed(name) },
+      clear = {
+        val _ = queries.deleteAreaFeed(name)
+      },
       // One UPDATE, so it never loses a write that lands meanwhile
-      invalidate = { queries.invalidateAreaFeed(name) },
+      invalidate = {
+        val _ = queries.invalidateAreaFeed(name)
+      },
     )
 }

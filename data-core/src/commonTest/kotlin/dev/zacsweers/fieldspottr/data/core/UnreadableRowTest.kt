@@ -50,7 +50,7 @@ class UnreadableRowTest {
       DataStoreOutboxStores(backgroundScope, directory, fileSystem = fileSystem)
         .open("changes", Change.serializer())
     val reported = CompletableDeferred<EntryId>()
-    store.onUndecodable { id, _ -> reported.complete(id) }
+    val _ = store.onUndecodable { id, _ -> reported.complete(id) }
 
     assertThat(store.entries().first()).isEmpty()
     assertThat(reported.await()).isEqualTo(EntryId("old"))
@@ -84,7 +84,7 @@ class UnreadableRowTest {
         .create(backgroundScope, setOf(ChangesOutboxKey.sender { _, _ -> }))
 
     // Nothing collects the outbox's entries
-    data.outbox(ChangesOutboxKey)
+    val _ = data.outbox(ChangesOutboxKey)
     bothReported.await()
 
     assertThat(failures.all.filterIsInstance<UnreadableEntryException>().map { it.id })
@@ -175,7 +175,7 @@ class UnreadableRowTest {
         )
         .create(backgroundScope, setOf(Labelled.sender(store = store) { _, _ -> }))
 
-    data.outbox(Labelled)
+    val _ = data.outbox(Labelled)
 
     assertThat(reported.await().outbox).isEqualTo("labelled")
   }
@@ -189,7 +189,7 @@ class UnreadableRowTest {
     assertThat(store.entries().first()).isEmpty()
 
     val reports = mutableListOf<EntryId>()
-    store.onUndecodable { id, _ -> reports += id }
+    val _ = store.onUndecodable { id, _ -> reports += id }
 
     assertThat(reports).containsExactly(EntryId("old"))
   }
@@ -203,7 +203,7 @@ class UnreadableRowTest {
     stores.clearAll()
 
     val reports = mutableListOf<EntryId>()
-    store.onUndecodable { id, _ -> reports += id }
+    val _ = store.onUndecodable { id, _ -> reports += id }
     assertThat(store.entries().first()).isEmpty()
 
     assertThat(reports).isEmpty()
@@ -221,7 +221,7 @@ class UnreadableRowTest {
       DataStoreOutboxStores(backgroundScope, directory, fileSystem = fileSystem)
         .open("plain", failing)
     val reports = mutableListOf<Pair<EntryId, Throwable>>()
-    store.onUndecodable { id, cause -> reports += id to cause }
+    val _ = store.onUndecodable { id, cause -> reports += id to cause }
     val id = store.insertNew("k", "a")
 
     failing.next = CancellationException("Cancelled inside a decode")

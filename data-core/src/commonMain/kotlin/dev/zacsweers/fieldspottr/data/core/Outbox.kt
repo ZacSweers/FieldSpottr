@@ -149,10 +149,10 @@ class UnreadableEntryException(val outbox: String, val id: EntryId, cause: Throw
  * A failed commit retries locally with backoff. Later local commits on that key wait. The sender
  * does not repeat a successful request just because its local commit failed.
  *
- * Delivery can repeat after a crash or an unsuccessful status write. After a failed status write,
- * the entry sends again after a pause that doubles up to 1 minute, which can come before the retry
- * policy's delay. Send [EntryId.value] as the server's idempotency key. An operation follows one
- * attempt through its automatic retries. An explicit retry returns a new handle. Use [operation] to
+ * Delivery can repeat after a crash or an unsuccessful status write. A retry delay that could not
+ * be written is written again before the entry sends, so the entry waits for it while the owner
+ * lives. Send [EntryId.value] as the server's idempotency key. An operation follows one attempt
+ * through its automatic retries. An explicit retry returns a new handle. Use [operation] to
  * reattach after restart. Cancellation of the owner ends its handles and leaves stored entries for
  * the next owner.
  */
@@ -175,6 +175,7 @@ interface Outbox<E> {
    * with [CommandRejectedException]. No failure handler hears of it. The check reads the
    * outstanding entries and is serialized within one data scope. Separate scopes can race.
    */
+  @IgnorableReturnValue
   fun enqueue(
     payload: E,
     ordering: OutboxOrdering = OutboxOrdering.Serial,
@@ -187,14 +188,14 @@ interface Outbox<E> {
    * drain has already read as the next to send. That entry goes first, also while it is still
    * stored as Queued, so a retried older change can reach the server after a newer one.
    */
-  fun retry(id: EntryId): Operation
+  @IgnorableReturnValue fun retry(id: EntryId): Operation
 
   /**
    * Discards a queued or failed entry and reverts its optimistic change, unless that already
    * happened. Fails instead when the drainer has already taken the entry, when the entry is sent,
    * or when there is no entry.
    */
-  fun discard(id: EntryId): Operation
+  @IgnorableReturnValue fun discard(id: EntryId): Operation
 
   /**
    * Re-attaches to an entry by id, for example after process death. An unknown or pruned id settles
@@ -204,6 +205,7 @@ interface Outbox<E> {
 }
 
 /** [Outbox.enqueue] on the line of [key]. */
+@IgnorableReturnValue
 fun <E> Outbox<E>.enqueue(
   payload: E,
   key: String,

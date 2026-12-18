@@ -263,7 +263,7 @@ class OutboxOwedReadTest {
 
       val attached = CompletableDeferred<Unit>()
       textRows.nextAllRead = { attached.complete(Unit) }
-      data.outbox(Rows)
+      val _ = data.outbox(Rows)
       // The handle reads the owed rows and is ready
       runCurrent()
       assertThat(attached.isCompleted).isTrue()
@@ -290,9 +290,10 @@ class OutboxOwedReadTest {
       assertThat(textRows.row(y1).isOwed).isTrue()
 
       // The next owner sends neither row again and settles both
-      DataScope.Factory(onFailure = failures, online = MutableStateFlow(true), clock = FROZEN)
-        .create(backgroundScope, setOf(sender))
-        .outbox(Rows)
+      val _ =
+        DataScope.Factory(onFailure = failures, online = MutableStateFlow(true), clock = FROZEN)
+          .create(backgroundScope, setOf(sender))
+          .outbox(Rows)
       runCurrent()
 
       assertThat(attempts).containsExactly(y1, y2)
@@ -311,7 +312,7 @@ class OutboxOwedReadTest {
     val sender = gatedSender(gate, attempts)
     try {
       val id = textRows.insertNew("k", "a")
-      dataScope(sender)
+      val _ = dataScope(sender)
       runCurrent()
       assertThat(attempts).containsExactly(id)
 
@@ -327,9 +328,10 @@ class OutboxOwedReadTest {
       assertThat(saved.committed).isFalse()
 
       // The next owner commits the row and does not send it again
-      DataScope.Factory(onFailure = failures, online = MutableStateFlow(true), clock = FROZEN)
-        .create(backgroundScope, setOf(sender))
-        .outbox(Rows)
+      val _ =
+        DataScope.Factory(onFailure = failures, online = MutableStateFlow(true), clock = FROZEN)
+          .create(backgroundScope, setOf(sender))
+          .outbox(Rows)
       runCurrent()
 
       assertThat(attempts).containsExactly(id)
@@ -366,9 +368,10 @@ class OutboxOwedReadTest {
       assertThat(saved.committed).isTrue()
 
       // The next owner finds nothing to send
-      DataScope.Factory(onFailure = failures, online = MutableStateFlow(true), clock = FROZEN)
-        .create(backgroundScope, setOf(sender))
-        .outbox(Rows)
+      val _ =
+        DataScope.Factory(onFailure = failures, online = MutableStateFlow(true), clock = FROZEN)
+          .create(backgroundScope, setOf(sender))
+          .outbox(Rows)
       runCurrent()
 
       assertThat(attempts).containsExactly(handle.id)
@@ -388,7 +391,7 @@ class OutboxOwedReadTest {
     try {
       val first = textRows.insertNew("k", "a")
       val second = textRows.insertNew("k", "b")
-      dataScope(sender)
+      val _ = dataScope(sender)
       runCurrent()
       assertThat(attempts).containsExactly(first)
 
@@ -409,6 +412,83 @@ class OutboxOwedReadTest {
   }
 
   @Test
+  fun `a stopped owner claims no row after a head read that ignores the stop`() = runTest {
+    val (id, attempts) = stopWhileHeld(HeldCall.HeadRead)
+
+    assertThat(attempts).isEmpty()
+    assertThat(textRows.row(id).status).isEqualTo(OutboxStatus.Queued)
+  }
+
+  @Test
+  fun `a stopped owner starts no send after a claim that ignores the stop`() = runTest {
+    val (id, attempts) = stopWhileHeld(HeldCall.Claim)
+
+    assertThat(attempts).isEmpty()
+    // Sent again on the next start
+    assertThat(textRows.row(id).status).isEqualTo(OutboxStatus.Sending)
+  }
+
+  /** A store call that [stopWhileHeld] holds while the owner stops. */
+  private enum class HeldCall {
+    HeadRead,
+    Claim,
+  }
+
+  /**
+   * Drains one Queued row through a store whose [held] call waits in NonCancellable, as a store
+   * that does not check for cancellation does. The claim waits after its write. The owner stops
+   * while the call waits, and then the call returns. Returns the row's id and the ids the sender
+   * was called with.
+   */
+  private suspend fun TestScope.stopWhileHeld(held: HeldCall): Pair<EntryId, List<EntryId>> {
+    val entered = CompletableDeferred<Unit>()
+    val gate = CompletableDeferred<Unit>()
+    try {
+      suspend fun hold() {
+        if (!entered.isCompleted) {
+          withContext(NonCancellable) {
+            entered.complete(Unit)
+            gate.await()
+          }
+        }
+      }
+      val holding =
+        object : OutboxStore<String> by textRows {
+          override suspend fun head(key: String): OutboxEntry<String>? {
+            if (held == HeldCall.HeadRead) {
+              hold()
+            }
+            return textRows.head(key)
+          }
+
+          override suspend fun update(entry: OutboxEntry<String>, expected: OutboxStatus): Boolean {
+            val wrote = textRows.update(entry, expected)
+            if (held == HeldCall.Claim && entry.status == OutboxStatus.Sending) {
+              hold()
+            }
+            return wrote
+          }
+        }
+      val attempts = mutableListOf<EntryId>()
+      val id = textRows.insertNew("k", "a")
+      val _ = dataScope(Rows.sender(store = holding) { _, sent -> attempts += sent })
+      runCurrent()
+      check(entered.isCompleted) { "setup: the drain never reached the held call" }
+
+      ownerJob.cancel()
+      runCurrent()
+      gate.complete(Unit)
+      runCurrent()
+
+      check(ownerJob.isCompleted) { "setup: the owner did not finish" }
+      return id to attempts
+    } finally {
+      gate.complete(Unit)
+      ownerJob.cancel()
+    }
+  }
+
+  @Test
   fun `a stopped owner settles no owed row`() = runTest {
     val gate = CompletableDeferred<Unit>()
     val attempts = mutableListOf<EntryId>()
@@ -420,7 +500,7 @@ class OutboxOwedReadTest {
       // The handle attaches while the send waits, so the sent row is stored owed
       val attached = CompletableDeferred<Unit>()
       textRows.nextAllRead = { attached.await() }
-      data.outbox(Rows)
+      val _ = data.outbox(Rows)
       runCurrent()
 
       ownerJob.cancel()
@@ -432,9 +512,10 @@ class OutboxOwedReadTest {
       // Saved, and left for the next owner's handle to commit
       assertThat(textRows.row(id).isOwed).isTrue()
 
-      DataScope.Factory(onFailure = failures, online = MutableStateFlow(true), clock = FROZEN)
-        .create(backgroundScope, setOf(sender))
-        .outbox(Rows)
+      val _ =
+        DataScope.Factory(onFailure = failures, online = MutableStateFlow(true), clock = FROZEN)
+          .create(backgroundScope, setOf(sender))
+          .outbox(Rows)
       runCurrent()
 
       assertThat(attempts).containsExactly(id)
@@ -480,9 +561,10 @@ class OutboxOwedReadTest {
       assertThat(failures.take().map { it.message }).containsExactly("Refused a")
 
       // The next owner neither sends the row again nor reverts it again
-      DataScope.Factory(onFailure = failures, online = MutableStateFlow(true), clock = FROZEN)
-        .create(backgroundScope, setOf(sender))
-        .outbox(Rows, revert = revert)
+      val _ =
+        DataScope.Factory(onFailure = failures, online = MutableStateFlow(true), clock = FROZEN)
+          .create(backgroundScope, setOf(sender))
+          .outbox(Rows, revert = revert)
       runCurrent()
 
       assertThat(attempts).containsExactly(handle.id)
@@ -510,7 +592,7 @@ class OutboxOwedReadTest {
       Rows.sender(store = textRows, retry = stopThenWait) { payload, _ -> error("Busy $payload") }
     try {
       val id = textRows.insertNew("k", "a")
-      dataScope(sender)
+      val _ = dataScope(sender)
       runCurrent()
 
       assertThat(ownerJob.isCompleted).isTrue()
@@ -579,8 +661,9 @@ class OutboxOwedReadTest {
       assertThat(textRows.row(handle.id).status).isEqualTo(OutboxStatus.Queued)
       assertThat(send.attempts).isEmpty()
 
-      DataScope.Factory(onFailure = failures, online = MutableStateFlow(true), clock = FROZEN)
-        .create(backgroundScope, setOf(sender))
+      val _ =
+        DataScope.Factory(onFailure = failures, online = MutableStateFlow(true), clock = FROZEN)
+          .create(backgroundScope, setOf(sender))
       runCurrent()
 
       assertThat(send.sent).containsExactly("a")
@@ -668,9 +751,10 @@ class OutboxOwedReadTest {
       assertThat(saved.committed).isTrue()
 
       // The next owner finds nothing to send
-      DataScope.Factory(onFailure = failures, online = MutableStateFlow(true), clock = FROZEN)
-        .create(backgroundScope, setOf(sender))
-        .outbox(Rows)
+      val _ =
+        DataScope.Factory(onFailure = failures, online = MutableStateFlow(true), clock = FROZEN)
+          .create(backgroundScope, setOf(sender))
+          .outbox(Rows)
       runCurrent()
 
       assertThat(attempts).containsExactly(handle.id)
@@ -696,14 +780,15 @@ class OutboxOwedReadTest {
       assertThat(failures.take().map { it.message }).containsExactly("Rejected a")
 
       val entered = CompletableDeferred<Unit>()
-      data.outbox(
-        Rows,
-        revert = { payload, _ ->
-          entered.complete(Unit)
-          reverting.await()
-          reverted += payload
-        },
-      )
+      val _ =
+        data.outbox(
+          Rows,
+          revert = { payload, _ ->
+            entered.complete(Unit)
+            reverting.await()
+            reverted += payload
+          },
+        )
       runCurrent()
       assertThat(entered.isCompleted).isTrue()
       assertThat(textRows.row(id).reverted).isTrue()

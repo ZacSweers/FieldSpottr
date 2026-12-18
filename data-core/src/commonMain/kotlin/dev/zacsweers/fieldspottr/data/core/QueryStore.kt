@@ -64,7 +64,8 @@ fun <T> Flow<Fetched<T>?>.values(): Flow<T?> = map { it?.value }
  * across restarts. The store alone decides what stays in memory, like the [inMemoryByKey] cap.
  *
  * A store keeps what each write gives it: the value, its fetch time or none, and the invalidated
- * flag. A durable store keeps all three across a restart.
+ * flag. It can cut the time to whole microseconds or milliseconds. A durable store keeps all three
+ * across a restart.
  *
  * A store that evicts values must not evict a key while its [data] is collected. A collected query
  * whose data goes away fetches again at once, so two such keys would then evict and refetch each
@@ -87,7 +88,10 @@ fun <T> Flow<Fetched<T>?>.values(): Flow<T?> = map { it?.value }
  * [writeFetched] and [clearFetched].
  */
 interface QueryStore<T> {
-  /** The stored value with its fetch time and flag, or null when nothing is stored. */
+  /**
+   * The stored value with its fetch time and flag, or null when nothing is stored. Each collection
+   * starts with what is stored then, so it shows every write that returned before it.
+   */
   val data: Flow<Fetched<T>?>
 
   /** Stores [fetched], whatever is stored now. For an edit outside a fetch, like a seed. */
@@ -146,6 +150,9 @@ interface QueryStore<T> {
 
     /**
      * A store from its parts, for a source of truth that merges a fetch instead of replacing it.
+     *
+     * Each collection of [data] must start with what is stored then, as [QueryStore.data] says. So
+     * do not pass a copy that can lag the source, like one from `stateIn`.
      *
      * [write] serves [QueryStore.writeFetched] and [clear] serves [QueryStore.clearFetched]. Each
      * must check `keepsStored` and change the store in one update, as those describe.

@@ -135,11 +135,12 @@ class OutboxScaleTest {
     // The clock stands still, so every send reads the same time
     val frozen = frozenClock(START)
     // No handle is attached, so every row the drain sends is owed
-    DataScope.Factory(onFailure = failures, online = MutableStateFlow(true), clock = frozen)
-      .create(
-        backgroundScope,
-        setOf(OutboxKey<String>("store").sender(store = store, send = TestSend())),
-      )
+    val _ =
+      DataScope.Factory(onFailure = failures, online = MutableStateFlow(true), clock = frozen)
+        .create(
+          backgroundScope,
+          setOf(OutboxKey<String>("store").sender(store = store, send = TestSend())),
+        )
 
     store.entries().first { list -> list.all { it.status == OutboxStatus.Sent } }
 

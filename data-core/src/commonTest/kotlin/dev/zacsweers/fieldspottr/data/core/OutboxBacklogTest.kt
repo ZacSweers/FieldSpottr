@@ -4,6 +4,7 @@ package dev.zacsweers.fieldspottr.data.core
 
 import assertk.assertThat
 import assertk.assertions.containsExactly
+import assertk.assertions.doesNotContain
 import assertk.assertions.hasSize
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
@@ -13,6 +14,7 @@ import assertk.assertions.isTrue
 import dev.zacsweers.fieldspottr.data.core.OutboxBacklog.BackingOff
 import dev.zacsweers.fieldspottr.data.core.OutboxBacklog.Empty
 import dev.zacsweers.fieldspottr.data.core.OutboxBacklog.Ready
+import dev.zacsweers.fieldspottr.data.core.testing.LaggingOutboxStores
 import dev.zacsweers.fieldspottr.data.core.testing.RecordingOutboxScheduler
 import dev.zacsweers.fieldspottr.data.core.testing.TestDataScopeFactory
 import dev.zacsweers.fieldspottr.data.core.testing.TestSend
@@ -22,13 +24,16 @@ import dev.zacsweers.fieldspottr.data.core.testing.testClock
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScopeFactory
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
@@ -37,11 +42,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.withIndex
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.builtins.serializer
 
 /**
  * The backlog flow is a state, so it can skip a value that another replaces at once. These tests
@@ -254,7 +261,7 @@ class OutboxBacklogTest {
     val senders = setOf(Flaky.sender(store = flaky, send = send))
 
     assertFailsWith<IllegalStateException> { factory.create(backgroundScope, senders) }
-    factory.create(backgroundScope, senders).outbox(Flaky)
+    val _ = factory.create(backgroundScope, senders).outbox(Flaky)
     runCurrent()
 
     // Only the outbox that was built counts, so the backlog still reports
@@ -372,10 +379,11 @@ class OutboxBacklogTest {
           }
         }
 
-      factory.create(
-        backgroundScope,
-        setOf(Changes.sender(send = send), Flaky.sender(store = slow, send = send)),
-      )
+      val _ =
+        factory.create(
+          backgroundScope,
+          setOf(Changes.sender(send = send), Flaky.sender(store = slow, send = send)),
+        )
       runCurrent()
 
       assertThat(scheduler.calls).containsExactly(BackingOff(START + 5.minutes))
@@ -413,6 +421,216 @@ class OutboxBacklogTest {
 
     assertThat(ready.isCompleted).isTrue()
     assertThat(send.attempts("a")).isEqualTo(1)
+  }
+
+  @Test
+  fun `an insert that returns after its row was sent leaves the backlog empty`() = runTest {
+    val rows =
+      LaggingOutboxStores(insertReturnsAfter = 1.seconds).open(Changes.name, String.serializer())
+    val factory = factory()
+    val outbox =
+      factory
+        .create(backgroundScope, setOf(Changes.sender(store = rows, send = send)))
+        .outbox(Changes)
+    runCurrent()
+
+    val handle = outbox.enqueue("a")
+    runCurrent()
+    check(send.sent == listOf("a")) { "setup: the row did not send before its insert returned" }
+    check(handle.stored.state.value !is OperationState.Terminal) {
+      "setup: the insert returned before the send"
+    }
+    advanceTimeBy(2.seconds)
+    runCurrent()
+    check(handle.stored.state.value == OperationState.Succeeded) {
+      "setup: the insert did not return"
+    }
+
+    assertThat(factory.backlog.first()).isEqualTo(Empty)
+    assertThat(withTimeoutOrNull(1.minutes) { factory.awaitDrained() }).isEqualTo(Empty)
+  }
+
+  @Test
+  fun `a retry of a failed row keeps the backlog ready while its send runs with a late row list`() =
+    runTest {
+      val factory = factory()
+      val outbox =
+        factory
+          .create(
+            backgroundScope,
+            setOf(Flaky.sender(store = inMemoryOutboxStore<String>().withLateHeads(), send = send)),
+          )
+          .outbox(Flaky)
+      runCurrent()
+      send.failPermanently()
+      val first = outbox.enqueue("a")
+      runCurrent()
+      advanceTimeBy(1.hours)
+      runCurrent()
+      check(first.state.value is OperationState.Failed) { "setup: the row did not fail" }
+      check(factory.backlog.first() == Empty) { "setup: the backlog did not read empty" }
+
+      send.succeed()
+      send.hold("a")
+      val retried = outbox.retry(first.id)
+      runCurrent()
+      check(send.attempts("a") == 2) { "setup: the retried send did not start" }
+      check(retried.state.value !is OperationState.Terminal) { "setup: the retry already settled" }
+
+      val drained = async { factory.awaitDrained() }
+      runCurrent()
+      assertThat(factory.backlog.first()).isEqualTo(Ready)
+      assertThat(drained.isCompleted).isFalse()
+
+      send.release("a")
+      retried.awaitSucceeded()
+      assertThat(drained.await()).isEqualTo(Empty)
+    }
+
+  @Test
+  fun `a row stored behind a head that backs off reads as backing off`() = runTest {
+    val factory = factory()
+    val outbox =
+      factory
+        .create(
+          backgroundScope,
+          setOf(Changes.sender(retry = RetryPolicy(maxAttempts = 3) { 5.minutes }, send = send)),
+        )
+        .outbox(Changes)
+    send.failure = failFirstSendOf("a")
+    outbox.enqueue("a")
+    runCurrent()
+    check(factory.backlog.first() == BackingOff(START + 5.minutes)) {
+      "setup: the head does not back off"
+    }
+
+    val later = outbox.enqueue("b")
+    runCurrent()
+    check(later.stored.state.value == OperationState.Succeeded) { "setup: b is not stored" }
+
+    assertThat(factory.backlog.first()).isEqualTo(BackingOff(START + 5.minutes))
+  }
+
+  @Test
+  fun `a discard of a backing off head keeps the backlog ready with a late row list`() = runTest {
+    val factory = factory()
+    val outbox =
+      factory
+        .create(
+          backgroundScope,
+          setOf(
+            Flaky.sender(
+              store = inMemoryOutboxStore<String>().withLateHeads(),
+              retry = RetryPolicy(maxAttempts = 3) { 1.hours },
+              send = send,
+            )
+          ),
+        )
+        .outbox(Flaky)
+    runCurrent()
+    send.failure = failFirstSendOf("a")
+    val head = outbox.enqueue("a")
+    outbox.enqueue("b")
+    runCurrent()
+    advanceTimeBy(30.minutes)
+    runCurrent()
+    check(factory.backlog.first() == BackingOff(START + 1.hours)) {
+      "setup: the head does not back off"
+    }
+    check(send.attempts == listOf("a")) { "setup: b sent before the discard" }
+
+    send.hold("b")
+    outbox.discard(head.id)
+    runCurrent()
+    check(send.attempts == listOf("a", "b")) { "setup: b did not start sending" }
+
+    val drained = async { factory.awaitDrained() }
+    runCurrent()
+    assertThat(factory.backlog.first()).isEqualTo(Ready)
+    assertThat(drained.isCompleted).isFalse()
+
+    send.release("b")
+    assertThat(drained.await()).isEqualTo(Empty)
+  }
+
+  @Test
+  fun `a heads list read before an insert returns does not report the backlog empty`() = runTest {
+    val rows = inMemoryOutboxStore<String>()
+    val aSent = CompletableDeferred<Unit>()
+    val store =
+      object : OutboxStore<String> by rows {
+        override suspend fun update(entry: OutboxEntry<String>, expected: OutboxStatus): Boolean {
+          val wrote = rows.update(entry, expected)
+          if (entry.payload == "a" && entry.status == OutboxStatus.Sent) {
+            aSent.complete(Unit)
+          }
+          return wrote
+        }
+
+        // The insert of b returns in the same instant as the Sent write of a
+        override suspend fun insert(id: EntryId, key: String, payload: String, rejectKey: String?) {
+          if (payload == "b") {
+            aSent.await()
+          }
+          rows.insert(id, key, payload, rejectKey)
+        }
+      }
+    val factory = factory()
+    val outbox =
+      factory.create(backgroundScope, setOf(Flaky.sender(store = store, send = send))).outbox(Flaky)
+    runCurrent()
+    val seen = mutableListOf<OutboxBacklog>()
+    backgroundScope.launch { factory.backlog.collect { seen += it } }
+    send.hold("a")
+    send.hold("b")
+    outbox.enqueue("a")
+    val later = outbox.enqueue("b", key = "x")
+    runCurrent()
+    val drained = async { factory.awaitDrained() }
+    runCurrent()
+    check(!drained.isCompleted) { "setup: the backlog read drained while a was sending" }
+    seen.clear()
+
+    send.release("a")
+    runCurrent()
+    check(later.stored.state.value == OperationState.Succeeded) { "setup: b is not stored" }
+    check(send.attempts == listOf("a", "b")) { "setup: b did not start sending" }
+
+    // The send of b is held, so nothing is drained
+    assertThat(drained.isCompleted).isFalse()
+    assertThat(seen).doesNotContain(Empty)
+
+    send.release("b")
+    assertThat(drained.await()).isEqualTo(Empty)
+  }
+
+  /** A send failure for the first attempt of [payload] only. */
+  private fun failFirstSendOf(payload: String): (String, Int) -> Throwable? = { sent, attempt ->
+    if (sent == payload && attempt == 1) {
+      IllegalStateException("Transient send failure")
+    } else {
+      null
+    }
+  }
+
+  /**
+   * These rows, with each heads list after the first of a subscription ten minutes late, like a
+   * database whose notifications fall behind.
+   */
+  private fun OutboxStore<String>.withLateHeads(): OutboxStore<String> {
+    val rows = this
+    return object : OutboxStore<String> by rows {
+      override fun heads(): Flow<List<OutboxEntry<String>>> =
+        rows
+          .heads()
+          .withIndex()
+          .onEach {
+            if (it.index > 0) {
+              delay(10.minutes)
+            }
+          }
+          .map { it.value }
+    }
   }
 }
 

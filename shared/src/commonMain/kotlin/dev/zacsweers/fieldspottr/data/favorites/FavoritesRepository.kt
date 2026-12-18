@@ -87,11 +87,12 @@ internal constructor(
   val unsynced: Flow<List<PendingMutation<FavoriteChange>>> = query.pending
 
   /** Turns [group]'s favorite [on] or off. The handle settles once the server has it. */
+  @IgnorableReturnValue
   fun setFavorite(group: String, on: Boolean): Operation = query.mutate(FavoriteChange(group, on))
 
   /** Sends a change the server rejected again. */
-  fun retry(id: EntryId): Operation = query.retry(id)
+  @IgnorableReturnValue fun retry(id: EntryId): Operation = query.retry(id)
 
   /** Drops a change the server rejected, so [favorites] shows the truth without it. */
-  fun discard(id: EntryId): Operation = query.discard(id)
+  @IgnorableReturnValue fun discard(id: EntryId): Operation = query.discard(id)
 }

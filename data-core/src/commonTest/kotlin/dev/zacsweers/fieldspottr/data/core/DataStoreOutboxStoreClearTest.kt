@@ -51,7 +51,7 @@ class DataStoreOutboxStoreClearTest {
       assertThat(caller.isCancelled).isTrue()
       assertThat(storedRows()).isEmpty()
       val reported = mutableListOf<EntryId>()
-      store.onUndecodable { id, _ -> reported += id }
+      val _ = store.onUndecodable { id, _ -> reported += id }
       assertThat(reported).isEmpty()
     }
 
@@ -66,8 +66,8 @@ class DataStoreOutboxStoreClearTest {
       }
     }
     val stores = DataStoreOutboxStores(backgroundScope, directory, fileSystem = fileSystem)
-    stores.open("tags", String.serializer())
-    stores.open("notes", String.serializer())
+    val _ = stores.open("tags", String.serializer())
+    val _ = stores.open("notes", String.serializer())
     lateinit var caller: Job
     afterMove = { caller.cancel() }
 
