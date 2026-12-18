@@ -107,6 +107,7 @@ internal class RealQueryGroup(
   suspend fun change(block: suspend () -> Boolean): Boolean {
     awaitRequests()
     return lock.withLock {
+      ensureOwnerActive(owner.scope)
       generation = Job()
       var completed = false
       try {
@@ -145,6 +146,7 @@ internal class RealQueryGroup(
       val sentIn: Job
       val run: CompletableJob
       lock.withLock {
+        ensureOwnerActive(owner.scope)
         sentIn = generation
         run = Job(parent = sentIn)
         request.sentIn = sentIn
@@ -152,6 +154,7 @@ internal class RealQueryGroup(
       try {
         val answer = send()
         lock.withLock {
+          ensureOwnerActive(owner.scope)
           if (generation === sentIn) {
             store(answer)
             return

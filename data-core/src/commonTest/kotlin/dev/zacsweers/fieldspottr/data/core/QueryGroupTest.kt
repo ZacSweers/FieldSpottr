@@ -38,6 +38,7 @@ import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -1476,6 +1477,85 @@ class QueryGroupTest {
     assertThat(schools.status.value).isEqualTo(Idle)
     assertThat(rows.data.value).isEqualTo(Fetched(Counted(0, 0), START))
   }
+
+  @Test
+  fun `a grouped save that waits for a write never sends once its owner has stopped`() = runTest {
+    val owner =
+      CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext[Job]))
+    // Eager, so the write unwinds inside cancel() and frees the save that waits for it
+    data = testDataScopeFactory(eager = true, clock = testClock(START)).create(owner)
+    group = data.newQueryGroup()
+    val rows = QueryStore.inMemory(Fetched(Counted(0, 0), START))
+    val schools = schools(rows)
+    val write = data.write(group) { awaitCancellation() }
+    val save = schools.save {
+      server.complete()
+      server.answer()
+    }
+
+    owner.cancel()
+    runCurrent()
+
+    assertThat(server.count).isEqualTo(0)
+    assertThat(rows.data.value).isEqualTo(Fetched(Counted(0, 0), START))
+    write.assertCancelled()
+    save.assertCancelled()
+  }
+
+  @Test
+  fun `a grouped fetch that waits for a write never sends once its owner has stopped`() = runTest {
+    val owner =
+      CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext[Job]))
+    // Eager, so the write unwinds inside cancel() and frees the fetch that waits for it
+    data = testDataScopeFactory(eager = true, clock = testClock(START)).create(owner)
+    group = data.newQueryGroup()
+    val rows = QueryStore.inMemory(Fetched(Counted(0, 0), START))
+    val schools = schools(rows)
+    val write = data.write(group) { awaitCancellation() }
+    val refresh = schools.refresh()
+
+    owner.cancel()
+    runCurrent()
+
+    assertThat(fetch.callCount).isEqualTo(0)
+    assertThat(rows.data.value).isEqualTo(Fetched(Counted(0, 0), START))
+    write.assertCancelled()
+    refresh.assertCancelled()
+  }
+
+  @Test
+  fun `a grouped fetch that waits to store its answer never stores it once its owner has stopped`() =
+    runTest {
+      val owner =
+        CoroutineScope(
+          backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext[Job])
+        )
+      // Eager, so the first fetch unwinds inside cancel() and frees the group's lock for the second
+      data = testDataScopeFactory(eager = true, clock = testClock(START)).create(owner)
+      group = data.newQueryGroup()
+      val held = HeldWriteStore(QueryStore.inMemory(Fetched(Counted(0, 0), START)))
+      val rows = QueryStore.inMemory(Fetched(Counted(0, 0), START))
+      val first = schools(held)
+      val second = schools(rows)
+      // Later than the stored fetch time, so a stored answer shows
+      advanceTimeBy(1.minutes)
+      val firstAnswer = server.hold(Read.OnSend)
+      val secondAnswer = server.hold(Read.OnSend)
+      val storing = first.refresh()
+      val waiting = second.refresh()
+      held.holdNextWrite()
+      // The first fetch takes the group's lock and waits in its store call
+      firstAnswer.release()
+      // The second has its answer and waits for the lock
+      secondAnswer.release()
+
+      owner.cancel()
+      runCurrent()
+
+      assertThat(rows.data.value).isEqualTo(Fetched(Counted(0, 0), START))
+      storing.assertCancelled()
+      waiting.assertCancelled()
+    }
 
   // A store call that throws
 
