@@ -55,6 +55,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -244,6 +245,87 @@ class QuerySaveTest {
       publish.complete(Unit)
       save.awaitSucceeded()
       assertThat(reopened).isEqualTo(QueryState(old, Idle, isSaving = true))
+    }
+
+  @Test
+  fun `a collector that opens after a store checked a save tied to the old time shows it saving`() =
+    runTest {
+      val old = Fetched(1, START)
+      val cache = QueryStore.inMemory(old)
+      val publish = CompletableDeferred<Unit>()
+      // Runs the keep rule and then pauses before the answer replaces the old value, like a
+      // transaction that has not committed
+      val query =
+        query(
+          QueryStore.of(
+            data = cache.data,
+            write = { fetched, keepsStored ->
+              val stored = cache.data.value
+              if (stored == null || !keepsStored(stored.fetchedAt, stored.invalidated)) {
+                publish.await()
+                cache.write(fetched)
+              }
+            },
+            clear = cache::clearFetched,
+            invalidate = cache::invalidate,
+          )
+        )
+      val save = query.save { 2 }
+      runCurrent()
+
+      val reopened = query.state.first()
+      publish.complete(Unit)
+      save.awaitSucceeded()
+      assertThat(reopened).isEqualTo(QueryState(old, Idle, isSaving = true))
+    }
+
+  @Test
+  fun `a late read of the first of two saves in one millisecond shows the second as saving`() =
+    runTest {
+      val cache = QueryStore.inMemory(Fetched(1, START))
+      val shows = CompletableDeferred<Unit>()
+      val returns = CompletableDeferred<Unit>()
+      // The second answer reaches a collector late, and its write returns later still
+      val store =
+        HeldStoreReadQueryStore(
+          QueryStore.of(
+            data =
+              cache.data.onEach {
+                if (it?.value == 6) {
+                  shows.await()
+                }
+              },
+            write = { fetched, keepsStored ->
+              cache.writeFetched(fetched, keepsStored)
+              if (fetched.value == 6) {
+                returns.await()
+              }
+            },
+            clear = cache::clearFetched,
+            invalidate = cache::invalidate,
+          )
+        )
+      val query = query(store)
+      advanceTimeBy(1.minutes)
+      val seen = collect(query.state)
+      // Holds the read that the collector starts when the first save settles, after it read 5
+      store.holdNextRead(HeldRead.AfterFirstValue)
+      query.save { 5 }.awaitSucceeded()
+      runCurrent()
+      val before = seen.size
+      // The clock has not moved, so both answers carry one fetch time
+      val second = query.save { 6 }
+      runCurrent()
+
+      store.release()
+      runCurrent()
+      val first = Fetched(5, START + 1.minutes)
+      assertThat(seen.last()).isEqualTo(QueryState(first, Idle, isSaving = true))
+      shows.complete(Unit)
+      returns.complete(Unit)
+      second.awaitSucceeded()
+      runCurrent()
+      assertSaveShown(seen.drop(before), answer = Fetched(6, START + 1.minutes))
     }
 
   @Test
@@ -708,6 +790,26 @@ class QuerySaveTest {
     assertThat(save.state.value).isEqualTo(OperationState.Cancelled)
     assertThat(store.data.value).isEqualTo(Fetched(1, START))
     assertThat(query.state.first().isSaving).isFalse()
+    factory.assertNoFailures()
+  }
+
+  @Test
+  fun `a queued save never sends once its owner has stopped`() = runTest {
+    val owner =
+      CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext.job))
+    // Eager, so the running save unwinds inside cancel() and frees the queued save's turn
+    val factory = testDataScopeFactory(eager = true, clock = testClock(START))
+    val store = QueryStore.inMemory(Fetched(1, START))
+    val query = factory.create(owner).query(store, Freshness.staleAfter(1.hours), fetch = fetch)
+    val running = query.save { awaitCancellation() }
+    val queued = query.save { write() }
+
+    owner.cancel()
+    runCurrent()
+    assertThat(write.callCount).isEqualTo(0)
+    assertThat(running.state.value).isEqualTo(OperationState.Cancelled)
+    assertThat(queued.state.value).isEqualTo(OperationState.Cancelled)
+    assertThat(store.data.value).isEqualTo(Fetched(1, START))
     factory.assertNoFailures()
   }
 

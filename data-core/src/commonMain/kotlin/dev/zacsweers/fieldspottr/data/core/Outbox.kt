@@ -149,10 +149,10 @@ class UnreadableEntryException(val outbox: String, val id: EntryId, cause: Throw
  * A failed commit retries locally with backoff. Later local commits on that key wait. The sender
  * does not repeat a successful request just because its local commit failed.
  *
- * Delivery can repeat after a crash or an unsuccessful status write. After a failed status write,
- * the entry sends again after a pause that doubles up to 1 minute, which can come before the retry
- * policy's delay. Send [EntryId.value] as the server's idempotency key. An operation follows one
- * attempt through its automatic retries. An explicit retry returns a new handle. Use [operation] to
+ * Delivery can repeat after a crash or an unsuccessful status write. A retry delay that could not
+ * be written is written again before the entry sends, so the entry waits for it while the owner
+ * lives. Send [EntryId.value] as the server's idempotency key. An operation follows one attempt
+ * through its automatic retries. An explicit retry returns a new handle. Use [operation] to
  * reattach after restart. Cancellation of the owner ends its handles and leaves stored entries for
  * the next owner.
  */

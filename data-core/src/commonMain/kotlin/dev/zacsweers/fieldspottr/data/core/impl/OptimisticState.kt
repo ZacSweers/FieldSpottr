@@ -8,6 +8,7 @@ import dev.zacsweers.fieldspottr.data.core.KeyedMutation
 import dev.zacsweers.fieldspottr.data.core.OutboxEntry
 import dev.zacsweers.fieldspottr.data.core.OutboxStatus
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.nanoseconds
 import kotlin.time.Instant
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.PersistentMap
@@ -572,13 +573,17 @@ internal class OptimisticState<K, T, M>(
  * change back: [truth] itself when [replaced] says the server answered with it, else the change
  * applied again. [folded] is the value the newest overlapping fetch was written as.
  *
+ * [landing] is set once the row is known to hold the change. From then on the row is right as it
+ * is, also when another writer edits or removes it, as [landedIn] describes.
+ *
  * Records stay small. Only the newest record on a key keeps its value and its fold, and a record of
  * a server answer keeps its answer while it is the newest answer, since a slow fetch gets it back.
  * The rest keep only the change and its send time, as [withoutValue] and [marked] decide.
  *
  * [shown] says the list showed the row, [passed] that the list has moved past it, and [confirmed]
- * that a fetch from after the send landed. [answerUnknown] says the server's answer could not be
- * decoded, so a truth with this change folded in is an estimate. A record goes when it expires.
+ * that a fetch from after the send landed, which marks a server answer on record stale.
+ * [answerUnknown] says the server's answer could not be decoded, so a truth with this change folded
+ * in is an estimate. A record goes when it expires.
  */
 internal class CommittedMutation<K, T, M>(
   val change: EntryId,
@@ -593,6 +598,7 @@ internal class CommittedMutation<K, T, M>(
   val passed: Boolean = false,
   val confirmed: Boolean = false,
   val answerUnknown: Boolean = false,
+  val landing: Landing? = null,
 ) {
   private fun copy(
     truth: Fetched<T>? = this.truth,
@@ -601,6 +607,7 @@ internal class CommittedMutation<K, T, M>(
     shown: Boolean = this.shown,
     passed: Boolean = this.passed,
     confirmed: Boolean = this.confirmed,
+    landing: Landing? = this.landing,
   ): CommittedMutation<K, T, M> =
     CommittedMutation(
       change,
@@ -615,25 +622,36 @@ internal class CommittedMutation<K, T, M>(
       passed,
       confirmed,
       answerUnknown,
+      landing,
     )
 
   /**
    * This record with its list and fetch marks set. Once it is passed and confirmed, it drops its
    * folds and, unless it keeps a server answer, its own value, as [withoutValue] says. Only a late
-   * reader would need them.
+   * reader would need them. Once it is confirmed, its server answer is marked stale.
    */
   fun marked(
     shown: Boolean = this.shown,
     passed: Boolean = this.passed,
     confirmed: Boolean = this.confirmed,
-  ): CommittedMutation<K, T, M> =
-    if (shown == this.shown && passed == this.passed && confirmed == this.confirmed) {
-      this
-    } else if (passed && confirmed) {
-      copy(shown = shown, passed = true, confirmed = true).withoutValue(newerAnswer = false)
+  ): CommittedMutation<K, T, M> {
+    val next =
+      if (shown == this.shown && passed == this.passed && confirmed == this.confirmed) {
+        this
+      } else if (passed && confirmed) {
+        copy(shown = shown, passed = true, confirmed = true).withoutValue(newerAnswer = false)
+      } else {
+        copy(shown = shown, passed = passed, confirmed = confirmed)
+      }
+    // The value that confirmed this record is newer than a server answer it keeps. So the answer
+    // is only a fallback from here on, and counts as stale wherever it is put back, like by a
+    // clear through the store.
+    return if (confirmed && !this.confirmed) {
+      next.invalidated()
     } else {
-      copy(shown = shown, passed = passed, confirmed = confirmed)
+      next
     }
+  }
 
   /** Whether a truth for [key] fetched at [fetchedAt] read the server after this send. */
   fun confirmedBy(key: K, fetchedAt: Instant?): Boolean =
@@ -649,6 +667,31 @@ internal class CommittedMutation<K, T, M>(
     return (hasValue && (truth == null) == (stored == null) && truth?.value == stored?.value) ||
       folded?.holds(stored) == true
   }
+
+  /**
+   * This record after [next], a landing in a row with its change in it. An older landing stays when
+   * the row kept its fetch time, was never fetched, or was fetched after the send, since the change
+   * needs no newer one there. A late reader can still have the row of the older landing, and an
+   * edit may have undone the change in it.
+   */
+  fun landed(next: Landing): CommittedMutation<K, T, M> {
+    val keepsOlder =
+      landing != null &&
+        (landing.isInRowFrom(next.fetchedAt) || next.fetchedAt?.isAfterSend(sentAt) == true)
+    return if (keepsOlder) {
+      this
+    } else {
+      copy(landing = next)
+    }
+  }
+
+  /**
+   * Whether this change landed in the row that [read] gave, so the row is right as it is. An edit
+   * keeps the row's fetch time, and a row that is gone or never fetched comes from no fetch. A row
+   * with another fetch time comes from another writer's fetch, which can lack the change.
+   */
+  fun landedIn(read: TruthRead<T>): Boolean =
+    landing != null && landing.number <= read.landings && landing.isInRowFrom(read.truth?.fetchedAt)
 
   /** This record with its server answer marked stale. A record without one stays as it is. */
   fun invalidated(): CommittedMutation<K, T, M> =
@@ -686,6 +729,31 @@ internal class CommittedMutation<K, T, M>(
   /** Whether the send is old enough at [now] that no fetch from before it still runs. */
   fun isExpired(now: Instant): Boolean = now - sentAt >= RECORD_LIFETIME
 }
+
+/**
+ * The point from which a key's row is known to hold a sent change: a write that brought it
+ * returned, or its commit found a row fetched after the send. [number] counts the key's landings
+ * from 1. [fetchedAt] is when the row was fetched, or null when it never was.
+ */
+internal class Landing(val number: Int, val fetchedAt: Instant?) {
+  /**
+   * Whether a row that was fetched at [time] can be the landed one, maybe edited since, or comes
+   * from no fetch. The fetch of another query can begin in the same millisecond, so the times must
+   * be equal. A store can cut the time to whole microseconds or milliseconds, so those count too.
+   */
+  fun isInRowFrom(time: Instant?): Boolean =
+    time == null ||
+      time == fetchedAt ||
+      (fetchedAt != null && (time == fetchedAt.cutTo(1_000) || time == fetchedAt.cutTo(1_000_000)))
+
+  private fun Instant.cutTo(nanos: Int): Instant = this - (nanosecondsOfSecond % nanos).nanoseconds
+}
+
+/**
+ * A key's truth as one read of the base store gave it. The read began after the key's first
+ * [landings] landings, so the truth can be from before any later one.
+ */
+internal class TruthRead<T>(val truth: Fetched<T>?, val landings: Int)
 
 /**
  * The value a fetch was written as, or nothing stored when the folded changes removed it. It keeps

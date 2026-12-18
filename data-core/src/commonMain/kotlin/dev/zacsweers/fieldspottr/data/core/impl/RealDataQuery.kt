@@ -537,8 +537,7 @@ internal class RealDataQuery<T>(
       }
       if (currentCoroutineContext().isActive) {
         failedSave = t
-        runCatchingCancellable { markStale { optimistic?.saveFailed() ?: store.invalidate() } }
-          .onFailure(onFailure)
+        runCatchingCancellable { markStale { store.invalidate() } }.onFailure(onFailure)
       }
       throw t
     }
@@ -700,10 +699,12 @@ internal class RealDataQuery<T>(
         0
       }
     progress.update {
+      val revision = it.revision + 1
+      it.write?.revision = revision
       QueryProgress(
         status = FetchStatus.Idle,
         saves = it.saves - answered,
-        revision = it.revision + 1,
+        revision = revision,
         // The last observer can leave during the readback.
         snapshot =
           if (watching.load() != null) {
@@ -731,6 +732,11 @@ internal class RealDataQuery<T>(
       throw CancellationException("Replaced by a forced fetch")
     }
     permits?.acquire()
+    if (!scope.isActive) {
+      // Only for an owner that stopped. A fetch that was cancelled itself frees the permit below.
+      permits?.release()
+      ensureOwnerActive(scope)
+    }
     try {
       val started: Int
       val markToken: Long

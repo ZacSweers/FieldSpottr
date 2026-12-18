@@ -95,6 +95,32 @@ class QueryStateTest {
   }
 
   @Test
+  fun `state shows a refresh that only clears the stale flag as idle before its write returns`() =
+    runTest {
+      val store = LaggingQueryStore<Int>(writeReturnsAfter = 1.seconds)
+      store.delegate.update { Fetched(1, START, invalidated = true) }
+      val query = query(store)
+      val seen = mutableListOf<QueryState<Int>>()
+      backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+        query.state.collect { seen += it }
+      }
+      runCurrent()
+
+      // The first fetch returns 1 at the stored time, so only the flag changes
+      val refresh = query.refresh()
+      runCurrent()
+      assertThat(seen.last()).isEqualTo(QueryState(Fetched(1, START), Idle))
+
+      refresh.awaitSucceeded()
+      assertThat(seen)
+        .containsExactly(
+          QueryState(Fetched(1, START, invalidated = true), Idle),
+          QueryState(Fetched(1, START, invalidated = true), Fetching(forced = true)),
+          QueryState(Fetched(1, START), Idle),
+        )
+    }
+
+  @Test
   fun `every collector of state over a store that lags shows the refresh in order`() = runTest {
     val store = LaggingQueryStore<Int>(lag = 1.seconds)
     store.delegate.update { Fetched(0, START) }

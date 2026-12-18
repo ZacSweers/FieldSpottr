@@ -8,6 +8,7 @@ import assertk.assertions.containsExactly
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNotSameInstanceAs
 import assertk.assertions.isSameInstanceAs
+import assertk.assertions.isTrue
 import dev.zacsweers.fieldspottr.data.core.FetchStatus.Fetching
 import dev.zacsweers.fieldspottr.data.core.FetchStatus.Idle
 import dev.zacsweers.fieldspottr.data.core.testing.RecordingQueryStore
@@ -27,6 +28,7 @@ import dev.zacsweers.fieldspottr.data.core.testing.writeFetched
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -410,6 +412,128 @@ class QueryInvalidationTest {
     numbers.assertNoFailures()
   }
 
+  /**
+   * A count whose sender holds its answer of 1 while the server moves on to 2 and the query is
+   * invalidated. The answer may be older than the server's value, so it lands stale.
+   */
+  @Test
+  fun `an invalidate while a change is being sent makes the next check fetch`() = runTest {
+    var count = 0
+    var fetches = 0
+    val answer = CompletableDeferred<Unit>()
+    val sending = CompletableDeferred<Unit>()
+    val numbers =
+      testDataScopeFactory(clock = testClock(START))
+        .create(
+          backgroundScope,
+          setOf(
+            Count.sender { change, _ ->
+              count += change
+              val sent = count
+              sending.complete(Unit)
+              answer.await()
+              sent
+            }
+          ),
+        )
+    val base = QueryStore.inMemory(Fetched(0, START))
+    val store = numbers.optimisticStore(Count, base = base, apply = { v, d -> (v ?: 0) + d })
+    val query =
+      numbers.query(store, Freshness.NeverStale) {
+        fetches++
+        count
+      }
+    advanceTimeBy(1.minutes)
+    val change = store.mutate(1)
+    runCurrent()
+    assertThat(sending.isCompleted).isTrue()
+
+    advanceTimeBy(1.minutes)
+    count = 2
+    query.invalidate().awaitSucceeded()
+    advanceTimeBy(1.minutes)
+    answer.complete(Unit)
+    change.awaitSucceeded()
+    runCurrent()
+
+    // A fetch that starts in the send's last millisecond cannot prove it read the change
+    advanceTimeBy(1.seconds)
+    query.requestFetch(force = false).awaitSucceeded()
+    assertThat(fetches).isEqualTo(1)
+    assertThat(store.data.first()?.value).isEqualTo(2)
+    numbers.assertNoFailures()
+  }
+
+  @Test
+  fun `an invalidateAll during a send makes the next check of a key with no query fetch`() =
+    runTest {
+      invalidateAllWhileSending(collected = false)
+    }
+
+  @Test
+  fun `an invalidateAll during a send makes the next check of a collected key fetch`() = runTest {
+    invalidateAllWhileSending(collected = true)
+  }
+
+  /**
+   * Key a's sender holds its answer of 1 while the server moves on to 2 and every key is
+   * invalidated, then the next check of key a fetches and shows 2. With [collected], a collector
+   * holds key a's query during the call, so the call reaches its store. Without it, key a has no
+   * query then.
+   */
+  private suspend fun TestScope.invalidateAllWhileSending(collected: Boolean) {
+    val counts = mutableMapOf("a" to 0)
+    val calls = mutableListOf<String>()
+    val answer = CompletableDeferred<Unit>()
+    val sending = CompletableDeferred<Unit>()
+    val numbers =
+      testDataScopeFactory(clock = testClock(START))
+        .create(
+          backgroundScope,
+          setOf(
+            KeyedCount.sender { change, _ ->
+              counts[change.key] = counts.getValue(change.key) + change.mutation
+              val sent = counts.getValue(change.key)
+              sending.complete(Unit)
+              answer.await()
+              sent
+            }
+          ),
+        )
+    val stores = QueryStore.inMemoryByKey<String, Int>()
+    stores("a").write(Fetched(0, START))
+    val sets = numbers.optimisticStores(KeyedCount, base = stores, apply = { v, d -> (v ?: 0) + d })
+    val queries =
+      numbers.keyed(sets, Freshness.NeverStale) { key ->
+        calls += key
+        counts.getValue(key)
+      }
+    if (collected) {
+      backgroundScope.launch { queries.state("a").collect {} }
+    }
+    runCurrent()
+
+    advanceTimeBy(1.minutes)
+    val change = sets.mutate("a", 1)
+    runCurrent()
+    assertThat(sending.isCompleted).isTrue()
+
+    advanceTimeBy(1.minutes)
+    counts["a"] = 2
+    queries.invalidateAll().awaitSucceeded()
+    advanceTimeBy(1.minutes)
+    answer.complete(Unit)
+    change.awaitSucceeded()
+    runCurrent()
+
+    // A fetch that starts in the send's last millisecond cannot prove it read the change
+    advanceTimeBy(1.seconds)
+    queries.requestFetch("a", force = false).awaitSucceeded()
+    assertThat(calls).containsExactly("a")
+    assertThat(queries.data("a").first()?.value).isEqualTo(2)
+    numbers.assertNoFailures()
+  }
+
   @Test
   fun `invalidateAndRefresh shows the cached value until the new one and shares its fetch`() =
     runTest {
@@ -585,5 +709,11 @@ class QueryInvalidationTest {
 
   private companion object {
     val START: Instant = Instant.parse("2026-06-10T12:00:00Z")
+
+    /** A count's outbox, whose server answers with its count. */
+    val Count = OutboxKey.replying<Int, Int>("invalidatedCount")
+
+    /** The outbox of a count per key, whose server answers with the key's count. */
+    val KeyedCount = OutboxKey.replying<KeyedMutation<String, Int>, Int>("invalidatedKeyedCount")
   }
 }

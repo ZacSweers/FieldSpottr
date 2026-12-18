@@ -9,6 +9,7 @@ import dev.zacsweers.fieldspottr.data.core.OperationState
 import dev.zacsweers.fieldspottr.data.core.QueryState
 import dev.zacsweers.fieldspottr.data.core.sameFetched
 import dev.zacsweers.fieldspottr.data.core.sameState
+import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.time.Clock
@@ -60,9 +61,6 @@ internal fun <T> observeQuery(
 
       while (true) {
         val current = progress.value
-        if (current.write !== visibleWrite) {
-          visibleWrite = null
-        }
         if (current.status is FetchStatus.Fetching) {
           checking = null
         }
@@ -75,8 +73,17 @@ internal fun <T> observeQuery(
             // Ignore any buffered values from the old subscription. With no snapshot, wait for
             // the new read before publishing Idle. ShownValue(null, false) is a valid empty read.
             reads = subscribe(read(), reads)
-            latest = snapshot
+            // A value read since this write can be newer than the snapshot, like an edit made
+            // after the snapshot's read began, so it stays until the new read. The fetch times
+            // count too, since isVisible can take another writer's row for the answer.
+            if (visibleWrite?.revision != revision || !latest.isAsNewAs(snapshot)) {
+              latest = snapshot
+              visibleWrite = null
+            }
           }
+        }
+        if (current.write !== visibleWrite) {
+          visibleWrite = null
         }
         latest?.let { emit(current.state(it, visibleWrite, checking != null)) }
 
@@ -102,6 +109,13 @@ internal fun <T> observeQuery(
 private fun ShownValue<*>.matches(other: ShownValue<*>?): Boolean =
   other != null && unconfirmed == other.unconfirmed && sameFetched(fetched, other.fetched)
 
+/** Whether both values were fetched, and the fetch of [other] did not begin after this one's. */
+private fun ShownValue<*>?.isAsNewAs(other: ShownValue<*>?): Boolean {
+  val time = this?.fetched?.fetchedAt
+  val otherTime = other?.fetched?.fetchedAt
+  return time != null && otherTime != null && time >= otherTime
+}
+
 /** Keep a keyed store pinned until the replacement subscription has acquired its first value. */
 private fun <T> CoroutineScope.subscribe(
   values: Flow<T>,
@@ -126,6 +140,8 @@ private fun <T> CoroutineScope.subscribe(
  * writes, and only a completed write moves it. [snapshot] is what the store showed right after that
  * write, read while the query had a watcher. A new status or the last observer leaving clears it. A
  * collector that sees a new [revision] reads the store again unless [snapshot] matches its value.
+ * Until then it shows [snapshot], or its own value if it saw this write and that value comes from
+ * no older fetch.
  */
 internal data class QueryProgress<T>(
   val status: FetchStatus,
@@ -159,14 +175,23 @@ internal class QueryWrite<T>(
   private val clock: Clock,
 ) {
   private val fetchedAt = checkNotNull(answer.fetchedAt)
+  // Durable stores can round timestamps to whole milliseconds.
+  private val writtenAt = fetchedAt.toEpochMilliseconds()
+  /** The [QueryProgress.revision] that this write completed as, or 0 when it did not complete. */
+  @Volatile var revision: Long = 0
   private val checked = AtomicBoolean(false)
+  // Whether the record that the store's last check found has the answer's own millisecond
+  private val tied = AtomicBoolean(false)
 
   /**
    * A stored record newer than the answer and not dated ahead of the clock stays, unless it is
    * invalidated and the answer is not. An equal time is this answer's own or as new, so it is
    * replaced. An outdated answer is stale itself, so it also keeps a newer invalidated value.
+   *
+   * It also notes whether the stored record has the answer's own millisecond, for [isVisible].
    */
   fun keepsStored(storedAt: Instant?, invalidated: Boolean): Boolean {
+    tied.store(storedAt?.toEpochMilliseconds() == writtenAt)
     checked.store(true)
     return (answer.invalidated || !invalidated) &&
       storedAt != null &&
@@ -178,15 +203,19 @@ internal class QueryWrite<T>(
    * Whether [next], read after [previous], shows this write's answer, so a collector shows `Idle`
    * with it. A record older than the answer is from before the write. Against a known [previous], a
    * record that appeared, went away or changed its fetch time counts as shown, since it holds
-   * nothing older than the answer. An equal time and value is a change of the flag alone, like a
-   * late invalidation. Otherwise the record must carry the answer's time and flag, and its value
-   * until the store has checked the write, which may round the value or overlay pending mutations.
+   * nothing older than the answer. An equal time and value is a change of the flag alone. A flag
+   * that was set is a late invalidation, which does not count. Only a write clears the flag, so
+   * that record goes to the last check like every other one. There the record must carry the
+   * answer's time and flag, and its value until the store has checked the write, which may round
+   * the value or overlay pending mutations.
+   *
+   * With no [previous], a late read of the record that the write replaces looks like the answer
+   * when both have one millisecond. So when the store's check found such a record, the record must
+   * carry the answer's value there.
    */
   fun isVisible(previous: ShownValue<T>?, next: ShownValue<T>): Boolean {
     val record = next.fetched
     val before = previous?.fetched
-    // Durable stores can round timestamps to whole milliseconds.
-    val writtenAt = fetchedAt.toEpochMilliseconds()
     val at = record?.fetchedAt?.toEpochMilliseconds()
     if (at != null && at < writtenAt) {
       return false
@@ -199,16 +228,20 @@ internal class QueryWrite<T>(
       if (record.fetchedAt != before.fetchedAt) {
         return true
       }
-      // A delayed invalidation can have the same timestamp as the answer.
-      if (record.value == before.value) {
+      // A delayed invalidation can have the same timestamp as the answer, so a flag that was set
+      // does not count. Only a write clears the flag, so a flag that was cleared goes on to the
+      // last check.
+      if (record.value == before.value && (record.invalidated || !before.invalidated)) {
         return false
       }
     }
 
-    // Once the store checks the write, it can round the value or overlay pending mutations.
+    // Once the store checks the write, it can round the value or overlay pending mutations. With
+    // nothing to compare, the time must also tell the answer from the record it replaced.
+    val valueCanDiffer = checked.load() && (previous != null || !tied.load())
     return record != null &&
       at == writtenAt &&
       record.invalidated == answer.invalidated &&
-      (checked.load() || record.value == answer.value)
+      (valueCanDiffer || record.value == answer.value)
   }
 }

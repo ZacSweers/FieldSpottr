@@ -385,7 +385,11 @@ private class RealDataScope(
       }
     // Guarded once for the set, so every key's query shares it
     val own = onFailure?.let { guarded(scope, it) }
-    return RealKeyedDataQueries(factory.clock) { key, context ->
+    // The store set hears invalidateAll() itself, since the call reaches no store of a key without
+    // a query. A set wrapped in another function gets no hook.
+    val onInvalidateAll =
+      (store as? RealOptimisticQueryStores<*, *, *>)?.let { set -> { set.markAllOverlapped() } }
+    return RealKeyedDataQueries(factory.clock, onInvalidateAll) { key, context ->
       newQuery(
         store(key),
         { fetch(key) },

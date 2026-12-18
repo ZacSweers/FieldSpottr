@@ -11,6 +11,8 @@ import dev.zacsweers.fieldspottr.data.core.FetchStatus.Fetching
 import dev.zacsweers.fieldspottr.data.core.FetchStatus.Idle
 import dev.zacsweers.fieldspottr.data.core.impl.OptimisticView
 import dev.zacsweers.fieldspottr.data.core.impl.ShownValue
+import dev.zacsweers.fieldspottr.data.core.testing.HeldStoreReadQueryStore
+import dev.zacsweers.fieldspottr.data.core.testing.HeldStoreReadQueryStore.HeldRead
 import dev.zacsweers.fieldspottr.data.core.testing.LaggingQueryStore
 import dev.zacsweers.fieldspottr.data.core.testing.RecordingQueryStore
 import dev.zacsweers.fieldspottr.data.core.testing.TestDataScope
@@ -22,10 +24,13 @@ import dev.zacsweers.fieldspottr.data.core.testing.testClock
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScope
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.microseconds
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -66,8 +71,6 @@ class QueryStateAutoFetchTest {
 
           override suspend fun writeSaved(fetched: Fetched<Int>, keepsStored: KeepsStored) =
             base.writeFetched(fetched, keepsStored)
-
-          override suspend fun saveFailed() = base.invalidate()
         }
       val query = query(store)
       val states = mutableListOf<QueryState<Int>>()
@@ -217,6 +220,124 @@ class QueryStateAutoFetchTest {
           QueryState(Fetched(0, START), Fetching(forced = true)),
           QueryState(fetched, Idle),
         )
+    }
+  }
+
+  /**
+   * The refresh answers with the stored value. The read that follows its write began before the
+   * edit, so it misses the edit.
+   */
+  @Test
+  fun `an edit during the read after a refresh never goes back to the refreshed value`() = runTest {
+    val store = LaggingQueryStore<Int>()
+    store.delegate.update { Fetched(4, START) }
+    val query = query(store)
+    fetch.respond = { 4 }
+    val seen = mutableListOf<QueryState<Int>>()
+    backgroundScope.launch { query.stateAutoFetch.collect { seen += it } }
+    runCurrent()
+
+    store.firstReadTakes = 1.seconds
+    val refresh = query.refresh()
+    runCurrent()
+    store.delegate.update { it?.copy(value = 5) }
+    refresh.awaitSucceeded()
+    advanceTimeBy(5.seconds)
+
+    assertThat(seen)
+      .containsExactly(
+        QueryState(Fetched(4, START), Idle),
+        QueryState(Fetched(4, START), Fetching(forced = true)),
+        QueryState(Fetched(5, START), Idle),
+      )
+  }
+
+  /**
+   * Another writer removes the row, or stores a fetch from the same millisecond. The collector sees
+   * that while the refresh reads its answer back.
+   */
+  @Test
+  fun `a row changed right before a refresh never hides its answer`() = runTest {
+    for (removed in listOf(true, false)) {
+      val store = LaggingQueryStore<Int>(lag = 2.seconds)
+      store.delegate.update { Fetched(0, START) }
+      val query = query(store)
+      fetch.respond = { 1 }
+      val seen = mutableListOf<Pair<Int?, FetchStatus>>()
+      backgroundScope.launch { query.stateAutoFetch.collect { seen += it.value to it.status } }
+      runCurrent()
+
+      store.firstReadTakes = 3.seconds
+      store.delegate.update { Fetched(7, data.clock.now()).takeUnless { removed } }
+      runCurrent()
+      data.clock.shift(100.microseconds)
+      query.refresh().awaitSucceeded()
+      runCurrent()
+      assertThat(seen.last()).isEqualTo(1 to Idle)
+    }
+  }
+
+  /** The first read waits until the second save's value is in the store. That save still runs. */
+  @Test
+  fun `a collector whose first read waits never shows an earlier save as done`() = runTest {
+    val rows = LaggingQueryStore<Int>(writeReturnsAfter = 5.seconds)
+    rows.delegate.update { Fetched(0, START) }
+    val store = HeldStoreReadQueryStore(rows)
+    val query = query(store)
+    backgroundScope.launch { query.stateAutoFetch.collect {} }
+    runCurrent()
+    store.holdNextRead(HeldRead.BeforeSubscribe)
+    val seen = mutableListOf<Pair<Int?, Boolean>>()
+    backgroundScope.launch { query.state.collect { seen += it.value to it.isSaving } }
+    runCurrent()
+
+    query.save { 1 }.awaitSucceeded()
+    val second = query.save { 2 }
+    runCurrent()
+    rows.firstReadTakes = 1.seconds
+    store.release()
+    second.awaitSucceeded()
+    assertThat(seen).containsExactly(1 to true, 2 to false)
+  }
+
+  /**
+   * The first save's value shows, and then its store call returns or fails. The second save has
+   * settled before the collector goes on. Both have the same fetch time.
+   */
+  @Test
+  fun `a busy collector goes on with the newest save`() = runTest {
+    for (fails in listOf(false, true)) {
+      val rows = LaggingQueryStore<Int>()
+      rows.delegate.update { Fetched(0, START) }
+      val store =
+        object : QueryStore<Int> by rows {
+          override suspend fun writeFetched(fetched: Fetched<Int>, keepsStored: KeepsStored) {
+            rows.writeFetched(fetched, keepsStored)
+            // Lets the collector see the value
+            delay(1.milliseconds)
+            this@QueryStateAutoFetchTest.data.clock.shift((-1).milliseconds)
+            if (fails && fetched.value == 1) {
+              throw offline
+            }
+          }
+        }
+      val query = query(store)
+      val seen = mutableListOf<Pair<Int?, Boolean>>()
+      backgroundScope.launch {
+        query.stateAutoFetch.collect {
+          seen += it.value to it.isSaving
+          if (it.value == 1) {
+            delay(5.seconds)
+          }
+        }
+      }
+      runCurrent()
+
+      query.save { 1 }
+      query.save { 2 }.awaitSucceeded()
+      rows.firstReadTakes = 1.seconds
+      advanceTimeBy(10.seconds)
+      assertThat(seen).containsExactly(0 to false, 0 to true, 1 to true, 2 to false)
     }
   }
 

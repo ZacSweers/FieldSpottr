@@ -160,6 +160,24 @@ class ActionRunnerTest {
   }
 
   @Test
+  fun `a queued command never starts once its owner has stopped`() = runTest {
+    val owner =
+      CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext.job))
+    // Eager, so the running command unwinds inside cancel() and frees the queued command's turn
+    val actions = testDataScopeFactory(eager = true).create(owner).newActionRunner()
+    var ran = 0
+    val running = actions.run { awaitCancellation() }
+    val queued = actions.run { ran++ }
+
+    owner.cancel()
+    testScheduler.runCurrent()
+
+    assertThat(ran).isEqualTo(0)
+    running.assertCancelled()
+    queued.assertCancelled()
+  }
+
+  @Test
   fun `queued supersede commands run only the newest block`() = runTest {
     val actions = actions()
     val ran = mutableListOf<String>()
