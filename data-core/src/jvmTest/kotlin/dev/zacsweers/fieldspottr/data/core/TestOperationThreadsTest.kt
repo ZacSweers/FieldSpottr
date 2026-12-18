@@ -36,7 +36,8 @@ class TestOperationThreadsTest {
   fun `start never replaces a state another thread settled`() {
     repeat(ROUNDS) {
       val handle = TestOperation()
-      together({ handle.start() }, { handle.cancel() })
+      // start throws when cancel settled the handle first, which is one of the orders raced here
+      val _ = together({ handle.start() }, { handle.cancel() })
 
       assertThat(handle.state.value).isEqualTo(OperationState.Cancelled)
     }

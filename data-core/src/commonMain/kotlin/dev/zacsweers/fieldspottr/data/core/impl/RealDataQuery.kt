@@ -583,8 +583,9 @@ internal class RealDataQuery<T>(
         storeAnswer(requestAnswer(write), counted)
       } else {
         earlierWrites?.join()
-        // The ticket and time follow the wait for the save's turn
-        group.change {
+        // The ticket and time follow the wait for the save's turn. The block returns only true, so
+        // the result says nothing.
+        val _ = group.change {
           storeAnswer(requestAnswer(write), counted)
           true
         }

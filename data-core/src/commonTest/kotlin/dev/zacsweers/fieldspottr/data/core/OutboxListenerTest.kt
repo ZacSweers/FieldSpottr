@@ -121,7 +121,7 @@ class OutboxListenerTest {
       runCurrent()
       assertThat(heard).containsExactly("send ${id.value} #1", "sent ${id.value} #1 Accepted")
 
-      data.outbox(Changes, revert = send::revert)
+      val _ = data.outbox(Changes, revert = send::revert)
       runCurrent()
 
       assertThat(heard.last()).isEqualTo("committed ${id.value}")

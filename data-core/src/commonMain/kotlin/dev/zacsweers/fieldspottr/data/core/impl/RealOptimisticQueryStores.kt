@@ -470,6 +470,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
    * that keeps the known map instance, like most new lists, keeps every timer, so it skips the
    * scan.
    */
+  @IgnorableReturnValue
   private inline fun edit(
     transform: (OptimisticState<K, T, M>) -> OptimisticState<K, T, M>
   ): OptimisticState<K, T, M> {

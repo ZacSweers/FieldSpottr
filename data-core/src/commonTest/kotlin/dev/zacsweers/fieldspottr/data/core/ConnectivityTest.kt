@@ -400,7 +400,7 @@ class ConnectivityTest {
   @Test
   fun `a data scope without senders leaves the network uncollected`() = runTest {
     val data = testDataScope(clock = testClock(START))
-    data.query(store, Freshness.staleAfter(1.hours), fetch = serverFetch(data.online))
+    val _ = data.query(store, Freshness.staleAfter(1.hours), fetch = serverFetch(data.online))
     runCurrent()
 
     assertThat(data.online.subscriptionCount.value).isEqualTo(0)

@@ -117,7 +117,7 @@ class OutboxReplyEncodingTest {
     val sender =
       OutboxSender(Plain, { _, _ -> Delivery.Replaced("secret") }, null, null, onFailure = null)
 
-    factory.create(backgroundScope, setOf(sender))
+    val _ = factory.create(backgroundScope, setOf(sender))
     runCurrent()
 
     val failure = factory.actionFailures.take().single()
@@ -180,7 +180,7 @@ class OutboxReplyEncodingTest {
     val replies = rows.entries().first().map { it.reply }
 
     val truth = QueryStore.inMemory<String?>(Fetched("a", START - 1.hours))
-    data.optimisticStore(Nullable, base = truth, apply = ::appendOnce)
+    val _ = data.optimisticStore(Nullable, base = truth, apply = ::appendOnce)
     rows.entries().first { it.isEmpty() }
 
     // n's null answer replaced the truth, and then b applied on top of it

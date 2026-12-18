@@ -26,7 +26,9 @@ class FieldSpottrApplication : Application(), Configuration.Provider {
     get() =
       Configuration.Builder()
         .setWorkerFactory(
-          OutboxDrainWorkerFactory(fsGraph.dataScopeFactory) { fsGraph.appDataScope }
+          OutboxDrainWorkerFactory(fsGraph.dataScopeFactory) {
+            val _ = fsGraph.appDataScope
+          }
         )
         .build()
 

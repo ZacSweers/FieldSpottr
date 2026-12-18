@@ -1,12 +1,20 @@
 // Copyright (C) 2026 Zac Sweers
 // SPDX-License-Identifier: Apache-2.0
+import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
+import org.jetbrains.kotlin.gradle.dsl.ReturnValueCheckerMode
+
 plugins {
   application
   alias(libs.plugins.kotlin.jvm)
   alias(libs.plugins.kotlin.plugin.serialization)
 }
 
-kotlin { jvmToolchain(libs.versions.jvmTarget.get().toInt()) }
+@OptIn(ExperimentalKotlinGradlePluginApi::class)
+kotlin {
+  jvmToolchain(libs.versions.jvmTarget.get().toInt())
+  // Reports an ignored result of any function in this build, as fs.base.gradle.kts does
+  returnValueCheckerMode = ReturnValueCheckerMode.Full
+}
 
 application { mainClass = "dev.zacsweers.fieldspottr.generator.MainKt" }
 

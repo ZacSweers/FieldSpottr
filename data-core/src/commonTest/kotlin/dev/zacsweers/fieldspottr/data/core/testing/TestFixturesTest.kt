@@ -377,7 +377,7 @@ class TestFixturesTest {
     assertThat(waiting.status).isEqualTo(OutboxStatus.Queued)
     // The screen's scope ends, so another data scope can run the sender and send what it left
     owner.coroutineContext.job.cancelAndJoin()
-    factory.create(backgroundScope, setOf(Notes.sender(send = send)))
+    val _ = factory.create(backgroundScope, setOf(Notes.sender(send = send)))
     factory.online.value = true
     assertThat(send.sent).containsExactly("a")
     val sent = checkNotNull(app.outboxStore<String>("notes").entry(id).first())

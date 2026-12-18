@@ -1132,10 +1132,13 @@ class QuerySaveTest {
     val rows = factory.outboxStore<Int>(SaveCounter.name)
     val id = rows.insertNew("", 1)
     val row = checkNotNull(rows.entry(id).first())
-    rows.update(
-      row.copy(status = OutboxStatus.Failed("lost reply"), attempts = 1),
-      expected = OutboxStatus.Queued,
-    )
+    assertThat(
+        rows.update(
+          row.copy(status = OutboxStatus.Failed("lost reply"), attempts = 1),
+          expected = OutboxStatus.Queued,
+        )
+      )
+      .isTrue()
     val base = FlakyStore(QueryStore.inMemory(Fetched(10, START, invalidated = true)))
 
     // The server knows the change's id, so it answers the retry with its first reply
@@ -1169,10 +1172,13 @@ class QuerySaveTest {
     val rows = factory.outboxStore<Int>(SaveCounter.name)
     val id = rows.insertNew("", 1)
     val row = checkNotNull(rows.entry(id).first())
-    rows.update(
-      row.copy(status = OutboxStatus.Sent, sentAt = START, reply = "1"),
-      expected = OutboxStatus.Queued,
-    )
+    assertThat(
+        rows.update(
+          row.copy(status = OutboxStatus.Sent, sentAt = START, reply = "1"),
+          expected = OutboxStatus.Queued,
+        )
+      )
+      .isTrue()
 
     val (_, _, truth) = counter(factory = factory) { error("unused") }
     runCurrent()
@@ -1527,10 +1533,13 @@ class QuerySaveTest {
     val rows = factory.outboxStore<Int>(SaveCounter.name)
     val id = rows.insertNew("", 1)
     val row = checkNotNull(rows.entry(id).first())
-    rows.update(
-      row.copy(status = OutboxStatus.Failed("lost reply"), attempts = 1),
-      expected = OutboxStatus.Queued,
-    )
+    assertThat(
+        rows.update(
+          row.copy(status = OutboxStatus.Failed("lost reply"), attempts = 1),
+          expected = OutboxStatus.Queued,
+        )
+      )
+      .isTrue()
     val (store, _, truth) = counter(FlakyStore(QueryStore.inMemory(saved)), factory) { 1 }
     beforeRetry(store)
     store.retry(id).awaitSucceeded()

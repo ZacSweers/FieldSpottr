@@ -141,7 +141,7 @@ class OptimisticQueryStoreRestartTest {
     val ids = listOf(rows.insertNew("", Add("b")), rows.insertNew("", Add("c")))
     online.value = true
     val first = owner()
-    process().create(first, setOf(replyingSender()))
+    val _ = process().create(first, setOf(replyingSender()))
     // No handle is attached, so each answer waits on its row
     val sent =
       rows.entries().first { list -> list.size == 2 && list.all { it.status == OutboxStatus.Sent } }
@@ -155,11 +155,12 @@ class OptimisticQueryStoreRestartTest {
     assertThat(reopened.entries().first()).isEqualTo(sent)
     assertThat(reopened.owed()).isEqualTo(sent)
     val after = process().create(owner(), setOf(replyingSender()))
-    after.optimisticStore(
-      ReplyingTags,
-      base = truth,
-      apply = { current, add -> current.orEmpty() + add.tag },
-    )
+    val _ =
+      after.optimisticStore(
+        ReplyingTags,
+        base = truth,
+        apply = { current, add -> current.orEmpty() + add.tag },
+      )
     reopened.entries().first { it.isEmpty() }
 
     // The newest answer replaces the truth, and nothing was sent again. c sent while b was owed at
@@ -182,7 +183,7 @@ class OptimisticQueryStoreRestartTest {
     rows.insertNew("", Add("b"))
     online.value = true
     val first = owner()
-    process().create(first, setOf(clearingSender()))
+    val _ = process().create(first, setOf(clearingSender()))
     val sent = rows.entries().first { list -> list.singleOrNull()?.status == OutboxStatus.Sent }
     // A null answer is stored as JSON null, distinct from an acknowledgment's missing reply
     assertThat(sent.single().reply).isEqualTo("null")
@@ -192,9 +193,10 @@ class OptimisticQueryStoreRestartTest {
 
     val reopened = stores().open(NullableNote.name, Add.serializer())
     val note = QueryStore.inMemory<String?>(Fetched("draft", START - 1.hours))
-    process()
-      .create(owner(), setOf(clearingSender()))
-      .optimisticStore(NullableNote, base = note, apply = { _, add -> add.tag })
+    val _ =
+      process()
+        .create(owner(), setOf(clearingSender()))
+        .optimisticStore(NullableNote, base = note, apply = { _, add -> add.tag })
     reopened.entries().first { it.isEmpty() }
 
     // The decoded null replaced the truth as a stored value, marked stale since an earlier process
@@ -331,8 +333,8 @@ class OptimisticQueryStoreRestartTest {
     }
     val first = realTimeOwner()
     try {
-      process().create(first, setOf(gated))
-      bounded("the send") { attempts.first { it == 1 } }
+      val _ = process().create(first, setOf(gated))
+      val _ = bounded("the send") { attempts.first { it == 1 } }
 
       first.cancel()
       gate.complete(Unit)
@@ -347,7 +349,7 @@ class OptimisticQueryStoreRestartTest {
 
       val reopened = stores().open(Tags.name, Add.serializer())
       val after = process().create(owner(), setOf(gated)).tags()
-      bounded("the row to commit") { reopened.entries().first { it.isEmpty() } }
+      val _ = bounded("the row to commit") { reopened.entries().first { it.isEmpty() } }
 
       assertThat(sentIds).containsExactly(id)
       assertThat(checkNotNull(reopened.entry(id).first()).committed).isTrue()
@@ -408,7 +410,7 @@ class OptimisticQueryStoreRestartTest {
         .create(owner, setOf(flags.sender))
         .optimisticStore(Flags, base = diskFull, apply = { _, flag -> flag.on })
     val older = store.mutate(Flag(true))
-    bounded("the rejection") { older.awaitFailed<PermanentFailure>() }
+    val _ = bounded("the rejection") { older.awaitFailed<PermanentFailure>() }
     val newer = store.mutate(Flag(false))
     bounded("the newer send") { newer.awaitSucceeded() }
     val retried = store.retry(older.id)
@@ -457,7 +459,7 @@ class OptimisticQueryStoreRestartTest {
       process()
         .create(owner(), setOf(flags.sender))
         .optimisticStore(Flags, base = base, apply = { _, flag -> flag.on })
-    bounded("the owed rows to commit") { reopened.entries().first { it.isEmpty() } }
+    val _ = bounded("the owed rows to commit") { reopened.entries().first { it.isEmpty() } }
 
     assertThat(written).containsExactly(false, true)
     assertThat(flags.server.value).isEqualTo(true)

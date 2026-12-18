@@ -211,7 +211,7 @@ abstract class OutboxStoreContract {
     store.insertNew("k", "a")
     // Reads meet the row before anything listens
     store.entries().first()
-    store.head("k")
+    val _ = store.head("k")
 
     val reported = ArrayList<EntryId>()
     val listening = store.onUndecodable { id, _ -> reported += id }
@@ -233,7 +233,7 @@ abstract class OutboxStoreContract {
     val unreadable = insertUnreadable(store, "k") ?: return@runTest
     store.insertNew("k", "a")
     val heard = ArrayList<EntryId>()
-    store.onUndecodable { id, _ ->
+    val _ = store.onUndecodable { id, _ ->
       heard += id
       throw IllegalStateException("The failure handler rethrows")
     }
@@ -430,11 +430,11 @@ abstract class OutboxStoreContract {
     store.insertNew("k", "b")
     val row = checkNotNull(store.entry(id).first())
     val failed = row.copy(status = OutboxStatus.Failed("boom"))
-    store.update(failed, OutboxStatus.Queued)
+    assertTrue(store.update(failed, OutboxStatus.Queued))
 
     assertEquals(listOf(id), store.owed().map { it.id })
 
-    store.update(failed.copy(reverted = true), failed.status)
+    assertTrue(store.update(failed.copy(reverted = true), failed.status))
     assertEquals(emptyList(), store.owed())
   }
 

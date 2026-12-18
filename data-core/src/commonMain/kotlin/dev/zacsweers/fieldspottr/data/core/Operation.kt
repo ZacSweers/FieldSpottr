@@ -51,12 +51,13 @@ interface Operation {
   /**
    * Wait for the outcome. A failed operation returns [OperationState.Failed]. Use [awaitOrThrow] to
    * propagate the failure. A cancelled caller gets a `CancellationException` even when the
-   * operation has already finished.
+   * operation has already finished. A caller that only waits for the end can drop the result.
    *
    * @throws IllegalStateException if a command waits for itself or for a command queued behind it
    *   on the same key, or if work of a [QueryGroup] waits for other unsettled work of that group.
    *   Such a wait might never finish.
    */
+  @IgnorableReturnValue
   suspend fun await(): OperationState.Terminal {
     currentCoroutineContext().ensureActive()
     return state.filterIsInstance<OperationState.Terminal>().first()
@@ -116,8 +117,10 @@ internal fun Operation.withoutCancel(): Operation = object : Operation by this {
 
 /**
  * Like [Operation.await], but rethrow the original failure. A cancelled operation returns
- * [OperationState.Cancelled] so the caller can decide whether to continue.
+ * [OperationState.Cancelled] so the caller can decide whether to continue. A caller that continues
+ * either way can drop the result.
  */
+@IgnorableReturnValue
 suspend fun Operation.awaitOrThrow(): OperationState.Terminal {
   val state = await()
   if (state is OperationState.Failed) {

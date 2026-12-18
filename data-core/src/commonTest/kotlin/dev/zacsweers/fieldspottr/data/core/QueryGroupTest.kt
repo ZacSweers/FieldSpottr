@@ -84,6 +84,7 @@ class QueryGroupTest {
     data.keyed(stores, freshness, maxFetches = maxFetches, group = group, fetch = pageFetch)
 
   /** A write that completes a task on the server and then adds it to [rows]. */
+  @IgnorableReturnValue
   private fun completeTask(rows: InMemoryQueryStore<Counted>): Operation =
     data.write(group) {
       server.complete()
@@ -2160,6 +2161,7 @@ private class CountServer {
   fun answer(): Counted = Counted(count, version)
 
   /** Holds the next request, or the next one for [key], until the test releases or fails it. */
+  @IgnorableReturnValue
   fun hold(read: Read, key: Any? = null): HeldRequest =
     HeldRequest(read, key).also { holds.addLast(it) }
 

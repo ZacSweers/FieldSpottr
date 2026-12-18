@@ -37,6 +37,7 @@ fun Operation.assertSucceeded() {
 }
 
 /** Fails the test unless this handle failed with a [T]. Returns that failure. */
+@IgnorableReturnValue
 inline fun <reified T : Throwable> Operation.assertFailed(): T {
   val current = state.value
   if (current !is OperationState.Failed) {
@@ -60,6 +61,7 @@ suspend fun Operation.awaitSucceeded() {
 }
 
 /** Waits for this handle to settle, then fails the test unless it failed with a [T]. */
+@IgnorableReturnValue
 suspend inline fun <reified T : Throwable> Operation.awaitFailed(): T {
   await()
   return assertFailed<T>()

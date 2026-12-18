@@ -63,10 +63,13 @@ class SqlDelightOutboxStoreCursorWindowTest {
         val id = EntryId("full")
         store.insert(id, "k", payload)
         val inserted = checkNotNull(store.entry(id).first())
-        store.update(
-          inserted.copy(lastError = error, reply = reply),
-          expected = OutboxStatus.Queued,
-        )
+        assertThat(
+            store.update(
+              inserted.copy(lastError = error, reply = reply),
+              expected = OutboxStatus.Queued,
+            )
+          )
+          .isTrue()
 
         // Queued, so it is the key's head
         assertThat(store.heads().first().map { it.id }).isEqualTo(listOf(id))

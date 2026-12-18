@@ -87,6 +87,7 @@ class OptimisticQueryStoreTransitionTest {
     val tags = sets(Unit)
     val seen = mutableListOf<List<String>>()
 
+    @IgnorableReturnValue
     fun TestScope.collect(): Job = backgroundScope.launch {
       tags.data.collect { seen += it?.value.orEmpty() }
     }

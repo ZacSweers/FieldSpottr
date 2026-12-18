@@ -260,6 +260,7 @@ interface DataQuery<T> : QueryView<QueryState<T>> {
    * Saves live in memory and have no replay. Use [Mutations.mutate] for a queued optimistic write
    * or [ActionRunner.run] followed by [invalidate] for a request with no full response.
    */
+  @IgnorableReturnValue
   fun save(
     admission: NonJoiningAdmission = Admission.Queue,
     afterSave: (suspend () -> Unit)? = null,
@@ -275,15 +276,16 @@ class AfterSaveException(cause: Throwable) :
   Exception("The save succeeded, and its afterSave failed", cause)
 
 /** [QueryView.requestFetch] with `force = true`: fetches now, as a pull to refresh asks. */
-fun QueryView<*>.refresh(): Operation = requestFetch(force = true)
+@IgnorableReturnValue fun QueryView<*>.refresh(): Operation = requestFetch(force = true)
 
 /** [QueryView.requestFetch] with `force = false`: fetches only if the stored data is stale. */
-fun QueryView<*>.fetchIfStale(): Operation = requestFetch(force = false)
+@IgnorableReturnValue fun QueryView<*>.fetchIfStale(): Operation = requestFetch(force = false)
 
 /**
  * Invalidate every source and request a forced refresh. The operation follows the refresh. Sources
  * report invalidation failures to their failure handlers. Existing data remains visible.
  */
+@IgnorableReturnValue
 fun QueryView<*>.invalidateAndRefresh(): Operation {
   // The mark's handle is dropped. A mark that fails is reported, and the fetch replaces it.
   invalidate()

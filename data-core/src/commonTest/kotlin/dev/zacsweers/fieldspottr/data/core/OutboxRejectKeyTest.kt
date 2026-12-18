@@ -6,6 +6,7 @@ import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEqualTo
 import assertk.assertions.isSameInstanceAs
+import assertk.assertions.isTrue
 import dev.zacsweers.fieldspottr.data.core.testing.TestSend
 import dev.zacsweers.fieldspottr.data.core.testing.awaitFailed
 import dev.zacsweers.fieldspottr.data.core.testing.awaitSucceeded
@@ -148,7 +149,8 @@ class OutboxRejectKeyTest {
     val id = newId()
     rows.insert(id, "", "a", "k")
     val row = checkNotNull(rows.entry(id).first())
-    rows.update(row.copy(status = OutboxStatus.Sending), expected = OutboxStatus.Queued)
+    assertThat(rows.update(row.copy(status = OutboxStatus.Sending), expected = OutboxStatus.Queued))
+      .isTrue()
 
     val outbox = scopes.create(backgroundScope, setOf(Notes.sender(send = send))).outbox(Notes)
     val refused = outbox.enqueue("b", rejectKey = "k")

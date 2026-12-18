@@ -327,7 +327,7 @@ class UndecodableRowsTest {
     rows.found(EntryId("b"), IllegalArgumentException("b"))
     val heard = ArrayList<EntryId>()
 
-    rows.listen { id, _ ->
+    val _ = rows.listen { id, _ ->
       heard += id
       throw IllegalStateException("The failure handler rethrows")
     }

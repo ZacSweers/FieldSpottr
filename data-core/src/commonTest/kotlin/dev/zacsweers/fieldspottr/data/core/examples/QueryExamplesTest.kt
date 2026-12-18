@@ -225,6 +225,7 @@ private class DocumentRepository(
   val documents = data.query(QueryStore.inMemory<Revision>(), FRESHNESS) { api.load() }
 
   /** The handle settles once the revision is stored and printed. */
+  @IgnorableReturnValue
   fun saveAndPrint(revision: Revision): Operation =
     documents.save(afterSave = { printer.print(revision) }) { api.save(revision) }
 }
@@ -241,6 +242,7 @@ private class TaskRepository(private val data: DataScope, private val api: Schoo
   val tasks = data.keyed(taskRows, FRESHNESS, group = counts, fetch = api::tasks)
   val schools = data.keyed(schoolRows, FRESHNESS, group = counts, fetch = api::schools)
 
+  @IgnorableReturnValue
   fun completeTask(id: Int): Operation =
     data.write(counts) {
       val task = api.completeTask(id)
