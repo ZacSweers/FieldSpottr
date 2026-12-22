@@ -72,6 +72,30 @@ class CommandAdmissionTest {
   }
 
   @Test
+  fun `only commands submitted with RejectIfBusy count as busy for it`() = runTest {
+    val actions = actions()
+    val release = CompletableDeferred<Unit>()
+
+    actions.run {
+      release.await()
+      ran += "queued"
+    }
+    actions.run(admission = Admission.Reject("export")) { ran += "export" }
+    // The two commands ahead have not settled, and neither rejects this one
+    val first = actions.run(admission = Admission.RejectIfBusy) { ran += "first" }
+    val second = actions.run(admission = Admission.RejectIfBusy) { ran += "second" }
+
+    assertThat(second.assertFailed<CommandRejectedException>().key).isEqualTo(Unit)
+    first.assertQueued()
+    release.complete(Unit)
+    testScheduler.runCurrent()
+
+    assertThat(ran).containsExactly("queued", "export", "first")
+    first.assertSucceeded()
+    failures.assertNone()
+  }
+
+  @Test
   fun `a reject key is free again once its command succeeds or fails`() = runTest {
     val actions = actions()
 

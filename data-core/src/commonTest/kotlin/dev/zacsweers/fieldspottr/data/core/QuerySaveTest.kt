@@ -723,8 +723,8 @@ class QuerySaveTest {
   fun `a rejected save runs nothing and reports nothing`() = runTest {
     val query = query(QueryStore.inMemory(Fetched(1, START)))
     write.hold()
-    val first = query.save(Admission.Reject(Unit)) { write() }
-    val second = query.save(Admission.Reject(Unit)) { write() }
+    val first = query.save(Admission.RejectIfBusy) { write() }
+    val second = query.save(Admission.RejectIfBusy) { write() }
     second.awaitFailed<CommandRejectedException>()
 
     write.release()
@@ -1427,8 +1427,8 @@ class QuerySaveTest {
   fun `a rejected save on a key leaves its query free`() = runTest {
     val values = keyed(QueryStore.inMemoryByKey())
     write.hold()
-    val first = values.save("a", Admission.Reject(Unit)) { write() }
-    values.save("a", Admission.Reject(Unit)) { write() }.awaitFailed<CommandRejectedException>()
+    val first = values.save("a", Admission.RejectIfBusy) { write() }
+    values.save("a", Admission.RejectIfBusy) { write() }.awaitFailed<CommandRejectedException>()
 
     write.release()
     first.awaitSucceeded()
@@ -1440,8 +1440,8 @@ class QuerySaveTest {
   fun `a reject key on one key leaves another key's save alone`() = runTest {
     val values = keyed(QueryStore.inMemoryByKey())
     write.hold()
-    val a = values.save("a", Admission.Reject(Unit)) { write() }
-    val b = values.save("b", Admission.Reject(Unit)) { write() }
+    val a = values.save("a", Admission.RejectIfBusy) { write() }
+    val b = values.save("b", Admission.RejectIfBusy) { write() }
 
     write.release()
     a.awaitSucceeded()
