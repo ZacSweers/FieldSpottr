@@ -6,10 +6,12 @@ import dev.zacsweers.fieldspottr.data.core.DataScope
 import dev.zacsweers.fieldspottr.data.core.Fetched
 import dev.zacsweers.fieldspottr.data.core.Freshness
 import dev.zacsweers.fieldspottr.data.core.Operation
+import dev.zacsweers.fieldspottr.data.core.OperationState
 import dev.zacsweers.fieldspottr.data.core.OutboxKey
 import dev.zacsweers.fieldspottr.data.core.QueryStore
 import dev.zacsweers.fieldspottr.data.core.awaitOrThrow
 import dev.zacsweers.fieldspottr.data.core.combineQueries
+import dev.zacsweers.fieldspottr.data.core.fetchIfStale
 import dev.zacsweers.fieldspottr.data.core.mapState
 import dev.zacsweers.fieldspottr.data.core.refresh
 import kotlin.test.Test
@@ -153,6 +155,88 @@ class QueryExamplesTest {
     assertEquals(revision, repository.documents.state.first().value)
     assertEquals(listOf(revision), printer.printed)
   }
+
+  @Test
+  fun `a preference that already has the wanted value sends nothing`() = runTest {
+    val api = PreferenceApi()
+    val repository = PreferenceRepository(DataScope(backgroundScope) { throw it }, api)
+    repository.preference.refresh().awaitOrThrow()
+    val on = repository.setEnabled(true)
+    val again = repository.setEnabled(true)
+    on.awaitOrThrow()
+    assertEquals(OperationState.Cancelled, again.await())
+    assertEquals(listOf(true), api.updates)
+  }
+
+  @Test
+  fun `turning a preference on and quickly off again sends both`() = runTest {
+    val api = PreferenceApi()
+    val repository = PreferenceRepository(DataScope(backgroundScope) { throw it }, api)
+    repository.preference.refresh().awaitOrThrow()
+    val on = repository.setEnabled(true)
+    val off = repository.setEnabled(false)
+    on.awaitOrThrow()
+    off.awaitOrThrow()
+    assertEquals(listOf(true, false), api.updates)
+    assertEquals(Preference(false), repository.preference.state.first().value)
+  }
+
+  /** The server applied the "on" while the stored value still says off, so no edit may skip. */
+  @Test
+  fun `a preference is sent again after a save that lost its answer`() = runTest {
+    val api = PreferenceApi()
+    val failures = mutableListOf<Throwable>()
+    val repository = PreferenceRepository(DataScope(backgroundScope) { failures += it }, api)
+    repository.preference.refresh().awaitOrThrow()
+    api.losesAnswer = true
+    val lost = repository.setEnabled(true).await()
+    val retried = repository.setEnabled(true).await()
+    assertEquals(failures.map { OperationState.Failed(it) }, listOf(lost, retried))
+    api.losesAnswer = false
+    repository.setEnabled(false).awaitOrThrow()
+    assertEquals(listOf(true, true, false), api.updates)
+    assertEquals(Preference(false), repository.preference.state.first().value)
+  }
+
+  @Test
+  fun `two quick theme edits both reach a server that checks versions`() = runTest {
+    val api = AppearanceApi()
+    val repository = AppearanceRepository(DataScope(backgroundScope) { throw it }, api)
+    val dark = repository.setTheme("dark")
+    val light = repository.setTheme("light")
+    dark.awaitOrThrow()
+    light.awaitOrThrow()
+    assertEquals(Appearance("light", fontSize = 12, version = 3), api.latest)
+    assertEquals(api.latest, repository.appearance.state.first().value)
+  }
+
+  @Test
+  fun `a theme edit keeps what another device changed`() = runTest {
+    val api = AppearanceApi()
+    val failures = mutableListOf<Throwable>()
+    val repository = AppearanceRepository(DataScope(backgroundScope) { failures += it }, api)
+    repository.appearance.refresh().awaitOrThrow()
+    // Another device edits the font size, and the stored value still counts as fresh
+    api.latest = Appearance("system", fontSize = 16, version = 2)
+    val rejected = repository.setTheme("dark").await()
+    assertEquals(OperationState.Failed(failures.single()), rejected)
+    // The failed save marked the value stale, so the next edit loads it first
+    repository.setTheme("dark").awaitOrThrow()
+    assertEquals(Appearance("dark", fontSize = 16, version = 3), api.latest)
+  }
+
+  @Test
+  fun `a theme edit is sent from the stored version when the fetch before it fails`() = runTest {
+    val api = AppearanceApi()
+    val failures = mutableListOf<Throwable>()
+    val repository = AppearanceRepository(DataScope(backgroundScope) { failures += it }, api)
+    repository.appearance.refresh().awaitOrThrow()
+    repository.appearance.invalidate().awaitOrThrow()
+    api.failsToLoad = true
+    repository.setTheme("dark").awaitOrThrow()
+    assertEquals(1, failures.size)
+    assertEquals(Appearance("dark", fontSize = 12, version = 2), api.latest)
+  }
 }
 
 private data class Task(val id: Int, val schoolIds: Set<Int>, val done: Boolean)
@@ -228,6 +312,73 @@ private class DocumentRepository(
   @IgnorableReturnValue
   fun saveAndPrint(revision: Revision): Operation =
     documents.save(afterSave = { printer.print(revision) }) { api.save(revision) }
+}
+
+private data class Preference(val enabled: Boolean)
+
+/** A server with one preference. It records each update that it applied. */
+private class PreferenceApi {
+  private var latest = Preference(false)
+  val updates = mutableListOf<Boolean>()
+
+  /** Whether the connection drops after the server applied an update. */
+  var losesAnswer = false
+
+  fun load(): Preference = latest
+
+  fun updatePreference(enabled: Boolean): Preference {
+    updates += enabled
+    latest = Preference(enabled)
+    check(!losesAnswer) { "The connection dropped" }
+    return latest
+  }
+}
+
+/** A toggle that sends only when the stored value differs or might be out of date. */
+private class PreferenceRepository(data: DataScope, private val api: PreferenceApi) {
+  val preference = data.query(QueryStore.inMemory<Preference>(), FRESHNESS) { api.load() }
+
+  fun setEnabled(enabled: Boolean): Operation = preference.save {
+    val known = current()?.takeUnless { it.invalidated }
+    if (known?.value?.enabled == enabled) {
+      skip()
+    }
+    api.updatePreference(enabled)
+  }
+}
+
+private data class Appearance(val theme: String, val fontSize: Int, val version: Int)
+
+/** A server that replaces the settings only for an edit of their latest version. */
+private class AppearanceApi {
+  var latest = Appearance("system", fontSize = 12, version = 1)
+  var failsToLoad = false
+
+  fun load(): Appearance {
+    check(!failsToLoad) { "Offline" }
+    return latest
+  }
+
+  fun replace(edited: Appearance): Appearance {
+    check(edited.version == latest.version) { "Version ${edited.version} is old" }
+    latest = edited.copy(version = edited.version + 1)
+    return latest
+  }
+}
+
+/** Settings whose edits start from the stored value, so the server has to check the version. */
+private class AppearanceRepository(data: DataScope, private val api: AppearanceApi) {
+  val appearance = data.query(QueryStore.inMemory<Appearance>(), FRESHNESS) { api.load() }
+
+  fun setTheme(theme: String): Operation {
+    // Tries to load an empty or stale store before the save reads it
+    appearance.fetchIfStale()
+    return appearance.save {
+      val stored = current()?.value ?: error("The settings have not loaded")
+      // The server rejects an old stored.version, like after an edit on another device
+      api.replace(stored.copy(theme = theme))
+    }
+  }
 }
 
 /**

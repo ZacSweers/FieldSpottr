@@ -9,6 +9,7 @@ import dev.zacsweers.fieldspottr.data.core.KeyedDataQueries
 import dev.zacsweers.fieldspottr.data.core.NonJoiningAdmission
 import dev.zacsweers.fieldspottr.data.core.Operation
 import dev.zacsweers.fieldspottr.data.core.QueryState
+import dev.zacsweers.fieldspottr.data.core.SaveScope
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.AtomicReference
@@ -119,7 +120,7 @@ internal class RealKeyedDataQueries<K : Any, T>(
     key: K,
     admission: NonJoiningAdmission,
     afterSave: (suspend () -> Unit)?,
-    write: suspend () -> T,
+    write: suspend SaveScope<T>.() -> T,
   ): Operation = command(key) { it.save(admission, afterSave, write) }
 
   /** Collects the flow [select] picks from [key]'s query, holding its entry while collected. */

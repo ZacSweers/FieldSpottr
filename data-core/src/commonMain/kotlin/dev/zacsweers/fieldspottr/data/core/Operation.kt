@@ -32,7 +32,10 @@ sealed interface OperationState {
   /** The work threw [cause]. */
   data class Failed(val cause: Throwable) : Terminal
 
-  /** The work was cancelled, superseded or discarded, so its outcome is unknown. */
+  /**
+   * The work was cancelled, superseded or discarded, so its outcome is unknown. A [DataQuery.save]
+   * that skipped its write also ends here.
+   */
   data object Cancelled : Terminal
 }
 
