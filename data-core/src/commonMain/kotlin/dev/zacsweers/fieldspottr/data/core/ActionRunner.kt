@@ -148,6 +148,15 @@ sealed interface Admission {
    * until it settles.
    */
   data class Reject(val key: Any) : NonJoiningAdmission
+
+  companion object {
+    /**
+     * [Reject] with [Unit] as its key, for callers that need only one key, like a button that
+     * ignores a second tap. Only commands that were also submitted with it count as busy. One
+     * submitted with [Queue], [Join] or another reject key never rejects the call.
+     */
+    val RejectIfBusy: Reject = Reject(Unit)
+  }
 }
 
 /**

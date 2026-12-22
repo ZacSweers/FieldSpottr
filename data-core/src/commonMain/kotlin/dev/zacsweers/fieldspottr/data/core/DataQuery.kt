@@ -225,7 +225,8 @@ interface DataQuery<T> : QueryView<QueryState<T>> {
    * Run [write] once and store its complete response. The operation succeeds after the conditional
    * store write, or after [afterSave] when there is one. Earlier commands finish first, apart from
    * an [afterSave] that still runs, and later fetches cannot supersede a save. Use
-   * [Admission.Reject] to decline a duplicate save while the same admission key is busy.
+   * [Admission.Reject] to decline a duplicate save while the same admission key is busy, or
+   * [Admission.RejectIfBusy] when every save can share one key.
    *
    * The response uses the request start time. A newer stored value wins. Invalidation during the
    * request, or an overlapping optimistic send, can leave the result stale. Success clears the
