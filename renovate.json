@@ -16,5 +16,13 @@
       "registryUrlTemplate": "https://repo1.maven.org/maven2",
       "depNameTemplate": "com.facebook:ktfmt"
     }
+  ],
+  "packageRules": [
+    {
+      "matchPackageNames": [
+        "org.jetbrains.kotlinx:kotlinx-datetime"
+      ],
+      "allowedVersions": "!/-compat$/"
+    }
   ]
 }
