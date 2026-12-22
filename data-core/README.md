@@ -58,6 +58,8 @@ Here `preferences` is a second query and `profiles` is a keyed query from `data.
 
 `save` runs once. Return the entire updated value. The query stores it under the same freshness rules as a fetch. A failure marks data stale because the server might have applied the write. For a response-less request, use an action followed by invalidation.
 
+Inside `save`, `current()` reads the stored value when the save's turn comes, and `skip()` ends the save without a write. A skipped save settles `Cancelled` and leaves the stored value as it is. Return only the server's answer, since the query stores what you return as newly fetched. The stored value can be out of date, so a write built from it needs a version that the server checks.
+
 `mutate` takes a serializable change. It updates the projection immediately and submits the change to the outbox. The projection is the base value with pending changes applied. Pass the optimistic store directly to `query` or `keyed` to expose both `save` and `mutate`. The query and store share pending entries. Use the store alone if you have no fetch. For durable replay, use durable stores for the queue and the base value.
 
 ```kotlin

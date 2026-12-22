@@ -18,6 +18,7 @@ import dev.zacsweers.fieldspottr.data.core.QueryListener.FetchOutcome
 import dev.zacsweers.fieldspottr.data.core.QueryState
 import dev.zacsweers.fieldspottr.data.core.QueryStore
 import dev.zacsweers.fieldspottr.data.core.RetryPolicy
+import dev.zacsweers.fieldspottr.data.core.SaveScope
 import dev.zacsweers.fieldspottr.data.core.sameFetched
 import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicBoolean
@@ -51,6 +52,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Semaphore
@@ -496,7 +498,7 @@ internal class RealDataQuery<T>(
   override fun save(
     admission: NonJoiningAdmission,
     afterSave: (suspend () -> Unit)?,
-    write: suspend () -> T,
+    write: suspend SaveScope<T>.() -> T,
   ): Operation {
     submissions.update { it + 1 }
     val counted = AtomicBoolean(true)
@@ -567,6 +569,28 @@ internal class RealDataQuery<T>(
     }
   }
 
+  /** The receiver of one save's write. [request] is the scope that the write runs in. */
+  private inner class RealSaveScope(private val request: Job) : SaveScope<T> {
+    override suspend fun current(): Fetched<T>? {
+      val stored = data.first()
+      if (stored == null || stored.invalidated) {
+        return stored
+      }
+      val at = stored.fetchedAt
+      // An invalidate() call marks the store only once the saves queued before it have finished
+      val markWaits = lastInvalidation.load() > maxOf(lastWrite.load(), lastMarked.load())
+      val marked = at == null || markWaits || staleMark.isStale(at, clock.now())
+      return stored.copy(invalidated = marked)
+    }
+
+    // The cancellation ends the save even if the write catches the exception or a child throws it
+    override fun skip(): Nothing {
+      val skipped = CancellationException("The save was skipped")
+      request.cancel(skipped)
+      throw skipped
+    }
+  }
+
   /**
    * The server may have accepted a save even if [runRequest] or the local write failed. Mark the
    * value stale so the next check reconciles it. [counted] is the save's count, which the answer's
@@ -574,19 +598,21 @@ internal class RealDataQuery<T>(
    * this save have finished.
    */
   private suspend fun saveOnce(
-    write: suspend () -> T,
+    write: suspend SaveScope<T>.() -> T,
     counted: AtomicBoolean,
     earlierWrites: Job?,
   ) {
+    // Runs in the scope that runRequest makes, so a skip cancels that scope
+    val request: suspend () -> T = { RealSaveScope(currentCoroutineContext().job).write() }
     try {
       if (group == null) {
-        storeAnswer(requestAnswer(write), counted)
+        storeAnswer(requestAnswer(request), counted)
       } else {
         earlierWrites?.join()
         // The ticket and time follow the wait for the save's turn. The block returns only true, so
         // the result says nothing.
         val _ = group.change {
-          storeAnswer(requestAnswer(write), counted)
+          storeAnswer(requestAnswer(request), counted)
           true
         }
       }

@@ -103,7 +103,7 @@ interface KeyedDataQueries<K : Any, T> {
     key: K,
     admission: NonJoiningAdmission = Admission.Queue,
     afterSave: (suspend () -> Unit)? = null,
-    write: suspend () -> T,
+    write: suspend SaveScope<T>.() -> T,
   ): Operation
 
   /** Marks every key's stored data stale without fetching. */

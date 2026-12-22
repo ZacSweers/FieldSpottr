@@ -200,8 +200,8 @@ class QueryGroupThreadsTest {
       }
       handles +=
         when (target) {
-          is Target.Plain -> plain[target.index].save(write = write)
-          is Target.Page -> pages.save(target.page, write = write)
+          is Target.Plain -> plain[target.index].save { write() }
+          is Target.Page -> pages.save(target.page) { write() }
         }
     }
 

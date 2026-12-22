@@ -226,7 +226,8 @@ interface DataQuery<T> : QueryView<QueryState<T>> {
    * store write, or after [afterSave] when there is one. Earlier commands finish first, apart from
    * an [afterSave] that still runs, and later fetches cannot supersede a save. Use
    * [Admission.Reject] to decline a duplicate save while the same admission key is busy, or
-   * [Admission.RejectIfBusy] when every save can share one key.
+   * [Admission.RejectIfBusy] when every save can share one key. [write] can read the stored value
+   * with [SaveScope.current] and end the save with [SaveScope.skip].
    *
    * The response uses the request start time. A newer stored value wins. Invalidation during the
    * request, or an overlapping optimistic send, can leave the result stale. Success clears the
@@ -265,8 +266,55 @@ interface DataQuery<T> : QueryView<QueryState<T>> {
   fun save(
     admission: NonJoiningAdmission = Admission.Queue,
     afterSave: (suspend () -> Unit)? = null,
-    write: suspend () -> T,
+    write: suspend SaveScope<T>.() -> T,
   ): Operation
+}
+
+/**
+ * What the `write` of a [DataQuery.save] can use while it runs, in the query's order. Use it only
+ * inside that `write`.
+ *
+ * ```kotlin
+ * fun setEnabled(enabled: Boolean): Operation =
+ *   preference.save {
+ *     val known = current()?.takeUnless { it.invalidated }
+ *     if (known?.value?.enabled == enabled) {
+ *       skip()
+ *     }
+ *     api.updatePreference(enabled)
+ *   }
+ * ```
+ */
+@SubclassOptInRequired(DelicateDataLayerApi::class)
+interface SaveScope<out T> {
+  /**
+   * Reads the value that [DataQuery.data] shows now, or null when nothing is stored, like before
+   * the first fetch or after a capped store dropped the key. It starts no fetch, and the value can
+   * be out of date. For a write built from it, call [fetchIfStale] before the save, and send a
+   * version that the server checks.
+   *
+   * [Fetched.invalidated] is also true for a value that was never fetched, and after an
+   * invalidation that has not marked the store, like [KeyedDataQueries.invalidateAll] for a key not
+   * in use. It says nothing about the value's age.
+   *
+   * Each call reads the store again, so keep the result in a `val`. It waits while the store has
+   * emitted no value. A failed read fails the save, as any other failure in `write` does.
+   *
+   * Over an [OptimisticQueryStore] the value includes changes the server has not confirmed. Send an
+   * edit that depends on one through [Mutations.mutate].
+   */
+  suspend fun current(): Fetched<T>?
+
+  /**
+   * Ends the save without storing anything, for a write that is not needed. The operation settles
+   * `Cancelled`, no failure handler hears it, and `afterSave` does not run. The stored value, its
+   * fetch time and flag, and [DataQuery.status] stay as they are. Returning the stored value would
+   * store it as newly fetched.
+   *
+   * Skip before the first request or store edit, since a skip marks nothing stale. Do not catch the
+   * exception it throws.
+   */
+  fun skip(): Nothing
 }
 
 /**
