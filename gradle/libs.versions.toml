@@ -20,7 +20,7 @@ kotlinx-serialization = "1.13.0"
 ktor = "3.6.3"
 mapsCompose = "10.0.0"
 metro = "1.6.1"
-okio = "3.18.2"
+okio = "3.19.0"
 robolectric = "4.18.1"
 sqldelight = "2.4.1"
 
