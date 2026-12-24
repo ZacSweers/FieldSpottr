@@ -30,14 +30,32 @@ dependencyResolutionManagement {
     exclusiveContent {
       forRepositories(centralMirror, central)
       filter {
-        includeGroupByRegex("(commons-(codec|io|logging)|jakarta|javax)(\\..*)?")
-        includeGroupByRegex("com\\.(google|googlecode|squareup|sun)(\\..*)?")
+        includeGroupAndSubgroups("com.google")
+        includeGroupAndSubgroups("com.googlecode")
+        includeGroupAndSubgroups("com.squareup")
+        includeGroupAndSubgroups("com.sun")
+        includeGroupAndSubgroups("commons-codec")
+        includeGroupAndSubgroups("commons-io")
+        includeGroupAndSubgroups("commons-logging")
         includeGroupAndSubgroups("dev.zacsweers")
+        includeGroupAndSubgroups("jakarta")
+        includeGroupAndSubgroups("javax")
         includeGroupAndSubgroups("net.java")
         includeGroupAndSubgroups("net.sf")
-        includeGroupByRegex(
-          "org\\.(apache|bitbucket|bouncycastle|checkerframework|eclipse|glassfish|jdom|jetbrains|junit|jvnet|ow2|slf4j|sonatype|tensorflow)(\\..*)?"
-        )
+        includeGroupAndSubgroups("org.apache")
+        includeGroupAndSubgroups("org.bitbucket")
+        includeGroupAndSubgroups("org.bouncycastle")
+        includeGroupAndSubgroups("org.checkerframework")
+        includeGroupAndSubgroups("org.eclipse")
+        includeGroupAndSubgroups("org.glassfish")
+        includeGroupAndSubgroups("org.jdom")
+        includeGroupAndSubgroups("org.jetbrains")
+        includeGroupAndSubgroups("org.junit")
+        includeGroupAndSubgroups("org.jvnet")
+        includeGroupAndSubgroups("org.ow2")
+        includeGroupAndSubgroups("org.slf4j")
+        includeGroupAndSubgroups("org.sonatype")
+        includeGroupAndSubgroups("org.tensorflow")
       }
     }
 
