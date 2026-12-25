@@ -2,50 +2,173 @@
 // SPDX-License-Identifier: Apache-2.0
 dependencyResolutionManagement {
   repositories {
-    maven("https://maven-central.storage-download.googleapis.com/maven2/")
-    mavenCentral()
-    google()
-    maven("https://oss.sonatype.org/content/repositories/snapshots") {
-      name = "snapshots-maven-central"
-      mavenContent { snapshotsOnly() }
+    // Use -Pfs_maven_local to try local publications before the same version on Central.
+    val local =
+      if (providers.gradleProperty("fs_maven_local").isPresent) {
+        mavenLocal()
+      } else {
+        null
+      }
+    val centralMirror = maven("https://maven-central.storage-download.googleapis.com/maven2/")
+    val central = mavenCentral()
+    val snapshots =
+      maven("https://central.sonatype.com/repository/maven-snapshots/") {
+        name = "snapshots-maven-central"
+        mavenContent { snapshotsOnly() }
+      }
+    val centralRepositories = listOfNotNull(local, centralMirror, central, snapshots).toTypedArray()
+    exclusiveContent {
+      forRepositories(*centralRepositories)
+      filter {
+        includeGroupAndSubgroups("app.cash")
+        includeGroupAndSubgroups("co.touchlab")
+        includeGroupAndSubgroups("com.almworks")
+        includeGroupAndSubgroups("com.bugsnag")
+        includeGroupAndSubgroups("com.google.auto")
+        includeGroupAndSubgroups("com.google.code")
+        includeGroupAndSubgroups("com.google.errorprone")
+        includeGroupAndSubgroups("com.google.guava")
+        includeGroupAndSubgroups("com.google.j2objc")
+        includeGroupAndSubgroups("com.google.jimfs")
+        includeGroupAndSubgroups("com.google.maps")
+        includeGroupAndSubgroups("com.google.protobuf")
+        includeGroupAndSubgroups("com.google.testparameterinjector")
+        includeGroupAndSubgroups("com.ibm")
+        includeGroupAndSubgroups("com.mikepenz")
+        includeGroupAndSubgroups("com.mohamedrejeb")
+        includeGroupAndSubgroups("com.slack")
+        includeGroupAndSubgroups("com.squareup")
+        includeGroupAndSubgroups("com.sun")
+        includeGroupAndSubgroups("com.willowtreeapps")
+        includeGroupAndSubgroups("commons-codec")
+        includeGroupAndSubgroups("commons-io")
+        includeGroupAndSubgroups("commons-logging")
+        includeGroupAndSubgroups("dev.lysine")
+        includeGroupAndSubgroups("dev.zacsweers")
+        includeGroupAndSubgroups("io.github")
+        includeGroupAndSubgroups("io.ktor")
+        includeGroupAndSubgroups("jakarta")
+        includeGroupAndSubgroups("javax")
+        includeGroupAndSubgroups("junit")
+        includeGroupAndSubgroups("net.harawata")
+        includeGroupAndSubgroups("net.java")
+        includeGroupAndSubgroups("net.sf")
+        includeGroupAndSubgroups("org.apache")
+        includeGroupAndSubgroups("org.bouncycastle")
+        includeGroupAndSubgroups("org.checkerframework")
+        includeGroupAndSubgroups("org.conscrypt")
+        includeGroupAndSubgroups("org.eclipse")
+        includeGroupAndSubgroups("org.glassfish")
+        includeGroupAndSubgroups("org.hamcrest")
+        includeGroupAndSubgroups("org.jspecify")
+        includeGroupAndSubgroups("org.junit")
+        includeGroupAndSubgroups("org.jvnet")
+        includeGroupAndSubgroups("org.opentest4j")
+        includeGroupAndSubgroups("org.ow2")
+        includeGroupAndSubgroups("org.robolectric")
+        includeGroupAndSubgroups("org.slf4j")
+        includeGroupAndSubgroups("org.sonatype")
+        includeGroupAndSubgroups("org.xerial")
+        includeGroupAndSubgroups("org.yaml")
+        includeGroupAndSubgroups("software")
+      }
     }
-    maven("https://s01.oss.sonatype.org/content/repositories/snapshots") {
-      name = "snapshots-maven-central-s01"
-      mavenContent { snapshotsOnly() }
+
+    val composeDev = maven("https://redirector.kotlinlang.org/maven/compose-dev/")
+    exclusiveContent {
+      forRepositories(*centralRepositories, composeDev)
+      filter { includeGroupAndSubgroups("org.jetbrains") }
     }
-    maven("https://maven.pkg.jetbrains.space/public/p/compose/dev")
+
+    exclusiveContent {
+      forRepository { google() }
+      filter {
+        includeGroupAndSubgroups("androidx")
+        includeGroupAndSubgroups("com.android")
+        includeGroupAndSubgroups("com.google.android")
+      }
+    }
   }
 }
 
 pluginManagement {
   includeBuild("build-logic")
   repositories {
-    maven("https://maven-central.storage-download.googleapis.com/maven2/")
-    mavenCentral()
-    google()
-    maven("https://oss.sonatype.org/content/repositories/snapshots") {
-      name = "snapshots-maven-central"
-      mavenContent { snapshotsOnly() }
+    val local =
+      if (providers.gradleProperty("fs_maven_local").isPresent) {
+        mavenLocal()
+      } else {
+        null
+      }
+    val centralMirror = maven("https://maven-central.storage-download.googleapis.com/maven2/")
+    val central = mavenCentral()
+    val snapshots =
+      maven("https://central.sonatype.com/repository/maven-snapshots/") {
+        name = "snapshots-maven-central"
+        mavenContent { snapshotsOnly() }
+      }
+    val centralRepositories = listOfNotNull(local, centralMirror, central, snapshots).toTypedArray()
+    exclusiveContent {
+      forRepositories(*centralRepositories)
+      filter {
+        includeGroupAndSubgroups("app.cash")
+        includeGroupAndSubgroups("com.bugsnag")
+        includeGroupAndSubgroups("com.github")
+        includeGroupAndSubgroups("com.google")
+        includeGroupAndSubgroups("com.googlecode")
+        includeGroupAndSubgroups("com.squareup")
+        includeGroupAndSubgroups("com.sun")
+        includeGroupAndSubgroups("commons-codec")
+        includeGroupAndSubgroups("commons-io")
+        includeGroupAndSubgroups("commons-logging")
+        includeGroupAndSubgroups("dev.lysine")
+        includeGroupAndSubgroups("dev.zacsweers.metro")
+        includeGroupAndSubgroups("jakarta")
+        includeGroupAndSubgroups("javax")
+        includeGroupAndSubgroups("net.java")
+        includeGroupAndSubgroups("net.sf")
+        includeGroupAndSubgroups("org.apache")
+        includeGroupAndSubgroups("org.apfloat")
+        includeGroupAndSubgroups("org.bitbucket")
+        includeGroupAndSubgroups("org.bouncycastle")
+        includeGroupAndSubgroups("org.checkerframework")
+        includeGroupAndSubgroups("org.codehaus")
+        includeGroupAndSubgroups("org.eclipse")
+        includeGroupAndSubgroups("org.glassfish")
+        includeGroupAndSubgroups("org.jdom")
+        includeGroupAndSubgroups("org.jgrapht")
+        includeGroupAndSubgroups("org.jheaps")
+        includeGroupAndSubgroups("org.junit")
+        includeGroupAndSubgroups("org.jvnet")
+        includeGroupAndSubgroups("org.ow2")
+        includeGroupAndSubgroups("org.slf4j")
+        includeGroupAndSubgroups("org.sonatype")
+        includeGroupAndSubgroups("org.tensorflow")
+      }
     }
-    maven("https://s01.oss.sonatype.org/content/repositories/snapshots") {
-      name = "snapshots-maven-central-s01"
-      mavenContent { snapshotsOnly() }
+
+    val composeDev = maven("https://redirector.kotlinlang.org/maven/compose-dev/")
+    exclusiveContent {
+      forRepositories(*centralRepositories, composeDev)
+      filter { includeGroupAndSubgroups("org.jetbrains") }
     }
-    maven("https://maven.pkg.jetbrains.space/public/p/compose/dev")
-    // Gradle's plugin portal proxies jcenter, which we don't want. To avoid this, we specify
-    // exactly which dependencies to pull from here.
+
+    exclusiveContent {
+      forRepository { google() }
+      filter {
+        includeGroupAndSubgroups("androidx")
+        includeGroupAndSubgroups("com.android")
+      }
+    }
+
     val pluginPortalMirror = maven("https://cache-redirector.jetbrains.com/plugins.gradle.org/m2")
     val pluginPortal = gradlePluginPortal()
     exclusiveContent {
       forRepositories(pluginPortalMirror, pluginPortal)
       filter {
-        includeGroup("com.github.gmazzo.buildconfig")
-        includeGroup("com.mikepenz.aboutlibraries.plugin")
         includeGroup("com.gradle")
-        includeGroup("com.bugsnag.gradle")
+        includeGroup("com.mikepenz.aboutlibraries.plugin")
         includeModule("com.gradle.develocity", "com.gradle.develocity.gradle.plugin")
-        includeModule("org.gradle.kotlin.kotlin-dsl", "org.gradle.kotlin.kotlin-dsl.gradle.plugin")
-        includeModule("org.gradle.kotlin", "gradle-kotlin-dsl-plugins")
       }
     }
   }
