@@ -25,10 +25,22 @@ pluginManagement {
 
 dependencyResolutionManagement {
   repositories {
+    // The convention plugins compile against the same Metro version as the app.
+    val local =
+      if (providers.gradleProperty("fs_maven_local").isPresent) {
+        mavenLocal()
+      } else {
+        null
+      }
     val centralMirror = maven("https://maven-central.storage-download.googleapis.com/maven2/")
     val central = mavenCentral()
+    val snapshots =
+      maven("https://central.sonatype.com/repository/maven-snapshots/") {
+        name = "snapshots-maven-central"
+        mavenContent { snapshotsOnly() }
+      }
     exclusiveContent {
-      forRepositories(centralMirror, central)
+      forRepositories(*listOfNotNull(local, centralMirror, central, snapshots).toTypedArray())
       filter {
         includeGroupAndSubgroups("com.google")
         includeGroupAndSubgroups("com.googlecode")

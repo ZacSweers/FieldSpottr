@@ -2,10 +2,23 @@
 // SPDX-License-Identifier: Apache-2.0
 dependencyResolutionManagement {
   repositories {
+    // Use -Pfs_maven_local to try local publications before the same version on Central.
+    val local =
+      if (providers.gradleProperty("fs_maven_local").isPresent) {
+        mavenLocal()
+      } else {
+        null
+      }
     val centralMirror = maven("https://maven-central.storage-download.googleapis.com/maven2/")
     val central = mavenCentral()
+    val snapshots =
+      maven("https://central.sonatype.com/repository/maven-snapshots/") {
+        name = "snapshots-maven-central"
+        mavenContent { snapshotsOnly() }
+      }
+    val centralRepositories = listOfNotNull(local, centralMirror, central, snapshots).toTypedArray()
     exclusiveContent {
-      forRepositories(centralMirror, central)
+      forRepositories(*centralRepositories)
       filter {
         includeGroupAndSubgroups("app.cash")
         includeGroupAndSubgroups("co.touchlab")
@@ -47,7 +60,6 @@ dependencyResolutionManagement {
         includeGroupAndSubgroups("org.eclipse")
         includeGroupAndSubgroups("org.glassfish")
         includeGroupAndSubgroups("org.hamcrest")
-        includeGroupAndSubgroups("org.jetbrains")
         includeGroupAndSubgroups("org.jspecify")
         includeGroupAndSubgroups("org.junit")
         includeGroupAndSubgroups("org.jvnet")
@@ -60,6 +72,12 @@ dependencyResolutionManagement {
         includeGroupAndSubgroups("org.yaml")
         includeGroupAndSubgroups("software")
       }
+    }
+
+    val composeDev = maven("https://redirector.kotlinlang.org/maven/compose-dev/")
+    exclusiveContent {
+      forRepositories(*centralRepositories, composeDev)
+      filter { includeGroupAndSubgroups("org.jetbrains") }
     }
 
     exclusiveContent {
@@ -76,10 +94,22 @@ dependencyResolutionManagement {
 pluginManagement {
   includeBuild("build-logic")
   repositories {
+    val local =
+      if (providers.gradleProperty("fs_maven_local").isPresent) {
+        mavenLocal()
+      } else {
+        null
+      }
     val centralMirror = maven("https://maven-central.storage-download.googleapis.com/maven2/")
     val central = mavenCentral()
+    val snapshots =
+      maven("https://central.sonatype.com/repository/maven-snapshots/") {
+        name = "snapshots-maven-central"
+        mavenContent { snapshotsOnly() }
+      }
+    val centralRepositories = listOfNotNull(local, centralMirror, central, snapshots).toTypedArray()
     exclusiveContent {
-      forRepositories(centralMirror, central)
+      forRepositories(*centralRepositories)
       filter {
         includeGroupAndSubgroups("app.cash")
         includeGroupAndSubgroups("com.bugsnag")
@@ -106,7 +136,6 @@ pluginManagement {
         includeGroupAndSubgroups("org.eclipse")
         includeGroupAndSubgroups("org.glassfish")
         includeGroupAndSubgroups("org.jdom")
-        includeGroupAndSubgroups("org.jetbrains")
         includeGroupAndSubgroups("org.jgrapht")
         includeGroupAndSubgroups("org.jheaps")
         includeGroupAndSubgroups("org.junit")
@@ -116,6 +145,12 @@ pluginManagement {
         includeGroupAndSubgroups("org.sonatype")
         includeGroupAndSubgroups("org.tensorflow")
       }
+    }
+
+    val composeDev = maven("https://redirector.kotlinlang.org/maven/compose-dev/")
+    exclusiveContent {
+      forRepositories(*centralRepositories, composeDev)
+      filter { includeGroupAndSubgroups("org.jetbrains") }
     }
 
     exclusiveContent {
