@@ -7,7 +7,7 @@ dependencyResolutionManagement {
     exclusiveContent {
       forRepositories(centralMirror, central)
       filter {
-        includeGroupAndSubgroups("app")
+        includeGroupAndSubgroups("app.cash")
         includeGroupAndSubgroups("co.touchlab")
         includeGroupAndSubgroups("com.almworks")
         includeGroupAndSubgroups("com.bugsnag")
@@ -81,7 +81,7 @@ pluginManagement {
     exclusiveContent {
       forRepositories(centralMirror, central)
       filter {
-        includeGroupAndSubgroups("app")
+        includeGroupAndSubgroups("app.cash")
         includeGroupAndSubgroups("com.bugsnag")
         includeGroupAndSubgroups("com.github")
         includeGroupAndSubgroups("com.google")
