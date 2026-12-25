@@ -786,19 +786,6 @@
       "areaName": "Bushwick Inlet Park",
       "groupName": "Bushwick Inlet Park",
       "fieldId": "Soccer-01",
-      "start": 1798088400000,
-      "end": 1798174800000,
-      "title": "Live coverage",
-      "org": "",
-      "status": "",
-      "kind": "NYC live coverage",
-      "sourceId": "nyc-parks-live:B529-SOCCER-2",
-      "advisory": null
-    },
-    {
-      "areaName": "Bushwick Inlet Park",
-      "groupName": "Bushwick Inlet Park",
-      "fieldId": "Soccer-01",
       "start": 1798174800000,
       "end": 1798261200000,
       "title": "Live coverage",
@@ -1430,6 +1417,33 @@
       "status": "Pending",
       "kind": "NYC live",
       "sourceId": "nyc-parks-live:B529-SOCCER-2",
+      "advisory": null
+    },
+    {
+      "areaName": "Bushwick Inlet Park",
+      "groupName": "Bushwick Inlet Park",
+      "fieldId": "Soccer-01",
+      "start": 1798693200000,
+      "end": 1798779600000,
+      "title": "Live coverage",
+      "org": "",
+      "status": "",
+      "kind": "NYC live coverage",
+      "sourceId": "nyc-parks-live:B529-SOCCER-2",
+      "advisory": null
+    },
+    {
+      "areaName": "Bushwick Inlet Park",
+      "groupName": "Bushwick Inlet Park",
+      "fieldId": "Soccer-01",
+      "start": 1798731000000,
+      "end": 1798734600000,
+      "title": "Overlapping field permit",
+      "org": "INDIVIDUAL",
+      "status": "Permit #995730",
+      "kind": "NYC live",
+      "sourceId": "nyc-parks-live:B529-SOCCER-2",
+      "isOverlap": true,
       "advisory": null
     },
     {
@@ -5804,19 +5818,6 @@
       "areaName": "Bushwick Inlet Park",
       "groupName": "Bushwick Inlet Park",
       "fieldId": "Soccer-01A",
-      "start": 1798088400000,
-      "end": 1798174800000,
-      "title": "Live coverage",
-      "org": "",
-      "status": "",
-      "kind": "NYC live coverage",
-      "sourceId": "nyc-parks-live:B529-SOCCER-3",
-      "advisory": null
-    },
-    {
-      "areaName": "Bushwick Inlet Park",
-      "groupName": "Bushwick Inlet Park",
-      "fieldId": "Soccer-01A",
       "start": 1798174800000,
       "end": 1798261200000,
       "title": "Live coverage",
@@ -6113,6 +6114,32 @@
       "kind": "NYC live",
       "sourceId": "nyc-parks-live:B529-SOCCER-3",
       "isOverlap": true,
+      "advisory": null
+    },
+    {
+      "areaName": "Bushwick Inlet Park",
+      "groupName": "Bushwick Inlet Park",
+      "fieldId": "Soccer-01A",
+      "start": 1798693200000,
+      "end": 1798779600000,
+      "title": "Live coverage",
+      "org": "",
+      "status": "",
+      "kind": "NYC live coverage",
+      "sourceId": "nyc-parks-live:B529-SOCCER-3",
+      "advisory": null
+    },
+    {
+      "areaName": "Bushwick Inlet Park",
+      "groupName": "Bushwick Inlet Park",
+      "fieldId": "Soccer-01A",
+      "start": 1798731000000,
+      "end": 1798732800000,
+      "title": "INDIVIDUAL",
+      "org": "INDIVIDUAL",
+      "status": "Permit #995730",
+      "kind": "NYC live",
+      "sourceId": "nyc-parks-live:B529-SOCCER-3",
       "advisory": null
     },
     {
@@ -6131,14 +6158,14 @@
     {
       "areaName": "Bushwick Inlet Park",
       "groupName": "Bushwick Inlet Park",
-      "fieldId": "Soccer-01B",
-      "start": 1798088400000,
-      "end": 1798174800000,
-      "title": "Live coverage",
-      "org": "",
-      "status": "",
-      "kind": "NYC live coverage",
-      "sourceId": "nyc-parks-live:B529-SOCCER-1",
+      "fieldId": "Soccer-01A",
+      "start": 1798732800000,
+      "end": 1798734600000,
+      "title": "INDIVIDUAL",
+      "org": "INDIVIDUAL",
+      "status": "Permit #995730",
+      "kind": "NYC live",
+      "sourceId": "nyc-parks-live:B529-SOCCER-3",
       "advisory": null
     },
     {
@@ -6441,6 +6468,19 @@
       "kind": "NYC live",
       "sourceId": "nyc-parks-live:B529-SOCCER-1",
       "isOverlap": true,
+      "advisory": null
+    },
+    {
+      "areaName": "Bushwick Inlet Park",
+      "groupName": "Bushwick Inlet Park",
+      "fieldId": "Soccer-01B",
+      "start": 1798693200000,
+      "end": 1798779600000,
+      "title": "Live coverage",
+      "org": "",
+      "status": "",
+      "kind": "NYC live coverage",
+      "sourceId": "nyc-parks-live:B529-SOCCER-1",
       "advisory": null
     }
   ]
