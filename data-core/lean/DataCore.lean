@@ -11,6 +11,8 @@ import DataCore.ProjectionLaws
 import DataCore.ProjectionRegressions
 import DataCore.QueryGroup
 import DataCore.QueryGroupGraph
+import DataCore.QueryGroupProof
+import DataCore.QueryGroupRefinement
 import DataCore.QueryGroupRegressions
 import DataCore.Search
 
