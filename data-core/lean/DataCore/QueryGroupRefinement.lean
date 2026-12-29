@@ -11,7 +11,8 @@ import DataCore.Search
 `QueryGroupProof.lean` proves its rule for a small model, `Core.Group`. The Kotlin test replays
 the larger model in `QueryGroup.lean`. This file ties the two: `project` reads a `Core.Group` off
 a state of the larger model, and `refinementFindings` checks, in a few worlds with one query, that
-every step of the larger model either leaves that reading alone or is one step of the small model.
+the larger model starts where the small one does and that every step of it either leaves that
+reading alone or is one step of the small model.
 
 That makes the proof say something about the model the engine is replayed against. The check
 itself is a bounded search, so it covers the worlds listed here. It leaves out saves, writes that
@@ -105,11 +106,14 @@ def refinementFinding (name : String) (d : Design) (b : Bounds) (broken : Bool :
     let taken := (graph.edges.toList.map fun edges => edges.map (·.1)).flatten
     let missing := (coreSteps.map (·.1)).filter fun step => !taken.contains step
     let other := (taken.filter (· == "none")).length
-    { ok := if broken then other > 0 else graph.sound && missing.isEmpty
+    -- The proof starts from the small model's start, so the larger model has to start there too
+    let sameStart := project (start b) == some {}
+    { ok := if broken then other > 0 else graph.sound && missing.isEmpty && sameStart
       line :=
         s!"query group proof, {name}: {graph.states.size} states, {taken.length} steps, " ++
           s!"{other} that the proved model lacks" ++
-          (if missing.isEmpty then "" else s!", and no step is its {missing}") }
+          (if missing.isEmpty then "" else s!", and no step is its {missing}") ++
+          (if sameStart then "" else ", and the two models start apart") }
 
 def refinementFindings : List Finding :=
   [ refinementFinding "two refreshes and two writes" {} { refreshes := 2, writes := 2 },
