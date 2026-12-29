@@ -49,7 +49,11 @@ def joining (joinKey : Nat) : Spec := { joinKey := some joinKey }
 /-- A command with a reject key, on `key`. -/
 def rejecting (key : Option Nat) : Spec := { key, rejectKey := some 0 }
 
-/-- A check a query makes, which a forced request may cancel: tag 1, following its replacement. -/
+/--
+A Cancel call that joins nothing: tag 1, with a handle that follows its replacement. A query's
+forced fetch has that mode and that kind of handle. The check a query makes has neither, since it
+waits for its turn and nothing replaces it.
+-/
 def check : Spec := { tagged 1 .cancel with follows := true }
 
 /-- A forced request: it joins a tag 1 command, and looks past a tag 2 one. -/
