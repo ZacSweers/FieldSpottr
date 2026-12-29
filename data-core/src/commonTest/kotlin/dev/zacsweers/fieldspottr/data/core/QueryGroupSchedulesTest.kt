@@ -167,6 +167,16 @@ class QueryGroupSchedulesTest {
     )
   }
 
+  @Test
+  fun `a second refresh around two writes shares only when none is pending`() = runTest {
+    explore(
+      GroupConfig(refreshes = 2, writes = 2, shares = true),
+      "a refresh shared a request in flight",
+      "a refresh replaced a request in flight",
+      "a fetch ran again",
+    )
+  }
+
   // The schedule of `refreshBehindAQueuedWrite` in QueryGroupRegressions.lean
   @Test
   fun `a refresh replaces a request that a write queued behind`() = runTest {

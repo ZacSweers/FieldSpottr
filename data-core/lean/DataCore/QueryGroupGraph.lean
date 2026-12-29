@@ -102,7 +102,9 @@ def worlds : List World :=
       bounds := { refreshes := 2, shares := true } },
     { name := "a second refresh while a write waits for the first"
       design := { wait := .limited }
-      bounds := { refreshes := 2, shares := true } } ]
+      bounds := { refreshes := 2, shares := true } },
+    { name := "a second refresh around two writes"
+      bounds := { refreshes := 2, writes := 2, shares := true } } ]
 
 def World.header (world : World) : String :=
   let b := world.bounds
