@@ -14,6 +14,8 @@ import assertk.assertions.isTrue
 import dev.zacsweers.fieldspottr.data.core.OutboxBacklog.BackingOff
 import dev.zacsweers.fieldspottr.data.core.OutboxBacklog.Empty
 import dev.zacsweers.fieldspottr.data.core.OutboxBacklog.Ready
+import dev.zacsweers.fieldspottr.data.core.impl.BacklogReport
+import dev.zacsweers.fieldspottr.data.core.impl.RealDataScopeFactory
 import dev.zacsweers.fieldspottr.data.core.testing.LaggingOutboxStores
 import dev.zacsweers.fieldspottr.data.core.testing.RecordingOutboxScheduler
 import dev.zacsweers.fieldspottr.data.core.testing.TestDataScopeFactory
@@ -22,6 +24,7 @@ import dev.zacsweers.fieldspottr.data.core.testing.awaitSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.insertNew
 import dev.zacsweers.fieldspottr.data.core.testing.testClock
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScopeFactory
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 import kotlin.time.Duration.Companion.hours
@@ -29,8 +32,10 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -44,6 +49,7 @@ import kotlinx.coroutines.flow.withIndex
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -385,6 +391,39 @@ class OutboxBacklogTest {
   }
 
   @Test
+  fun `a scheduler hears of new rows when the backlog emptied while its last call ran`() = runTest {
+    val heard = mutableListOf<OutboxBacklog.Waiting>()
+    var duringCall: () -> Unit = {}
+    val busy =
+      object : OutboxScheduler {
+        override fun rowsWaiting(backlog: OutboxBacklog.Waiting) {
+          heard += backlog
+          duringCall()
+        }
+      }
+    val factory =
+      DataScope.Factory(onFailure = { throw it }, scheduler = busy, clock = testClock(START))
+        as RealDataScopeFactory
+    val report = factory.track(backgroundScope)
+    // Unconfined, so it sees each report before the next one
+    val seen = mutableListOf<OutboxBacklog>()
+    backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+      factory.backlog.collect { seen += it }
+    }
+    // The rows are sent before the call returns, which ends a drain, and then a new row waits
+    duringCall = {
+      duringCall = {}
+      report(BacklogReport(Empty, writes = 1))
+      report(BacklogReport(Ready, writes = 2))
+    }
+
+    report(BacklogReport(Ready, writes = 1))
+
+    assertThat(seen).containsExactly(Ready, Empty, Ready)
+    assertThat(heard).containsExactly(Ready, Ready)
+  }
+
+  @Test
   fun `a known deadline reaches the scheduler while another outbox has not read its heads`() =
     runTest {
       val factory = factory()
@@ -473,6 +512,28 @@ class OutboxBacklogTest {
 
     assertThat(factory.backlog.first()).isEqualTo(Empty)
     assertThat(withTimeoutOrNull(1.minutes) { factory.awaitDrained() }).isEqualTo(Empty)
+  }
+
+  @Test
+  fun `the read after a stored row reports last even when it runs at once`() = runTest {
+    val factory = factory()
+    // Runs whatever a step wakes inside that step, so the watcher reads the heads again as soon as
+    // the enqueue asks for it
+    val inline =
+      object : CoroutineDispatcher() {
+        override fun dispatch(context: CoroutineContext, block: Runnable) = block.run()
+      }
+    val scope = CoroutineScope(inline + Job(backgroundScope.coroutineContext.job))
+    val outbox =
+      factory
+        .create(scope, setOf(Flaky.sender(store = inMemoryOutboxStore(), send = send)))
+        .outbox(Flaky)
+
+    // The row is stored and sent before the enqueue reports it, so that report has to give way
+    outbox.enqueue("a").awaitSucceeded()
+
+    assertThat(send.sent).containsExactly("a")
+    assertThat(factory.backlog.first()).isEqualTo(Empty)
   }
 
   @Test

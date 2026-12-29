@@ -125,6 +125,28 @@ internal interface RowOwner<E> {
 }
 
 /**
+ * What one outbox still has to send, as its engine reports it to the factory. The watcher and the
+ * commands report from different threads, so [writes] says which of two reports is newer whatever
+ * order they come in.
+ */
+internal class BacklogReport(
+  /** The backlog, or null while the outbox hasn't read its rows yet. */
+  val state: OutboxBacklog?,
+  /**
+   * The count of row writes this report knows of. A list of heads carries the count it was read
+   * under. A command that wrote a row carries one more than the count it read after its write.
+   */
+  val writes: Int,
+) {
+  /**
+   * Whether this report takes the place of [last], the outbox's report so far. A list read before a
+   * command's write carries a lower count than the command, so it never does. A list with the
+   * command's count or a higher one was read after the write, so it does.
+   */
+  fun replaces(last: BacklogReport): Boolean = writes >= last.writes
+}
+
+/**
  * What an optimistic store set needs of its outbox: an enqueue with an id the set made, and the row
  * calls. [AttachedOutbox] provides it, and [keyedByUnit] adapts it for a single store.
  */
@@ -225,7 +247,7 @@ internal class RealOutbox<E>(
    */
   private val onFailure: (Throwable) -> Unit,
   /** Counts this outbox into the factory's backlog and returns where it reports its backlog. */
-  trackBacklog: () -> (OutboxBacklog) -> Unit,
+  trackBacklog: () -> (BacklogReport) -> Unit,
   /** Hears this outbox's entries and sends, or null for an outbox with no listener. */
   private val events: Events<OutboxListener>?,
 ) {
@@ -244,8 +266,8 @@ internal class RealOutbox<E>(
   private val owedKeys = AtomicReference(persistentHashSetOf<String>())
   // Keys whose drain stopped because the network was down, until drainWhenBackOnline drains them
   private val offlineKeys = MutableStateFlow(persistentHashSetOf<String>())
-  // Counts the commands that wrote a row. The watcher reads the heads again after each, and skips a
-  // list read under an older count.
+  // Counts the commands that wrote a row. The watcher reads the heads again after each, and every
+  // backlog report carries a count, as BacklogReport explains.
   private val rowWrites = MutableStateFlow(0)
   // Wake-up timers for keys in backoff. The deadline itself is the row's retryAt. A timer that
   // fired stays until a drain claims its row, so a claim that throws doesn't start the wait again.
@@ -327,14 +349,9 @@ internal class RealOutbox<E>(
           combine(online, reads) { up, read -> up to read }
             .collect { (up, read) ->
               val (writes, heads) = read
-              // A list read before a later command's write would report over that command's
-              // Ready. The list read after that write follows.
-              if (writes != rowWrites.value) {
-                return@collect
-              }
               pause = STORE_RETRY_FIRST
               // Offline too, so a platform can schedule a drain for when the network is back
-              onBacklog(backlogOf(heads))
+              onBacklog(BacklogReport(backlogOf(heads), writes))
               val current = heads.associate {
                 it.key to Head(it.id, it.status, it.retryAt, it.attempts)
               }
@@ -618,14 +635,19 @@ internal class RealOutbox<E>(
   /**
    * Reports the backlog Ready after a command wrote a row, then has the watcher read the heads
    * again. The watcher's list can lag the write, so this way a waiter that subscribes once the
-   * write returned still sees work owed. A list read before the write reports nothing.
+   * write returned still sees work owed. A list read before the write never replaces this report,
+   * as [BacklogReport.replaces] explains.
    *
    * The new read is at least as new as the write, so its report replaces this one. That holds even
    * when the write changed no head, left nothing to send, or the watcher saw the row come and go
    * before the write returned.
+   *
+   * The count goes up only after the report, so a new read always follows this Ready. The other way
+   * around, the new read could report first, and this Ready would replace it and stay with nothing
+   * left to send.
    */
   private fun rowWritten() {
-    onBacklog(OutboxBacklog.Ready)
+    onBacklog(BacklogReport(OutboxBacklog.Ready, rowWrites.value + 1))
     rowWrites.update { it + 1 }
   }
 
