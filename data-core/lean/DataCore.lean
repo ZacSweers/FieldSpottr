@@ -2,6 +2,9 @@
 -- SPDX-License-Identifier: Apache-2.0
 import DataCore.Finding
 import DataCore.Lists
+import DataCore.OutboxLines
+import DataCore.OutboxLinesGraph
+import DataCore.OutboxLinesRegressions
 import DataCore.Projection
 import DataCore.ProjectionCases
 import DataCore.ProjectionLaws
