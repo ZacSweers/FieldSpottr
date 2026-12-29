@@ -244,16 +244,17 @@ def covers : List (String × (Bounds → State → Bool)) :=
             (s.slotOf newer).phase == .running),
     ("a block failed after it gave up its key", fun _ s => s.releasedFailures > 0),
     ("a block failed while it held its key with one that gave it up still running", fun _ s =>
-      s.failures > 0 && s.slots.any fun slot => slot.released && slot.phase == .running),
+      s.failedBesideReleased),
     ("a block was in its cleanup after the owner stopped", fun _ s =>
       s.stopped && s.slots.any (·.phase == .cleaning)),
     ("a call joined a block in its cleanup after the owner stopped", fun _ s =>
-      s.stopped && s.slots.any fun slot =>
-        match slot.phase with
-        | .joined target => (s.slotOf target).phase == .cleaning
-        | _ => false),
+      s.slots.any fun slot =>
+        slot.calledAfterStop &&
+          match slot.phase with
+          | .joined target => (s.slotOf target).phase == .cleaning
+          | _ => false),
     ("a call was rejected after the owner stopped", fun _ s =>
-      s.stopped && s.slots.any (·.phase == .rejected)),
+      s.slots.any fun slot => slot.calledAfterStop && slot.phase == .rejected),
     ("a command was cancelled beside one that gave up its key", fun b s =>
       (calls s).any fun old =>
         (s.slotOf old).released && (s.slotOf old).phase == .running &&

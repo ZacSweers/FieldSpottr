@@ -285,6 +285,8 @@ structure Slot where
   design did about it. Its block must never start.
   -/
   doomed : Bool := false
+  /-- Whether the call was made after the owner stopped. -/
+  calledAfterStop : Bool := false
   deriving DecidableEq, Repr, Hashable, Inhabited
 
 /-- Whether the command stands in its key's line: it hasn't settled and hasn't given the key up. -/
@@ -301,6 +303,8 @@ structure State where
   failures : Nat := 0
   /-- Failures reported for commands that had given up their key. -/
   releasedFailures : Nat := 0
+  /-- Whether a block failed while it held its key and one that had given up its own still ran. -/
+  failedBesideReleased : Bool := false
   cancelsTaken : Nat := 0
   /-- Whether the block of a replaced command started. -/
   startedDoomed : Bool := false
@@ -435,6 +439,7 @@ call before it.
 def call (d : Design) (b : Bounds) (c : Nat) (settling : Bool) (s : State) : State :=
   let spec := specOf b c
   let onKey := fun t => spec.key.isSome && (specOf b t).key == spec.key
+  let s := s.setSlot c fun slot => { slot with calledAfterStop := s.stopped }
   -- The caller's own cancel comes first. `seen` is what the new command's walk finds: with the
   -- engine's design the cancelled command is out of the line at once. `filter` on an `Option`
   -- keeps the value only when it passes the test.
@@ -616,7 +621,11 @@ def fire (d : Design) (b : Bounds) (s : State) : Event → Option State
         if slot.released then
           { s with releasedFailures := s.releasedFailures + 1 }
         else
-          { s with failures := s.failures + 1 }
+          { s with
+            failures := s.failures + 1
+            failedBesideReleased :=
+              s.failedBesideReleased ||
+                s.slots.any fun other => other.released && other.phase == .running }
       some (settle d b (counted.setPhase c (.ended .failed)))
     else
       none

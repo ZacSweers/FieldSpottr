@@ -522,7 +522,7 @@ class ActionRunnerSchedulesTest {
         "the owner stopped while a command waited" to { world -> world.waitedAtStop },
         "a call was made after the owner stopped" to
           { world ->
-            world.commands.any { it.calledAfterStop }
+            world.commands.any { it.calledAfterStop && it.accepted }
           },
         "a block was in its cleanup after the owner stopped" to
           { world ->
@@ -530,14 +530,14 @@ class ActionRunnerSchedulesTest {
           },
         "a call joined a block in its cleanup after the owner stopped" to
           { world ->
-            world.stopped &&
-              world.commands.any { call ->
+            world.commands.any { call ->
+              call.calledAfterStop &&
                 call.joined?.let { world.commands[it].cleanup.waiting } == true
-              }
+            }
           },
         "a call was rejected after the owner stopped" to
           { world ->
-            world.stopped && world.commands.any { it.rejected }
+            world.commands.any { it.calledAfterStop && it.rejected }
           },
         "a command was cancelled beside one that gave up its key" to
           { world ->

@@ -751,18 +751,18 @@ cover || a Supersede command stopped at a waiting command of another mode || 2
 cover || a Cancel command replaced one past a waiting command of another mode || 10
 cover || a Cancel command stopped at a waiting command it can't look past || 5
 cover || a cancelled block was in its cleanup with a command behind it || 5
-cover || a call joined the command right ahead of it || 57
+cover || a call joined the command right ahead of it || 71
 cover || a call joined a command past one in between || 9
-cover || a call was rejected || 41
+cover || a call was rejected || 48
 cover || a call was let in as its reject key's holder settled || 17
 cover || a command ran beside one that gave up its key || 14
 cover || a block failed after it gave up its key || 9
-cover || a block failed while it held its key with one that gave it up still running || 7
-cover || a block was in its cleanup after the owner stopped || 15
-cover || a call joined a block in its cleanup after the owner stopped || 4
-cover || a call was rejected after the owner stopped || 12
+cover || a block failed while it held its key with one that gave it up still running || 10
+cover || a block was in its cleanup after the owner stopped || 31
+cover || a call joined a block in its cleanup after the owner stopped || 5
+cover || a call was rejected after the owner stopped || 7
 cover || a command was cancelled beside one that gave up its key || 2
-cover || a handle followed its replacement || 56
+cover || a handle followed its replacement || 58
 cover || a handle followed its replacement to a third command || 3
 cover || a caller cancelled a command and replaced the one ahead in one call || 3
 cover || blocks ran on two keys at once || 8

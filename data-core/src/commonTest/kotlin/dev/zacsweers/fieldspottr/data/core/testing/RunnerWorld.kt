@@ -507,6 +507,7 @@ internal class RunnerWorld(
       }
     calls++
     command.handle = handle
+    command.calledAfterStop = stopped
     command.joined = commands.firstOrNull { it.accepted && it.handle === handle }?.index
     command.rejected =
       (handle.state.value as? OperationState.Failed)?.cause is CommandRejectedException
@@ -521,7 +522,6 @@ internal class RunnerWorld(
     if (command.accepted) {
       handle.invokeOnSettled { command.settled = true }
       if (stopped) {
-        command.calledAfterStop = true
         command.dropped = true
       } else {
         claimAhead(command, line)
