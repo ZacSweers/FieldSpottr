@@ -18,15 +18,17 @@ Each model file opens with what it covers and what it leaves out.
 
 A model is checked in four ways, and each one makes a different claim.
 
-A theorem with `by decide` runs the model on one named input when Lean builds. The `*Regressions.lean` files use these for designs that were dropped: one theorem shows the schedule that breaks the dropped design, and a second shows that the engine's design survives the same schedule. If a model change makes either claim false, `lake build` fails.
+A theorem with `by decide` runs the model on one named input when Lean builds. The `*Regressions.lean` files use these for designs that were dropped: one theorem shows the schedule that breaks the dropped design, and a second shows what the engine's design does in the same spot. Where the engine's design allows the whole schedule, the second theorem runs the same steps and gets the right result. Where it refuses one of them, the theorem stops before that step and names what's on offer instead. If a model change makes either claim false, `lake build` fails.
 
 A bounded search tries every input or every schedule of a small world. `lake exe check-models` runs them and prints one line per finding. A search is a compiled program, so it covers millions of cases, but its result is the program's word and it says nothing about larger worlds.
 
-A proof by induction covers schedules of any length. `DataCore/QueryGroupProof.lean` has the one proof here: in a small model of one query and the group's writes, the row holds the server's count whenever the lock is free. `DataCore/QueryGroupRefinement.lean` then checks by search that every step of the larger query group model is a step of that small one.
+A proof by induction covers schedules of any length. `DataCore/QueryGroupProof.lean` has the main one here: in a small model of one query and the group's writes, the row holds the server's count whenever the lock is free. That proof is about the small model, and `DataCore/QueryGroupRefinement.lean` ties it to the larger query group model with a bounded search. In four worlds with one query, no saves and no failed writes, the larger model starts where the small one does, and each of its steps either changes nothing the small model can see or is one step of the small model.
 
-A replay ties a model to the engine. `lake exe gen-schedules` writes the model's cases to `../src/jvmTest/resources/lean`, and a Kotlin test runs each case on the real engine. For the projection that's a list of inputs with the expected plan. For the query group and the outbox it's a graph of every state the model can reach, and the test takes every step from every state and checks that the engine shows what the model shows, including which steps are on offer next.
+A replay ties a model to the engine. `lake exe gen-schedules` writes the model's cases to `../src/jvmTest/resources/lean`, and a Kotlin test runs them on the real engine. For the projection that's a list of inputs with the expected plan, and the test checks every one. For the query group and the outbox it's a graph of the states the model can reach, and the test walks that graph on the engine. After each step the engine must show what the model shows there, including which steps are on offer next.
 
-So a green build means the engine agrees with the models on every generated case, and the models keep their rules within the bounds. It doesn't cover orders that only real threads produce. The `*ThreadsTest` files cover those.
+The walk has two limits. It reaches each state by one order of steps, and trusts that another order to the same state leaves the engine the same. And a step of the query group model can have several outcomes, because the engine's dispatcher picks which of two ready coroutines goes first. The test accepts any of those outcomes, so a state behind such a choice (marked `?` in the file) may go unvisited. Every other state (marked `!`) must be reached.
+
+So a green build means the engine agrees with the models along every path the replay takes, and the models keep their rules within the bounds. It doesn't cover orders that only real threads produce. The `*ThreadsTest` files cover those.
 
 ## Run it
 
@@ -61,10 +63,12 @@ CI's `lean` job runs the three `lake` commands and fails when the generated file
 A failure prints the world, the steps that led there as a `replay(...)` line, what the engine shows and what the model allows:
 
 ```
-In 'a write that waits for requests' (...) the engine left the model after replay("refresh0", "read0", "write", "answer0")
-  engine: 0.0 q0=0.0/1/p/ w=p [store0, commit]
-  model:  0.0 q0=0.0/1/p/ w=p [store0]
+In 'one refresh and one write' (queries=1 refreshes=1 writes=1 saves=0 failures=0 waits=false needs=false) the engine left the model after replay("refresh0", "read0", "write", "answer0", "commit", "edit")
+  engine: 1.1 q0=1.0/1/p/ w=s [store0]
+  model:  1.1 q0=1.0/2/p/ w=s [read0]
 ```
+
+This one came from an engine with the generation check taken out. A write ran during the request, so the model's fetch asks again (`read0`), and the broken engine went on to store the old answer (`store0`).
 
 Either side can be the wrong one. Paste the `replay(...)` line into a test in `QueryGroupSchedulesTest` or `OutboxLinesSchedulesTest` to step through it on the engine. If the engine is right, fix the model, run `lake exe gen-schedules` and commit the new file with the model change.
 
@@ -74,7 +78,7 @@ If you want to pin a schedule, add a theorem to the matching `*Regressions.lean`
 
 If you want the replay to cover more, add a world to `worlds` in `QueryGroupGraph.lean` or `OutboxLinesGraph.lean` and regenerate. Keep each generated file under 1 MB. The query group's worlds grow fast: a second query or a second write multiplies the states.
 
-If you drop a design, keep it as a switch. `Design` in each model has one field per choice, with the engine's choice as the default, so a dropped design stays in the model as the same code with one field turned off.
+If you drop a design, keep it as a switch. `Design` in `QueryGroup.lean` and `OutboxLines.lean` has one field per choice, with the engine's choice as the default, so a dropped design stays in the model as the same code with one field turned off. The projection has one switch of that kind, `LandingRule`. Its other regression is an input the engine no longer builds, so it needs no switch.
 
 ## Files
 

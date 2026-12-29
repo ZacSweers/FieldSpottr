@@ -10,8 +10,10 @@ the lock, the row holds the server's count.
 
 The proof is about a small model, `Group`, with one query, its fetches and the group's writes.
 It keeps only what the rule needs: the two counts, the generation, who holds the lock, and the
-request in flight. `QueryGroupRefinement.lean` checks, by search, that every step of the larger
-model in `QueryGroup.lean` is a step of this one.
+request in flight. `QueryGroupRefinement.lean` checks, by search in a few small worlds, that every
+step of the larger model in `QueryGroup.lean` either changes nothing this model can see or is a
+step of this one. So the proof is about this model for any schedule, and about the larger model
+only as far as that search goes.
 
 A proof by induction has two parts. `good` is a statement about one state that is true at the
 start. `good_step` shows that no step can make it false. `good_run` then follows a whole schedule

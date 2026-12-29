@@ -6,8 +6,9 @@ import DataCore.Projection
 # Regressions and accepted limits
 
 Each theorem here names one input and states what a design does with it. A theorem about a broken
-variant shows the bug. Its twin about the engine's design shows the fix on the same input. A
-theorem about an accepted limit records a case the engine leaves as it is.
+variant shows the bug. Its twin shows the fix. For a broken rule that's the engine's rule on the
+same input. For the record of PR 656 the input itself was the bug, so the twin uses the record the
+engine builds now. A theorem about an accepted limit records a case the engine leaves as it is.
 
 Every proof is `by decide`. `decide` asks Lean's kernel to compute the claim. The claim must come
 out true, or the build fails. So each theorem is a test that runs at build time and covers exactly

@@ -7,7 +7,9 @@ import DataCore.OutboxLines
 
 Every theorem here names one schedule and says what the model does with it. `by decide` makes
 Lean's kernel run the model on that schedule, so a claim that stops being true fails the build.
-Each broken design comes with a second theorem that runs the engine's design over the same events.
+Each broken design comes with a theorem about the engine's design in the same spot. Where the
+engine's design allows the whole schedule, that theorem runs the same events. Where it refuses one
+of them, the theorem stops before that event and says what the engine's design did instead.
 
 A theorem covers its one schedule. `linesFindings` in `OutboxLinesGraph.lean` searches every
 schedule of a small world for the same faults.
