@@ -52,8 +52,11 @@ tasks.named<Test>("jvmTest") {
   systemProperty("lincheck.logFile", lincheckLog)
   // The tests read warnings too, so no environment setting gets to turn them off
   systemProperty("lincheck.logLevel", "WARN")
+  // The tests take every line of the file for their own JVM's, so an earlier run's file has to go
   val staleLog = layout.projectDirectory.file(lincheckLog).asFile
-  doFirst { staleLog.delete() }
+  doFirst {
+    check(!staleLog.exists() || staleLog.delete()) { "Couldn't delete the old log $staleLog" }
+  }
 
   // -Pfs_race_schedules=<n> makes the model checker try more schedules of each race
   providers.gradleProperty("fs_race_schedules").orNull?.let {
