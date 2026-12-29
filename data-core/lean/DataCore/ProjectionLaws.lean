@@ -149,21 +149,36 @@ def answeredSetsCommitInSendOrder (sent : List Record) : Bool :=
     allWithLater (fun record later => later.all fun next => decide (record.sentAt ≤ next.sentAt))
       sent
 
-/-- Records whose send times never go down have no record that was sent before an earlier one. -/
+/--
+Records whose send times never go down have no record that was sent before an earlier one.
+
+The claim holds for every list, so `decide` can't compute it. The proof goes by induction on the
+list, which reads like a recursive function: one case for the empty list, and one for a record in
+front of a list `rest`, where `ih` is the claim for `rest`, already proved.
+-/
 theorem sendOrder_carries (sent : List Record)
     (ordered :
       allWithLater (fun record later => later.all fun next => decide (record.sentAt ≤ next.sentAt))
         sent = true) :
     answersCarryEarlierSends sent = true := by
+  -- Put the promise's definition in place of its name
   unfold answersCarryEarlierSends
   induction sent with
+  -- For the empty list both sides compute to `true`, and `rfl` is "they're the same term"
   | nil => rfl
   | cons record rest ih =>
+    -- `allWithLater` on `record :: rest` is a check of `record` and the same again for `rest`.
+    -- `at ordered ⊢` rewrites the assumption `ordered` and the goal, which `⊢` stands for.
     simp only [allWithLater, Bool.and_eq_true] at ordered ⊢
+    -- The goal is now two claims joined by "and". `ih` proves the second from the second half of
+    -- `ordered`, and `?_` leaves the first to the lines below.
     refine ⟨?_, ih ordered.2⟩
+    -- Turn the Boolean tests into statements: `all` into "for every member", `||` into "or"
     simp only [Bool.or_eq_true, List.all_eq_true, Bool.not_eq_true', decide_eq_true_eq,
       decide_eq_false_iff_not] at ordered ⊢
+    -- Prove the right side of the "or", and for each later record `next` the left side of its own
     refine Or.inr fun next member => Or.inl ?_
+    -- `record` was sent no later than `next`, so `next` wasn't sent before `record`
     exact Nat.not_lt.mpr (ordered.1 next member)
 
 /-- Records with no server answer among them keep "answers carry earlier sends". -/
@@ -173,8 +188,10 @@ theorem noAnswers_carries (sent : List Record) (none : sent.any Record.isAnswer 
   induction sent with
   | nil => rfl
   | cons record rest ih =>
+    -- No answer in `record :: rest` means `record` isn't one and `rest` has none
     simp only [List.any_cons, Bool.or_eq_false_iff] at none
     simp only [allWithLater, Bool.and_eq_true]
+    -- `record` isn't an answer, so its check passes at once. `ih` covers `rest`.
     exact ⟨by simp [none.1], ih none.2⟩
 
 /--
@@ -184,9 +201,11 @@ so the second law can't lose the latter on its own.
 theorem sendOrder_carriesEarlierSends (sent : List Record)
     (kept : answeredSetsCommitInSendOrder sent = true) : answersCarryEarlierSends sent = true := by
   unfold answeredSetsCommitInSendOrder at kept
+  -- Two cases by whether some record is an answer. `answers` names the fact in each case.
   cases answers : sent.any Record.isAnswer with
   | false => exact noAnswers_carries sent answers
   | true =>
+    -- With an answer on record, `kept` says the send times never go down
     simp only [answers, Bool.not_true, Bool.false_or] at kept
     exact sendOrder_carries sent kept
 
