@@ -120,6 +120,20 @@ class QueryGroupSchedulesTest {
     assertThat(world.enabled()).containsExactly("read0")
   }
 
+  /**
+   * Query 1's request waits for query 0, whose refresh waits for the write, which waits for query
+   * 1's request. Only the limit on the write's wait ends that.
+   */
+  @Test
+  fun `a write stops waiting for a request that waits behind it`() = runTest {
+    val config = GroupConfig(queries = 2, waits = true, needs = true)
+    val world = explorer(config).replay("refresh1", "write", "refresh0")
+    assertThat(world.enabled()).containsExactly("timeout")
+
+    val after = explorer(config).replay("refresh1", "write", "refresh0", "timeout")
+    assertThat(after.enabled()).containsExactly("commit")
+  }
+
   private fun TestScope.explore(config: GroupConfig, vararg covers: String) {
     explorer(config, COVERS.filterKeys { it in covers }).explore().assertPassed()
   }

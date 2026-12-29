@@ -68,8 +68,6 @@ structure World where
   name : String
   design : Design := {}
   bounds : Bounds
-  /-- Whether `GroupWorld.kt` can run this world. One that can't is checked here and not printed. -/
-  replayed : Bool := true
 
 /-- The worlds the Kotlin test replays. Each is small enough to list every state. -/
 def worlds : List World :=
@@ -85,6 +83,7 @@ def worlds : List World :=
     { name := "two writes that may fail and two refreshes",
       bounds := { refreshes := 2, writes := 2, failures := 2 } },
     { name := "a save and a write that may fail", bounds := { saves := 1, failures := 1 } },
+    { name := "a save behind two writes", bounds := { refreshes := 0, writes := 2, saves := 1 } },
     { name := "a write that waits for requests", design := { wait := .limited }, bounds := {} },
     { name := "two queries and two writes that wait for requests",
       design := { wait := .limited }, bounds := { queries := 2, writes := 2 } },
@@ -92,13 +91,12 @@ def worlds : List World :=
       design := { wait := .limited }, bounds := { queries := 2, saves := 1 } },
     { name := "a request that waits for another query behind a waiting write"
       design := { wait := .limited }
-      bounds := { queries := 2, needs := true }
-      replayed := false } ]
+      bounds := { queries := 2, needs := true } } ]
 
 def World.header (world : World) : String :=
   let b := world.bounds
   s!"queries={b.queries} refreshes={b.refreshes} writes={b.writes} saves={b.saves} " ++
-    s!"failures={b.failures} waits={decide (world.design.wait != .none)}"
+    s!"failures={b.failures} waits={decide (world.design.wait != .none)} needs={b.needs}"
 
 /-- States the file must contain, by name, so the worlds are known to reach the cases that matter. -/
 def covers : List (String × (State → Bool)) :=
@@ -143,7 +141,7 @@ def groupFile : Except String String := do
   let mut counts : List Nat := covers.map fun _ => 0
   let mut choiceCount := 0
   let mut total := 0
-  for world in worlds.filter (·.replayed) do
+  for world in worlds do
     let graph ← graphOf world.design world.bounds
     let (worldLines, count, choices) := worldLines world.name world.header graph observe
     lines := lines ++ worldLines

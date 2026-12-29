@@ -60,5 +60,6 @@ class QueryGroupModelTest {
       saves = bound("saves").toInt(),
       failures = bound("failures").toInt(),
       waits = bound("waits").toBoolean(),
+      needs = bound("needs").toBoolean(),
     )
 }

@@ -39,10 +39,15 @@ internal class GroupConfig(
   val failures: Int = 0,
   /** Whether a write or save waits for the requests in flight, up to [GroupWorld.WAIT]. */
   val waits: Boolean = false,
+  /**
+   * Whether the request of query 1 reads the server only once query 0 has no call left, like a page
+   * whose request waits for another page's data.
+   */
+  val needs: Boolean = false,
 ) {
   override fun toString(): String =
     "queries=$queries refreshes=$refreshes writes=$writes saves=$saves failures=$failures " +
-      "waits=$waits"
+      "waits=$waits needs=$needs"
 }
 
 /** What a failing write of a [GroupWorld] throws after its server call. */
@@ -152,6 +157,23 @@ internal class GroupWorld(
     val refresh = Refresh(queries[query].refresh(), returned.maxOrNull() ?: -1)
     refreshes[query] += refresh
     calls[query] += refresh
+  }
+
+  /**
+   * Whether a request of [query] waits to read the server and may. With [GroupConfig.needs], the
+   * request of query 1 may only once every call of query 0 settled.
+   */
+  fun canRead(query: Int): Boolean {
+    val waitsForOther =
+      config.needs &&
+        query == 1 &&
+        calls[0].any { call ->
+          when (call) {
+            is Save -> !call.handle.isSettled
+            else -> !(call as Refresh).handle.isSettled
+          }
+        }
+    return server.waitingToRead(query) != null && !waitsForOther
   }
 
   fun read(query: Int) {
@@ -365,7 +387,7 @@ internal fun groupActions(config: GroupConfig): List<ScheduleAction<GroupWorld>>
     add(
       ScheduleAction(
         "read$query",
-        { it.server.waitingToRead(query) != null },
+        { it.canRead(query) },
         { it.read(query) },
       )
     )
