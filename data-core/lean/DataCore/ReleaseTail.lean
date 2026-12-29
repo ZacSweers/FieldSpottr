@@ -271,7 +271,10 @@ structure Found where
   states : Nat
   freeWhileHeld : Nat
   wrongAtRest : Nat
-  /-- How many states have every call done, so the second rule was checked there. -/
+  /--
+  How many states have every call done, so the second rule was checked there. It leaves out the
+  states where no call has run yet, since every world starts in one.
+  -/
   quiet : Nat
 
 def search (d : Design) (b : Bounds) : Except String Found := do
@@ -281,7 +284,7 @@ def search (d : Design) (b : Bounds) : Except String Found := do
     { states := graph.states.size
       freeWhileHeld := graph.count State.freeWhileHeld
       wrongAtRest := graph.count State.wrongAtRest
-      quiet := graph.count State.quiet }
+      quiet := graph.count fun s => s.quiet && s.commands.any (·.call == .done) }
 
 /--
 Checks one design in one world. `breaks` says whether the design must break a rule there. A
