@@ -330,7 +330,7 @@ internal class SteppedDispatcher : CoroutineDispatcher() {
 }
 
 /** What a failing block throws. */
-internal class BlockFailure(val command: Int) : Exception("The block of command $command failed")
+internal class BlockFailure(command: Int) : Exception("The block of command $command failed")
 
 /**
  * One [RealActionRunner] and the commands a schedule has submitted to it.
