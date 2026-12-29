@@ -97,6 +97,9 @@ internal class OutboxWorld(
   /** Each entry's first attempt, in the order they started. */
   private val firstAttempts = ArrayList<Int>()
 
+  /** Whether a send started while the network was down. */
+  private var sentOffline = false
+
   private val handleFailures = ArrayList<Throwable>()
   private val operations = ArrayList<OutboxOperation>()
 
@@ -133,6 +136,9 @@ internal class OutboxWorld(
     val entry = indexOf(payload)
     if (attempts[entry]++ == 0) {
       firstAttempts += entry
+    }
+    if (!online) {
+      sentOffline = true
     }
     val gate = Gate()
     sends[entry] = gate
@@ -216,9 +222,8 @@ internal class OutboxWorld(
       enqueuedUnder[entry] == owners &&
       statusOf(entry) == OutboxStatus.Queued
 
-  /** The entry the caller discarded, if any. */
-  var discarded: Int? = null
-    private set
+  /** The entries the caller discarded. */
+  val callerDiscarded = HashSet<Int>()
 
   /** Whether the owner stopped and a new one started. */
   val restarted: Boolean
@@ -226,7 +231,7 @@ internal class OutboxWorld(
 
   fun discard(entry: Int) {
     discards++
-    discarded = entry
+    callerDiscarded += entry
     val _ = outbox.discard(operations[entry].id)
   }
 
@@ -307,6 +312,7 @@ internal class OutboxWorld(
   fun checkStep() {
     factory.assertNoFailures()
     check(handleFailures.isEmpty()) { "a handle failed: $handleFailures" }
+    check(!sentOffline) { "a send started while the network was down" }
     for (entry in 0 until count) {
       check(delivered[entry] <= 1) { "entry $entry was delivered ${delivered[entry]} times" }
       check(reverted[entry] <= 1) { "entry $entry was reverted ${reverted[entry]} times" }
@@ -319,6 +325,19 @@ internal class OutboxWorld(
       check(onLine.count { sendWaits(it) } <= 1) { "line $line has two sends in flight" }
       val order = firstAttempts.filter { it in onLine }
       check(order == order.sorted()) { "line $line first sent its entries in the order $order" }
+      // Only the caller or the next entry on the line discards an entry, and the next one only when
+      // both supersede
+      for (entry in onLine) {
+        if (statusOf(entry) == OutboxStatus.Discarded && entry !in callerDiscarded) {
+          val next = onLine.firstOrNull { it > entry }
+          val superseded =
+            next != null &&
+              config.entries[entry].supersedes &&
+              config.entries[next].supersedes &&
+              statusOf(next) != null
+          check(superseded) { "entry $entry was discarded and nothing superseded it" }
+        }
+      }
       // An entry that supersedes discards the waiting one before it that did the same, when the
       // same owner stored both
       for ((earlier, later) in onLine.zipWithNext()) {

@@ -60,6 +60,14 @@ class OutboxLinesSchedulesTest {
   }
 
   @Test
+  fun `a keyed entry between two superseding ones keeps both in every order`() = runTest {
+    explore(
+      OutboxConfig(listOf(SUPERSEDING, KEYED, SUPERSEDING), online = false),
+      "a superseding entry waited beside a newer one past a keyed entry",
+    )
+  }
+
+  @Test
   fun `a reject key has one holder across two lines in every order`() = runTest {
     explore(
       OutboxConfig(
@@ -164,7 +172,7 @@ class OutboxLinesSchedulesTest {
         "an entry was superseded" to
           { world ->
             world.entries().any {
-              world.statusOf(it) == OutboxStatus.Discarded && world.discarded != it
+              world.statusOf(it) == OutboxStatus.Discarded && it !in world.callerDiscarded
             }
           },
         "an entry in flight outlived a newer one" to
@@ -174,7 +182,7 @@ class OutboxLinesSchedulesTest {
                 world.entries().any { it > earlier && world.statusOf(it) == OutboxStatus.Discarded }
             }
           },
-        "the caller discarded an entry" to { world -> world.discarded != null },
+        "the caller discarded an entry" to { world -> world.callerDiscarded.isNotEmpty() },
         "a drain held an empty read beside a waiting row" to
           { world ->
             world.holdsEmptyReadBesideARow(0)
@@ -188,6 +196,10 @@ class OutboxLinesSchedulesTest {
             !world.online &&
               world.keysSuperseding == 1 &&
               world.entries().none { world.statusOf(it)?.isSettled == false }
+          },
+        "a superseding entry waited beside a newer one past a keyed entry" to
+          { world ->
+            world.statusOf(0) == OutboxStatus.Queued && world.statusOf(2) == OutboxStatus.Queued
           },
         "a call was rejected while the holder's insert waited" to
           { world ->
