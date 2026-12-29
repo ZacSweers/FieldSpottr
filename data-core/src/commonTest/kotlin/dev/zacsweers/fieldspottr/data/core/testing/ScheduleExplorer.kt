@@ -70,8 +70,8 @@ internal class Exploration(
  *
  * A world is whatever one schedule needs: a data scope, its queries, a fake server and the gates
  * that hold the engine's coroutines. [newWorld] builds a fresh one for each schedule in a scope
- * that the explorer cancels afterwards. A schedule takes one enabled step at a time and ends when
- * no step is enabled.
+ * that the explorer cancels afterwards, and [closeWorld] then cleans up what the cancel left. A
+ * schedule takes one enabled step at a time and ends when no step is enabled.
  *
  * The explorer can't copy a running engine, so it reaches each branch by running its steps again
  * from a fresh world. That is why [newWorld] and every action must be deterministic.
@@ -93,6 +93,11 @@ internal class ScheduleExplorer<W>(
   private val atEnd: (W) -> Unit = {},
   /** States the schedules must reach, by name. */
   private val covers: Map<String, (W) -> Boolean> = emptyMap(),
+  /**
+   * Runs once a world's scope is cancelled. A world opens here what a cancel can't reach, like a
+   * gate that holds a coroutine inside a non-cancellable block.
+   */
+  private val closeWorld: (W) -> Unit = {},
   private val newWorld: (CoroutineScope) -> W,
 ) {
   private val byName = actions.associateBy { it.name }
@@ -124,6 +129,7 @@ internal class ScheduleExplorer<W>(
     /** Stops the world's coroutines. */
     fun close() {
       job.cancel()
+      closeWorld(world)
       test.runCurrent()
     }
   }

@@ -37,7 +37,7 @@ class OutboxLinesModelTest {
       for (graph in file.graphs) {
         val config = graph.config()
         val explorer =
-          ScheduleExplorer(this, outboxActions(config)) { scope ->
+          ScheduleExplorer(this, outboxActions(config), closeWorld = OutboxWorld::close) { scope ->
             OutboxWorld(this, scope, config)
           }
         graph.follow(

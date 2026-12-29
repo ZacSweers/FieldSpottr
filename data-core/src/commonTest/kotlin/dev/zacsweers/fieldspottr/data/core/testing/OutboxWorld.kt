@@ -266,6 +266,11 @@ internal class OutboxWorld(
     outbox = newOutbox()
   }
 
+  /** Cleans up once the world's scope is cancelled: a cancel can't reach an insert in flight. */
+  fun close() {
+    rows.releaseInserts()
+  }
+
   fun enabled(): List<String> = actions.filter { it.enabled(this) }.map { it.name }
 
   private val actions = outboxActions(config)

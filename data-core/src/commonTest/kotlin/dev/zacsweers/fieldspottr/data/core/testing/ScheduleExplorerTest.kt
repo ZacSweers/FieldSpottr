@@ -12,6 +12,7 @@ import assertk.assertions.isInstanceOf
 import assertk.assertions.messageContains
 import kotlin.test.Test
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -156,6 +157,27 @@ class ScheduleExplorerTest {
       }
       .isInstanceOf<IllegalStateException>()
       .hasMessage("b is not enabled. Enabled: [a]")
+  }
+
+  /** The cleanup runs after the cancel, so it sees a world whose coroutines were told to stop. */
+  @Test
+  fun `a schedule's cleanup runs once its scope is cancelled`() = runTest {
+    class Scoped(val scope: CoroutineScope) {
+      var activeAtClose: Boolean? = null
+    }
+    val explorer =
+      ScheduleExplorer<Scoped>(
+        this,
+        emptyList(),
+        closeWorld = { it.activeAtClose = it.scope.isActive },
+      ) {
+        Scoped(it)
+      }
+    val run = explorer.start()
+
+    run.close()
+
+    assertThat(run.world.activeAtClose).isEqualTo(false)
   }
 
   /** A step's coroutines run before the next step is chosen, and stop with their schedule. */

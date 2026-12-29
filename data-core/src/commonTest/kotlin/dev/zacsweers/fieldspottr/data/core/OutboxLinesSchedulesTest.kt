@@ -175,6 +175,22 @@ class OutboxLinesSchedulesTest {
     assertThat(world.reverted[1]).isEqualTo(1)
   }
 
+  /**
+   * An insert parks inside the outbox's non-cancellable block, where the cancel of a schedule's
+   * scope can't reach it. The world opens the gate, so the coroutine doesn't stay for the whole
+   * test.
+   */
+  @Test
+  fun `a schedule that ends with an insert in flight leaves no coroutine parked`() = runTest {
+    val run = explorer(OutboxConfig(listOf(KEYED))).start()
+    run.take("enqueue0")
+    assertThat(run.world.insertWaits(0)).isEqualTo(true)
+
+    run.close()
+
+    assertThat(run.world.insertWaits(0)).isEqualTo(false)
+  }
+
   private fun TestScope.explore(config: OutboxConfig, vararg covers: String) {
     explorer(config, covers.associateWith { COVERS.getValue(it) }).explore().assertPassed()
   }
@@ -189,6 +205,7 @@ class OutboxLinesSchedulesTest {
       afterStep = OutboxWorld::checkStep,
       atEnd = OutboxWorld::checkEnd,
       covers = covers,
+      closeWorld = OutboxWorld::close,
     ) { scope ->
       OutboxWorld(this, scope, config)
     }

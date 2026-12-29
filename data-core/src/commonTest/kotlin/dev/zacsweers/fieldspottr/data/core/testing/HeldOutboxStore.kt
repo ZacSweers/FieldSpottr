@@ -42,6 +42,16 @@ internal class HeldOutboxStore<E>(private val delegate: OutboxStore<E>) :
     inserts.remove(payload)?.open()
   }
 
+  /**
+   * Lets every parked insert go on. The outbox calls [insert] inside a non-cancellable block, so a
+   * test calls this once it has cancelled its scope, or the coroutine stays parked.
+   */
+  fun releaseInserts() {
+    val parked = inserts.values.toList()
+    inserts.clear()
+    parked.forEach(Gate::open)
+  }
+
   /** Makes the next head read of [key] park, with what it read, until [releaseHead]. */
   fun holdNextHead(key: String) {
     val _ = armed.add(key)
