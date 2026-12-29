@@ -206,16 +206,10 @@ internal class Race(
   private val gate: CompletableDeferred<Unit>?,
   scenario: RaceScope.() -> Unit,
 ) {
-  private val uncaught = AtomicReference<Throwable?>(null)
-  private val handler = CoroutineExceptionHandler { _, failure ->
-    if (!uncaught.compareAndSet(null, failure)) {
-      // Kept with the first one, which finish() reports
-      val first = uncaught.load()
-      if (first !== failure) {
-        first?.addSuppressed(failure)
-      }
-    }
-  }
+  // Only finish() attaches one failure to another. A handler that did it too could tie two
+  // failures into a loop, and two handlers at once aren't safe on every target.
+  private val uncaught = RaceLog<Throwable>()
+  private val handler = CoroutineExceptionHandler { _, failure -> uncaught.add(failure) }
   private val scope = CoroutineScope(SupervisorJob() + dispatcher + handler)
   // Set before the race cancels its scope, so an actor can tell that cancel from any other
   private val ending = AtomicBoolean(false)
@@ -288,7 +282,7 @@ internal class Race(
     for (actor in race.actors) {
       actor.failure?.let { failures += it }
     }
-    uncaught.load()?.let { failures += it }
+    failures += uncaught.all
     val first = failures.firstOrNull() ?: return
     // By identity: a property that read a failed actor's result threw that actor's own failure, and
     // two failures that are equal are still two

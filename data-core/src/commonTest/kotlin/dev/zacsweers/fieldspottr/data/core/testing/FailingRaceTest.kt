@@ -155,6 +155,26 @@ class FailingRaceTest {
   }
 
   @Test
+  fun `a race reports its failures when the property throws one that no coroutine caught`() {
+    val thrownTwice = IllegalStateException("thrown twice")
+    val failure = assertFails {
+      raceTest {
+        val _ = actor {
+          val first = scope.launch { error("first uncaught failure") }
+          first.join()
+          val second = scope.launch { throw thrownTwice }
+          second.join()
+        }
+        after { throw thrownTwice }
+      }
+    }
+
+    val messages = failure.messages()
+    assertThat(messages).contains("thrown twice")
+    assertThat(messages).contains("first uncaught failure")
+  }
+
+  @Test
   fun `a race fails when an actor never starts`() {
     val failure = assertFails {
       raceTest {
