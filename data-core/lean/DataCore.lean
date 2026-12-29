@@ -17,6 +17,7 @@ import DataCore.QueryGroupRegressions
 import DataCore.Runner
 import DataCore.RunnerGraph
 import DataCore.RunnerProof
+import DataCore.RunnerRefinement
 import DataCore.RunnerRegressions
 import DataCore.Search
 
