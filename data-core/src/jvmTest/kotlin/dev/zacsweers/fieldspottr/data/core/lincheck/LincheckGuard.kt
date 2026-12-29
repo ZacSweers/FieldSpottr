@@ -18,8 +18,8 @@ import java.io.RandomAccessFile
  * switch inside such a class, so a race over that class's code passes unchecked. Lincheck rewrites
  * a class once for the whole test JVM, so this fails on that warning from any earlier run too.
  *
- * Both checks need Lincheck to log warnings, which is its default. A `lincheck.logLevel` above that
- * fails the run.
+ * The class check reads warnings, which Lincheck logs by default. A `lincheck.logLevel` of ERROR or
+ * OFF hides them and fails the run.
  */
 internal fun failOnLincheckError(check: () -> Unit) {
   val path =
@@ -27,7 +27,7 @@ internal fun failOnLincheckError(check: () -> Unit) {
       "Run Lincheck tests through Gradle, which sets the $LOG_FILE_PROPERTY system property"
     }
   val level = System.getProperty(LOG_LEVEL_PROPERTY)?.uppercase()
-  check(level == null || level in LEVELS_WITH_WARNINGS) {
+  check(level !in LEVELS_WITHOUT_WARNINGS) {
     "$LOG_LEVEL_PROPERTY is $level, which hides the warnings this check reads"
   }
   val log = File(path)
@@ -78,8 +78,8 @@ private const val LOG_FILE_PROPERTY = "lincheck.logFile"
 private const val LOG_LEVEL_PROPERTY = "lincheck.logLevel"
 private const val ERROR_TAG = "[ERROR]"
 
-/** The values of `lincheck.logLevel` that still log a warning. */
-private val LEVELS_WITH_WARNINGS = setOf("VERBOSE", "DEBUG", "INFO", "WARN")
+/** The values of `lincheck.logLevel` that log no warning. Lincheck reads any other as WARN. */
+private val LEVELS_WITHOUT_WARNINGS = setOf("ERROR", "OFF")
 
 /**
  * What Lincheck 4.0 logs for a class that it runs without its own instrumentation: the first when
