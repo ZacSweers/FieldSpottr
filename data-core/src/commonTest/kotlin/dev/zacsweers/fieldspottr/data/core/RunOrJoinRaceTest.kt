@@ -4,9 +4,11 @@ package dev.zacsweers.fieldspottr.data.core
 
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isSameInstanceAs
 import dev.zacsweers.fieldspottr.data.core.impl.RealActionRunner
 import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
 import dev.zacsweers.fieldspottr.data.core.testing.raceTest
+import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.test.Test
@@ -29,18 +31,31 @@ class RunOrJoinRaceTest {
         actions.runOrJoin(NOTE, Read, joins = { false }) { queuedSaw.store(value.load()) }
 
       // The queued read starts when the running command ends
-      val _ = actor { release.complete(Unit) }
+      val requested = AtomicBoolean(false)
+      val requestedFirst = AtomicBoolean(false)
+      val _ = actor {
+        // True when the request had returned before the running command ends
+        requestedFirst.store(requested.load())
+        release.complete(Unit)
+      }
       val ownSaw = AtomicInt(NOT_READ)
       val request = actor {
         value.store(NEW)
         // Skips a read that has started, since it may have read the old value
-        actions.runOrJoin(NOTE, Read, joins = { it.tag == Read && !it.hasStarted }) {
-          ownSaw.store(value.load())
-        }
+        val handle =
+          actions.runOrJoin(NOTE, Read, joins = { it.tag == Read && !it.hasStarted }) {
+            ownSaw.store(value.load())
+          }
+        requested.store(true)
+        handle
       }
 
       after {
         val handle = request.result
+        if (requestedFirst.load()) {
+          // The queued read hadn't started, so the request joined it
+          assertThat(handle).isSameInstanceAs(queued)
+        }
         val saw =
           if (handle === queued) {
             queuedSaw
