@@ -10,6 +10,7 @@ import assertk.assertions.isInstanceOf
 import dev.zacsweers.fieldspottr.data.core.impl.keysSuperseding
 import dev.zacsweers.fieldspottr.data.core.impl.rowsFollowed
 import dev.zacsweers.fieldspottr.data.core.impl.timersHeld
+import dev.zacsweers.fieldspottr.data.core.testing.HeldOutboxStore
 import dev.zacsweers.fieldspottr.data.core.testing.LaggingOutboxStores
 import dev.zacsweers.fieldspottr.data.core.testing.TestDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
@@ -23,7 +24,6 @@ import dev.zacsweers.fieldspottr.data.core.testing.testDataScope
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -55,41 +55,27 @@ class OutboxSupersedeTest {
   @Test
   fun `a superseding entry stored while a drain reads an empty line is still superseded`() =
     runTest {
-      val delegate = InMemoryOutboxStores().open(Rows.name, String.serializer())
-      val gate = CompletableDeferred<Unit>()
-      val gated = CompletableDeferred<Unit>()
-      // Armed once x's send starts, so the drain's next head read after x is the gated one
-      var armed = false
-      val rows =
-        object : OutboxStore<String> by delegate {
-          override suspend fun head(key: String): OutboxEntry<String>? {
-            val read = delegate.head(key)
-            if (armed && key == "k" && read == null) {
-              armed = false
-              gated.complete(Unit)
-              gate.await()
-            }
-            return read
-          }
-        }
+      val rows = HeldOutboxStore(InMemoryOutboxStores().open(Rows.name, String.serializer()))
       val data = dataOver(rows, online = true)
       val outbox = data.outbox(Rows, revert = send::revert)
       send.failure = { payload, _ ->
         if (payload == "x") {
-          armed = true
+          // Held once x's send starts, so the drain's next head read after x is the one that parks
+          rows.holdNextHead("k")
         }
         null
       }
 
       outbox.enqueue("x", OutboxOrdering.Keyed("k")).awaitSucceeded()
-      gated.await()
+      runCurrent()
       // The drain holds a read of no head on k
+      assertThat(rows.headWaiting("k"), "the drain holds its read").isEqualTo(true)
       val b = outbox.enqueue("b", Superseding)
       b.stored.awaitSucceeded()
       runCurrent()
       assertThat(outbox.keysSuperseding, "keys once b is stored").isEqualTo(1)
       data.online.value = false
-      gate.complete(Unit)
+      rows.releaseHead("k")
       runCurrent()
       assertThat(rows.entry(b.id).first()?.status).isEqualTo(OutboxStatus.Queued)
       assertThat(outbox.keysSuperseding, "keys once the drain went on").isEqualTo(1)
