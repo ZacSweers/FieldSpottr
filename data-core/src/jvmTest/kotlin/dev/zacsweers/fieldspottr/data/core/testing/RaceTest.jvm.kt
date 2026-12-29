@@ -68,9 +68,10 @@ internal actual fun raceTest(modelChecked: Boolean, scenario: RaceScope.() -> Un
 }
 
 /**
- * How many schedules of each race the model checker runs. Lincheck tries every schedule with one
- * thread switch before any with two. A seeded bug that needs a single switch in a small runner race
- * showed up near schedule 470, so a count much below the default can miss a bug of that kind.
+ * The most schedules of each race the model checker runs. It stops sooner when a race has fewer.
+ * Lincheck tries every schedule with one thread switch before any with two. A seeded bug that needs
+ * a single switch in a small runner race showed up near schedule 470, so a count much below the
+ * default can miss a bug of that kind.
  *
  * The `fs.race.schedules` system property sets it, which the build takes from
  * `-Pfs_race_schedules`. A value that isn't a whole number above 0 fails the run.

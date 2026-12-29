@@ -65,8 +65,8 @@ import kotlinx.coroutines.withTimeout
  *
  * Under the model checker every coroutine of [RaceScope.scope] runs on the thread that starts or
  * resumes it, up to its next suspension. So the checker orders the actors' steps, and the engine
- * work those steps start or resume. It tries a set number of those orders, fewest thread switches
- * first, so a pass covers the orders it got to. A coroutine never runs beside the code that
+ * work those steps start or resume. It tries those orders fewest thread switches first, up to a set
+ * number, so a pass covers the orders it got to. A coroutine never runs beside the code that
  * launched it there, which the rounds on real threads do try.
  *
  * A race fails when its property throws, when an actor throws or never starts, and when a coroutine
