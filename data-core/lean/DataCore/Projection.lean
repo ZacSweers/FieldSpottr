@@ -365,4 +365,11 @@ def project (plan : Plan) : Option Fetched :=
 def withSent (rule : LandingRule) (read : TruthRead) (sent : List Record) : Option Fetched :=
   project (sentPlan rule read sent)
 
+/--
+How many copies of change `c` a stored value holds. Nothing stored holds none. The laws and the
+regression theorems count copies, so they can tell a lost change (none) from one applied twice.
+-/
+def copies (c : ChangeId) (stored : Option Fetched) : Nat :=
+  ((stored.map (·.value)).getD []).count c
+
 end DataCore.Projection

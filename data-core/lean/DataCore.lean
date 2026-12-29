@@ -2,6 +2,7 @@
 -- SPDX-License-Identifier: Apache-2.0
 import DataCore.Projection
 import DataCore.ProjectionCases
+import DataCore.ProjectionLaws
 import DataCore.Regressions
 
 /-!

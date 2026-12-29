@@ -1,11 +1,12 @@
 # Copyright (C) 2026 Zac Sweers
 # SPDX-License-Identifier: Apache-2.0
 
-# Lean models of data-core rules. `lake build` checks every theorem, and
-# `lake exe gen-schedules` prints the files that the Kotlin model tests replay.
+# Lean models of data-core rules. `lake build` checks every theorem,
+# `lake exe check-models` runs the bounded searches, and `lake exe gen-schedules`
+# writes the files that the Kotlin model tests replay.
 name = "data_core"
 version = "0.1.0"
-defaultTargets = ["DataCore", "gen-schedules"]
+defaultTargets = ["DataCore", "gen-schedules", "check-models"]
 
 [leanOptions]
 # Every variable must be declared, so a typo never becomes a new variable.
@@ -18,3 +19,7 @@ name = "DataCore"
 [[lean_exe]]
 name = "gen-schedules"
 root = "GenSchedules"
+
+[[lean_exe]]
+name = "check-models"
+root = "CheckModels"

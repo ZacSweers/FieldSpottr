@@ -19,26 +19,26 @@ namespace DataCore.Projection
 /-- One millisecond in nanoseconds. -/
 def ms : Time := 1000000
 
-/-- How many copies of change `c` a value holds. Nothing stored holds none. -/
-def copies (c : ChangeId) (stored : Option Fetched) : Nat :=
-  ((stored.map (·.value)).getD []).count c
-
 /-! ## A record with a value that lacks an earlier record (PR 656)
 
-Two lines send one change each. Change 2 is sent at 1 ms, and a fetch that holds it lands at 2 ms.
-Change 1 is sent at 3 ms. Its commit records a value with both changes, and then its base write
-fails, so the row still lacks change 1. Then the commit of change 2 runs. The row was fetched after
-that send, so the commit writes nothing.
+The input has the shape that the engine test "a commit retry on another line never hides a sent
+change whose commit is owed" (`OptimisticQueryStoreLinesTest`) reaches. Change 2 is C in that test
+and change 1 is B.
 
-The old commit still recorded the row's value on change 2's record. A record with a value tells a
-view that the row holds every record before it, so the view stopped putting change 1 back.
+Two lines send one change each. Change 2 is sent at 1 ms, and the row comes from a fetch at 2 ms
+that holds it. Change 1 is sent at 3 ms. Its record has a value with both changes, and the row
+still lacks change 1, as it does while the commit's write is owed. The record of change 2 comes
+last, from a commit that wrote nothing since the row was fetched after its send.
+
+The old commit still put the row's value on change 2's record. A record with a value tells a view
+that the row holds every record before it, so the view stopped putting change 1 back.
 -/
 
 /-- The row after the fetch: it holds change 2 only. -/
 def owedWriteRow : Fetched :=
   { value := [2], fetchedAt := some (2 * ms) }
 
-/-- Change 1's record. Its value has both changes, and its write never reached the row. -/
+/-- Change 1's record. Its value has both changes, and the row lacks change 1. -/
 def owedWriteRecord : Record :=
   { change := 1, mutation := .add 1, sentAt := 3 * ms
     truth := some { value := [1, 2], fetchedAt := some (2 * ms) }, replaced := false }
@@ -69,12 +69,15 @@ theorem alreadyFetchedWithoutValue_keepsChange :
 
 /-! ## The whole-millisecond landing rule (replaced by `f30bb90`)
 
-A row is fetched at 1.0003 ms. Change 1 is sent and finishes at 1.0009 ms. Its commit folds the
-change into the row and lands. Then another query over the same base row stores an answer that
-left the server before the send. That answer was fetched at 1.0007 ms and lacks the change.
+The input has the shape of the engine test "a fetch by another query from the same millisecond
+still gets the change back" (`OptimisticQueryStoreRowEditTest`), with other times.
 
-The old rule compared whole milliseconds, so the new row counted as the landed one and the view
-dropped a confirmed change.
+Change 1 is sent and finishes at 1.0009 ms, and its record says it landed in a row fetched at
+1.0003 ms. The row that the view reads comes from another query's fetch at 1.0007 ms and lacks the
+change. Both fetch times are in the same millisecond.
+
+The old rule compared whole milliseconds, so the other query's row counted as the landed one and
+the view dropped a sent change.
 -/
 
 /-- The other query's row: fetched in the landing's millisecond, without the change. -/
@@ -101,14 +104,17 @@ theorem exactRule_keepsConfirmedChange :
 
 /-! ## Accepted limit: a refresh in the send's own millisecond
 
-Change 1 is sent and finishes at 1.0005 ms. Its commit lands in a row fetched at 0.5 ms. A refresh
-begins at 1.0008 ms, after the send, so its answer holds the change. The answer also holds change
-9 from another client, so it differs from the committed value.
+This input is built for the model. No engine test has this shape.
 
-A store that keeps exact times records 1.0008 ms, which is after the send. A store that keeps whole
-milliseconds records 1 ms, which is before it. The view then takes the row for one that lacks the
-change and applies it again. An idempotent `apply` hides the second copy, and the change shows as
-saving until the next fetch. The engine accepts this, since only exact times in the stores fix it.
+Change 1 is sent and finishes at 1.0005 ms, and its record says it landed in a row fetched at
+0.5 ms. The row that the view reads comes from a refresh that began at 1.0008 ms, after the send,
+so it holds the change. It also holds change 9 from another client, so it differs from the value
+on record.
+
+A store that keeps exact times gives the row the time 1.0008 ms, which is after the send. A store
+that keeps whole milliseconds gives it 1 ms, which is before the send. The view then takes the row
+for one that lacks the change and applies it again. An idempotent `apply` hides the second copy.
+The engine accepts this, since only exact times in the stores fix it.
 -/
 
 /-- Change 1's record, landed in the row from 0.5 ms. -/
