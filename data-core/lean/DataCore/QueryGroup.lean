@@ -710,16 +710,18 @@ def step (d : Design) (b : Bounds) (s : State) (event : Event) : Option (List St
 
 /--
 Every state the model can rest in after the events of a schedule, in order. `none` when some event
-can't happen in any of the states the schedule has reached.
+can't happen in one of the states the schedule has reached, so a claim about a schedule is a
+claim about every way the schedule can go.
 -/
 def outcomes (d : Design) (b : Bounds) : List Event → List State → Option (List State)
   | [], states => some states
   | event :: rest, states =>
-    match states.filterMap (step d b · event) with
-    | [] => none
-    | reached =>
+    let stepped := states.map (step d b · event)
+    if stepped.any (·.isNone) then
+      none
+    else
       outcomes d b rest
-        ((reached.map (·.1)).flatten.foldl
+        (((stepped.filterMap id).map (·.1)).flatten.foldl
           (fun kept s => if kept.contains s then kept else kept ++ [s]) [])
 
 /-- Whether every outcome of a schedule passes `check`. False when the schedule can't run. -/
