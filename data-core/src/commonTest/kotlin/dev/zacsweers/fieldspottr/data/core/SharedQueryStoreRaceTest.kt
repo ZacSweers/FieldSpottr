@@ -5,14 +5,17 @@ package dev.zacsweers.fieldspottr.data.core
 import assertk.assertThat
 import assertk.assertions.hasSize
 import assertk.assertions.isEqualTo
+import assertk.assertions.isLessThan
 import dev.zacsweers.fieldspottr.data.core.FetchStatus.Idle
 import dev.zacsweers.fieldspottr.data.core.testing.RecordingQueryStore
 import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
 import dev.zacsweers.fieldspottr.data.core.testing.TestFetch
 import dev.zacsweers.fieldspottr.data.core.testing.raceTest
 import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.test.Test
+import kotlin.time.Instant
 
 /**
  * Writers that share one store: two queries that fetch into it, and a fetch beside a writer outside
@@ -26,7 +29,14 @@ class SharedQueryStoreRaceTest {
     val data = DataScope.Factory(onFailure = failures, clock = clock).create(scope)
     val backing = QueryStore.inMemory<String>()
     val store = RecordingQueryStore(backing)
-    val queries = listOf("a", "b").map { name -> data.query(store, Freshness.NeverStale) { name } }
+    // When each query's fetch ran, by the name it returns
+    val ranAt = listOf("a", "b").associateWith { AtomicReference<Instant?>(null) }
+    val queries = ranAt.map { (name, at) ->
+      data.query(store, Freshness.NeverStale) {
+        at.store(clock.now())
+        name
+      }
+    }
     idle()
 
     val refreshes = queries.map { query -> actor { query.refresh() } }
@@ -35,6 +45,11 @@ class SharedQueryStoreRaceTest {
       refreshes.forEach { assertThat(it.result.state.value).isEqualTo(OperationState.Succeeded) }
       // Both asked the store to write. A fetch's time is its start, so the later start is newer.
       assertThat(store.writes).hasSize(2)
+      store.writes.forEach {
+        // A fetch's time is read before its request runs
+        val ran = checkNotNull(ranAt.getValue(it.value).load())
+        assertThat(checkNotNull(it.fetchedAt)).isLessThan(ran)
+      }
       val newest = store.writes.maxBy { checkNotNull(it.fetchedAt) }
       assertThat(backing.data.value).isEqualTo(newest)
       failures.assertNone()
