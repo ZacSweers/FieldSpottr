@@ -111,6 +111,20 @@ class FailingRaceTest {
   }
 
   @Test
+  fun `a race fails when its property adds an actor`() {
+    val failure = assertFails {
+      raceTest {
+        val _ = actor {}
+        after {
+          val _ = actor { error("never run") }
+        }
+      }
+    }
+
+    assertThat(failure.messages()).contains("before the race starts")
+  }
+
+  @Test
   fun `a race keeps the property's failure first when an actor throws too`() {
     val failure = assertFails {
       raceTest {

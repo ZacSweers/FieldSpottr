@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.fieldspottr.data.core.testing
 
+import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.AtomicReference
@@ -92,12 +93,21 @@ internal class RaceScope(
   internal var property: (() -> Unit)? = null
     private set
 
+  /** Set once the scenario block returned. Nothing starts an actor added after that. */
+  @Volatile internal var isBuilt = false
+
   /**
    * Adds an actor. All actors start at once, each as a coroutine of [scope], after this block
    * returned and the work it started went quiet. Read what the actor returned in [after]. An actor
-   * that throws fails the race, so one that expects a failure catches it and returns it.
+   * that throws fails the race, so one that expects a failure catches it and returns it. The
+   * property can't add one.
    */
-  fun <T> actor(block: suspend () -> T): RaceActor<T> = RaceActor(block).also { actors += it }
+  fun <T> actor(block: suspend () -> T): RaceActor<T> {
+    check(!isBuilt) { "Add every actor in the scenario block, before the race starts" }
+    val actor = RaceActor(block)
+    actors += actor
+    return actor
+  }
 
   /**
    * Sets the property. It runs alone, once every actor has ended or waits for something and no
@@ -197,6 +207,7 @@ internal class Race(
       RaceScope(scope, RaceClock(), idler).apply(scenario).also {
         check(it.actors.isNotEmpty()) { "A race needs an actor. Call actor()" }
         checkNotNull(it.property) { "A race needs a property. Call after()" }
+        it.isBuilt = true
       }
     } catch (thrown: Throwable) {
       // Leaves nothing running of a scenario that failed part way
