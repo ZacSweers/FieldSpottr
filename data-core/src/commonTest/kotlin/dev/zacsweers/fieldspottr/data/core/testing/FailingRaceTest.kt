@@ -58,7 +58,7 @@ class FailingRaceTest {
   @Test
   fun `a race passes when its end cancels what an actor waits for`() = raceTest {
     // A child of the race's scope from before the actor, so the race's cancel reaches it first and
-    // the actor hears of it while its own job is still active
+    // the actor can hear of it while its own job is still active
     val pending = CompletableDeferred<Unit>(parent = scope.coroutineContext[Job])
     val _ = actor { pending.await() }
     after {}

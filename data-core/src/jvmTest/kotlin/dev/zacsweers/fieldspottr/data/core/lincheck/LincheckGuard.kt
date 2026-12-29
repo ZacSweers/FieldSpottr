@@ -39,7 +39,7 @@ internal fun failOnLincheckError(block: () -> Unit) {
   failOnLogProblem(File(path), block)
 }
 
-/** Runs [block] and fails if it added a problem to [log]. [failOnLincheckError] says which. */
+/** Runs [block] and fails if [log] then shows a problem. [failOnLincheckError] says which. */
 internal fun failOnLogProblem(log: File, block: () -> Unit) {
   // Lincheck creates the file when it first logs, so it can be missing here
   val before = log.length()
@@ -55,7 +55,10 @@ internal fun failOnLogProblem(log: File, block: () -> Unit) {
   }
 }
 
-/** What [log] says went wrong in the run that began when the file was [before] bytes long. */
+/**
+ * The problem that [log] shows for a run that began when the file was [before] bytes long: an error
+ * line since then, or a class without instrumentation from any run.
+ */
 private fun problemIn(log: File, before: Long): String? {
   if (!log.exists()) {
     return null
@@ -91,7 +94,10 @@ private const val LOG_FILE_PROPERTY = "lincheck.logFile"
 private const val LOG_LEVEL_PROPERTY = "lincheck.logLevel"
 private const val ERROR_TAG = "[ERROR]"
 
-/** The values of `lincheck.logLevel` that log no warning. Lincheck reads any other as WARN. */
+/**
+ * The values of `lincheck.logLevel` that log no warning. Every other value logs them, since
+ * Lincheck reads one it doesn't know as WARN.
+ */
 private val LEVELS_WITHOUT_WARNINGS = setOf("ERROR", "OFF")
 
 /**
