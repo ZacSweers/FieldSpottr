@@ -310,8 +310,9 @@ def oneKeyOnly : Bounds := { otherWrites := 0 }
 /--
 The engine's loop keeps both rules in both worlds. So does a loop without the second read after a
 write that lands. When a call writes a command that has since given up the key, that command's
-own call began after the first call read the map, so one of the two compare-and-sets fails and
-that call reads again.
+own call began after the first call read the map. If it reads the map after the write, it finds
+its own command as the newest and replaces it. If it read before, one of the two compare-and-sets
+fails, and that call reads again.
 
 A loop that gives up after a failed compare-and-set leaves a command that gave up the key in the
 map, since a write for another key can fail it with no other call on this key to do the work.
