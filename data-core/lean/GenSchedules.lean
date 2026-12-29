@@ -17,7 +17,8 @@ open DataCore
 def files : List (String × Except String String) :=
   [ ("projection.txt", Projection.projectionFile),
     ("query_group.txt", QueryGroup.groupFile),
-    ("outbox_lines.txt", OutboxLines.linesFile) ]
+    ("outbox_lines.txt", OutboxLines.linesFile),
+    ("runner.txt", Runner.runnerFile) ]
 
 /--
 `IO` marks a function that reads or writes the outside world, like a file. The returned number is
