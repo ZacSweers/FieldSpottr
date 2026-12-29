@@ -303,7 +303,10 @@ def State.setSlot (s : State) (c : Nat) (f : Slot → Slot) : State :=
 def State.setPhase (s : State) (c : Nat) (phase : Phase) : State :=
   s.setSlot c fun slot => { slot with phase := phase }
 
-/-- The next call to make. Calls are made in order, so the calls made so far come first. -/
+/--
+The next call to make. Calls are made in order, so the calls made so far come first, and
+`takeWhile` keeps the items from the front for as long as they pass the test.
+-/
 def nextCall (s : State) : Nat :=
   (s.slots.takeWhile fun slot => slot.phase != .notCalled).length
 
@@ -377,6 +380,8 @@ it: the waiting ones it replaces, and the running one it cancels. It replaces th
 of its own mode. A Supersede command stops at the first waiting command of another mode. A Cancel
 command looks past the ones `cancelsPast` allows. Both stop at a command that started, and only a
 Cancel command cancels it, when it's a Cancel command too.
+
+The result is a pair, written `A × B`. `(x, y)` builds one, and `.1` and `.2` read its two parts.
 -/
 def claims (b : Bounds) (s : State) (spec : Spec) : List Nat → List Nat × Option Nat
   | [] => ([], none)
@@ -410,7 +415,8 @@ def call (d : Design) (b : Bounds) (c : Nat) (settling : Bool) (s : State) : Sta
   let spec := specOf b c
   let onKey := fun t => spec.key.isSome && (specOf b t).key == spec.key
   -- The caller's own cancel comes first. `seen` is what the new command's walk finds: with the
-  -- engine's design the cancelled command is out of the line at once.
+  -- engine's design the cancelled command is out of the line at once. `filter` on an `Option`
+  -- keeps the value only when it passes the test.
   let cancelled := spec.cancels.filter fun t => (s.slotOf t).phase == .waiting
   let before :=
     match spec.cancels with
@@ -437,7 +443,7 @@ def call (d : Design) (b : Bounds) (c : Nat) (settling : Bool) (s : State) : Sta
       { now.setPhase c .rejected with rejectedBySettled := now.rejectedBySettled || !held }
     else
       -- With the dropped design of `keyFallsBack`, a key whose newest command gave it up is
-      -- free, whatever still runs ahead
+      -- free, whatever still runs ahead. `getLast?` is the last item, or `none` for an empty list.
       let newest := ((List.range c).filter fun t => onKey t && (now.slotOf t).phase.accepted).getLast?
       let jumps :=
         !d.keyFallsBack &&
@@ -452,6 +458,7 @@ def call (d : Design) (b : Bounds) (c : Nat) (settling : Bool) (s : State) : Sta
           rule
         else
           claimsOf b seen spec (lineAhead b seen spec.key c)
+      -- `let name : Type := ...` states the type, which Lean otherwise works out from the value
       let marked : State :=
         rule.1.foldl (fun s t => s.setSlot t fun slot => { slot with doomed := true }) now
       let replaced : State :=

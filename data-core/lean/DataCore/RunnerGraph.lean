@@ -36,12 +36,10 @@ def graphOf (d : Design) (b : Bounds) : Except String (Graph State) :=
   else
     .error "the model doesn't cover these calls"
 
-/-- A bounded world to check and print: its name and its bounds. -/
-structure World where
-  name : String
-  bounds : Bounds
-
-/-- A `runOrJoin` call on key 0: its tag, its mode, and the tags it joins and passes. -/
+/--
+A `runOrJoin` call on key 0: its tag, its mode, and the tags it joins and passes. An argument
+with `:=` has a default, so `tagged 2` is a Wait command that joins and passes nothing.
+-/
 def tagged (tag : Nat) (mode : Mode := .wait) (joins passes : List Nat := []) : Spec :=
   { tag := some tag, mode, joins, passes }
 
@@ -60,22 +58,65 @@ def forced : Spec := { tagged 1 .cancel [1] [2] with follows := true }
 /-- A Cancel call that joins nothing, and looks past a tag 2 command for one to cancel. -/
 def takeover : Spec := tagged 3 .cancel [] [2]
 
+/-- A bounded world to check and print: its name and its bounds. -/
+structure World where
+  name : String
+  bounds : Bounds
+
+/-! ## Worlds -/
+
+/-- Two commands a caller can cancel, and one behind them. -/
+def cancellableLine : Bounds :=
+  { commands := [{ cancellable := true }, { cancellable := true }, waiting], cancels := 2 }
+
+/-- Four commands that each replace the waiting one ahead. -/
+def supersedeRun : Bounds :=
+  { commands := [superseding, superseding, superseding, superseding] }
+
+/-- Three Cancel commands. The first has cleanup to do when it's cancelled. -/
+def cancelRun : Bounds :=
+  { commands := [{ cancelling with cleanup := true }, cancelling, cancelling] }
+
+/-- Two pairs of calls with one join key, and a command without it between them. -/
+def joinsAroundACommand : Bounds :=
+  { commands := [joining 1, joining 1, waiting, joining 1, joining 1] }
+
+/--
+Two commands with one reject key on key 0, and one on key 1. The caller of the second watched the
+first command's handle and makes its call the moment that handle settles.
+-/
+def callInSettlement : Bounds :=
+  { commands :=
+      [rejecting (some 0), { rejecting (some 0) with inSettlement := true }, rejecting (some 1)]
+    fails := 1 }
+
+/-- Two commands that give up their key before they end, and one between them. -/
+def givesUpKey : Bounds :=
+  { commands := [{ releasable := true }, waiting, { releasable := true }], fails := 1 }
+
+/-- A command with cleanup, two behind it and a Cancel command a caller can cancel, with a stop. -/
+def stopping : Bounds :=
+  { commands := [{ cleanup := true }, waiting, { cancelling with cancellable := true }, waiting]
+    cancels := 1, stops := 1 }
+
+/--
+A running command, a Supersede command, a cancellable one, and a Supersede command whose caller
+cancels the third right before the call.
+-/
+def cancelThenCall : Bounds :=
+  { commands :=
+      [waiting, superseding, { cancellable := true }, { superseding with cancels := some 2 }] }
+
 /-- The worlds the Kotlin test replays. Each is small enough to list every state. -/
 def worlds : List World :=
   [ { name := "three waiting commands and a failure"
       bounds := { commands := [waiting, waiting, waiting], fails := 1 } },
-    { name := "two cancellable commands and one behind them"
-      bounds :=
-        { commands :=
-            [{ cancellable := true }, { cancellable := true }, waiting]
-          cancels := 2 } },
-    { name := "four superseding commands"
-      bounds := { commands := [superseding, superseding, superseding, superseding] } },
+    { name := "two cancellable commands and one behind them", bounds := cancellableLine },
+    { name := "four superseding commands", bounds := supersedeRun },
     { name := "a cancellable command between two superseding ones"
       bounds :=
         { commands := [waiting, superseding, { cancellable := true }, superseding], cancels := 1 } },
-    { name := "three cancelling commands and a cleanup"
-      bounds := { commands := [{ cancelling with cleanup := true }, cancelling, cancelling] } },
+    { name := "three cancelling commands and a cleanup", bounds := cancelRun },
     { name := "cancelling commands with waiting ones between"
       bounds := { commands := [waiting, cancelling, waiting, cancelling] } },
     { name := "a waiting command between two cancelling ones"
@@ -88,25 +129,27 @@ def worlds : List World :=
             [waiting, { key := some 1 }, superseding, { superseding with key := some 1 }] } },
     { name := "commands without a key around a keyed one"
       bounds := { commands := [{ key := none }, waiting, { key := none }], fails := 1 } },
-    { name := "a join key with a command in between"
-      bounds := { commands := [joining 1, joining 1, waiting, joining 1, joining 1] } },
+    { name := "a join key with a command in between", bounds := joinsAroundACommand },
     { name := "one reject key on two keys and no key"
       bounds :=
         { commands := [rejecting (some 0), rejecting (some 1), rejecting none], fails := 1 } },
-    { name := "a call made as its reject key's holder settles"
+    { name := "a call made as its reject key's holder settles", bounds := callInSettlement },
+    { name := "two commands that give up their key", bounds := givesUpKey },
+    { name := "superseding commands behind one that gives up its key"
+      bounds := { commands := [{ releasable := true }, superseding, superseding] } },
+    { name := "cancelling commands behind one that gives up its key"
+      bounds := { commands := [{ releasable := true }, cancelling, cancelling] } },
+    { name := "a cleanup, a cancel and a stop", bounds := stopping },
+    { name := "calls with a join key after a stop"
+      bounds :=
+        { commands := [{ joining 1 with cleanup := true }, joining 1, joining 1], stops := 1 } },
+    { name := "calls with a reject key after a stop"
       bounds :=
         { commands :=
-            [rejecting (some 0), { rejecting (some 0) with inSettlement := true },
-              rejecting (some 1)]
-          fails := 1 } },
-    { name := "two commands that give up their key"
-      bounds :=
-        { commands := [{ releasable := true }, waiting, { releasable := true }], fails := 1 } },
-    { name := "a cleanup, a cancel and a stop"
-      bounds :=
-        { commands :=
-            [{ cleanup := true }, waiting, { cancelling with cancellable := true }, waiting]
-          cancels := 1, stops := 1 } },
+            [{ rejecting (some 0) with cleanup := true }, rejecting (some 1), rejecting none]
+          stops := 1 } },
+    { name := "forced requests after a stop"
+      bounds := { commands := [{ check with cleanup := true }, forced, check], stops := 1 } },
     { name := "forced requests that join across a tagged command"
       bounds := { commands := [tagged 2, forced, tagged 2, forced, waiting, forced] } },
     { name := "cancelling calls that look past a tagged command"
@@ -114,9 +157,7 @@ def worlds : List World :=
     { name := "three following commands, a cleanup and a failure"
       bounds := { commands := [{ check with cleanup := true }, check, check], fails := 1 } },
     { name := "a caller that cancels one command and replaces the one ahead"
-      bounds :=
-        { commands :=
-            [waiting, superseding, { cancellable := true }, { superseding with cancels := some 2 }] } } ]
+      bounds := cancelThenCall } ]
 
 /-- The digits of a list of tags, like `12`. -/
 def digits (tags : List Nat) : String :=
@@ -206,6 +247,19 @@ def covers : List (String × (Bounds → State → Bool)) :=
       s.failures > 0 && s.slots.any fun slot => slot.released && slot.phase == .running),
     ("a block was in its cleanup after the owner stopped", fun _ s =>
       s.stopped && s.slots.any (·.phase == .cleaning)),
+    ("a call joined a block in its cleanup after the owner stopped", fun _ s =>
+      s.stopped && s.slots.any fun slot =>
+        match slot.phase with
+        | .joined target => (s.slotOf target).phase == .cleaning
+        | _ => false),
+    ("a call was rejected after the owner stopped", fun _ s =>
+      s.stopped && s.slots.any (·.phase == .rejected)),
+    ("a command was cancelled beside one that gave up its key", fun b s =>
+      (calls s).any fun old =>
+        (s.slotOf old).released && (s.slotOf old).phase == .running &&
+          (calls s).any fun newer =>
+            sameKey b old newer && (s.slotOf newer).phase == .ended .cancelled &&
+              s.starts.contains newer),
     ("a handle followed its replacement", fun _ s =>
       s.slots.any fun slot => slot.followed.isSome && slot.phase == .ended .cancelled),
     ("a handle followed its replacement to a third command", fun _ s =>
@@ -269,7 +323,74 @@ def worldFinding (world : World) : Finding :=
           s!"{rests} at rest, {if graph.sound then 0 else 1} unsound, " ++
           s!"{wrong} wrong at rest or stuck" }
 
+/-- A dropped design, the world that shows it, and the one fault it must have. -/
+structure Variant where
+  name : String
+  design : Design
+  bounds : Bounds
+  fault : String
+  /-- Whether a state has the fault. -/
+  found : Bounds → State → Bool
+
+/--
+Each dropped design in a world from `worlds`, so the engine's half of the comparison is a graph
+the Kotlin test replays. `RunnerRegressions.lean` has one schedule for each as a theorem.
+-/
+def variants : List Variant :=
+  [ { name := "a key that counts as free once its newest command gave it up"
+      design := { keyFallsBack := false }
+      bounds := cancellableLine
+      fault := "two blocks that hold one key"
+      found := fun b s => s.twoHoldOneKey b },
+    { name := "a turn that doesn't check its owner"
+      design := { checksOwnerAtTurn := false }
+      bounds := stopping
+      fault := "a block that started after its owner stopped"
+      found := fun _ s => s.startedAfterStop },
+    { name := "a reject key held until its command left the map"
+      design := { rejectKeyFreeOnSettle := false }
+      bounds := callInSettlement
+      fault := "a call turned away by a settled command"
+      found := fun _ s => s.rejectedBySettled },
+    { name := "a caller's cancel that leaves the command for a newer one to find"
+      design := { cancelClaims := false }
+      bounds := cancelThenCall
+      fault := "a replaced command that started"
+      found := fun _ s => s.startedDoomed },
+    { name := "a command that replaces the ones ahead when its own turn comes"
+      design := { replacesOnSubmit := false }
+      bounds := supersedeRun
+      fault := "a replaced command that started"
+      found := fun _ s => s.startedDoomed },
+    { name := "a command that doesn't wait for a cancelled block's cleanup"
+      design := { waitsForCleanup := false }
+      bounds := cancelRun
+      fault := "two blocks that hold one key"
+      found := fun b s => s.twoHoldOneKey b },
+    { name := "a join that looks past any command"
+      design := { joinStopsAtOthers := false }
+      bounds := joinsAroundACommand
+      fault := "a call that joined across a command in between"
+      found := fun _ s => s.joinedAcross },
+    { name := "commands that wait for one that gave up its key to settle"
+      design := { releaseFreesKey := false }
+      bounds := givesUpKey
+      fault := "a command that waits while nothing holds its key"
+      found := fun b s => s.waitsForNothing b } ]
+
+/-- Checks that a dropped design has its fault, and that the engine's design in the same world doesn't. -/
+def variantFinding (variant : Variant) : Finding :=
+  match graphOf variant.design variant.bounds, graphOf {} variant.bounds with
+  | .ok broken, .ok kept =>
+    let found := broken.states.any (variant.found variant.bounds)
+    let clean := !kept.states.any (variant.found variant.bounds)
+    { ok := found && clean
+      line :=
+        s!"runner, {variant.name}: {if found then "has" else "lacks"} {variant.fault}" ++
+          (if clean then "" else ", and so does the engine's design") }
+  | _, _ => { ok := false, line := s!"runner, {variant.name}: the search didn't end" }
+
 def runnerFindings : List Finding :=
-  worlds.map worldFinding
+  worlds.map worldFinding ++ variants.map variantFinding
 
 end DataCore.Runner

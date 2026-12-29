@@ -377,6 +377,50 @@ state || 40 || ! || sss||0.1.2|k0|f0+0 || -
 state || 41 || ! || ssf||0.1.2|k0|f0+1 || -
 state || 42 || ! || sfs||0.1.2|k0|f1+0 || -
 state || 43 || ! || fss||0.1.2|k0|f0+1 || -
+world || superseding commands behind one that gives up its key || commands=0we,0s,0s fails=0 cancels=0 stops=0
+state || 0 || ! || ---|||k0|f0+0 || submit0>1
+state || 1 || ! || r--||0|k1|f0+0 || release0>2,submit1>3
+state || 2 || ! || r--||0|k0|f0+0 || finish0>4,submit1>5
+state || 3 || ! || rq-||0|k1|f0+0 || release0>5,submit2>6
+state || 4 || ! || s--||0|k0|f0+0 || submit1>7
+state || 5 || ! || rr-||0.1|k1|f0+0 || finish0>7,finish1>8,submit2>9
+state || 6 || ! || rcq||0|k1|f0+0 || release0>10
+state || 7 || ! || sr-||0.1|k1|f0+0 || finish1>11,submit2>12
+state || 8 || ! || rs-||0.1|k0|f0+0 || finish0>11,submit2>13
+state || 9 || ! || rrq||0.1|k1|f0+0 || finish0>12,finish1>13
+state || 10 || ! || rcr||0.2|k1|f0+0 || finish0>14,finish2>15
+state || 11 || ! || ss-||0.1|k0|f0+0 || submit2>16
+state || 12 || ! || srq||0.1|k1|f0+0 || finish1>16
+state || 13 || ! || rsr||0.1.2|k1|f0+0 || finish0>16,finish2>17
+state || 14 || ! || scr||0.2|k1|f0+0 || finish2>18
+state || 15 || ! || rcs||0.2|k0|f0+0 || finish0>18
+state || 16 || ! || ssr||0.1.2|k1|f0+0 || finish2>19
+state || 17 || ! || rss||0.1.2|k0|f0+0 || finish0>19
+state || 18 || ! || scs||0.2|k0|f0+0 || -
+state || 19 || ! || sss||0.1.2|k0|f0+0 || -
+world || cancelling commands behind one that gives up its key || commands=0we,0c,0c fails=0 cancels=0 stops=0
+state || 0 || ! || ---|||k0|f0+0 || submit0>1
+state || 1 || ! || r--||0|k1|f0+0 || release0>2,submit1>3
+state || 2 || ! || r--||0|k0|f0+0 || finish0>4,submit1>5
+state || 3 || ! || rq-||0|k1|f0+0 || release0>5,submit2>6
+state || 4 || ! || s--||0|k0|f0+0 || submit1>7
+state || 5 || ! || rr-||0.1|k1|f0+0 || finish0>7,finish1>8,submit2>9
+state || 6 || ! || rcq||0|k1|f0+0 || release0>10
+state || 7 || ! || sr-||0.1|k1|f0+0 || finish1>11,submit2>12
+state || 8 || ! || rs-||0.1|k0|f0+0 || finish0>11,submit2>13
+state || 9 || ! || rcr||0.1.2|k1|f0+0 || finish0>12,finish2>14
+state || 10 || ! || rcr||0.2|k1|f0+0 || finish0>15,finish2>16
+state || 11 || ! || ss-||0.1|k0|f0+0 || submit2>17
+state || 12 || ! || scr||0.1.2|k1|f0+0 || finish2>18
+state || 13 || ! || rsr||0.1.2|k1|f0+0 || finish0>17,finish2>19
+state || 14 || ! || rcs||0.1.2|k0|f0+0 || finish0>18
+state || 15 || ! || scr||0.2|k1|f0+0 || finish2>20
+state || 16 || ! || rcs||0.2|k0|f0+0 || finish0>20
+state || 17 || ! || ssr||0.1.2|k1|f0+0 || finish2>21
+state || 18 || ! || scs||0.1.2|k0|f0+0 || -
+state || 19 || ! || rss||0.1.2|k0|f0+0 || finish0>21
+state || 20 || ! || scs||0.2|k0|f0+0 || -
+state || 21 || ! || sss||0.1.2|k0|f0+0 || -
 world || a cleanup, a cancel and a stop || commands=0wu,0w,0cx,0w fails=0 cancels=1 stops=1
 state || 0 || ! || ----|||k0|f0+0 || submit0>1,stop>2
 state || 1 || ! || r---||0|k1|f0+0 || finish0>3,submit1>4,stop>5
@@ -436,6 +480,138 @@ state || 54 || ! || sscc||0.1.3|k0|f0+0 || -
 state || 55 || ! || ssss||0.1.2.3|k0|f0+0 || -
 state || 56 || ! || sscs||0.1.2.3|k0|f0+0 || -
 state || 57 || ! || sscs||0.1.3|k0|f0+0 || -
+world || calls with a join key after a stop || commands=0wj1u,0wj1,0wj1 fails=0 cancels=0 stops=1
+state || 0 || ! || ---|||k0|f0+0 || submit0>1,stop>2
+state || 1 || ! || r--||0|k1|f0+0 || finish0>3,submit1>4,stop>5
+state || 2 || ! || ---|||k0|f0+0 || submit0>6
+state || 3 || ! || s--||0|k0|f0+0 || submit1>7,stop>8
+state || 4 || ! || rr-|1:0|0|k1|f0+0 || finish0>9,submit2>10,stop>11
+state || 5 || ! || r--||0|k1|f0+0 || clean0>12,submit1>11
+state || 6 || ! || c--|||k0|f0+0 || submit1>13
+state || 7 || ! || sr-||0.1|k1|f0+0 || finish1>14,submit2>15,stop>16
+state || 8 || ! || s--||0|k0|f0+0 || submit1>17
+state || 9 || ! || ss-|1:0|0|k0|f0+0 || submit2>18,stop>19
+state || 10 || ! || rrr|1:0.2:0|0|k1|f0+0 || finish0>20,stop>21
+state || 11 || ! || rr-|1:0|0|k1|f0+0 || clean0>22,submit2>21
+state || 12 || ! || c--||0|k0|f0+0 || submit1>23
+state || 13 || ! || cc-|||k0|f0+0 || submit2>24
+state || 14 || ! || ss-||0.1|k0|f0+0 || submit2>25,stop>26
+state || 15 || ! || srr|2:1|0.1|k1|f0+0 || finish1>27,stop>28
+state || 16 || ! || sc-||0.1|k0|f0+0 || submit2>29
+state || 17 || ! || sc-||0|k0|f0+0 || submit2>30
+state || 18 || ! || ssr|1:0|0.2|k1|f0+0 || finish2>31,stop>32
+state || 19 || ! || ss-|1:0|0|k0|f0+0 || submit2>33
+state || 20 || ! || sss|1:0.2:0|0|k0|f0+0 || stop>34
+state || 21 || ! || rrr|1:0.2:0|0|k1|f0+0 || clean0>35
+state || 22 || ! || cc-|1:0|0|k0|f0+0 || submit2>36
+state || 23 || ! || cc-||0|k0|f0+0 || submit2>37
+state || 24 || ! || ccc|||k0|f0+0 || -
+state || 25 || ! || ssr||0.1.2|k1|f0+0 || finish2>38,stop>39
+state || 26 || ! || ss-||0.1|k0|f0+0 || submit2>40
+state || 27 || ! || sss|2:1|0.1|k0|f0+0 || stop>41
+state || 28 || ! || scc|2:1|0.1|k0|f0+0 || -
+state || 29 || ! || scc||0.1|k0|f0+0 || -
+state || 30 || ! || scc||0|k0|f0+0 || -
+state || 31 || ! || sss|1:0|0.2|k0|f0+0 || stop>42
+state || 32 || ! || ssc|1:0|0.2|k0|f0+0 || -
+state || 33 || ! || ssc|1:0|0|k0|f0+0 || -
+state || 34 || ! || sss|1:0.2:0|0|k0|f0+0 || -
+state || 35 || ! || ccc|1:0.2:0|0|k0|f0+0 || -
+state || 36 || ! || ccc|1:0|0|k0|f0+0 || -
+state || 37 || ! || ccc||0|k0|f0+0 || -
+state || 38 || ! || sss||0.1.2|k0|f0+0 || stop>43
+state || 39 || ! || ssc||0.1.2|k0|f0+0 || -
+state || 40 || ! || ssc||0.1|k0|f0+0 || -
+state || 41 || ! || sss|2:1|0.1|k0|f0+0 || -
+state || 42 || ! || sss|1:0|0.2|k0|f0+0 || -
+state || 43 || ! || sss||0.1.2|k0|f0+0 || -
+world || calls with a reject key after a stop || commands=0wr0u,1wr0,nwr0 fails=0 cancels=0 stops=1
+state || 0 || ! || ---|||k0|f0+0 || submit0>1,stop>2
+state || 1 || ! || r--||0|k2|f0+0 || finish0>3,submit1>4,stop>5
+state || 2 || ! || ---|||k0|f0+0 || submit0>6
+state || 3 || ! || s--||0|k0|f0+0 || submit1>7,stop>8
+state || 4 || ! || rx-||0|k2|f0+0 || finish0>9,submit2>10,stop>11
+state || 5 || ! || r--||0|k2|f0+0 || clean0>12,submit1>11
+state || 6 || ! || c--|||k0|f0+0 || submit1>13
+state || 7 || ! || sr-||0.1|k2|f0+0 || finish1>14,submit2>15,stop>16
+state || 8 || ! || s--||0|k0|f0+0 || submit1>17
+state || 9 || ! || sx-||0|k0|f0+0 || submit2>18,stop>19
+state || 10 || ! || rxx||0|k2|f0+0 || finish0>20,stop>21
+state || 11 || ! || rx-||0|k2|f0+0 || clean0>22,submit2>21
+state || 12 || ! || c--||0|k0|f0+0 || submit1>23
+state || 13 || ! || cc-|||k0|f0+0 || submit2>24
+state || 14 || ! || ss-||0.1|k0|f0+0 || submit2>25,stop>26
+state || 15 || ! || srx||0.1|k2|f0+0 || finish1>27,stop>28
+state || 16 || ! || sc-||0.1|k0|f0+0 || submit2>29
+state || 17 || ! || sc-||0|k0|f0+0 || submit2>30
+state || 18 || ! || sxr||0.2|k1|f0+0 || finish2>31,stop>32
+state || 19 || ! || sx-||0|k0|f0+0 || submit2>33
+state || 20 || ! || sxx||0|k0|f0+0 || stop>34
+state || 21 || ! || rxx||0|k2|f0+0 || clean0>35
+state || 22 || ! || cx-||0|k0|f0+0 || submit2>36
+state || 23 || ! || cc-||0|k0|f0+0 || submit2>37
+state || 24 || ! || ccc|||k0|f0+0 || -
+state || 25 || ! || ssr||0.1.2|k1|f0+0 || finish2>38,stop>39
+state || 26 || ! || ss-||0.1|k0|f0+0 || submit2>40
+state || 27 || ! || ssx||0.1|k0|f0+0 || stop>41
+state || 28 || ! || scx||0.1|k0|f0+0 || -
+state || 29 || ! || scc||0.1|k0|f0+0 || -
+state || 30 || ! || scc||0|k0|f0+0 || -
+state || 31 || ! || sxs||0.2|k0|f0+0 || stop>42
+state || 32 || ! || sxc||0.2|k0|f0+0 || -
+state || 33 || ! || sxc||0|k0|f0+0 || -
+state || 34 || ! || sxx||0|k0|f0+0 || -
+state || 35 || ! || cxx||0|k0|f0+0 || -
+state || 36 || ! || cxc||0|k0|f0+0 || -
+state || 37 || ! || ccc||0|k0|f0+0 || -
+state || 38 || ! || sss||0.1.2|k0|f0+0 || stop>43
+state || 39 || ! || ssc||0.1.2|k0|f0+0 || -
+state || 40 || ! || ssc||0.1|k0|f0+0 || -
+state || 41 || ! || ssx||0.1|k0|f0+0 || -
+state || 42 || ! || sxs||0.2|k0|f0+0 || -
+state || 43 || ! || sss||0.1.2|k0|f0+0 || -
+world || forced requests after a stop || commands=0ct1fu,0ct1+1^2f,0ct1f fails=0 cancels=0 stops=1
+state || 0 || ! || ---|||k0|f0+0 || submit0>1,stop>2
+state || 1 || ! || r--||0|k1|f0+0 || finish0>3,submit1>4,stop>5
+state || 2 || ! || ---|||k0|f0+0 || submit0>6
+state || 3 || ! || s--||0|k0|f0+0 || submit1>7,stop>8
+state || 4 || ! || rr-|1:0|0|k1|f0+0 || finish0>9,submit2>10,stop>11
+state || 5 || ! || r--||0|k1|f0+0 || clean0>12,submit1>11
+state || 6 || ! || c--|||k0|f0+0 || submit1>13
+state || 7 || ! || sr-||0.1|k1|f0+0 || finish1>14,submit2>15,stop>16
+state || 8 || ! || s--||0|k0|f0+0 || submit1>17
+state || 9 || ! || ss-|1:0|0|k0|f0+0 || submit2>18,stop>19
+state || 10 || ! || rrq|1:0|0|k1|f0+0 || clean0>20,stop>21
+state || 11 || ! || rr-|1:0|0|k1|f0+0 || clean0>22,submit2>21
+state || 12 || ! || c--||0|k0|f0+0 || submit1>23
+state || 13 || ! || cc-|||k0|f0+0 || submit2>24
+state || 14 || ! || ss-||0.1|k0|f0+0 || submit2>25,stop>26
+state || 15 || ! || srr||0.1.2|k1|f0+0 || finish2>27,stop>28
+state || 16 || ! || sc-||0.1|k0|f0+0 || submit2>29
+state || 17 || ! || sc-||0|k0|f0+0 || submit2>30
+state || 18 || ! || ssr|1:0|0.2|k1|f0+0 || finish2>31,stop>32
+state || 19 || ! || ss-|1:0|0|k0|f0+0 || submit2>33
+state || 20 || ! || rrr|1:0|0.2|k1|f0+0 || finish2>31,stop>34
+state || 21 || ! || rrc|1:0|0|k1|f0+0 || clean0>35
+state || 22 || ! || cc-|1:0|0|k0|f0+0 || submit2>35
+state || 23 || ! || cc-||0|k0|f0+0 || submit2>36
+state || 24 || ! || ccc|||k0|f0+0 || -
+state || 25 || ! || ssr||0.1.2|k1|f0+0 || finish2>27,stop>37
+state || 26 || ! || ss-||0.1|k0|f0+0 || submit2>38
+state || 27 || ! || sss||0.1.2|k0|f0+0 || stop>39
+state || 28 || ! || scc||0.1.2|k0|f0+0 || -
+state || 29 || ! || scc||0.1|k0|f0+0 || -
+state || 30 || ! || scc||0|k0|f0+0 || -
+state || 31 || ! || sss|1:0|0.2|k0|f0+0 || stop>40
+state || 32 || ! || ssc|1:0|0.2|k0|f0+0 || -
+state || 33 || ! || ssc|1:0|0|k0|f0+0 || -
+state || 34 || ! || ccc|1:0|0.2|k0|f0+0 || -
+state || 35 || ! || ccc|1:0|0|k0|f0+0 || -
+state || 36 || ! || ccc||0|k0|f0+0 || -
+state || 37 || ! || ssc||0.1.2|k0|f0+0 || -
+state || 38 || ! || ssc||0.1|k0|f0+0 || -
+state || 39 || ! || sss||0.1.2|k0|f0+0 || -
+state || 40 || ! || sss|1:0|0.2|k0|f0+0 || -
 world || forced requests that join across a tagged command || commands=0wt2,0ct1+1^2f,0wt2,0ct1+1^2f,0w,0ct1+1^2f fails=0 cancels=0 stops=0
 state || 0 || ! || ------|||k0|f0+0 || submit0>1
 state || 1 || ! || r-----||0|k1|f0+0 || finish0>2,submit1>3
@@ -570,22 +746,25 @@ state || 16 || ! || sssr||0.1.2.3|k1|f0+0 || finish3>19
 state || 17 || ! || sscs||0.1.2.3|k0|f0+0 || -
 state || 18 || ! || sscs||0.1.3|k0|f0+0 || -
 state || 19 || ! || ssss||0.1.2.3|k0|f0+0 || -
-cover || a newer command replaced a waiting one || 49
+cover || a newer command replaced a waiting one || 59
 cover || a Supersede command stopped at a waiting command of another mode || 2
 cover || a Cancel command replaced one past a waiting command of another mode || 10
 cover || a Cancel command stopped at a waiting command it can't look past || 5
-cover || a cancelled block was in its cleanup with a command behind it || 4
-cover || a call joined the command right ahead of it || 19
+cover || a cancelled block was in its cleanup with a command behind it || 5
+cover || a call joined the command right ahead of it || 57
 cover || a call joined a command past one in between || 9
-cover || a call was rejected || 21
+cover || a call was rejected || 41
 cover || a call was let in as its reject key's holder settled || 17
-cover || a command ran beside one that gave up its key || 6
+cover || a command ran beside one that gave up its key || 14
 cover || a block failed after it gave up its key || 9
 cover || a block failed while it held its key with one that gave it up still running || 7
-cover || a block was in its cleanup after the owner stopped || 6
-cover || a handle followed its replacement || 47
+cover || a block was in its cleanup after the owner stopped || 15
+cover || a call joined a block in its cleanup after the owner stopped || 4
+cover || a call was rejected after the owner stopped || 12
+cover || a command was cancelled beside one that gave up its key || 2
+cover || a handle followed its replacement || 56
 cover || a handle followed its replacement to a third command || 3
 cover || a caller cancelled a command and replaced the one ahead in one call || 3
 cover || blocks ran on two keys at once || 8
 cover || a command without a key ran beside a keyed one || 6
-total || 553
+total || 724

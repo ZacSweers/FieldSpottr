@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.fieldspottr.data.core
 
+import assertk.assertThat
+import assertk.assertions.containsExactly
 import dev.zacsweers.fieldspottr.data.core.testing.Dispatch
 import dev.zacsweers.fieldspottr.data.core.testing.RunnerConfig
 import dev.zacsweers.fieldspottr.data.core.testing.RunnerWorld
@@ -217,6 +219,96 @@ class ActionRunnerSchedulesTest {
       "a block was refused a wait on a command behind it",
       "a block waited for a command on another key",
     )
+  }
+
+  // Each test below runs the schedule of one theorem pair in
+  // `lean/DataCore/RunnerRegressions.lean`,
+  // where a design that was dropped breaks on it. The runner must pass it on both dispatchers.
+
+  @Test
+  fun `a command behind a cancelled one still waits for the one that runs`() = runTest {
+    witness(RunnerConfig("0wx,0wx,0w", cancels = 2), "submit0", "submit1", "cancel1", "submit2") {
+      assertThat(it.starts).containsExactly(0)
+    }
+  }
+
+  @Test
+  fun `a command whose turn comes as its owner stops never starts`() = runTest {
+    val config = RunnerConfig("0wu,0w,0cx,0w", cancels = 1, stops = 1)
+    witness(config, "submit0", "submit1", "finish0", "submit2", "stop") {
+      assertThat(it.starts).containsExactly(0, 1)
+    }
+  }
+
+  @Test
+  fun `a caller that saw its reject key's holder settle is let in`() = runTest {
+    witness(RunnerConfig("0wr0,0wr0a0,1wr0", fails = 1), "submit0", "finish0") {
+      assertThat(it.starts).containsExactly(0, 1)
+    }
+  }
+
+  @Test
+  fun `a command cancelled right before a call doesn't shield the one ahead`() = runTest {
+    witness(RunnerConfig("0w,0s,0wx,0sk2"), "submit0", "submit1", "submit2", "submit3", "finish0") {
+      assertThat(it.starts).containsExactly(0, 3)
+    }
+  }
+
+  @Test
+  fun `a command replaced on submit never gets its turn`() = runTest {
+    witness(RunnerConfig("0s,0s,0s,0s"), "submit0", "submit1", "submit2", "finish0") {
+      assertThat(it.starts).containsExactly(0, 2)
+    }
+  }
+
+  @Test
+  fun `a Cancel command starts once the cancelled block's cleanup ends`() = runTest {
+    witness(RunnerConfig("0cu,0c,0c"), "submit0", "submit1") {
+      assertThat(it.starts).containsExactly(0)
+    }
+    witness(RunnerConfig("0cu,0c,0c"), "submit0", "submit1", "clean0") {
+      assertThat(it.starts).containsExactly(0, 1)
+    }
+  }
+
+  @Test
+  fun `a join stops at a command without its key`() = runTest {
+    val config = RunnerConfig("0wj1,0wj1,0w,0wj1,0wj1")
+    witness(config, "submit0", "submit1", "submit2", "submit3") {
+      assertThat(it.commands.map { command -> command.joined })
+        .containsExactly(null, 0, null, null, null)
+    }
+  }
+
+  @Test
+  fun `a command starts as the one ahead gives up its key`() = runTest {
+    witness(RunnerConfig("0we,0w,0we", fails = 1), "submit0", "submit1", "release0") {
+      assertThat(it.starts).containsExactly(0, 1)
+    }
+  }
+
+  /**
+   * Runs one schedule on both dispatchers, with the world's checks after every step, then [check].
+   */
+  private fun TestScope.witness(
+    config: RunnerConfig,
+    vararg steps: String,
+    check: (RunnerWorld) -> Unit,
+  ) {
+    for (dispatch in listOf(Dispatch.Queued, Dispatch.Inline)) {
+      val run = explorer(config.on(dispatch)).start()
+      try {
+        for (step in steps) {
+          run.take(step)
+          run.world.checkStep()
+        }
+        check(run.world)
+      } catch (failure: AssertionError) {
+        throw AssertionError("On the $dispatch dispatcher: ${failure.message}", failure)
+      } finally {
+        run.close()
+      }
+    }
   }
 
   // The next three worlds run on a dispatcher that the world steps itself, so a schedule can make
