@@ -9,8 +9,8 @@ package dev.zacsweers.fieldspottr.data.core.testing
  */
 internal class ModelFile(val graphs: List<ModelGraph>, val covers: Map<String, Int>) {
   /**
-   * Throws unless the file has worlds, every named case has a state, and the state count matches
-   * the file's own total. A truncated or hand-edited file fails here.
+   * Throws unless the file has worlds and every named case has a state. [read] has checked the
+   * state count against the file's own total by then, so a truncated file fails there.
    */
   fun assertComplete() {
     check(graphs.isNotEmpty()) { "The file has no worlds" }
