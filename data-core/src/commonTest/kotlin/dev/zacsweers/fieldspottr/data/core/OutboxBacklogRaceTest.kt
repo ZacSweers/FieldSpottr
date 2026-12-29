@@ -71,6 +71,24 @@ class OutboxBacklogRaceTest {
     }
   }
 
+  @Test
+  fun `a report is in the backlog once its call returns while another outbox reports`() = raceTest {
+    val failures = TestFailures()
+    val factory = factory(failures)
+
+    val _ = actor { factory.track(scope)(report(Empty)) }
+    val seen = actor {
+      factory.track(scope)(report(Ready))
+      // Nothing takes the Ready back before this read, whatever the other outbox does meanwhile
+      factory.backlog.first()
+    }
+
+    after {
+      assertThat(seen.result).isEqualTo(Ready)
+      failures.assertNone()
+    }
+  }
+
   // A whole outbox takes minutes under the model checker, so this one runs as rounds everywhere
   @Test
   fun `an outbox whose scope ends as it takes a row leaves the backlog empty`() =
