@@ -1,0 +1,437 @@
+// Copyright (C) 2026 Zac Sweers
+// SPDX-License-Identifier: Apache-2.0
+package dev.zacsweers.fieldspottr.data.core.testing
+
+import assertk.assertThat
+import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
+import assertk.assertions.isGreaterThanOrEqualTo
+import assertk.assertions.isLessThanOrEqualTo
+import assertk.assertions.isTrue
+import dev.zacsweers.fieldspottr.data.core.DataQuery
+import dev.zacsweers.fieldspottr.data.core.FetchStatus
+import dev.zacsweers.fieldspottr.data.core.Fetched
+import dev.zacsweers.fieldspottr.data.core.Freshness
+import dev.zacsweers.fieldspottr.data.core.Operation
+import dev.zacsweers.fieldspottr.data.core.OperationState
+import dev.zacsweers.fieldspottr.data.core.QueryGroup
+import dev.zacsweers.fieldspottr.data.core.QueryStore
+import dev.zacsweers.fieldspottr.data.core.refresh
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+
+/** How much a [GroupWorld] may do in one schedule. */
+internal class GroupConfig(
+  val queries: Int = 1,
+  /** How many times each query may refresh. */
+  val refreshes: Int = 1,
+  val writes: Int = 1,
+  /** How many saves the queries may make between them. */
+  val saves: Int = 0,
+  /** How many writes may fail after their server call. */
+  val failures: Int = 0,
+  /** Whether a write or save waits for the requests in flight, up to [GroupWorld.WAIT]. */
+  val waits: Boolean = false,
+) {
+  override fun toString(): String =
+    "queries=$queries refreshes=$refreshes writes=$writes saves=$saves failures=$failures " +
+      "waits=$waits"
+}
+
+/** What a failing write of a [GroupWorld] throws after its server call. */
+internal class WriteFailure : Exception("The write failed")
+
+/**
+ * One [QueryGroup] with count queries over a [CountServer], and the refreshes, writes and saves a
+ * schedule has started.
+ *
+ * Every point where the engine waits for the outside is a gate that one step opens. A request reads
+ * the server at one gate and answers at the next, and every store write of an answer waits at a
+ * third. A write parks before its server call and again before its row edit. A save parks at the
+ * same two points, and its own answer then goes through its query's store gate. So a step's guard
+ * reads where the engine's coroutines are parked, and a step is offered only when the engine can
+ * take it.
+ *
+ * A write completes one task on the server and adds it to every query's stored count. A save does
+ * the same for the other queries and returns the server's count for its own. A query has one
+ * refresh in flight at a time, so no request shares or replaces another.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal class GroupWorld(
+  private val test: TestScope,
+  scope: CoroutineScope,
+  val config: GroupConfig,
+) {
+  val server = CountServer().apply { holdEvery = Read.OnRelease }
+  val data: TestDataScope =
+    test.testDataScopeFactory(clock = test.testClock(START)).create(scope, emptySet())
+  private val group = data.newQueryGroup(if (config.waits) WAIT else Duration.ZERO)
+  val rows = List(config.queries) { QueryStore.inMemory(Fetched(Counted(0, 0), START)) }
+  val stores = rows.map { HeldWriteStore(it).apply { holdEvery = true } }
+  val fetches = List(config.queries) { query -> TestFetch { server.respond(query) } }
+  private val queries: List<DataQuery<Counted>> =
+    List(config.queries) { query ->
+      data.query(
+        stores[query],
+        Freshness.staleAfter(1.hours),
+        group = group,
+        fetch = fetches[query],
+      )
+    }
+  val refreshes = List(config.queries) { ArrayList<Refresh>() }
+  val saves = List(config.queries) { ArrayList<Save>() }
+  val writes = ArrayList<Write>()
+  private val actions = groupActions(config)
+
+  /** Each query's refreshes and saves in call order, which is the order they take their turns. */
+  private val calls = List(config.queries) { ArrayList<Any>() }
+
+  /** Whether some request read the server after a write's server call and before its row edit. */
+  var readBetweenCommitAndEdit = false
+    private set
+
+  /** How many times a wait for requests ran out. */
+  var timeouts = 0
+    private set
+
+  /** A refresh call: its handle, and the newest server version a write or save had returned. */
+  class Refresh(val handle: Operation, val floor: Int) {
+    var checked = false
+  }
+
+  /** A write call. Its block parks at [commit] before the server call and at [edit] after it. */
+  class Write {
+    val commit = Gate()
+    val edit = Gate()
+
+    /** The server's version after this write's server call, or -1 before it. */
+    var version = -1
+    var fails = false
+
+    /** Whether the block has returned or thrown. */
+    var finished = false
+    lateinit var handle: Operation
+  }
+
+  /** A save call, with the writes called before it. It parks where a [Write] does. */
+  class Save(val earlier: List<Write>) {
+    val commit = Gate()
+    val edit = Gate()
+    var version = -1
+
+    /** Whether every write called before the save had finished at the save's server call. */
+    var inOrder = true
+    lateinit var handle: Operation
+  }
+
+  /** The steps that some coroutine of the engine waits for. The others start new work. */
+  private val gateSteps = actions.filter { !STARTS.matches(it.name) }
+
+  /** A query takes one request at a time here, so a refresh never shares or replaces another. */
+  fun canRefresh(query: Int): Boolean =
+    refreshes[query].size < config.refreshes && refreshes[query].all { it.handle.isSettled }
+
+  fun canSave(): Boolean = saves.sumOf { it.size } < config.saves
+
+  fun refresh(query: Int) {
+    val returned =
+      writes.filter { it.handle.state.value == OperationState.Succeeded }.map { it.version } +
+        saves
+          .flatten()
+          .filter { it.handle.state.value == OperationState.Succeeded }
+          .map {
+            it.version
+          }
+    val refresh = Refresh(queries[query].refresh(), returned.maxOrNull() ?: -1)
+    refreshes[query] += refresh
+    calls[query] += refresh
+  }
+
+  fun read(query: Int) {
+    if (writes.any { it.edit.waiting } || saves.flatten().any { it.edit.waiting }) {
+      readBetweenCommitAndEdit = true
+    }
+    server.waitingToRead(query)?.read()
+  }
+
+  fun write() {
+    val write = Write()
+    write.handle =
+      data.write(group) {
+        try {
+          write.commit.pass()
+          server.complete()
+          write.version = server.version
+          write.edit.pass()
+          if (write.fails) {
+            throw WriteFailure()
+          }
+          rows.forEach { it.addCompletion() }
+        } finally {
+          write.finished = true
+        }
+      }
+    writes += write
+  }
+
+  fun save(query: Int) {
+    val save = Save(writes.toList())
+    save.handle =
+      queries[query].save {
+        save.commit.pass()
+        save.inOrder = save.earlier.all { it.finished }
+        server.complete()
+        save.version = server.version
+        val answer = server.answer()
+        save.edit.pass()
+        rows.forEachIndexed { other, stored ->
+          if (other != query) {
+            stored.addCompletion()
+          }
+        }
+        answer
+      }
+    saves[query] += save
+    calls[query] += save
+  }
+
+  /** Whether nothing holds the group's lock. Every holder parks at one of these gates. */
+  private fun lockIsFree(): Boolean =
+    writes.none { it.commit.waiting || it.edit.waiting } &&
+      saves.flatten().none { it.commit.waiting || it.edit.waiting } &&
+      stores.none { it.waiting }
+
+  /**
+   * Whether a write or a save waits for requests in flight. A write or save at its turn that found
+   * the lock free and still hasn't reached its first gate can only be waiting for them.
+   */
+  fun waitsForRequests(): Boolean {
+    if (!config.waits || !lockIsFree()) {
+      return false
+    }
+    if (writes.any { !it.handle.isSettled }) {
+      return true
+    }
+    return calls.any { line ->
+      val head = line.firstOrNull { call ->
+        when (call) {
+          is Save -> !call.handle.isSettled
+          else -> !(call as Refresh).handle.isSettled
+        }
+      }
+      head is Save && head.earlier.all { it.handle.isSettled }
+    }
+  }
+
+  fun timeOut() {
+    timeouts++
+    test.advanceTimeBy(WAIT)
+  }
+
+  fun someFetchRanAgain(): Boolean =
+    fetches.indices.any { fetches[it].callCount > refreshes[it].size }
+
+  /** The names of the steps this world offers now, in the order of [actions]. */
+  fun enabled(): List<String> = actions.filter { it.enabled(this) }.map { it.name }
+
+  /**
+   * What a test and the Lean model can both see: the server's count and version, then for each
+   * query its stored count and version (with `!` when marked stale), how many requests it sent, and
+   * one letter per refresh and per save, then one letter per write. A letter is `p` for pending,
+   * `s` for succeeded, `f` for failed and `c` for cancelled.
+   */
+  fun observe(): String = buildString {
+    append(server.count).append('.').append(server.version)
+    for (query in rows.indices) {
+      val stored = rows[query].data.value
+      append(" q").append(query).append('=')
+      if (stored == null) {
+        append('-')
+      } else {
+        append(stored.value.count).append('.').append(stored.value.version)
+        if (stored.invalidated) {
+          append('!')
+        }
+      }
+      append('/').append(fetches[query].callCount)
+      append('/')
+      refreshes[query].forEach { append(it.handle.letter) }
+      append('/')
+      saves[query].forEach { append(it.handle.letter) }
+    }
+    append(" w=")
+    writes.forEach { append(it.handle.letter) }
+  }
+
+  /** What must hold after every step. */
+  fun checkStep() {
+    data.fetchFailures.assertNone()
+    val failures = data.actionFailures.all
+    assertThat(failures.all { it is WriteFailure }, "only failing writes fail: $failures").isTrue()
+    rows.forEachIndexed { query, stored ->
+      // A count above the server's holds a completion twice
+      assertThat(stored.count() ?: 0, "the stored count of query $query")
+        .isLessThanOrEqualTo(server.count)
+      for (refresh in refreshes[query]) {
+        if (!refresh.checked && refresh.handle.state.value == OperationState.Succeeded) {
+          refresh.checked = true
+          assertThat(stored.data.value?.value?.version ?: -1, "the version query $query settled on")
+            .isGreaterThanOrEqualTo(refresh.floor)
+        }
+      }
+    }
+    saves.flatten().forEach { save ->
+      assertThat(save.inOrder, "a save reached the server after the writes called before it")
+        .isTrue()
+    }
+    val pending =
+      writes.any { !it.handle.isSettled } ||
+        calls.flatten().any { call ->
+          when (call) {
+            is Save -> !call.handle.isSettled
+            else -> !(call as Refresh).handle.isSettled
+          }
+        }
+    if (pending) {
+      // Work that waits for nothing the test can do has hung
+      assertThat(gateSteps.any { it.enabled(this) }, "some step lets the pending work go on")
+        .isTrue()
+    }
+  }
+
+  /** What must hold once no step is left: everything settled, every count right, the group free. */
+  fun checkEnd() {
+    checkStep()
+    writes.forEachIndexed { index, write ->
+      val state = write.handle.state.value
+      if (write.fails) {
+        assertThat((state as? OperationState.Failed)?.cause is WriteFailure, "write $index failed")
+          .isTrue()
+      } else {
+        assertThat(state, "write $index").isEqualTo(OperationState.Succeeded)
+      }
+    }
+    for (query in rows.indices) {
+      (refreshes[query].map { it.handle } + saves[query].map { it.handle }).forEach { handle ->
+        assertThat(handle.state.value, "a refresh or save of query $query")
+          .isEqualTo(OperationState.Succeeded)
+      }
+      if (writes.none { it.fails }) {
+        assertThat(rows[query].count(), "the stored count of query $query").isEqualTo(server.count)
+        assertThat(rows[query].data.value?.invalidated, "query $query is marked stale")
+          .isEqualTo(false)
+      }
+    }
+    // A failed write leaves every query stale, so a last check of each brings the count. It also
+    // shows that nothing holds the group.
+    server.holdEvery = null
+    stores.forEach { it.holdEvery = false }
+    val write = data.write(group) {}
+    val checks = queries.map { it.requestFetch(force = false) }
+    test.runCurrent()
+    assertThat(write.state.value, "a last write").isEqualTo(OperationState.Succeeded)
+    checks.forEachIndexed { query, check ->
+      assertThat(check.state.value, "a last check of query $query")
+        .isEqualTo(OperationState.Succeeded)
+      assertThat(rows[query].count(), "the stored count of query $query after a last check")
+        .isEqualTo(server.count)
+      assertThat(queries[query].status.value is FetchStatus.Fetching, "query $query still fetches")
+        .isFalse()
+    }
+  }
+
+  companion object {
+    val START: Instant = Instant.parse("2026-06-10T12:00:00Z")
+
+    /** How long a write or a save waits for requests in flight when [GroupConfig.waits]. */
+    val WAIT: Duration = 10.seconds
+
+    /** The steps that start new work. Every other step lets waiting work go on. */
+    private val STARTS = Regex("refresh\\d+|save\\d+|write")
+  }
+}
+
+/** The steps of a [GroupWorld]. The Lean model of the query group uses the same names. */
+internal fun groupActions(config: GroupConfig): List<ScheduleAction<GroupWorld>> = buildList {
+  repeat(config.queries) { query ->
+    add(ScheduleAction("refresh$query", { it.canRefresh(query) }, { it.refresh(query) }))
+    add(
+      ScheduleAction(
+        "read$query",
+        { it.server.waitingToRead(query) != null },
+        { it.read(query) },
+      )
+    )
+    add(
+      ScheduleAction(
+        "answer$query",
+        { it.server.waitingToAnswer(query) != null },
+        { world -> world.server.waitingToAnswer(query)?.answer() },
+      )
+    )
+    add(ScheduleAction("store$query", { it.stores[query].waiting }, { it.stores[query].release() }))
+    add(ScheduleAction("save$query", { it.canSave() }, { it.save(query) }))
+    add(
+      ScheduleAction(
+        "saveCommit$query",
+        { world -> world.saves[query].any { it.commit.waiting } },
+        { world -> world.saves[query].first { it.commit.waiting }.commit.open() },
+      )
+    )
+    add(
+      ScheduleAction(
+        "saveEdit$query",
+        { world -> world.saves[query].any { it.edit.waiting } },
+        { world -> world.saves[query].first { it.edit.waiting }.edit.open() },
+      )
+    )
+  }
+  add(ScheduleAction("write", { it.writes.size < config.writes }, { it.write() }))
+  add(
+    ScheduleAction(
+      "commit",
+      { world -> world.writes.any { it.commit.waiting } },
+      { world -> world.writes.first { it.commit.waiting }.commit.open() },
+    )
+  )
+  add(
+    ScheduleAction(
+      "edit",
+      { world -> world.writes.any { it.edit.waiting } },
+      { world -> world.writes.first { it.edit.waiting }.edit.open() },
+    )
+  )
+  add(
+    ScheduleAction(
+      "fail",
+      { world ->
+        world.writes.any { it.edit.waiting } && world.writes.count { it.fails } < config.failures
+      },
+      { world ->
+        val write = world.writes.first { it.edit.waiting }
+        write.fails = true
+        write.edit.open()
+      },
+    )
+  )
+  add(ScheduleAction("timeout", { it.waitsForRequests() }, { it.timeOut() }))
+}
+
+private val Operation.isSettled: Boolean
+  get() = state.value is OperationState.Terminal
+
+private val Operation.letter: Char
+  get() =
+    when (state.value) {
+      OperationState.Succeeded -> 's'
+      is OperationState.Failed -> 'f'
+      OperationState.Cancelled -> 'c'
+      else -> 'p'
+    }
