@@ -65,7 +65,9 @@ class SharedQueryStoreRaceTest {
       val fetch = TestFetch { FETCHED }
       fetch.hold()
       val query = data.query(store, Freshness.NeverStale, fetch = fetch)
-      // Started before the race, so the writer's fetch time is always the newer one
+      // Started before the race, so the writer's fetch time is always the newer one. The model
+      // checker can't find this command's key once it settles, so the key stays held. Nothing here
+      // submits a later command on this query, so that changes nothing.
       val refresh = query.refresh()
       idle()
 
