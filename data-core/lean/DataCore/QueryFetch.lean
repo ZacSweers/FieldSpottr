@@ -35,8 +35,8 @@ What the model leaves out:
 
 * Time. The clock stands still, so a value is stale when it's missing or marked. Freshness
   windows, hold-off after a failed fetch and "a newer stored value wins" all need a moving clock.
-* Collectors and the watcher, with their automatic checks. `QueryFetchSchedulesTest` has a world
-  for a collector.
+* Collectors and the watcher, with their automatic checks. `QueryFetchSchedulesTest` has two
+  worlds with a collector.
 * Query groups (`QueryGroup.lean`), permits, optimistic stores, keyed sets and a store that
   fails.
 * A fetch or a write that ignores its cancellation, or cancels itself.
