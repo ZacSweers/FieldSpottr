@@ -246,10 +246,11 @@ internal class Race(
   }
 
   /**
-   * Runs the property, then cancels the race's scope and waits for what that woke. It throws the
-   * first of these and attaches the others to it: an actor that never started, what the property
-   * threw, an actor that was cancelled before the race ended, a cleanup that didn't go quiet or
-   * left work behind, what an actor threw, and each failure that no coroutine of the scope caught.
+   * Runs the property and waits for what it woke, then cancels the race's scope and waits for what
+   * that woke. It throws the first of these and attaches the others to it: an actor that never
+   * started, what the property threw, an actor that was cancelled before the race ended, a cleanup
+   * that didn't go quiet or left work behind, what an actor threw, and each failure that no
+   * coroutine of the scope caught.
    */
   fun finish() {
     val failures = mutableListOf<Throwable>()
@@ -262,6 +263,9 @@ internal class Race(
       failures += thrown
     }
     try {
+      // What the property woke runs before the race's own cancel, as it does on the JVM's inline
+      // dispatcher. So an actor that the property got to throw isn't taken for one the race ended.
+      idler()
       // Read before the race's own cancel, which cancels every actor that still waits
       race.actors.forEachIndexed { index, actor ->
         check(!actor.isCancelled) { "Actor $index was cancelled before the race ended" }

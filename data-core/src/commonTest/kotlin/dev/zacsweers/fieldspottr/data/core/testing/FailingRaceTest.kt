@@ -92,6 +92,23 @@ class FailingRaceTest {
   }
 
   @Test
+  fun `a round fails when its property gets an actor to throw a cancellation`() {
+    // One round at a time, so each of them has to fail. The actor wakes on another thread, and the
+    // race has to let it throw before the race begins its own cancel.
+    repeat(100) {
+      val failure = assertFails {
+        raceRounds(rounds = 1) {
+          val pending = CompletableDeferred<Unit>()
+          val _ = actor { pending.await() }
+          after { pending.cancel(CancellationException("cancelled by the property")) }
+        }
+      }
+
+      assertThat(failure.messages()).contains("cancelled by the property")
+    }
+  }
+
+  @Test
   fun `a race fails when work an actor started throws`() {
     val failure = assertFails {
       raceTest {
