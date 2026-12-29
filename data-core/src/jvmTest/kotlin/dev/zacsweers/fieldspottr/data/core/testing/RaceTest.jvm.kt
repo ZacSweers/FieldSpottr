@@ -11,6 +11,7 @@ import org.jetbrains.lincheck.Lincheck
 import org.jetbrains.lincheck.LincheckSettings
 import org.jetbrains.lincheck.datastructures.Operation
 import org.jetbrains.lincheck.datastructures.Validate
+import org.jetbrains.lincheck.datastructures.verifier.EpsilonVerifier
 
 /**
  * Searches the race's thread schedules with Lincheck's model checker, [RACE_SCHEDULES] of them. A
@@ -53,6 +54,10 @@ internal actual fun raceTest(modelChecked: Boolean, scenario: RaceScope.() -> Un
             randomScenarios = 0
             minimizeFailedScenario = false
             invocationsPerScenario = RACE_SCHEDULES
+            // The property is the whole check. Lincheck's default verifier compares what the
+            // operations return, which is nothing here, and builds harness instances of its own to
+            // do it, each with a scenario that nothing would cancel.
+            verifier = EpsilonVerifier::class.java
             addCustomScenario {
               parallel {
                 RaceHarness.ACTORS.take(actors).forEach { step -> thread { actor(step) } }
