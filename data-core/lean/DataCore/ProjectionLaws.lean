@@ -434,26 +434,35 @@ def ascending : List Nat → Bool
   | _ => true
 
 /--
-Whether the plan of a case applies each change at most once, puts records before rows before
-unlisted known changes, and keeps the rows it applies in queue order.
+Whether `changes`, the ids a plan applies for `slice`, are in the order `plan` promises: each
+change at most once, records before rows before unlisted known changes, and each of the three
+groups in its own order. Records keep commit order, rows keep queue order, and unlisted known
+changes keep the order the set learned of them.
 -/
+def inPlanOrder (slice : Slice) (changes : List ChangeId) : Bool :=
+  let recorded := slice.committed.map (·.change)
+  let listed := (slice.rows.map (·.id)).filter (!recorded.contains ·)
+  let unlisted :=
+    (slice.known.map (·.id)).filter fun id => !recorded.contains id && !listed.contains id
+  let group (change : ChangeId) : Nat :=
+    if recorded.contains change then
+      0
+    else if listed.contains change then
+      1
+    else
+      2
+  -- Whether the changes of one group come in the order `source` has them
+  let keeps (source : List ChangeId) : Bool :=
+    changes.filter source.contains == source.filter changes.contains
+  changes.eraseDups.length == changes.length &&
+    ascending (changes.map group) &&
+    keeps recorded && keeps listed && keeps unlisted
+
+/-- Whether the plan of a case is in the order `plan` promises. -/
 def planInOrder (c : Case) : Bool :=
   match c.slice with
   | none => true
-  | some slice =>
-    let changes := (plan .exact c.read c.slice).changes.map (·.change)
-    let recorded := slice.committed.map (·.change)
-    let listed := (slice.rows.map (·.id)).filter (!recorded.contains ·)
-    let group (change : ChangeId) : Nat :=
-      if recorded.contains change then
-        0
-      else if listed.contains change then
-        1
-      else
-        2
-    changes.eraseDups.length == changes.length &&
-      ascending (changes.map group) &&
-      changes.filter listed.contains == listed.filter changes.contains
+  | some slice => inPlanOrder slice ((plan .exact c.read c.slice).changes.map (·.change))
 
 /-- Whether every generated case with distinct ids has its plan in order. -/
 def orderFinding : Finding :=
