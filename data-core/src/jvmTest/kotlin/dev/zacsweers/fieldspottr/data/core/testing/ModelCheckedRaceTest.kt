@@ -13,6 +13,9 @@ import kotlin.test.assertFails
  * order. [raceTest] runs the listed order itself before it starts Lincheck, so only Lincheck can
  * find this failure. It shows on every run that the model checker runs the race's `after` block and
  * that a failure there reaches the test.
+ *
+ * Only the `lincheckTest` Gradle task runs it, and `jvmTest` leaves it out. It takes the same
+ * switch as every other race, so it fails if that task ever runs its races as rounds.
  */
 class ModelCheckedRaceTest {
   @Test

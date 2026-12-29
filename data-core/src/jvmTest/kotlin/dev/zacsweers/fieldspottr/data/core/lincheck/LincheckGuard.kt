@@ -11,9 +11,9 @@ import java.io.RandomAccessFile
  *
  * Lincheck 4.0 can lose track of a coroutine's calls. It then logs an `[ERROR]` line, goes on, and
  * can still report a pass. A pass after such an error proves nothing, and the log is the only place
- * that tells of it. The build points Lincheck's log at a file with the `lincheck.logFile` system
- * property, and this reads what the run added to it. The build deletes an earlier run's file before
- * the tests start, so the file holds this JVM's lines only.
+ * that tells of it. The `lincheckTest` Gradle task points Lincheck's log at a file with the
+ * `lincheck.logFile` system property, and this reads what the run added to it. The task deletes an
+ * earlier run's file before the tests start, so the file holds this JVM's lines only.
  *
  * Lincheck also runs a class it can't rewrite as it is, and logs a warning. It tries no thread
  * switch inside such a class, so a race over that class's code passes unchecked. Lincheck keeps its
@@ -30,7 +30,8 @@ import java.io.RandomAccessFile
 internal fun failOnLincheckError(block: () -> Unit) {
   val path =
     checkNotNull(System.getProperty(LOG_FILE_PROPERTY)) {
-      "Run Lincheck tests through Gradle, which sets the $LOG_FILE_PROPERTY system property"
+      "Run Lincheck tests with the :data-core:lincheckTest Gradle task, which sets the " +
+        "$LOG_FILE_PROPERTY system property"
     }
   val level = System.getProperty(LOG_LEVEL_PROPERTY)?.uppercase()
   check(level !in LEVELS_WITHOUT_WARNINGS) {

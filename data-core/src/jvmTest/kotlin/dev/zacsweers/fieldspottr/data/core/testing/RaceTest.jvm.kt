@@ -14,17 +14,20 @@ import org.jetbrains.lincheck.datastructures.Validate
 import org.jetbrains.lincheck.datastructures.verifier.EpsilonVerifier
 
 /**
- * Searches the race's thread schedules with Lincheck's model checker, [RACE_SCHEDULES] of them. A
- * failure prints the schedule that led to it.
+ * Runs the race for rounds on real threads, as the other targets do. Under the `lincheckTest`
+ * Gradle task, which turns [MODEL_CHECKING] on, it searches the race's thread schedules with
+ * Lincheck's model checker, up to [RACE_SCHEDULES] of them, and a failure prints the schedule that
+ * led to it.
  *
- * It first runs the race once with the actors one after another. A property that fails there is
- * wrong in the simplest order, and a plain stack trace says so sooner than a schedule does.
+ * The model checker first runs the race once with the actors one after another. A property that
+ * fails there is wrong in the simplest order, and a plain stack trace says so sooner than a
+ * schedule does.
  *
- * One race runs at a time in a JVM, since Lincheck builds [RaceHarness] itself and the harness
- * finds its scenario in a static field.
+ * One model-checked race runs at a time in a JVM, since Lincheck builds [RaceHarness] itself and
+ * the harness finds its scenario in a static field.
  */
 internal actual fun raceTest(modelChecked: Boolean, scenario: RaceScope.() -> Unit) {
-  if (!modelChecked) {
+  if (!modelChecked || !MODEL_CHECKING) {
     raceRounds(scenario = scenario)
     return
   }
@@ -74,12 +77,19 @@ internal actual fun raceTest(modelChecked: Boolean, scenario: RaceScope.() -> Un
 }
 
 /**
+ * Whether this JVM model-checks its races. The `lincheckTest` Gradle task turns it on with the
+ * `fs.race.modelChecking` system property. The search takes minutes over all the races, so
+ * `jvmTest` leaves it off and stays quick.
+ */
+internal val MODEL_CHECKING: Boolean = System.getProperty("fs.race.modelChecking") == "true"
+
+/**
  * The most schedules of each race the model checker runs. It stops sooner when a race has fewer.
  * Lincheck tries every schedule with one thread switch before any with two. A seeded bug that needs
  * a single switch in a small runner race showed up near schedule 470, so a count much below the
  * default can miss a bug of that kind.
  *
- * The `fs.race.schedules` system property sets it, which the build takes from
+ * The `fs.race.schedules` system property sets it, which the `lincheckTest` task takes from
  * `-Pfs_race_schedules`. A value that isn't a whole number above 0 fails the run.
  */
 internal val RACE_SCHEDULES: Int =

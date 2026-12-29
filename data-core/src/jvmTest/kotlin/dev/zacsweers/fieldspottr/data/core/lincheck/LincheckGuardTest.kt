@@ -12,7 +12,8 @@ import kotlin.test.assertFails
 
 /**
  * The log check against a log file of the test's own, with lines written the way Lincheck 4.0
- * writes them. No Lincheck run is involved, so the task's shared log stays as Lincheck left it.
+ * writes them. No Lincheck run is involved, so this runs in `jvmTest` and leaves the shared log of
+ * `lincheckTest` alone.
  */
 class LincheckGuardTest {
   private val log = File.createTempFile("lincheck-guard", ".log").apply { deleteOnExit() }

@@ -40,9 +40,11 @@ import kotlinx.coroutines.withTimeout
  * [scenario] block builds one race. It creates the state, names each actor with [RaceScope.actor]
  * and gives the property to [RaceScope.after].
  *
- * The JVM actual searches the actors' thread schedules with Lincheck's model checker and prints the
- * schedule that fails. The other actuals, and the JVM one when [modelChecked] is false, run the
- * race for [RACE_ROUNDS] rounds on real threads.
+ * Every target's own test task runs the race for [RACE_ROUNDS] rounds on real threads. The
+ * `lincheckTest` Gradle task also runs it on the JVM, where it searches the actors' thread
+ * schedules with Lincheck's model checker and prints the schedule that fails. A race with
+ * [modelChecked] false runs as rounds there too. That task finds its classes by name, so put a race
+ * in a class whose name ends in `RaceTest`.
  *
  * [scenario] runs once per schedule or round, so it builds all its own state, from fixtures that
  * are safe to use from several threads. A race never sleeps or times out, and it reads time only
