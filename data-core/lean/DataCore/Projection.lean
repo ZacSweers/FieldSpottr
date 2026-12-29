@@ -85,7 +85,7 @@ compute, here a comparison of two numbers, into a `Bool`.
 def isAfterSend (fetchedAt sentAt : Time) : Bool :=
   decide (epochMillis fetchedAt > epochMillis sentAt)
 
-/-! ## The types the projection reads -/
+/-! ## Types the projection reads -/
 
 /--
 `Fetched<T>`: a value, when it was fetched, and whether it was marked stale. A `structure` is a
@@ -249,7 +249,7 @@ structure Plan where
   changes : List Planned
   deriving DecidableEq, Repr
 
-/-! ## The projection -/
+/-! ## Projection -/
 
 /--
 The last element of a list that satisfies `p`, with the elements after it. `none` when no element

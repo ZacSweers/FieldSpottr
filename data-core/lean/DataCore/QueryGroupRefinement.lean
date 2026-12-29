@@ -6,7 +6,7 @@ import DataCore.QueryGroupProof
 import DataCore.Search
 
 /-!
-# The larger query group model against the proved one
+# Tying the replayed query group model to the proved one
 
 `QueryGroupProof.lean` proves its rule for a small model, `Core.Group`. The Kotlin test replays
 the larger model in `QueryGroup.lean`. This file ties the two: `project` reads a `Core.Group` off

@@ -236,7 +236,7 @@ def eachOnce (rule : LandingRule) (input : Input) : Bool :=
   let view := withSent rule input.read input.sent
   input.sent.all fun record => holdsOnce record.change view
 
-/-! ## The witnesses, read as promises
+/-! ## Witnesses, read as promises
 
 The inputs of `ProjectionRegressions.lean` again. Each bug is an input that breaks one promise, and each fix
 is the same input with the promises kept.
@@ -458,7 +458,7 @@ def checkLaw (name : String) (promises needed : List Promise)
         line := s!"{name} without \"{promise.name}\": {counterexample}" }
   return findings.toList
 
-/-! ## The order of a plan
+/-! ## Order of a plan
 
 `plan` promises an order in its KDoc: records first, then the list's rows in queue order, then the
 changes the set knows that the list doesn't show, and each change at most once. The first two

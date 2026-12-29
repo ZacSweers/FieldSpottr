@@ -68,7 +68,7 @@ theorem alreadyFetchedWithoutValue_keepsChange :
       some { value := [1, 2], fetchedAt := some (2 * ms) } := by
   decide
 
-/-! ## The whole-millisecond landing rule (replaced by `f30bb90`)
+/-! ## Whole-millisecond landing rule (replaced by `f30bb90`)
 
 The input has the shape of the engine test "a fetch by another query from the same millisecond
 still gets the change back" (`OptimisticQueryStoreRowEditTest`), with other times.

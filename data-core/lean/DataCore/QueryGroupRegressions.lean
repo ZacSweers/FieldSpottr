@@ -29,7 +29,7 @@ def countsTwice (s : State) : Bool :=
 def offers (d : Design) (b : Bounds) (events : List Event) (s : State) : Bool :=
   enabled d b s == events
 
-/-! ## The generation check -/
+/-! ## Generation check -/
 
 /-- A request reads the server, a whole write runs, and then the request returns. -/
 def answerAfterWrite : List Event :=
@@ -51,7 +51,7 @@ theorem generationCheck_keepsCompletion :
       (fun s => !s.pending && s.rightAtRest) = true := by
   decide
 
-/-! ## The store call under the lock -/
+/-! ## Store call under the lock -/
 
 /-- A request returns and passes the check, then a write starts while the store call is open. -/
 def writeDuringStore : List Event :=
@@ -144,7 +144,7 @@ theorem save_letsTheFetchGoOn :
     always {} { saves := 1 } saveBehindFetch (offers {} { saves := 1 } [.read 0]) = true := by
   decide
 
-/-! ## The limit on a wait for requests -/
+/-! ## Limit on a wait for requests -/
 
 /-- Two queries, where the request of query 1 waits for query 0. -/
 def needsBounds : Bounds :=

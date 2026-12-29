@@ -215,7 +215,7 @@ def headOf (b : Bounds) (s : State) (line : Nat) : Option (Nat × Status) :=
       if (specOf b entry).line == line && status.waits then some (entry, status) else none
     | none => none
 
-/-! ## The drain of a line -/
+/-! ## Drain of a line -/
 
 /-- The drain marks the row as sending and starts its send, which parks. -/
 def claim (line entry : Nat) (s : State) : State :=

@@ -502,7 +502,7 @@ def randomCases (count seed : Nat) : List Case :=
 def allCases : List Case :=
   namedCases ++ landingGrid ++ valueGrid ++ rowGrid ++ randomCases 2500 20261229
 
-/-! ## The file -/
+/-! ## Generated file -/
 
 /--
 The text of `projection.txt`, or a message that names a branch no case takes. `Except String α` is

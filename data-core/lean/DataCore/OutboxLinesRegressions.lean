@@ -17,7 +17,7 @@ schedule of a small world for the same faults.
 
 namespace DataCore.OutboxLines
 
-/-! ## The superseding entry a drain may forget -/
+/-! ## A superseding entry that a drain may forget -/
 
 /-- A keyed entry, then two that supersede, with one network drop. -/
 def supersedingBounds : Bounds :=
@@ -47,7 +47,7 @@ theorem drain_keepsTheNewerEntry :
       (fun s => (s.slotOf 1).status == some .discarded && s.sound supersedingBounds) = true := by
   decide
 
-/-! ## The holder of a reject key -/
+/-! ## Holder of a reject key -/
 
 /-- Two entries with one reject key, on two lines. -/
 def rejectBounds : Bounds :=
@@ -83,7 +83,7 @@ theorem rejectedCall_letsTheNextOneStart :
       (fun s => (s.slotOf 2).call == .rejected && (s.slotOf 3).call == .atInsert) = true := by
   decide
 
-/-! ## The status check of a claim -/
+/-! ## Status check of a claim -/
 
 /-- Two keyed entries, and one discard by the caller. -/
 def discardBounds : Bounds :=
