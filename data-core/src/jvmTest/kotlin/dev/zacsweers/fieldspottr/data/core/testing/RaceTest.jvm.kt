@@ -3,6 +3,7 @@
 package dev.zacsweers.fieldspottr.data.core.testing
 
 import dev.zacsweers.fieldspottr.data.core.lincheck.failOnLincheckError
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.CoroutineContext
 import kotlin.reflect.KFunction1
 import kotlinx.coroutines.Runnable
@@ -17,6 +18,9 @@ import org.jetbrains.lincheck.datastructures.Validate
  *
  * It first runs the race once with the actors one after another. A property that fails there is
  * wrong in the simplest order, and a plain stack trace says so sooner than a schedule does.
+ *
+ * One race runs at a time in a JVM, since Lincheck builds [RaceHarness] itself and the harness
+ * finds its scenario in a static field.
  */
 internal actual fun raceTest(modelChecked: Boolean, scenario: RaceScope.() -> Unit) {
   if (!modelChecked) {
@@ -35,7 +39,9 @@ internal actual fun raceTest(modelChecked: Boolean, scenario: RaceScope.() -> Un
     inOrder.cancel()
   }
 
-  RaceHarness.scenario = scenario
+  check(RaceHarness.scenario.compareAndSet(null, scenario)) {
+    "Another model-checked race is running in this JVM"
+  }
   try {
     failOnLincheckError {
       Lincheck.runConcurrentTest(
@@ -57,7 +63,7 @@ internal actual fun raceTest(modelChecked: Boolean, scenario: RaceScope.() -> Un
       )
     }
   } finally {
-    RaceHarness.scenario = null
+    RaceHarness.scenario.set(null)
   }
 }
 
@@ -86,7 +92,12 @@ internal val RACE_SCHEDULES: Int = Integer.getInteger("fs.race.schedules", 1_000
  */
 internal class RaceHarness {
   private val race =
-    Race(InlineRaceDispatcher, idler = {}, gate = null, checkNotNull(scenario) { "No race is set" })
+    Race(
+      InlineRaceDispatcher,
+      idler = {},
+      gate = null,
+      checkNotNull(scenario.get()) { "No race is set" },
+    )
 
   @Operation fun first() = start(0)
 
@@ -110,7 +121,7 @@ internal class RaceHarness {
 
   companion object {
     /** The scenario of the race that [raceTest] is checking. Lincheck needs a no-arg class. */
-    @Volatile var scenario: (RaceScope.() -> Unit)? = null
+    val scenario = AtomicReference<(RaceScope.() -> Unit)?>(null)
 
     val ACTORS: List<KFunction1<RaceHarness, Unit>> =
       listOf(RaceHarness::first, RaceHarness::second, RaceHarness::third, RaceHarness::fourth)
