@@ -84,6 +84,42 @@ class QueryGroupSchedulesTest {
     assertThat(world.enabled()).containsExactly("read0", "commit")
   }
 
+  // The schedules of `QueryGroupRegressions.lean`. Each breaks a design that was dropped, and the
+  // engine has to do with it what the Lean model of the engine's design does.
+
+  @Test
+  fun `a fetch asks again when a write ran during its request`() = runTest {
+    val world =
+      explorer(GroupConfig()).replay("refresh0", "read0", "write", "commit", "edit", "answer0")
+
+    assertThat(world.enabled()).containsExactly("read0")
+  }
+
+  @Test
+  fun `a write waits for a store call in progress`() = runTest {
+    val world = explorer(GroupConfig()).replay("refresh0", "read0", "answer0", "write")
+
+    assertThat(world.enabled()).containsExactly("store0")
+  }
+
+  @Test
+  fun `a save waits for both writes called before it`() = runTest {
+    val world =
+      explorer(GroupConfig(refreshes = 0, writes = 2, saves = 1))
+        .replay("write", "write", "save0", "commit", "edit")
+
+    assertThat(world.enabled()).containsExactly("commit")
+  }
+
+  @Test
+  fun `a fetch goes on while a save waits behind it`() = runTest {
+    val world =
+      explorer(GroupConfig(saves = 1))
+        .replay("refresh0", "read0", "write", "save0", "commit", "edit", "answer0")
+
+    assertThat(world.enabled()).containsExactly("read0")
+  }
+
   private fun TestScope.explore(config: GroupConfig, vararg covers: String) {
     explorer(config, COVERS.filterKeys { it in covers }).explore().assertPassed()
   }
