@@ -294,7 +294,7 @@ internal class RealKeyedDataQueries<K : Any, T>(
   }
 
   /**
-   * [key]'s hold-off record in [holdOffs]. A cleared record leaves the map. Every read or write
+   * [key]'s hold-off record in [holdOffs]. A cleared record leaves the map. Every [load] or [store]
    * also drops the expired records of all keys, so keys that fail and are never fetched again don't
    * stay for the life of the process.
    *
@@ -314,6 +314,8 @@ internal class RealKeyedDataQueries<K : Any, T>(
       }
       return holdOffs.load()[key]
     }
+
+    override fun peek(): HoldOff? = holdOffs.load()[key]
 
     override fun store(next: HoldOff?, now: Instant) {
       holdOffs.update { it.withoutSpent(now).storing(key, next) }

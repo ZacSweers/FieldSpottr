@@ -26,6 +26,7 @@ import dev.zacsweers.fieldspottr.data.core.testing.testClock
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScopeFactory
 import kotlin.test.Test
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
@@ -45,7 +46,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -598,6 +601,65 @@ class KeyedDataQueriesTest {
     values.dataAutoFetch("a").first()
     testScheduler.runCurrent()
     assertThat(fetch.callCount("a")).isEqualTo(4)
+  }
+
+  /** Runs [duringNextRead] inside the next read, after that read took the time it returns. */
+  private class HookedClock(private val time: Clock) : Clock {
+    var duringNextRead: (() -> Unit)? = null
+
+    override fun now(): Instant {
+      val now = time.now()
+      val hook = duringNextRead
+      duringNextRead = null
+      hook?.invoke()
+      return now
+    }
+  }
+
+  @Test
+  fun `a caller that loses the race to build a key's query keeps the key's hold-off`() = runTest {
+    failing += "a"
+    val time = testClock(START)
+    val clock = HookedClock(time)
+    val values =
+      DataScope.Factory(onFailure = {}, clock = clock)
+        .create(backgroundScope + UnconfinedTestDispatcher(testScheduler))
+        .keyed(QueryStore.inMemoryByKey(), Freshness.staleAfter(1.hours), fetch = fetch)
+    clock.duringNextRead = {
+      // Another caller builds the key's query, and its fetch fails a moment after the time that
+      // this read returns
+      time.shift(1.milliseconds)
+      backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+        values.stateAutoFetch("a").collect {}
+      }
+      assertThat(fetch.callCount("a")).isEqualTo(1)
+      assertThat(values.holdOffsHeld).isEqualTo(1)
+    }
+
+    // Only reads the status, so it starts no fetch itself
+    assertThat(values.status("a").first()).isInstanceOf<FetchStatus.Failed>()
+    assertThat(values.holdOffsHeld).isEqualTo(1)
+
+    // The 1 second window is still open, so a new collector starts no fetch
+    values.stateAutoFetch("a").first()
+    testScheduler.runCurrent()
+    assertThat(fetch.callCount("a")).isEqualTo(1)
+  }
+
+  @Test
+  fun `a rebuilt key fetches at once when the clock was set back past its window`() = runTest {
+    failing += "a"
+    val values = values()
+    val _ = failureOf(values, "a")
+    assertThat(values.keysHeld).isEqualTo(0)
+
+    data.clock.shift(-10.minutes)
+    assertThat(values.status("a").first()).isEqualTo(FetchStatus.Idle)
+    failing -= "a"
+    values.dataAutoFetch("a").first()
+    testScheduler.runCurrent()
+    assertThat(fetch.callCount("a")).isEqualTo(2)
+    assertThat(values.holdOffsHeld).isEqualTo(0)
   }
 
   @Test
