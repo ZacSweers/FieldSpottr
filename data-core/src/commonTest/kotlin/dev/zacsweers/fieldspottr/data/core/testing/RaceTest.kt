@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.fieldspottr.data.core.testing
 
-import dev.zacsweers.fieldspottr.data.core.impl.runCatchingCancellable
+import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
@@ -14,6 +14,7 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -26,6 +27,8 @@ import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -61,9 +64,13 @@ import kotlinx.coroutines.withTimeout
  * running one, call [RaceScope.idle] between the two.
  *
  * Under the model checker every coroutine of [RaceScope.scope] runs on the thread that starts or
- * resumes it, up to its next suspension. So the checker tries every order of the actors' steps, and
- * of the engine work those steps start or resume. A coroutine never runs beside the code that
+ * resumes it, up to its next suspension. So the checker orders the actors' steps, and the engine
+ * work those steps start or resume. It tries a set number of those orders, fewest thread switches
+ * first, so a pass covers the orders it got to. A coroutine never runs beside the code that
  * launched it there, which the rounds on real threads do try.
+ *
+ * A race fails when its property throws, when an actor throws or never starts, and when a coroutine
+ * of [RaceScope.scope] throws something that nothing catches.
  */
 internal expect fun raceTest(modelChecked: Boolean = true, scenario: RaceScope.() -> Unit)
 
@@ -74,7 +81,8 @@ internal const val RACE_ROUNDS = 1_000
 internal class RaceScope(
   /**
    * Runs on the race's dispatcher, with a supervisor job. The race cancels it after the property
-   * ran.
+   * ran. Keep all of a race's work on this dispatcher. The race neither waits for work that moved
+   * to another one nor hears its failures.
    */
   val scope: CoroutineScope,
   /** Moves one millisecond ahead on each read, so no two reads tie and a schedule replays. */
@@ -87,7 +95,8 @@ internal class RaceScope(
 
   /**
    * Adds an actor. All actors start at once, each as a coroutine of [scope], after this block
-   * returned and the work it started went quiet. Read what the actor returned in [after].
+   * returned and the work it started went quiet. Read what the actor returned in [after]. An actor
+   * that throws fails the race, so one that expects a failure catches it and returns it.
    */
   fun <T> actor(block: suspend () -> T): RaceActor<T> = RaceActor(block).also { actors += it }
 
@@ -111,22 +120,39 @@ internal class RaceScope(
 /** One actor of a race, and what it ended with. */
 @OptIn(ExperimentalAtomicApi::class)
 internal class RaceActor<T>(private val block: suspend () -> T) {
+  private val entered = AtomicBoolean(false)
   private val ended = AtomicReference<Result<T>?>(null)
 
   /** Whether the actor returned or threw. An actor that still waits for something hasn't. */
   val hasEnded: Boolean
     get() = ended.load() != null
 
-  /** What the actor returned, or its failure. */
-  val outcome: Result<T>
-    get() = checkNotNull(ended.load()) { "This actor hasn't ended" }
-
-  /** What the actor returned. Throws what it threw. */
+  /** What the actor returned. Throws what it threw, which also fails the race. */
   val result: T
-    get() = outcome.getOrThrow()
+    get() = checkNotNull(ended.load()) { "This actor hasn't ended" }.getOrThrow()
+
+  /** Whether the actor's block began. */
+  internal val hasEntered: Boolean
+    get() = entered.load()
+
+  /** What the actor threw, or null. */
+  internal val failure: Throwable?
+    get() = ended.load()?.exceptionOrNull()
 
   internal suspend fun run() {
-    ended.store(runCatchingCancellable { block() })
+    entered.store(true)
+    val outcome =
+      try {
+        Result.success(block())
+      } catch (thrown: Throwable) {
+        if (thrown is CancellationException) {
+          // The race's own cancel ends an actor that still waited, which is no failure. Anything
+          // else counts, also a throw from the actor's cleanup while the race ends.
+          currentCoroutineContext().ensureActive()
+        }
+        Result.failure(thrown)
+      }
+    ended.store(outcome)
   }
 }
 
@@ -162,8 +188,17 @@ internal class Race(
     val _ = uncaught.compareAndSet(null, failure)
   }
   private val scope = CoroutineScope(SupervisorJob() + dispatcher + handler)
-  private val race = RaceScope(scope, RaceClock(), idler).apply(scenario)
-  private val property = checkNotNull(race.property) { "A race needs a property. Call after()" }
+  private val race =
+    try {
+      RaceScope(scope, RaceClock(), idler).apply(scenario).also {
+        check(it.actors.isNotEmpty()) { "A race needs an actor. Call actor()" }
+        checkNotNull(it.property) { "A race needs a property. Call after()" }
+      }
+    } catch (thrown: Throwable) {
+      // Leaves nothing running of a scenario that failed part way
+      scope.cancel()
+      throw thrown
+    }
 
   /** How many actors the scenario added. */
   val actorCount: Int
@@ -179,18 +214,40 @@ internal class Race(
   }
 
   /**
-   * Runs the property, then cancels the race's scope and waits for what that woke. It throws what
-   * the property threw, or else the first failure that no coroutine of the scope caught.
+   * Runs the property, then cancels the race's scope and waits for what that woke. It throws the
+   * first of these and attaches the others to it: an actor that never started, what the property
+   * threw, a cleanup that didn't go quiet, what an actor threw, and a failure that no coroutine of
+   * the scope caught.
    */
   fun finish() {
+    val failures = mutableListOf<Throwable>()
     try {
-      property()
-    } finally {
-      scope.cancel()
-      idler()
+      race.actors.forEachIndexed { index, actor ->
+        check(actor.hasEntered) { "Actor $index never started. Is the race's scope still active?" }
+      }
+      checkNotNull(race.property)()
+    } catch (thrown: Throwable) {
+      failures += thrown
     }
-    uncaught.load()?.let { throw it }
+    try {
+      cancel()
+      idler()
+    } catch (thrown: Throwable) {
+      failures += thrown
+    }
+    // Read after the cancel, so a throw from an actor's or the engine's cleanup counts too
+    for (actor in race.actors) {
+      actor.failure?.let { failures += it }
+    }
+    uncaught.load()?.let { failures += it }
+    val first = failures.firstOrNull() ?: return
+    // A property that read a failed actor's result threw that actor's own failure
+    failures.filter { it !== first }.distinct().forEach(first::addSuppressed)
+    throw first
   }
+
+  /** Cancels the race's scope. A race that fails before [finish] ends this way. */
+  fun cancel() = scope.cancel()
 }
 
 /**
@@ -299,17 +356,7 @@ internal class RaceClock : Clock {
 internal fun raceRounds(rounds: Int = RACE_ROUNDS, scenario: RaceScope.() -> Unit) {
   repeat(rounds) { round ->
     try {
-      val dispatcher = CountingRaceDispatcher {
-        Dispatchers.Default.dispatch(EmptyCoroutineContext, it)
-      }
-      val idler = { blockUntilIdle(dispatcher) }
-      val gate = CompletableDeferred<Unit>()
-      val race = Race(dispatcher, idler, gate, scenario)
-      idler()
-      repeat(race.actorCount) { race.start(it) }
-      val _ = gate.complete(Unit)
-      idler()
-      race.finish()
+      raceRound(scenario)
     } catch (timeout: TimeoutCancellationException) {
       throw AssertionError("Round $round of $rounds didn't go quiet in $ROUND_TIMEOUT", timeout)
     } catch (failure: Throwable) {
@@ -318,9 +365,29 @@ internal fun raceRounds(rounds: Int = RACE_ROUNDS, scenario: RaceScope.() -> Uni
   }
 }
 
+/** Runs one round, and cancels its scope however the round ends. */
+private fun raceRound(scenario: RaceScope.() -> Unit) {
+  val dispatcher = CountingRaceDispatcher {
+    Dispatchers.Default.dispatch(EmptyCoroutineContext, it)
+  }
+  val idler = { blockUntilIdle(dispatcher) }
+  val gate = CompletableDeferred<Unit>()
+  val race = Race(dispatcher, idler, gate, scenario)
+  try {
+    idler()
+    repeat(race.actorCount) { race.start(it) }
+    val _ = gate.complete(Unit)
+    idler()
+    race.finish()
+  } finally {
+    // A round that timed out before the property never got to the cancel in finish
+    race.cancel()
+  }
+}
+
 /**
- * Blocks the calling thread until [dispatcher] is idle. The timeout runs on the calling thread's
- * own event loop, since a race dispatcher's timers never fire.
+ * Blocks the calling thread until [dispatcher] is idle. The timeout runs outside the race's
+ * dispatcher, whose timers never fire.
  */
 private fun blockUntilIdle(dispatcher: CountingRaceDispatcher) {
   val quiet = CompletableDeferred<Unit>()

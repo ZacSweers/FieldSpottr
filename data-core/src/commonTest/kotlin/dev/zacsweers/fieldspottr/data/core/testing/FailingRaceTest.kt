@@ -1,0 +1,113 @@
+// Copyright (C) 2026 Zac Sweers
+// SPDX-License-Identifier: Apache-2.0
+package dev.zacsweers.fieldspottr.data.core.testing
+
+import assertk.assertThat
+import assertk.assertions.contains
+import assertk.assertions.isTrue
+import kotlin.test.Test
+import kotlin.test.assertFails
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+
+/**
+ * Races that are wrong on purpose, to check that [raceTest] fails each of them. A race test only
+ * means something if a throw anywhere in the race reaches the test.
+ */
+class FailingRaceTest {
+  @Test
+  fun `a race fails when an actor throws and the property never reads it`() {
+    val failure = assertFails {
+      raceTest {
+        val _ = actor { error("thrown by an actor") }
+        after {}
+      }
+    }
+
+    assertThat(failure.messages()).contains("thrown by an actor")
+  }
+
+  @Test
+  fun `a race fails when an actor throws as the race ends`() {
+    val failure = assertFails {
+      raceTest {
+        val never = CompletableDeferred<Unit>()
+        val _ = actor {
+          try {
+            never.await()
+          } finally {
+            error("thrown by an actor's cleanup")
+          }
+        }
+        after {}
+      }
+    }
+
+    assertThat(failure.messages()).contains("thrown by an actor's cleanup")
+  }
+
+  @Test
+  fun `a race fails when work an actor started throws`() {
+    val failure = assertFails {
+      raceTest {
+        val _ = actor {
+          val _ = scope.launch { error("thrown by work an actor started") }
+        }
+        after {}
+      }
+    }
+
+    assertThat(failure.messages()).contains("thrown by work an actor started")
+  }
+
+  @Test
+  fun `a race fails when an actor never starts`() {
+    val failure = assertFails {
+      raceTest {
+        scope.cancel()
+        val _ = actor {}
+        after {}
+      }
+    }
+
+    assertThat(failure.messages()).contains("never started")
+  }
+
+  @Test
+  fun `a race fails when it has no actor`() {
+    val failure = assertFails { raceTest { after {} } }
+
+    assertThat(failure.messages()).contains("A race needs an actor")
+  }
+
+  @Test
+  fun `a race keeps the property's failure first when an actor throws too`() {
+    val failure = assertFails {
+      raceTest {
+        val _ = actor { error("thrown by an actor") }
+        after { error("thrown by the property") }
+      }
+    }
+
+    val messages = failure.messages()
+    assertThat(messages).contains("thrown by the property")
+    assertThat(messages).contains("thrown by an actor")
+    assertThat(messages.indexOf("thrown by the property") < messages.indexOf("thrown by an actor"))
+      .isTrue()
+  }
+}
+
+/**
+ * Every message of a failure, its causes and what each of those suppressed, outermost first. The
+ * rounds wrap a failure with the round's number and Lincheck wraps it with the schedule, so the
+ * race's own failure sits somewhere inside.
+ */
+internal fun Throwable.messages(): String = buildString {
+  var current: Throwable? = this@messages
+  while (current != null) {
+    appendLine(current.message)
+    current.suppressedExceptions.forEach { appendLine(it.messages()) }
+    current = current.cause
+  }
+}

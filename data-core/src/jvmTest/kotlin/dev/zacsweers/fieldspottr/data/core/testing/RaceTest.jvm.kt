@@ -3,7 +3,6 @@
 package dev.zacsweers.fieldspottr.data.core.testing
 
 import dev.zacsweers.fieldspottr.data.core.lincheck.failOnLincheckError
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.CoroutineContext
 import kotlin.reflect.KFunction1
 import kotlinx.coroutines.Runnable
@@ -26,11 +25,15 @@ internal actual fun raceTest(modelChecked: Boolean, scenario: RaceScope.() -> Un
   }
   val inOrder = Race(InlineRaceDispatcher, idler = {}, gate = null, scenario)
   val actors = inOrder.actorCount
-  require(actors in 1..RaceHarness.ACTORS.size) {
-    "A model-checked race has 1 to ${RaceHarness.ACTORS.size} actors, but this one has $actors"
+  try {
+    require(actors <= RaceHarness.ACTORS.size) {
+      "A model-checked race has up to ${RaceHarness.ACTORS.size} actors, but this one has $actors"
+    }
+    repeat(actors) { inOrder.start(it) }
+    inOrder.finish()
+  } finally {
+    inOrder.cancel()
   }
-  repeat(actors) { inOrder.start(it) }
-  inOrder.finish()
 
   RaceHarness.scenario = scenario
   try {
@@ -84,7 +87,6 @@ internal val RACE_SCHEDULES: Int = Integer.getInteger("fs.race.schedules", 1_000
 internal class RaceHarness {
   private val race =
     Race(InlineRaceDispatcher, idler = {}, gate = null, checkNotNull(scenario) { "No race is set" })
-  private val started = AtomicInteger(0)
 
   @Operation fun first() = start(0)
 
@@ -94,18 +96,17 @@ internal class RaceHarness {
 
   @Operation fun fourth() = start(3)
 
-  private fun start(index: Int) {
-    val _ = started.incrementAndGet()
-    race.start(index)
-  }
+  private fun start(index: Int) = race.start(index)
 
-  /** Runs the race's property once every operation has returned. */
-  @Validate
-  fun property() {
-    if (started.get() == race.actorCount) {
-      race.finish()
-    }
-  }
+  /**
+   * Runs the race's property. Lincheck calls this once per schedule, after every operation has
+   * returned. A call any earlier would fail on an actor that hasn't started.
+   *
+   * Nothing here can count these calls for [raceTest] to check, because Lincheck puts static state
+   * back after each schedule. [ModelCheckedRaceTest] has a race that fails in one order only, which
+   * shows that a failure from here reaches the test.
+   */
+  @Validate fun property() = race.finish()
 
   companion object {
     /** The scenario of the race that [raceTest] is checking. Lincheck needs a no-arg class. */
