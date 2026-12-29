@@ -291,7 +291,8 @@ internal class GroupWorld(
    * What a test and the Lean model can both see: the server's count and version, then for each
    * query its stored count and version (with `!` when marked stale), how many requests it sent, and
    * one letter per refresh and per save, then one letter per write. A letter is `p` for pending,
-   * `s` for succeeded, `f` for failed and `c` for cancelled.
+   * `s` for succeeded, `f` for failed and `c` for cancelled. A refresh that got the same handle as
+   * the refresh of its query before it has `=` after its letter.
    */
   fun observe(): String = buildString {
     append(server.count).append('.').append(server.version)
@@ -308,7 +309,12 @@ internal class GroupWorld(
       }
       append('/').append(fetches[query].callCount)
       append('/')
-      refreshes[query].forEach { append(it.handle.outcomeLetter) }
+      refreshes[query].forEachIndexed { index, refresh ->
+        append(refresh.handle.outcomeLetter)
+        if (refresh.handle === refreshes[query].getOrNull(index - 1)?.handle) {
+          append('=')
+        }
+      }
       append('/')
       saves[query].forEach { append(it.handle.outcomeLetter) }
     }

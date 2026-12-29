@@ -182,7 +182,7 @@ class QueryGroupSchedulesTest {
     val config = GroupConfig(refreshes = 2, shares = true)
     val world = explorer(config).replay("refresh0", "read0", "refresh0", "answer0", "store0")
     assertThat(world.sharedARequest).isTrue()
-    assertThat(world.observe()).isEqualTo("0.0 q0=0.0/1/ss/ w=")
+    assertThat(world.observe()).isEqualTo("0.0 q0=0.0/1/ss=/ w=")
   }
 
   /**

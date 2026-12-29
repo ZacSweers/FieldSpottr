@@ -215,6 +215,8 @@ structure Query where
   /-- Refreshes called, and how many of them have settled. -/
   refreshes : Nat := 0
   refreshed : Nat := 0
+  /-- The refreshes that got the handle of the refresh before them, by position. -/
+  shared : List Nat := []
   saves : Nat := 0
   saved : Nat := 0
   /-- How many entries the writes' line had when the refresh in flight was called. -/
@@ -236,8 +238,6 @@ structure State where
   earlySave : Bool := false
   /-- Set when a stale mark leaves a row alone, since a later request had stored its answer. -/
   markSkipped : Bool := false
-  /-- Set when a refresh shares the fetch of the one before it. -/
-  sharedRequest : Bool := false
   /-- Set when a refresh replaces the fetch of the one before it. -/
   replacedRequest : Bool := false
   deriving DecidableEq, Repr, Hashable, Inhabited
@@ -247,6 +247,10 @@ def start (bounds : Bounds) : State :=
   { queries := List.replicate bounds.queries {} }
 
 /-! ## Reading a state -/
+
+/-- Whether some refresh shared the fetch of the one before it. -/
+def State.sharedRequest (s : State) : Bool :=
+  s.queries.any (!·.shared.isEmpty)
 
 /-- Whether the first `count` entries of the writes' line have settled. They settle in order. -/
 def State.settledBefore (s : State) : Nat → Bool
@@ -550,8 +554,10 @@ def refreshAgain (d : Design) (index : Nat) (query : Query) (s : State) : State 
     (s.pendingWrites == 0 || !d.sharingChecksWrites) && (sent.isNone || sent == some s.generation)
   if shares then
     { s.setQuery index fun query =>
-        { query with refreshes := query.refreshes + 1, floor := s.writes.length } with
-      sharedRequest := true
+        { query with
+          refreshes := query.refreshes + 1
+          shared := query.shared ++ [query.refreshes]
+          floor := s.writes.length } with
       -- The request went out before a write that this refresh was called after
       earlyRequest := s.earlyRequest || (sent.isSome && s.pendingWrites != 0) }
   else

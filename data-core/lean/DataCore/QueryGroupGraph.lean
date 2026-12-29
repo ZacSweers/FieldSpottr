@@ -26,17 +26,25 @@ namespace DataCore.QueryGroup
 def letters (settled called : Nat) : String :=
   ("".pushn 's' settled).pushn 'p' (called - settled)
 
+/-- A letter per refresh, as in `letters`, with `=` after one that got the handle before it. -/
+def refreshLetters (query : Query) : String :=
+  String.join
+    ((List.range query.refreshes).map fun index =>
+      (if index < query.refreshed then "s" else "p") ++
+        (if query.shared.contains index then "=" else ""))
+
 /--
 What a test and the model can both see, in the format of `GroupWorld.observe`: the server's count
 and version, then for each query its stored count and version (with `!` when marked stale), how
-many requests it sent, and a letter per refresh and per save, then a letter per write.
+many requests it sent, and a letter per refresh and per save, then a letter per write. A refresh
+that got the handle of the one before it has `=` after its letter.
 -/
 def observe (s : State) : String :=
   let queries :=
     (indexed s.queries 0).map fun (index, query) =>
       let row :=
         s!"{query.row.count}.{query.row.version}" ++ (if query.row.stale then "!" else "")
-      s!" q{index}={row}/{query.runs}/{letters query.refreshed query.refreshes}/" ++
+      s!" q{index}={row}/{query.runs}/{refreshLetters query}/" ++
         letters query.saved query.saves
   let writes :=
     (s.writes.filter (·.placeOf.isNone)).foldl
