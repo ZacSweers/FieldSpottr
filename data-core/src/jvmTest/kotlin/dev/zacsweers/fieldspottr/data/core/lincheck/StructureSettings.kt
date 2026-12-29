@@ -13,7 +13,8 @@ import org.jetbrains.lincheck.LincheckSettings
  *
  * The sizes follow kotlinx.coroutines' own Lincheck suite: three threads of two operations each. A
  * scenario that small has few enough schedules for the checker to cover most of them. [configure]
- * changes them for one test.
+ * changes them for one test, and can add scenarios by hand for the races that random ones rarely
+ * reach.
  */
 internal fun checkStructure(
   testClass: KClass<*>,
