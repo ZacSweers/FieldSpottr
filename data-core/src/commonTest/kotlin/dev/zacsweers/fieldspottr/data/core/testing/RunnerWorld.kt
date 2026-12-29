@@ -251,6 +251,21 @@ internal class RunnerConfig(
       require(spec.cancels == null || commands[spec.cancels].cancellable) {
         "Command $index cancels one that has no cancel"
       }
+      // An inline dispatcher ends the cancelled command inside the cancel, and a queued one only
+      // after the call. So whether its reject key is free, and whether a command behind it has had
+      // its turn, depends on the dispatcher.
+      spec.cancels?.let { cancels ->
+        val cancelled = commands[cancels]
+        require(spec.rejectKey == null || spec.rejectKey != cancelled.rejectKey) {
+          "Command $index has the reject key of the command its caller cancels"
+        }
+        require(
+          cancelled.key == null ||
+            commands.subList(cancels + 1, index).none { it.key == cancelled.key }
+        ) {
+          "Command $index cancels one that another command may wait behind"
+        }
+      }
       // What such a call could join depends on the dispatcher: an inline one has taken the
       // settled or cancelled command off its key by the time of the call, and a queued one hasn't.
       require(

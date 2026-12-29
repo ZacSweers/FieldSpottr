@@ -34,7 +34,9 @@ What the model leaves out:
 * A block that swallows its cancellation, cancels its own scope, or starts coroutines of its own.
 * A command that gives up its key and isn't in `Wait` mode. No engine command is built that way.
 * A call that could join a command, made inside a settlement or right after its caller's own
-  cancel. What it finds depends on the dispatcher. `Bounds.wellFormed` lists what's left out.
+  cancel. What it finds depends on the dispatcher. So does a call right after its caller's cancel
+  when it has the cancelled command's reject key, or when another command was called on that
+  command's key in between. `Bounds.wellFormed` lists what's left out.
 -/
 
 namespace DataCore.Runner
@@ -139,6 +141,11 @@ same calls. A tagged call takes no admission, cancel or release, and only a tagg
 tag, passes commands or follows. Only a Wait command gives up its key. A call made inside a
 settlement, or right after a cancel of the caller's own, never joins, since what it could join
 depends on the dispatcher. The call before one made in a settlement has a handle of its own.
+
+A cancelled command ends inside the cancel on an inline dispatcher, and only after the call on a
+queued one. So a call right after its caller's cancel never has the cancelled command's reject key,
+which may be free or still held. And no command called in between is on the cancelled command's key,
+since its turn may come before the call or after it.
 -/
 def Bounds.wellFormed (b : Bounds) : Bool :=
   b.stops ≤ 1 &&
@@ -159,7 +166,11 @@ def Bounds.wellFormed (b : Bounds) : Bool :=
         | some t =>
           t < c && joinsNothing &&
             match b.commands[t]? with
-            | some target => target.cancellable
+            | some target =>
+              target.cancellable &&
+                (spec.rejectKey.isNone || spec.rejectKey != target.rejectKey) &&
+                (target.key.isNone ||
+                  ((b.commands.take c).drop (t + 1)).all fun between => between.key != target.key)
             | none => false
         | none => true
 
