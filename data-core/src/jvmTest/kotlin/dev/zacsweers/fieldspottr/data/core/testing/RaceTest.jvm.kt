@@ -27,22 +27,23 @@ internal actual fun raceTest(modelChecked: Boolean, scenario: RaceScope.() -> Un
     raceRounds(scenario = scenario)
     return
   }
-  val inOrder = Race(InlineRaceDispatcher, idler = {}, gate = null, scenario)
-  val actors = inOrder.actorCount
-  try {
-    require(actors <= RaceHarness.ACTORS.size) {
-      "A model-checked race has up to ${RaceHarness.ACTORS.size} actors, but this one has $actors"
-    }
-    repeat(actors) { inOrder.start(it) }
-    inOrder.finish()
-  } finally {
-    inOrder.cancel()
-  }
-
+  // Taken before the run in listed order too, so a second race fails before it runs anything
   check(RaceHarness.scenario.compareAndSet(null, scenario)) {
     "Another model-checked race is running in this JVM"
   }
   try {
+    val inOrder = Race(InlineRaceDispatcher, idler = {}, gate = null, scenario)
+    val actors = inOrder.actorCount
+    try {
+      require(actors <= RaceHarness.ACTORS.size) {
+        "A model-checked race has up to ${RaceHarness.ACTORS.size} actors, but this one has $actors"
+      }
+      repeat(actors) { inOrder.start(it) }
+      inOrder.finish()
+    } finally {
+      inOrder.cancel()
+    }
+
     failOnLincheckError {
       Lincheck.runConcurrentTest(
         LincheckSettings {
