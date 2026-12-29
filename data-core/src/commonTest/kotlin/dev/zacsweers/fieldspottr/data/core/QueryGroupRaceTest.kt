@@ -10,6 +10,7 @@ import assertk.assertions.isTrue
 import dev.zacsweers.fieldspottr.data.core.FetchStatus.Idle
 import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
 import dev.zacsweers.fieldspottr.data.core.testing.raceTest
+import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.incrementAndFetch
@@ -94,6 +95,59 @@ class QueryGroupRaceTest {
       failures.assertNone()
     }
   }
+
+  @Test
+  fun `a refresh never shares an older one when the write between them finishes meanwhile`() =
+    raceTest {
+      val failures = TestFailures()
+      val data = DataScope.Factory(onFailure = failures, clock = clock).create(scope)
+      val group = data.newQueryGroup()
+      val server = AtomicInt(0)
+      val rows = QueryStore.inMemory<Int>()
+      // The older refresh waits here with the group's lock, so the write stays pending behind it
+      val release = CompletableDeferred<Unit>()
+      val writeIsPending = AtomicBoolean(false)
+      val slowToStore =
+        QueryStore.of(
+          rows.data,
+          write = { fetched, keepsStored ->
+            release.await()
+            rows.writeFetched(fetched, keepsStored)
+          },
+          clear = { keepsStored -> rows.clearFetched(keepsStored) },
+          invalidate = { rows.invalidate() },
+        )
+      val query = data.query(slowToStore, Freshness.NeverStale, group = group) { server.load() }
+
+      // The setup can't make the first two calls. The runner finds a query's commands by a key with
+      // an identity hash, so under the checker the last call would miss a refresh made there.
+      val calls = actor {
+        val older = query.refresh()
+        val write =
+          data.write(group) {
+            val _ = server.incrementAndFetch()
+          }
+        writeIsPending.store(true)
+        listOf(older, write, query.refresh())
+      }
+      // The older refresh stores and settles here, and the write runs, while the last call decides.
+      // Before the write is pending this does nothing. Resuming the write while its thread is still
+      // about to suspend spins inside kotlinx.coroutines, which the checker reports as a hang.
+      val _ = actor {
+        if (writeIsPending.load()) {
+          val _ = release.complete(Unit)
+        }
+      }
+
+      after {
+        val _ = release.complete(Unit)
+        idle()
+        calls.result.forEach { assertThat(it.state.value).isEqualTo(OperationState.Succeeded) }
+        assertThat(rows.data.value?.value).isEqualTo(1)
+        assertThat(query.status.value).isEqualTo(Idle)
+        failures.assertNone()
+      }
+    }
 
   @Test
   fun `an edit that a save makes to another query beside its refresh counts once`() = raceTest {
