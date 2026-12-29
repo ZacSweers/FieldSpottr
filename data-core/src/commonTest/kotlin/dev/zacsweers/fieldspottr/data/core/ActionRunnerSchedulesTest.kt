@@ -57,6 +57,11 @@ class ActionRunnerSchedulesTest {
   }
 
   @Test
+  fun `a command its caller cancels is passed before it has seen the cancel`() = runTest {
+    explore(RunnerConfig("0w,0s,0wx,0sk2"), "a command was replaced past a cancelled one")
+  }
+
+  @Test
   fun `a Cancel command waits for the cleanup of the one it cancels`() = runTest {
     explore(
       RunnerConfig("0cu,0c,0c"),

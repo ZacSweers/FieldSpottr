@@ -736,6 +736,13 @@ internal class RunnerWorld(
     val rejectKeys =
       accepted.filter { !it.settled }.mapNotNull { it.spec.rejectKey }.distinct().size
     assertThat(actions.keysHeld, "keys the runner holds").isEqualTo(keys + rejectKeys)
+    accepted
+      .filter { it.spec.key != null && it.inLine }
+      .groupBy { it.spec.key }
+      .forEach { (key, line) ->
+        // A command that waits while nothing ahead of it holds its key waits for nothing
+        assertThat(line.first().started, "the oldest command on key $key has its turn").isTrue()
+      }
     if (accepted.any { !it.settled }) {
       // Work that waits for nothing the test can do has hung
       assertThat(gateSteps.any { it.enabled(this) }, "some step lets the pending work go on")
