@@ -36,7 +36,11 @@ internal fun failOnLincheckError(block: () -> Unit) {
   check(level !in LEVELS_WITHOUT_WARNINGS) {
     "$LOG_LEVEL_PROPERTY is $level, which hides the warnings this check reads"
   }
-  val log = File(path)
+  failOnLogProblem(File(path), block)
+}
+
+/** Runs [block] and fails if it added a problem to [log]. [failOnLincheckError] says which. */
+internal fun failOnLogProblem(log: File, block: () -> Unit) {
   // Lincheck creates the file when it first logs, so it can be missing here
   val before = log.length()
   val thrown = runCatching(block).exceptionOrNull()
