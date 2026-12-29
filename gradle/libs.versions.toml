@@ -95,6 +95,7 @@ maps-compose = { module = "com.google.maps.android:maps-compose", version.ref = 
 metro-runtime = { module = "dev.zacsweers.metro:runtime", version.ref = "metro" }
 metro-gradlePlugin = { module = "dev.zacsweers.metro:gradle-plugin", version.ref = "metro" }
 
+lincheck = "org.jetbrains.lincheck:lincheck:4.0"
 lints-compose = "com.slack.lint.compose:compose-lint-checks:1.6.1"
 
 okio = { module = "com.squareup.okio:okio", version.ref = "okio" }

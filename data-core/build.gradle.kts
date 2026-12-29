@@ -39,5 +39,7 @@ kotlin {
         implementation(libs.assertk)
       }
     }
+    // Lincheck is a JVM model checker, so its tests and the model-checked races run here only
+    jvmTest { dependencies { implementation(libs.lincheck) } }
   }
 }
