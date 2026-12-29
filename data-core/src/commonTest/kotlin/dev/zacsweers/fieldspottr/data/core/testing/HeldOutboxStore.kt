@@ -24,6 +24,7 @@ internal class HeldOutboxStore<E>(private val delegate: OutboxStore<E>) :
   private val inserts = HashMap<E, Gate>()
   private val armed = HashSet<String>()
   private val heads = HashMap<String, Gate>()
+  private val emptyHeads = HashSet<String>()
   private val keys = HashMap<E, String>()
   private val ids = HashMap<E, EntryId>()
   private val statuses = HashMap<EntryId, OutboxStatus>()
@@ -47,6 +48,9 @@ internal class HeldOutboxStore<E>(private val delegate: OutboxStore<E>) :
   }
 
   fun headWaiting(key: String): Boolean = heads[key]?.waiting == true
+
+  /** Whether the parked head read of [key] found no row. */
+  fun headWaitingIsEmpty(key: String): Boolean = headWaiting(key) && key in emptyHeads
 
   /** Lets the parked head read of [key] return what it read before it parked. */
   fun releaseHead(key: String) {
@@ -76,6 +80,11 @@ internal class HeldOutboxStore<E>(private val delegate: OutboxStore<E>) :
   override suspend fun head(key: String): OutboxEntry<E>? {
     val read = delegate.head(key)
     if (armed.remove(key)) {
+      if (read == null) {
+        val _ = emptyHeads.add(key)
+      } else {
+        val _ = emptyHeads.remove(key)
+      }
       val gate = Gate()
       heads[key] = gate
       gate.pass()

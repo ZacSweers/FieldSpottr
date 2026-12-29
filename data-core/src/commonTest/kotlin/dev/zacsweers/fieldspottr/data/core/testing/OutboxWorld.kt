@@ -159,16 +159,6 @@ internal class OutboxWorld(
     gate.pass()
     rows.keyOf(payload)?.let(rows::holdNextHead)
     delivered[entry]++
-    val line = config.entries[entry].line
-    val waits =
-      config.entries.indices.any {
-        config.entries[it].line == line && statusOf(it) == OutboxStatus.Queued
-      }
-    if (waits) {
-      val _ = emptyReads.remove(line)
-    } else {
-      val _ = emptyReads.add(line)
-    }
   }
 
   /** The row key of [line], once an entry on it reached its insert. */
@@ -229,14 +219,10 @@ internal class OutboxWorld(
 
   /** Whether a drain holds a head read that found no row while a row waits on [line]. */
   fun holdsEmptyReadBesideARow(line: Int): Boolean =
-    headWaits(line) &&
-      config.entries.indices.none { config.entries[it].line == line && sendWaits(it) } &&
+    keyOf(line)?.let(rows::headWaitingIsEmpty) == true &&
       config.entries.indices.any {
         config.entries[it].line == line && statusOf(it) == OutboxStatus.Queued
-      } &&
-      emptyReads.contains(line)
-
-  private val emptyReads = HashSet<Int>()
+      }
 
   fun canDiscard(entry: Int): Boolean =
     discards < config.discards &&
