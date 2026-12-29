@@ -30,21 +30,29 @@ class InvalidateAllRaceTest {
       val stores = QueryStore.inMemoryByKey<String, String>()
       val server = AtomicReference(OLD)
       val fetched = List(8) { "key$it" }
+      // This key's fetch ends only after the race, so the key is surely in use during the call and
+      // the call must invalidate its query. The final check can't tell, since the set's own record
+      // of the call also makes a key with an older value fetch again.
+      val held = fetched[3]
       val answering = CompletableDeferred<Unit>()
+      val release = CompletableDeferred<Unit>()
       val values =
         data.keyed(stores, Freshness.NeverStale) { key ->
           val answer = server.load()
-          if (key == fetched[3]) {
+          if (key == held) {
             val _ = answering.complete(Unit)
+            release.await()
+          } else {
+            yield()
           }
-          yield()
           answer
         }
 
       val refresh = actor { values.refresh(fetched) }
       val invalidation = actor {
         // No query uses this key, so only the set's own record of the call covers it. A fetch of
-        // another key that ends meanwhile updates that record too.
+        // another key that ends meanwhile writes that record back unchanged. If the write-back read
+        // the record before the call and stored it after, it would undo the call.
         stores(UNUSED).write(OLD, clock.now())
         // The call takes far less time than the fetches, so it waits until they're under way
         answering.await()
@@ -53,8 +61,14 @@ class InvalidateAllRaceTest {
       }
 
       after {
+        val _ = release.complete(Unit)
+        idle()
         assertThat(refresh.result.state.value).isEqualTo(OperationState.Succeeded)
         assertThat(invalidation.result.state.value).isEqualTo(OperationState.Succeeded)
+        // The call invalidated this key's query, so its store holds the mark
+        val marked = stores(held).data.value
+        assertThat(marked?.value).isEqualTo(OLD)
+        assertThat(marked?.invalidated).isEqualTo(true)
 
         // An unforced request fetches again wherever the old value is stored
         val keys = fetched + UNUSED
