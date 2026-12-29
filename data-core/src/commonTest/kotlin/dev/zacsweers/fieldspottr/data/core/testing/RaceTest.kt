@@ -197,7 +197,13 @@ internal class Race(
 ) {
   private val uncaught = AtomicReference<Throwable?>(null)
   private val handler = CoroutineExceptionHandler { _, failure ->
-    val _ = uncaught.compareAndSet(null, failure)
+    if (!uncaught.compareAndSet(null, failure)) {
+      // Kept with the first one, which finish() reports
+      val first = uncaught.load()
+      if (first !== failure) {
+        first?.addSuppressed(failure)
+      }
+    }
   }
   private val scope = CoroutineScope(SupervisorJob() + dispatcher + handler)
   // Set before the race cancels its scope, so an actor can tell that cancel from any other
@@ -231,8 +237,8 @@ internal class Race(
   /**
    * Runs the property, then cancels the race's scope and waits for what that woke. It throws the
    * first of these and attaches the others to it: an actor that never started, what the property
-   * threw, a cleanup that didn't go quiet, what an actor threw, and a failure that no coroutine of
-   * the scope caught.
+   * threw, a cleanup that didn't go quiet, what an actor threw, and each failure that no coroutine
+   * of the scope caught.
    */
   fun finish() {
     val failures = mutableListOf<Throwable>()
@@ -256,8 +262,15 @@ internal class Race(
     }
     uncaught.load()?.let { failures += it }
     val first = failures.firstOrNull() ?: return
-    // A property that read a failed actor's result threw that actor's own failure
-    failures.filter { it !== first }.distinct().forEach(first::addSuppressed)
+    // By identity: a property that read a failed actor's result threw that actor's own failure, and
+    // two failures that are equal are still two
+    val others = mutableListOf<Throwable>()
+    for (failure in failures) {
+      if (failure !== first && others.none { it === failure }) {
+        others += failure
+      }
+    }
+    others.forEach(first::addSuppressed)
     throw first
   }
 

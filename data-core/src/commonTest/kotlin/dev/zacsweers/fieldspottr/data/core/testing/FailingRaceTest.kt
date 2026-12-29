@@ -4,6 +4,7 @@ package dev.zacsweers.fieldspottr.data.core.testing
 
 import assertk.assertThat
 import assertk.assertions.contains
+import assertk.assertions.isEqualTo
 import assertk.assertions.isTrue
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
@@ -91,6 +92,23 @@ class FailingRaceTest {
   }
 
   @Test
+  fun `a race reports every failure that no coroutine caught`() {
+    val failure = assertFails {
+      raceTest {
+        val _ = actor {
+          val _ = scope.launch { error("first uncaught failure") }
+          val _ = scope.launch { error("second uncaught failure") }
+        }
+        after {}
+      }
+    }
+
+    val messages = failure.messages()
+    assertThat(messages).contains("first uncaught failure")
+    assertThat(messages).contains("second uncaught failure")
+  }
+
+  @Test
   fun `a race fails when an actor never starts`() {
     val failure = assertFails {
       raceTest {
@@ -125,6 +143,20 @@ class FailingRaceTest {
   }
 
   @Test
+  fun `a race reports two failures that are equal`() {
+    val failure = assertFails {
+      raceTest {
+        val _ = actor { throw EqualFailure(1) }
+        val _ = actor { throw EqualFailure(1) }
+        after { error("thrown by the property") }
+      }
+    }
+
+    val reported = failure.messages().split("equal failure 1").size - 1
+    assertThat(reported).isEqualTo(2)
+  }
+
+  @Test
   fun `a race keeps the property's failure first when an actor throws too`() {
     val failure = assertFails {
       raceTest {
@@ -140,6 +172,9 @@ class FailingRaceTest {
       .isTrue()
   }
 }
+
+/** Two of these with one code are equal, like any data class. */
+private data class EqualFailure(val code: Int) : Exception("equal failure $code")
 
 /**
  * Every message of a failure, its causes and what each of those suppressed, outermost first. The
