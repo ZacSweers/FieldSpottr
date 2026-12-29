@@ -2481,6 +2481,41 @@ class OptimisticQueryStoreTest {
   }
 
   /**
+   * The owner stops after a discard's status write landed and before it returned. The discard's
+   * handle settles Cancelled, but the row is discarded, so its change stays out of view.
+   */
+  @Test
+  fun `a discard whose owner stops as its write returns keeps the change dropped`() = runTest {
+    val owner = Job(backgroundScope.coroutineContext.job)
+    val tags =
+      DataScope.Factory(
+          onFailure = TestFailures(),
+          online = MutableStateFlow(false),
+          stores = LaggingOutboxStores(updateReturnsAfter = 1.seconds),
+          clock = testClock(START),
+        )
+        .create(
+          CoroutineScope(backgroundScope.coroutineContext + owner),
+          setOf(Tags.sender(send = send)),
+        )
+        .optimisticStore(
+          Tags,
+          base = QueryStore.inMemory(Fetched(listOf("a"), START)),
+          apply = ::addOnce,
+        )
+    val change = tags.mutate(Add("b"))
+    change.stored.await()
+    val discarding = tags.discard(change.id)
+    advanceTimeBy(0.5.seconds)
+    owner.cancel()
+    discarding.awaitCancelled()
+    runCurrent()
+
+    assertThat(tags.data.first()?.value).isEqualTo(listOf("a"))
+    assertThat(tags.pending.first()).isEmpty()
+  }
+
+  /**
    * Another writer stores a change that this store's lagging list hasn't shown yet. A discard can't
    * hide a row the store has neither made nor listed, so the change shows once the list does, until
    * the discard's write lands.

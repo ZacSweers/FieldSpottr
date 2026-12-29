@@ -289,10 +289,11 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     }
 
     /**
-     * Settles the change Dropped, so no view shows it again however late the list is. The watcher
-     * in [mutate] then finds it settled and leaves it Dropped when its handle settles Cancelled.
+     * Settles the change Dropped, so no view shows it again however late the list is. The watchers
+     * in [mutate] and [discard] then find it settled and leave it Dropped when their handles settle
+     * Cancelled.
      */
-    override fun superseded(id: EntryId, payload: KeyedMutation<K, M>) {
+    override fun discarded(id: EntryId, payload: KeyedMutation<K, M>) {
       val now = clock.now()
       edit { it.dropping(id, payload, now) }
       mutatedHere.update { it.removing(id) }
@@ -579,9 +580,10 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
 
   /**
    * Puts a provisional Dropped mark of this call on row [id]'s change, so no view shows it from now
-   * however late the list is, then discards the row. Once the discard succeeds, the change settles
-   * Dropped. If it fails, as when the row already sends, only the call's mark goes. A retry made
-   * meanwhile has a mark of its own, so the change then shows while that retry sends it.
+   * however late the list is, then discards the row. Once the discard's write lands, the change
+   * settles Dropped, even if the owner stops before the call's handle settles. If the discard
+   * fails, as when the row already sends, only the call's mark goes. A retry made meanwhile has a
+   * mark of its own, so the change then shows while that retry sends it.
    */
   override fun discard(id: EntryId): Operation {
     val mark = MutationMark(MutationStatus.Dropped)

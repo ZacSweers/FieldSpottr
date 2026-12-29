@@ -116,12 +116,12 @@ internal interface RowOwner<E> {
   fun committed(id: EntryId) {}
 
   /**
-   * The engine discarded row [id] because a newer entry on its line superseded it. It calls this
-   * once the write that discards the row landed, before the row's handles settle and before
-   * [revert] runs for it. A handle that hides a discarded change only when it discards the row
-   * itself hides this one here.
+   * The engine discarded row [id], for a discard call or because a newer entry on its line
+   * superseded it. It calls this once the write that discards the row landed, before [revert] runs
+   * for it. The handle hides the change here, since the discard's own handle settles Cancelled when
+   * the outbox's scope stops during the write.
    */
-  fun superseded(id: EntryId, payload: E) {}
+  fun discarded(id: EntryId, payload: E) {}
 }
 
 /**
@@ -638,8 +638,8 @@ internal class RealOutbox<E>(
    * lane. A row that's gone or no longer pending throws.
    *
    * With [superseded], a newer row on the key replaced this one. Then this discards only a Queued
-   * row, and leaves a row that's gone or no longer waits as it is. [RowOwner.superseded] hears of
-   * the row once its discard landed.
+   * row, and leaves a row that's gone or no longer waits as it is. [RowOwner.discarded] hears of
+   * every row whose discard landed.
    */
   private suspend fun discardRow(id: EntryId, superseded: Boolean) {
     val row = store.entry(id).first()
@@ -661,9 +661,7 @@ internal class RealOutbox<E>(
       }
       check(discarded) { "$id is no longer pending" }
       events?.invoke { entryDiscarded(id) }
-      if (superseded) {
-        attached.load()?.owner?.superseded(id, row.payload)
-      }
+      attached.load()?.owner?.discarded(id, row.payload)
       operations.forget(id)
       operations.settleFollowers(id, OperationState.Cancelled)
       // A head that was backing off takes its timer along, so the next row sends now. The key
