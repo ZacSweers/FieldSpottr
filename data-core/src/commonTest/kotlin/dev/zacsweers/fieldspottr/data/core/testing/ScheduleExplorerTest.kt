@@ -92,6 +92,15 @@ class ScheduleExplorerTest {
   }
 
   @Test
+  fun `a step that throws is the last step of its replay line`() = runTest {
+    val steps = Steps()
+    val breaks = ScheduleAction<Steps>("break", { "a" in it.ran }) { error("broken") }
+    val found = explorer(steps.once("a"), breaks).explore()
+
+    assertThat(found.failures.map { it.steps }).containsExactly(listOf("a", "break"))
+  }
+
+  @Test
   fun `a schedule cut off at the step limit is no pass`() = runTest {
     val again = ScheduleAction<Steps>("again", { true }) { it.ran += "again" }
     val found = explorer(again, maxSteps = 3).explore()

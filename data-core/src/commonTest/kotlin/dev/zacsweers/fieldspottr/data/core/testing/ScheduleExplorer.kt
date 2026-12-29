@@ -148,8 +148,9 @@ internal class ScheduleExplorer<W>(
         // An earlier run checked every step of these but the last, which is new. Checking them all
         // again keeps a check that remembers what it saw in step with the steps.
         for (name in pending.removeLast()) {
-          run.take(name)
+          // The name goes in first, so a step that throws is part of the schedule that failed
           taken += name
+          run.take(name)
           afterStep(run.world)
           note(run.world, reached)
         }
@@ -167,8 +168,8 @@ internal class ScheduleExplorer<W>(
           for (other in enabled.drop(1).asReversed()) {
             pending.addLast(taken + other)
           }
-          run.take(enabled.first())
           taken += enabled.first()
+          run.take(enabled.first())
           afterStep(run.world)
           note(run.world, reached)
         }
