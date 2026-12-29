@@ -169,6 +169,8 @@ structure World where
   name : String
   design : Design := {}
   bounds : Bounds
+  /-- Whether `GroupWorld.kt` can run this world. One that can't is checked here and not printed. -/
+  replayed : Bool := true
 
 /-- The worlds the Kotlin test replays. Each is small enough to list every state. -/
 def worlds : List World :=
@@ -188,7 +190,11 @@ def worlds : List World :=
     { name := "two queries and two writes that wait for requests",
       design := { wait := .limited }, bounds := { queries := 2, writes := 2 } },
     { name := "a save and a write that wait for requests",
-      design := { wait := .limited }, bounds := { queries := 2, saves := 1 } } ]
+      design := { wait := .limited }, bounds := { queries := 2, saves := 1 } },
+    { name := "a request that waits for another query behind a waiting write"
+      design := { wait := .limited }
+      bounds := { queries := 2, needs := true }
+      replayed := false } ]
 
 def World.header (world : World) : String :=
   let b := world.bounds
@@ -242,7 +248,7 @@ def groupFile : Except String String := do
   let mut counts : List Nat := covers.map fun _ => 0
   let mut choiceCount := 0
   let mut total := 0
-  for world in worlds do
+  for world in worlds.filter (·.replayed) do
     let graph ← explore world.design world.bounds
     let (classes, count) := classify graph
     let reached := certain graph classes count
@@ -284,6 +290,8 @@ def worldFinding (world : World) : Finding :=
 structure Variant where
   name : String
   design : Design
+  /-- The engine's design for the same world, which must not have the fault. -/
+  kept : Design := {}
   bounds : Bounds
   fault : String
   /-- Whether the graph of the broken design has the fault. -/
@@ -318,14 +326,20 @@ def variants : List Variant :=
       design := { saveOrder := .reservesPlace }
       bounds := { saves := 1 }
       fault := "work that hangs"
+      found := fun d b graph => graph.states.any (stuck d b) },
+    { name := "a wait for requests without a limit"
+      design := { wait := .unlimited }
+      kept := { wait := .limited }
+      bounds := { queries := 2, needs := true }
+      fault := "work that hangs"
       found := fun d b graph => graph.states.any (stuck d b) } ]
 
 /-- Checks that a broken design has its fault, and that the engine's design in the same world doesn't. -/
 def variantFinding (variant : Variant) : Finding :=
-  match explore variant.design variant.bounds, explore {} variant.bounds with
+  match explore variant.design variant.bounds, explore variant.kept variant.bounds with
   | .ok broken, .ok kept =>
     let found := variant.found variant.design variant.bounds broken
-    let clean := !variant.found {} variant.bounds kept
+    let clean := !variant.found variant.kept variant.bounds kept
     { ok := found && clean
       line :=
         s!"query group, {variant.name}: {if found then "has" else "lacks"} {variant.fault}" ++

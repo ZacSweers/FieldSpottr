@@ -64,7 +64,7 @@ inductive Wait where
   | none
   /-- A positive limit. The `timeout` event is that limit running out. -/
   | limited
-  /-- No limit. The engine refuses this value, and `Regressions` shows why. -/
+  /-- No limit. The engine refuses this value, and `QueryGroupRegressions.lean` shows why. -/
   | unlimited
   deriving DecidableEq, Repr
 
@@ -103,6 +103,11 @@ structure Bounds where
   saves : Nat := 0
   /-- How many writes may fail after their server call. -/
   failures : Nat := 0
+  /--
+  When true, the request of query 1 reads the server only once query 0 has no command left, like
+  a page whose request waits for another page's data.
+  -/
+  needs : Bool := false
 
 /-- Who can hold the lock: a write, or the command at the head of a query's line. -/
 inductive User where
@@ -542,9 +547,14 @@ def fire (d : Design) (b : Bounds) (s : State) : Event → Option State
         none
     | none => none
   | .read index =>
+    let waitsForOther :=
+      b.needs && index == 1 && !((s.queries[0]?).map (·.line.isEmpty)).getD true
     match s.phaseOf index with
     | some (.fetchAtRead sentIn started) =>
-      some (s.setPhase index (.fetchAtAnswer sentIn started s.server))
+      if waitsForOther then
+        none
+      else
+        some (s.setPhase index (.fetchAtAnswer sentIn started s.server))
     | _ => none
   | .answer index =>
     match s.phaseOf index with
