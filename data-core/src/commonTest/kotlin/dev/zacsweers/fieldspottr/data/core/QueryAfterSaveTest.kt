@@ -577,6 +577,20 @@ class QueryAfterSaveTest {
   }
 
   @Test
+  fun `a follow-up that rethrows its query's failed refresh reports as an action`() = runTest {
+    val offline = ApiFailure()
+    data = testDataScope()
+    val query = data.query(QueryStore.inMemory<String>(), Freshness.NeverStale) { throw offline }
+
+    val save = query.save(afterSave = { query.refresh().awaitOrThrow() }) { "a" }
+    runCurrent()
+    val failure = save.assertFailed<AfterSaveException>()
+    assertThat(failure.cause).isEqualTo(offline)
+    assertThat(data.fetchFailures.take()).containsExactly(offline)
+    assertThat(data.actionFailures.take()).containsExactly(failure)
+  }
+
+  @Test
   fun `a fetch that fails with another save's follow-up failure is a fetch failure`() = runTest {
     val saved = newQuery()
     val failed = saved.save(afterSave = { throw FollowUpFailure() }) { "a" }

@@ -624,6 +624,55 @@ class KeyedDataQueriesTest {
     assertThat(fetch.callCount("a")).isEqualTo(2)
   }
 
+  /** A keyed set whose fetches and stale marks all throw [failure]. */
+  private fun TestScope.valuesThatFailWith(failure: Throwable): KeyedDataQueries<String, String> {
+    data = testDataScope(clock = testClock(START))
+    return data.keyed(
+      store = {
+        object : QueryStore<String> by QueryStore.inMemory<String>() {
+          override suspend fun invalidate() {
+            throw failure
+          }
+        }
+      },
+      freshness = Freshness.staleAfter(1.hours),
+    ) {
+      throw failure
+    }
+  }
+
+  @Test
+  fun `a failed mark of a key in use goes to the action handler`() = runTest {
+    val offline = IllegalStateException("offline")
+    val values = valuesThatFailWith(offline)
+    backgroundScope.launch { values.stateAutoFetch("a").collect {} }
+    testScheduler.runCurrent()
+    assertThat(data.fetchFailures.take()).containsExactly(offline)
+
+    // The key's status still names the failed fetch, and each mark throws that same instance
+    assertThat(values.invalidate("a").await()).isEqualTo(OperationState.Failed(offline))
+    assertThat(data.actionFailures.take()).containsExactly(offline)
+    assertThat(values.invalidateAll().await()).isEqualTo(OperationState.Failed(offline))
+    assertThat(data.actionFailures.take()).containsExactly(offline)
+    data.fetchFailures.assertNone()
+  }
+
+  @Test
+  fun `a failed mark of a rebuilt key that shows its last failure goes to the action handler`() =
+    runTest {
+      val offline = IllegalStateException("offline")
+      val values = valuesThatFailWith(offline)
+      assertThat(failureOf(values, "a")).isSameInstanceAs(offline)
+      assertThat(data.fetchFailures.take()).containsExactly(offline)
+      assertThat(values.keysHeld).isEqualTo(0)
+
+      // The new query shows the failure from its first moment, and has run no fetch itself
+      assertThat(values.failureShownBy("a")).isSameInstanceAs(offline)
+      assertThat(values.invalidate("a").await()).isEqualTo(OperationState.Failed(offline))
+      data.fetchFailures.assertNone()
+      assertThat(data.actionFailures.take()).containsExactly(offline)
+    }
+
   /** A keyed set over in-memory stores whose policy declines every failure. */
   private fun TestScope.decliningValues(): KeyedDataQueries<String, String> {
     data = testDataScope(clock = testClock(START))

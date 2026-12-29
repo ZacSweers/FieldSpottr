@@ -62,12 +62,7 @@ internal class RealActionRunner(
    * describes.
    */
   val group: RealQueryGroup? = null,
-  /**
-   * Hears the failure of a command that failed after it gave up its key, in place of [onFailure].
-   * Such a command has done the work that its key orders, so the failure belongs to what it went on
-   * with, like the follow-up of a save.
-   */
-  private val onReleasedFailure: ((Throwable) -> Unit)? = null,
+  /** Hears each failed command, except one that named an [Entry.failureHandler] of its own. */
   private val onFailure: (Throwable) -> Unit,
 ) : ActionRunner {
   // Each ordering key's newest entry that holds the key, and each reject key's accepted command.
@@ -419,11 +414,8 @@ internal class RealActionRunner(
           // Our own cancellation rethrows here
           ensureActive()
           entry.state.value = OperationState.Failed(t)
-          if (entry.released.isCompleted && onReleasedFailure != null) {
-            onReleasedFailure(t)
-          } else {
-            onFailure(t)
-          }
+          val handler = entry.failureHandler ?: onFailure
+          handler(t)
         }
       }
     entry.job = job
@@ -604,6 +596,10 @@ internal class Entry(
     } else {
       settled
     }
+  // Hears this command's failure in place of the runner's handler. Only the command's own work sets
+  // it, right before it throws the failure that the handler is for. It belongs to this command
+  // alone, so a command cancelled before it reports leaves nothing behind for the next one.
+  @Volatile var failureHandler: ((Throwable) -> Unit)? = null
   // One CAS decides. Nothing observes it.
   val claim = AtomicReference(Claim.Undecided)
   // Written before the entry is published on its key. Moved past entries ahead that settled

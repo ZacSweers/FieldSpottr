@@ -814,6 +814,116 @@ class DataQueryTest {
     data.fetchFailures.assertNone()
   }
 
+  /** An empty store whose stale mark always throws [failure]. */
+  private fun storeThatNeverMarks(failure: Throwable): QueryStore<String> =
+    object : QueryStore<String> by QueryStore.inMemory<String>() {
+      override suspend fun invalidate() {
+        throw failure
+      }
+    }
+
+  @Test
+  fun `a failed mark that throws the last fetch's exception goes to the action handler`() =
+    runTest {
+      val offline = IllegalStateException("offline")
+      val data = testDataScope()
+      val query = data.query(storeThatNeverMarks(offline), Freshness.NeverStale) { throw offline }
+
+      query.refresh().awaitFailed<IllegalStateException>()
+      assertThat(data.fetchFailures.take()).containsExactly(offline)
+      data.actionFailures.assertNone()
+
+      // The status still names the failed fetch, and the mark throws that same instance
+      query.invalidate().awaitFailed<IllegalStateException>()
+      data.fetchFailures.assertNone()
+      assertThat(data.actionFailures.take()).containsExactly(offline)
+    }
+
+  @Test
+  fun `each handler hears its own part of an invalidateAndRefresh that fails twice`() = runTest {
+    val offline = IllegalStateException("offline")
+    val data = testDataScope()
+    val query = data.query(storeThatNeverMarks(offline), Freshness.NeverStale) { throw offline }
+    query.refresh().awaitFailed<IllegalStateException>()
+    data.fetchFailures.take()
+
+    query.invalidateAndRefresh().awaitFailed<IllegalStateException>()
+    assertThat(data.actionFailures.take()).containsExactly(offline)
+    assertThat(data.fetchFailures.take()).containsExactly(offline)
+  }
+
+  @Test
+  fun `a failed mark goes to the action handler after a refresh cancelled the failed fetch`() =
+    runTest {
+      val offline = IllegalStateException("offline")
+      val store = storeThatNeverMarks(offline)
+      val data = testDataScope()
+      var failing = true
+      lateinit var query: DataQuery<String>
+      // The refresh cancels the first fetch after it recorded its failure and before the query
+      // reports it. The mark queued between the two then runs next.
+      val listener =
+        object : QueryListener {
+          override fun fetchEnd(outcome: QueryListener.FetchOutcome) {
+            if (outcome == QueryListener.FetchOutcome.Failed) {
+              failing = false
+              query.invalidate()
+              query.refresh()
+            }
+          }
+        }
+      query =
+        data.query(store, Freshness.NeverStale, listener = listener) {
+          if (failing) {
+            throw offline
+          }
+          "fetched"
+        }
+
+      query.refresh().awaitSucceeded()
+      data.fetchFailures.assertNone()
+      assertThat(data.actionFailures.take()).containsExactly(offline)
+    }
+
+  @Test
+  fun `a check whose store read throws the last fetch's exception reports as an action`() =
+    runTest {
+      // Has no constructor that stack trace recovery could copy it with
+      val offline = object : IllegalStateException("offline") {}
+      var broken = false
+      val memory = QueryStore.inMemory<String>()
+      val store =
+        object : QueryStore<String> by memory {
+          override val data = flow {
+            if (broken) {
+              throw offline
+            }
+            emitAll(memory.data)
+          }
+        }
+      val data = testDataScope()
+      val query = data.query(store, Freshness.NeverStale) { throw offline }
+      query.refresh().awaitFailed<IllegalStateException>()
+      assertThat(data.fetchFailures.take()).containsExactly(offline)
+
+      broken = true
+      query.fetchIfStale().awaitFailed<IllegalStateException>()
+      data.fetchFailures.assertNone()
+      assertThat(data.actionFailures.take()).containsExactly(offline)
+    }
+
+  @Test
+  fun `a retry policy that rethrows the fetch's error reports it as an action`() = runTest {
+    val unwritten = NotImplementedError("unwritten")
+    val data = testDataScope(fetchRetry = RetryPolicy { throw unwritten })
+    val query = data.query(QueryStore.inMemory<String>(), Freshness.NeverStale) { throw unwritten }
+
+    query.dataAutoFetch.first()
+    testScheduler.runCurrent()
+    assertThat(data.fetchFailures.take()).containsExactly(unwritten)
+    assertThat(data.actionFailures.take()).containsExactly(unwritten)
+  }
+
   @Test
   fun `an invalidate whose mark fails leaves the query owing a fetch`() = runTest {
     val data = testDataScope(clock = testClock(START))
