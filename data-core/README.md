@@ -251,4 +251,4 @@ The module's own tests double as examples:
 
 Run `./gradlew :data-core:jvmTest :data-core:testAndroidHostTest :data-core:compileKotlinIosSimulatorArm64 :data-core-testing:check` from the repository root. You can build and test the two modules without building the application.
 
-Three concurrency rules also have [Lean models](lean/README.md): the optimistic projection, the query group and the outbox's lines. `OptimisticProjectionModelTest`, `QueryGroupModelTest` and `OutboxLinesModelTest` replay each model's cases on the engine from files that are checked in, so the tests need no Lean install.
+Four concurrency rules also have [Lean models](lean/README.md): the action runner's keys, the optimistic projection, the query group and the outbox's lines. `ActionRunnerModelTest`, `OptimisticProjectionModelTest`, `QueryGroupModelTest` and `OutboxLinesModelTest` replay each model's cases on the engine from files that are checked in, so the tests need no Lean install.
