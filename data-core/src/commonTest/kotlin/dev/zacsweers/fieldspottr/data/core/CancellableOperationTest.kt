@@ -221,6 +221,39 @@ class CancellableOperationTest {
   }
 
   @Test
+  fun `a superseding command walks past a cancelled command to the one it replaces`() = runTest {
+    val data = testDataScope()
+    val actions = data.newActionRunner()
+    val supersede = Ordering.Keyed("k", OnPrevious.Supersede)
+    val ran = mutableListOf<String>()
+    val release = CompletableDeferred<Unit>()
+
+    val a =
+      actions.run(Ordering.Keyed("k")) {
+        ran += "A"
+        release.await()
+      }
+    val b = actions.run(supersede) { ran += "B" }
+    // A waiting command of another mode ends a superseding command's walk, so C shields B
+    val c = actions.runCancellable(Ordering.Keyed("k")) { ran += "C" }
+    testScheduler.runCurrent()
+
+    c.cancel()
+    // Submitted before C's coroutine has seen the cancel, so only the cancel's own claim lets D
+    // pass C
+    val d = actions.run(supersede) { ran += "D" }
+    release.complete(Unit)
+    testScheduler.runCurrent()
+
+    assertThat(ran).containsExactly("A", "D")
+    a.assertSucceeded()
+    b.assertCancelled()
+    c.assertCancelled()
+    d.assertSucceeded()
+    data.assertNoFailures()
+  }
+
+  @Test
   fun `only runCancellable hands out a handle that can cancel`() = runTest {
     val data = testDataScope()
     val query =
