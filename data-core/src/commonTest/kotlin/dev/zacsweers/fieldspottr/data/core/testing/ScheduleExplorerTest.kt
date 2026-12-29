@@ -120,7 +120,9 @@ class ScheduleExplorerTest {
     val explorer = explorer(steps.once("a"), steps.once("b", after = "a"))
 
     assertThat(explorer.replay("a", "b").ran).containsExactly("a", "b")
-    assertFailure { explorer.replay("b") }
+    assertFailure {
+        val _ = explorer.replay("b")
+      }
       .isInstanceOf<IllegalStateException>()
       .hasMessage("b is not enabled. Enabled: [a]")
   }
