@@ -551,6 +551,30 @@ def supersededByNext (b : Bounds) (s : State) (entry : Nat) : Bool :=
   | none => false
 
 /--
+Whether a superseding entry still waits right before a stored superseding entry on its line, when
+one owner enqueued both. The newer one should have discarded it.
+-/
+def State.supersededStillWaits (b : Bounds) (s : State) : Bool :=
+  (List.range s.lines.length).any fun line =>
+    let here := onLine b line
+    (here.zip here.tail).any fun (earlier, later) =>
+      (specOf b earlier).supersedes && (specOf b later).supersedes &&
+        (s.slotOf earlier).owner == (s.slotOf later).owner && (s.slotOf later).status.isSome &&
+        (s.slotOf earlier).status == some .queued
+
+/-- Whether two rows that still wait hold one reject key. -/
+def State.twoHolders (b : Bounds) (s : State) : Bool :=
+  let entries := List.range s.slots.length
+  entries.any fun entry =>
+    match (specOf b entry).rejectKey with
+    | none => false
+    | key => (entries.filter (holdsKey b s key)).length > 1
+
+/-- Whether an entry was delivered or reverted more than once in all. -/
+def State.endsTwice (s : State) : Bool :=
+  s.slots.any fun slot => slot.delivered + slot.reverted > 1
+
+/--
 What must hold in every state:
 
 * An entry is applied once at most, and delivered or reverted once at most, never both.
@@ -564,22 +588,14 @@ What must hold in every state:
 def State.sound (b : Bounds) (s : State) : Bool :=
   let entries := List.range s.slots.length
   let slot := s.slotOf
-  s.slots.all (fun slot => slot.applied ≤ 1 && slot.delivered + slot.reverted ≤ 1) &&
-    !s.sentOffline &&
+  s.slots.all (fun slot => slot.applied ≤ 1) && !s.endsTwice && !s.sentOffline &&
     (List.range s.lines.length).all (fun line =>
-      let here := onLine b line
-      ascending (s.firstAttempts.filter fun entry => (specOf b entry).line == line) &&
-        (here.zip here.tail).all (fun (earlier, later) =>
-          !((specOf b earlier).supersedes && (specOf b later).supersedes &&
-            (slot earlier).owner == (slot later).owner && (slot later).status.isSome &&
-            (slot earlier).status == some .queued))) &&
+      ascending (s.firstAttempts.filter fun entry => (specOf b entry).line == line)) &&
+    !s.supersededStillWaits b &&
     entries.all (fun entry =>
       (slot entry).status != some .discarded || (slot entry).callerDiscarded ||
         supersededByNext b s entry) &&
-    entries.all (fun entry =>
-      match (specOf b entry).rejectKey with
-      | none => true
-      | key => (entries.filter (holdsKey b s key)).length ≤ 1)
+    !s.twoHolders b
 
 /-- Whether some row still waits to be sent. -/
 def State.waiting (s : State) : Bool :=

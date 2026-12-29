@@ -158,7 +158,7 @@ def worldFinding (world : World) : Finding :=
           s!"apart), {rests} at rest, {if graph.sound then 0 else 1} unsound, " ++
           s!"{wrong} wrong at rest or stuck" }
 
-/-- A broken design, the world that shows it, and the rule it must break. -/
+/-- A broken design, the world that shows it, and the one fault it must have. -/
 structure Variant where
   name : String
   design : Design
@@ -172,17 +172,17 @@ def variants : List Variant :=
       design := { keepsNewerEntry := false }
       bounds := { entries := [keyed, superseding, superseding], drops := 1 }
       fault := "a superseded entry that still waits"
-      found := fun b s => !s.sound b },
+      found := fun b s => s.supersededStillWaits b },
     { name := "a reject key that only a stored row holds"
       design := { runnerHoldsRejectKey := false }
       bounds := { entries := [rejecting 0, rejecting 1] }
       fault := "two rows that hold one reject key"
-      found := fun b s => !s.sound b },
+      found := fun b s => s.twoHolders b },
     { name := "a drain that sends the row it read whatever happened to it since"
       design := { claimChecksStatus := false }
       bounds := { entries := [keyed, keyed], discards := 1 }
       fault := "an entry that is delivered and reverted"
-      found := fun b s => !s.sound b } ]
+      found := fun _ s => s.endsTwice } ]
 
 /-- Checks that a broken design has its fault, and that the engine's design in the same world doesn't. -/
 def variantFinding (variant : Variant) : Finding :=

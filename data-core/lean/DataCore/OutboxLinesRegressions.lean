@@ -35,7 +35,8 @@ read. Entry 2 then finds nothing to supersede, and both wait.
 -/
 theorem forgetfulDrain_leavesTwoEntriesWaiting :
     leads { keepsNewerEntry := false } supersedingBounds newerEntryDuringAnEmptyRead
-      (fun s => (s.slotOf 1).status == some .queued && !s.sound supersedingBounds) = true := by
+      (fun s => (s.slotOf 1).status == some .queued && s.supersededStillWaits supersedingBounds) =
+        true := by
   decide
 
 /-- The engine's drain keeps an entry it didn't see before its read, so entry 2 discards entry 1. -/
@@ -56,7 +57,7 @@ its way, and both rows are stored.
 -/
 theorem storedRowOnly_letsTwoHoldersIn :
     leads { runnerHoldsRejectKey := false } rejectBounds
-      [.enqueue 0, .enqueue 1, .insert 0, .insert 1] (fun s => !s.sound rejectBounds) = true := by
+      [.enqueue 0, .enqueue 1, .insert 0, .insert 1] (fun s => s.twoHolders rejectBounds) = true := by
   decide
 
 /-- The engine turns the second call away at once, and only the first insert is left to happen. -/
