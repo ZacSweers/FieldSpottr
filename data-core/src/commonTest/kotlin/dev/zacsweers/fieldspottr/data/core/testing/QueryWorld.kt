@@ -12,6 +12,7 @@ import dev.zacsweers.fieldspottr.data.core.FetchStatus
 import dev.zacsweers.fieldspottr.data.core.Fetched
 import dev.zacsweers.fieldspottr.data.core.Freshness
 import dev.zacsweers.fieldspottr.data.core.InMemoryQueryStore
+import dev.zacsweers.fieldspottr.data.core.KeepsStored
 import dev.zacsweers.fieldspottr.data.core.Operation
 import dev.zacsweers.fieldspottr.data.core.OperationState
 import dev.zacsweers.fieldspottr.data.core.QueryListener
@@ -106,11 +107,19 @@ internal data class Answered(val count: Int, val call: Int)
  * A store whose reads of [data] park until [release] while [holding], like a database read on a
  * slow disk. Writes go to [rows] at once. A read gets the value that [rows] holds when it's let go.
  */
-internal class GatedReadStore<T>(private val rows: InMemoryQueryStore<T>) : QueryStore<T> by rows {
+internal class GatedReadStore<T>(
+  private val rows: InMemoryQueryStore<T>,
+  /** Whether a new read parks. A test turns it off to read the store itself. */
+  var holding: Boolean,
+) : QueryStore<T> by rows {
   private var gate: Gate? = null
 
-  /** Whether a new read parks. A test turns it off to read the store itself. */
-  var holding = true
+  /**
+   * What the last fetch or save wrote, as the query passed it. The row can differ by the time a
+   * test reads it, since an invalidation that ran next has marked it.
+   */
+  var lastWritten: Fetched<T>? = null
+    private set
 
   /** Whether a read waits for [release] now. */
   val waiting: Boolean
@@ -127,6 +136,11 @@ internal class GatedReadStore<T>(private val rows: InMemoryQueryStore<T>) : Quer
       mine.pass()
     }
     emitAll(rows.data)
+  }
+
+  override suspend fun writeFetched(fetched: Fetched<T>, keepsStored: KeepsStored) {
+    lastWritten = fetched
+    rows.writeFetched(fetched, keepsStored)
   }
 }
 
@@ -170,13 +184,7 @@ internal class QueryWorld(
         StartRow.Stale -> Fetched(Answered(0, INITIAL), START, invalidated = true)
       }
     )
-  private val gated = GatedReadStore(rows)
-  private val store: QueryStore<Answered> =
-    if (config.holdsReads) {
-      gated
-    } else {
-      rows
-    }
+  private val gated = GatedReadStore(rows, holding = config.holdsReads)
   private var fetchStarts = 0
   private var fetchEnds = 0
   private val listener =
@@ -190,7 +198,7 @@ internal class QueryWorld(
       }
     }
   private val query: DataQuery<Answered> =
-    data.query(store, Freshness.staleAfter(1.hours), listener = listener, fetch = ::fetch)
+    data.query(gated, Freshness.staleAfter(1.hours), listener = listener, fetch = ::fetch)
   private val steps = queryActions(config)
 
   /**
@@ -630,8 +638,11 @@ internal class QueryWorld(
     if (nowStored != storedCall) {
       markExcused = false
       if (stored != null && startEpochOf(nowStored) < epoch) {
-        assertThat(stored.invalidated, "a value from before an invalidate() call was stored marked")
-          .isTrue()
+        assertThat(
+            gated.lastWritten?.invalidated,
+            "a value from before an invalidate() call was stored marked",
+          )
+          .isEqualTo(true)
         wroteMarked = true
       }
       storedCall = nowStored
