@@ -15,7 +15,9 @@ open DataCore
 
 /-- One file to write: its name and its text, or the reason it can't be built. -/
 def files : List (String × Except String String) :=
-  [("projection.txt", Projection.projectionFile), ("query_group.txt", QueryGroup.groupFile)]
+  [ ("projection.txt", Projection.projectionFile),
+    ("query_group.txt", QueryGroup.groupFile),
+    ("outbox_lines.txt", OutboxLines.linesFile) ]
 
 /--
 `IO` marks a function that reads or writes the outside world, like a file. The returned number is
