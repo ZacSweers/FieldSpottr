@@ -1,6 +1,6 @@
 # Lean models of data-core
 
-This folder holds models of four concurrency rules in data-core, written in [Lean 4](https://lean-lang.org). Lean is a programming language whose compiler also checks proofs. A model here is a small, pure program that describes what the engine should do, and Lean checks statements about it when it builds.
+This folder holds models of five concurrency rules in data-core, written in [Lean 4](https://lean-lang.org). Lean is a programming language whose compiler also checks proofs. A model here is a small, pure program that describes what the engine should do, and Lean checks statements about it when it builds.
 
 You don't need Lean to work on data-core. The Kotlin tests read files that are checked in, and Gradle never runs Lean. You need it when you change a model or when CI says a generated file is out of date.
 
@@ -10,7 +10,8 @@ You don't need Lean to work on data-core. The Kotlin tests read files that are c
 |---|---|---|---|
 | Which command holds a key, and what a new command replaces, joins or is turned away by | `impl/RealActionRunner.kt` | `DataCore/Runner.lean` | `ActionRunnerModelTest` |
 | What an optimistic view shows for a row and its queued changes | `impl/OptimisticProjection.kt` | `DataCore/Projection.lean` | `OptimisticProjectionModelTest` |
-| A query group's lock and generation check | `impl/RealQueryGroup.kt` | `DataCore/QueryGroup.lean` | `QueryGroupModelTest` |
+| Which fetch a request shares, takes over or replaces, when a value is stored as stale, and the order of save follow-ups | `impl/RealDataQuery.kt` | `DataCore/QueryFetch.lean` | `QueryFetchModelTest` |
+| A query group's lock and generation check, and when a second refresh shares a request | `impl/RealQueryGroup.kt` | `DataCore/QueryGroup.lean` | `QueryGroupModelTest` |
 | An outbox's lines, superseding entries and reject keys | `impl/RealOutbox.kt` | `DataCore/OutboxLines.lean` | `OutboxLinesModelTest` |
 
 Each model file opens with what it covers and what it leaves out.
@@ -25,13 +26,15 @@ A bounded search tries every input or every schedule of a small world. `lake exe
 
 A proof by induction covers schedules of any length. There are two here. Each is about a small model, and a bounded search ties it to the larger model that the Kotlin test replays.
 
-`DataCore/QueryGroupProof.lean` proves that the row holds the server's count whenever the lock is free, in a small model of one query and the group's writes. `DataCore/QueryGroupRefinement.lean` ties it to the larger query group model. In four worlds with one query, no saves and no failed writes, the larger model starts where the small one does, and each of its steps either changes nothing the small model can see or is one step of the small model.
+`DataCore/QueryGroupProof.lean` proves that the row holds the server's count whenever the lock is free, in a small model of one query and the group's writes. `DataCore/QueryGroupRefinement.lean` ties it to the larger query group model. In four worlds with one query, no saves and no failed writes, the larger model starts where the small one does, and each of its steps either changes nothing the small model can see or is one step of the small model. None of those worlds lets a query refresh again while its request is in flight, so the proof says nothing about a second refresh that shares or replaces the first. The searches and the replay cover that.
 
 `DataCore/RunnerProof.lean` proves the runner's rule for one key, with any number of commands. At most one block holds the key, no block starts while a command ahead of it still waits, and a command that was replaced or cancelled while it waited never starts. Its small model has the runner's claim and its turn rule, and it lets any waiting command be replaced at any time. So the proof holds for every mode, and it says nothing about which commands a new one replaces or joins. The searches and the replay cover that part. `DataCore/RunnerRefinement.lean` checks that every event of the runner model, in each world the Kotlin test replays, is a run of the small model's steps on each key.
 
-The query group and outbox models take the runner's rule as given. A group's writes run one at a time, and so do a query's commands and an outbox line's drains. `Runner.lean` checks that rule, but no Lean statement connects it to the other two models.
+The query, query group and outbox models take the runner's rule as given. A group's writes run one at a time, and so do a query's commands and an outbox line's drains. `Runner.lean` checks that rule, but no Lean statement connects it to the other three models.
 
-A replay ties a model to the engine. `lake exe gen-schedules` writes the model's cases to `../src/jvmTest/resources/lean`, and a Kotlin test runs them on the real engine. For the projection that's a list of inputs with the expected plan, and the test checks every one. For the runner, the query group and the outbox it's a graph of the states the model can reach, and the test walks that graph on the engine. After each step the engine must show what the model shows there, including which steps are on offer next. The runner's graph is walked twice, on the test dispatcher and on one that resumes a coroutine inside the call that woke it, and the model has one answer for both.
+`DataCore/QueryFetch.lean` covers one query without a group. It keeps the query's tickets as the engine does, but its rules are written in terms a caller can see. The model counts the `invalidate()` calls and notes that count when each server call starts and when it reads. So a rule reads like "a request that succeeds leaves a value that was read after the newest `invalidate()` call before it", and the tickets have to make it true. The clock stands still in this model, so the freshness window, the hold-off after a failed fetch and a collector's automatic checks are outside it. `QueryFetchSchedulesTest` has two worlds with a collector.
+
+A replay ties a model to the engine. `lake exe gen-schedules` writes the model's cases to `../src/jvmTest/resources/lean`, and a Kotlin test runs them on the real engine. For the projection that's a list of inputs with the expected plan, and the test checks every one. For the runner, the query, the query group and the outbox it's a graph of the states the model can reach, and the test walks that graph on the engine. After each step the engine must show what the model shows there, including which steps are on offer next. The runner's graph and the query's are each walked twice, on the test dispatcher and on one that resumes a coroutine inside the call that woke it, and the model has one answer for both.
 
 The walk has two limits. It reaches each state by one order of steps, and trusts that another order to the same state leaves the engine the same. And a step of the query group model can have several outcomes, because the engine's dispatcher picks which of two ready coroutines goes first. The test accepts any of those outcomes, so a state behind such a choice (marked `?` in the file) may go unvisited. Every other state (marked `!`) must be reached.
 
@@ -72,26 +75,26 @@ CI's `lean` job runs the three `lake` commands and fails when the generated file
 A failure prints the world, the steps that led there as a `replay(...)` line, what the engine shows and what the model allows:
 
 ```
-In 'one refresh and one write' (queries=1 refreshes=1 writes=1 saves=0 failures=0 waits=false needs=false) the engine left the model after replay("refresh0", "read0", "write", "answer0", "commit", "edit")
+In 'one refresh and one write' (queries=1 refreshes=1 writes=1 saves=0 failures=0 waits=false needs=false shares=false) the engine left the model after replay("refresh0", "read0", "write", "answer0", "commit", "edit")
   engine: 1.1 q0=1.0/1/p/ w=s [store0]
   model:  1.1 q0=1.0/2/p/ w=s [read0]
 ```
 
 This one came from an engine with the generation check taken out. A write ran during the request, so the model's fetch asks again (`read0`), and the broken engine went on to store the old answer (`store0`).
 
-Either side can be the wrong one. Paste the `replay(...)` line into a test in `ActionRunnerSchedulesTest`, `QueryGroupSchedulesTest` or `OutboxLinesSchedulesTest` to step through it on the engine. If the engine is right, fix the model, run `lake exe gen-schedules` and commit the new file with the model change.
+Either side can be the wrong one. Paste the `replay(...)` line into a test in `ActionRunnerSchedulesTest`, `QueryFetchSchedulesTest`, `QueryGroupSchedulesTest` or `OutboxLinesSchedulesTest` to step through it on the engine. If the engine is right, fix the model, run `lake exe gen-schedules` and commit the new file with the model change.
 
 ## Add a case
 
 If you want to pin a schedule, add a theorem to the matching `*Regressions.lean` file and a `replay(...)` test with the same steps to the Kotlin `*SchedulesTest`. The step names are the same on both sides.
 
-If you want the replay to cover more, add a world to `worlds` in `RunnerGraph.lean`, `QueryGroupGraph.lean` or `OutboxLinesGraph.lean` and regenerate. Keep each generated file under 1 MB. The query group's worlds grow fast: a second query or a second write multiplies the states.
+If you want the replay to cover more, add a world to `worlds` in `RunnerGraph.lean`, `QueryFetchGraph.lean`, `QueryGroupGraph.lean` or `OutboxLinesGraph.lean` and regenerate. Keep each generated file under 1 MB. The query group's worlds grow fast: a second query or a second write multiplies the states.
 
-If you drop a design, keep it as a switch. `Design` in `Runner.lean`, `QueryGroup.lean` and `OutboxLines.lean` has one field per choice, with the engine's choice as the default, so a dropped design stays in the model as the same code with one field turned off. The projection has one switch of that kind, `LandingRule`. Its other regression is an input the engine no longer builds, so it needs no switch.
+If you drop a design, keep it as a switch. `Design` in `Runner.lean`, `QueryFetch.lean`, `QueryGroup.lean` and `OutboxLines.lean` has one field per choice, with the engine's choice as the default, so a dropped design stays in the model as the same code with one field turned off. The projection has one switch of that kind, `LandingRule`. Its other regression is an input the engine no longer builds, so it needs no switch.
 
 ## Files
 
-Each model has a few files that share its name. `Runner.lean`, `Projection.lean`, `QueryGroup.lean` and `OutboxLines.lean` are the models. A `*Regressions.lean` file holds the dropped designs of its model, and a `*Graph.lean` file (`ProjectionCases.lean` for the projection) builds what the Kotlin test replays. A `*Proof.lean` file and its `*Refinement.lean` file are a proof and the check that ties it to the model. `ReleaseTail.lean` stands alone.
+Each model has a few files that share its name. `Runner.lean`, `Projection.lean`, `QueryFetch.lean`, `QueryGroup.lean` and `OutboxLines.lean` are the models. A `*Regressions.lean` file holds the dropped designs of its model, and a `*Graph.lean` file (`ProjectionCases.lean` for the projection) builds what the Kotlin test replays. A `*Proof.lean` file and its `*Refinement.lean` file are a proof and the check that ties it to the model. `ReleaseTail.lean` stands alone.
 
 `Search.lean` has the state graph search and the file format the Kotlin tests read. `CheckModels.lean` and `GenSchedules.lean` are the two programs.
 
