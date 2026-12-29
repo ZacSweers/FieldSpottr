@@ -50,6 +50,10 @@ class ClearPublicationTest {
     val armedAmong = AtomicReference<Set<Job>>(emptySet())
     val firstJobFinished = CountDownLatch(1)
     val returnFromFirstSubmission = CountDownLatch(1)
+    // Blocks the dispatcher took that haven't returned yet. A block that starts or resumes a job
+    // has that job's block counted before it returns itself, so the count is zero only while every
+    // coroutine of the owner waits or is done.
+    val unfinishedBlocks = AtomicInteger()
     // Runs work on Default. Once the barrier is armed, it holds the next call from another thread
     // that dispatches a job started after that, until the test releases it.
     //
@@ -64,11 +68,15 @@ class ClearPublicationTest {
           val newJob = job != null && job !in armedAmong.get()
           val pauseSubmitter =
             offTestThread && newJob && pauseNextSubmission.compareAndSet(true, false)
+          if (pauseSubmitter) {
+            // Opens when the job ends. Its first block returns sooner if the job has to wait,
+            // like a command that waits for its turn on the query's key.
+            job.invokeOnCompletion { firstJobFinished.countDown() }
+          }
+          unfinishedBlocks.incrementAndGet()
           Dispatchers.Default.dispatch(context) {
             block.run()
-            if (pauseSubmitter) {
-              firstJobFinished.countDown()
-            }
+            unfinishedBlocks.decrementAndGet()
           }
           if (pauseSubmitter) {
             check(returnFromFirstSubmission.await(WAIT_SECONDS, TimeUnit.SECONDS))
@@ -130,6 +138,10 @@ class ClearPublicationTest {
           val checked =
             withTimeout(WAIT_SECONDS * 1000) { query.requestFetch(force = false).await() }
           assertThat(checked).isEqualTo(OperationState.Succeeded)
+          // The watcher's first block may not have run yet, and it starts jobs of its own, which
+          // the barrier would take for the recheck. The check's handle also settles before its
+          // command gives up the key, and the recheck would wait behind it. So wait for both.
+          awaitNoUnfinishedBlocks(unfinishedBlocks)
           armedAmong.set(ownerJob.descendants())
           pauseNextSubmission.set(true)
           // Resumed from a thread of its own, so its dispatch comes from off the test thread
@@ -166,6 +178,19 @@ class ClearPublicationTest {
         }
       }
     assertThat(afterBothCollectors).isEqualTo(1)
+  }
+
+  /**
+   * Waits until [unfinished], the dispatcher's count of blocks that haven't returned, is zero. Call
+   * it only after the collectors' threads and the test thread have made their dispatches, since the
+   * count can't see one that's still to come.
+   */
+  private fun awaitNoUnfinishedBlocks(unfinished: AtomicInteger) {
+    val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS)
+    while (unfinished.get() != 0) {
+      check(System.nanoTime() < deadline)
+      Thread.sleep(1)
+    }
   }
 
   /** This job and every job under it now. */
