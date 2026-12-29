@@ -80,6 +80,18 @@ class FailingRaceTest {
   }
 
   @Test
+  fun `a race fails when an actor cancels itself and still returns`() {
+    val failure = assertFails {
+      raceTest {
+        val _ = actor { currentCoroutineContext().cancel() }
+        after {}
+      }
+    }
+
+    assertThat(failure.messages()).contains("was cancelled before the race ended")
+  }
+
+  @Test
   fun `a race fails when work an actor started throws`() {
     val failure = assertFails {
       raceTest {

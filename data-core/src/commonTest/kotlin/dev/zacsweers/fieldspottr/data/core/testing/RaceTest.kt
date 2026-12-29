@@ -24,10 +24,12 @@ import kotlinx.coroutines.Delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.DisposableHandle
 import kotlinx.coroutines.InternalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -131,7 +133,7 @@ internal class RaceScope(
 /** One actor of a race, and what it ended with. */
 @OptIn(ExperimentalAtomicApi::class)
 internal class RaceActor<T>(private val block: suspend () -> T) {
-  private val entered = AtomicBoolean(false)
+  private val job = AtomicReference<Job?>(null)
   private val ended = AtomicReference<Result<T>?>(null)
 
   /** Whether the actor returned or threw. An actor that still waits for something hasn't. */
@@ -144,7 +146,14 @@ internal class RaceActor<T>(private val block: suspend () -> T) {
 
   /** Whether the actor's block began. */
   internal val hasEntered: Boolean
-    get() = entered.load()
+    get() = job.load() != null
+
+  /**
+   * Whether the actor's coroutine is cancelled. Its block can't always tell. It may return a value
+   * after the cancel, or throw only once the race ends.
+   */
+  internal val isCancelled: Boolean
+    get() = job.load()?.isCancelled == true
 
   /** What the actor threw, or null. */
   internal val failure: Throwable?
@@ -152,7 +161,7 @@ internal class RaceActor<T>(private val block: suspend () -> T) {
 
   /** Runs the block. [raceEnds] says whether the race has begun to cancel its scope. */
   internal suspend fun run(raceEnds: () -> Boolean) {
-    entered.store(true)
+    job.store(currentCoroutineContext().job)
     val outcome =
       try {
         Result.success(block())
@@ -239,8 +248,8 @@ internal class Race(
   /**
    * Runs the property, then cancels the race's scope and waits for what that woke. It throws the
    * first of these and attaches the others to it: an actor that never started, what the property
-   * threw, a cleanup that didn't go quiet or left work behind, what an actor threw, and each
-   * failure that no coroutine of the scope caught.
+   * threw, an actor that was cancelled before the race ended, a cleanup that didn't go quiet or
+   * left work behind, what an actor threw, and each failure that no coroutine of the scope caught.
    */
   fun finish() {
     val failures = mutableListOf<Throwable>()
@@ -249,6 +258,14 @@ internal class Race(
         check(actor.hasEntered) { "Actor $index never started. Is the race's scope still active?" }
       }
       checkNotNull(race.property)()
+    } catch (thrown: Throwable) {
+      failures += thrown
+    }
+    try {
+      // Read before the race's own cancel, which cancels every actor that still waits
+      race.actors.forEachIndexed { index, actor ->
+        check(!actor.isCancelled) { "Actor $index was cancelled before the race ended" }
+      }
     } catch (thrown: Throwable) {
       failures += thrown
     }
