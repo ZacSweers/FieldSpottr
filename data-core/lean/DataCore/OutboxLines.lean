@@ -23,6 +23,12 @@ What the model leaves out: sends that fail, retries and backoff, entries on the 
 `OutboxOrdering.Concurrent`, replies, an entry with both a reject key and a line it shares with
 superseding entries, a restart while an insert is in flight, and a caller's discard of an entry
 from an owner that stopped.
+
+It also has one way to start a drain where the engine has two. Here a row's own enqueue starts the
+drain of its line. The engine's watcher starts one too when it sees a line's head change, which
+matters when the store throws, when another writer inserts a row, and when an insert has stored
+its row and hasn't returned yet. None of those happens in this model, so it can't tell an engine
+that lost one of the two ways from one that has both.
 -/
 
 namespace DataCore.OutboxLines

@@ -87,6 +87,10 @@ internal class OutboxConfig(
  *
  * Sends never fail, so no entry retries or backs off, and a schedule needs no time to pass.
  * [checkEnd] checks that.
+ *
+ * The store never throws and has one writer, and an insert parks only before it stores its row. So
+ * a row's own enqueue always starts the drain of its line, and no schedule here depends on the
+ * watcher starting one for a changed head.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class OutboxWorld(
