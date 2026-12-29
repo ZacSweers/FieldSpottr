@@ -18,7 +18,8 @@ open DataCore
 def main : IO UInt32 := do
   let mut failed := false
   for finding in
-      OutboxLines.linesFindings ++ QueryGroup.groupFindings ++ QueryGroup.refinementFindings ++
+      Runner.runnerFindings ++ Runner.refinementFindings ++ ReleaseTail.releaseTailFindings ++
+        OutboxLines.linesFindings ++ QueryGroup.groupFindings ++ QueryGroup.refinementFindings ++
         Projection.lawFindings do
     if finding.ok then
       IO.println s!"ok    {finding.line}"
