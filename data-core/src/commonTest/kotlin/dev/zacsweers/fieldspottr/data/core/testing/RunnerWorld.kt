@@ -332,8 +332,9 @@ internal class BlockFailure(val command: Int) : Exception("The block of command 
  * between them.
  *
  * [checkStep] holds the runner to what its KDoc says, worked out from the calls alone: one block
- * per key at a time, in call order, and none for a command that a newer one replaced. The model
- * test also compares [observe] with a Lean model after every step.
+ * per key at a time, in call order, and none for a command that a newer one replaced. A call is
+ * rejected exactly while its reject key is held, and never joins across a command it can't pass.
+ * The model test also compares [observe] with a Lean model after every step.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class RunnerWorld(
@@ -399,6 +400,14 @@ internal class RunnerWorld(
 
     /** Whether the call's reject key turned it away. */
     var rejected = false
+
+    /**
+     * Whether an earlier command held the call's reject key at the call, so it must be rejected.
+     */
+    var rejectKeyHeld = false
+
+    /** Whether the call got the handle of a command that its spec or one in between rules out. */
+    var joinedWrongly = false
 
     /** Whether the call made a command of its own. */
     var accepted = false
@@ -470,6 +479,15 @@ internal class RunnerWorld(
     // by the time the call returns.
     val line =
       commands.take(index).filter { it.spec.key == spec.key && it.inLine }.map { it to it.started }
+    // A reject key is free once its holder's handle has settled. A call made inside that settlement
+    // comes before the holder's [Command.settled].
+    command.rejectKeyHeld =
+      spec.rejectKey != null &&
+        commands.any {
+          it.accepted &&
+            it.spec.rejectKey == spec.rejectKey &&
+            it.handle?.state?.value !is OperationState.Terminal
+        }
     val handle =
       when {
         spec.tag != null ->
@@ -493,6 +511,13 @@ internal class RunnerWorld(
     command.rejected =
       (handle.state.value as? OperationState.Failed)?.cause is CommandRejectedException
     command.accepted = command.joined == null && !command.rejected
+    command.joinedWrongly =
+      command.joined?.let { joined ->
+        (spec.joinKey == null && spec.joins.isEmpty()) ||
+          commands.subList(joined + 1, index).any {
+            it.accepted && !it.settled && it.spec.key == spec.key && it.spec.tag !in spec.passes
+          }
+      } ?: false
     if (command.accepted) {
       handle.invokeOnSettled { command.settled = true }
       if (stopped) {
@@ -739,6 +764,9 @@ internal class RunnerWorld(
       assertThat(command.startedAfterDropped, "$name started after it was replaced or cancelled")
         .isFalse()
       assertThat(command.startedAfterStop, "$name started after its owner stopped").isFalse()
+      assertThat(command.rejected, "$name was turned away by its reject key")
+        .isEqualTo(command.rejectKeyHeld)
+      assertThat(command.joinedWrongly, "$name joined a command it can't share").isFalse()
       command.refused?.let { refused ->
         assertThat(refused, "$name was refused a wait that can't end")
           .isEqualTo(command.refusalExpected)
