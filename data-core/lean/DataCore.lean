@@ -1,8 +1,11 @@
 -- Copyright (C) 2026 Zac Sweers
 -- SPDX-License-Identifier: Apache-2.0
+import DataCore.Finding
 import DataCore.Projection
 import DataCore.ProjectionCases
 import DataCore.ProjectionLaws
+import DataCore.QueryGroup
+import DataCore.QueryGroupGraph
 import DataCore.Regressions
 
 /-!

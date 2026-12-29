@@ -1,5 +1,6 @@
 -- Copyright (C) 2026 Zac Sweers
 -- SPDX-License-Identifier: Apache-2.0
+import DataCore.Finding
 import DataCore.Projection
 import DataCore.ProjectionCases
 import DataCore.Regressions
@@ -376,11 +377,6 @@ def wideBound : Bound :=
     landings := [none, some ⟨1, some 1⟩, some ⟨1, some 2⟩, some ⟨2, some 1⟩]
     folds := false
     anyValues := false }
-
-/-- One line of the report, and whether the search came out as it must. -/
-structure Finding where
-  ok : Bool
-  line : String
 
 /--
 Checks one law. The law must hold on every input of both bounds that keeps the promises, and some
