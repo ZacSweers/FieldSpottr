@@ -4,6 +4,7 @@ package dev.zacsweers.fieldspottr.data.core
 
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
 import dev.zacsweers.fieldspottr.data.core.impl.RealActionRunner
 import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
 import dev.zacsweers.fieldspottr.data.core.testing.raceTest
@@ -28,10 +29,24 @@ class ActionRunnerRaceTest {
     val queued = actions.run(ordering) { ran.store(true) }
 
     // The queued command's turn comes when the running one ends
-    val _ = actor { release.complete(Unit) }
-    val replacer = actor { actions.run(ordering) {} }
+    val replaced = AtomicBoolean(false)
+    val replacedFirst = AtomicBoolean(false)
+    val _ = actor {
+      // True when the replacement was in place before the running command ends
+      replacedFirst.store(replaced.load())
+      release.complete(Unit)
+    }
+    val replacer = actor {
+      val replacement = actions.run(ordering) {}
+      replaced.store(true)
+      replacement
+    }
 
     after {
+      if (replacedFirst.load()) {
+        // Replaced while it was still queued, so it never starts
+        assertThat(ran.load()).isFalse()
+      }
       val expected =
         if (ran.load()) {
           OperationState.Succeeded
