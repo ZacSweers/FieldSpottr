@@ -186,12 +186,19 @@ internal class QueryWorld(
     )
   private val gated = GatedReadStore(rows, holding = config.holdsReads)
 
+  /** The handle of each command the query queued. A call that joined a command adds none. */
+  private val queued = ArrayList<Operation>()
+
   /** The command that started last. The query runs one at a time, so a fetch belongs to it. */
   private var running: Operation? = null
   private var fetchStarts = 0
   private var fetchEnds = 0
   private val listener =
     object : QueryListener {
+      override fun commandQueued(operation: Operation) {
+        queued += operation
+      }
+
       override fun commandStart(operation: Operation) {
         running = operation
       }
@@ -294,7 +301,7 @@ internal class QueryWorld(
   var markSkipped = false
     private set
 
-  /** An unforced request got the handle of an earlier request's check. */
+  /** An unforced request got the handle of a check, an earlier request's or the collector's. */
   var requestJoined = false
     private set
 
@@ -310,8 +317,12 @@ internal class QueryWorld(
   var takenOverWhileReading = false
     private set
 
-  /** A request of its own handle succeeded on stale data without a fetch after its call. */
-  var requestRodeAnotherFetch = false
+  /** A request got the handle of the collector's own check. */
+  var collectorsCheckJoined = false
+    private set
+
+  /** A forced request got the handle of the collector's own check. */
+  var collectorsCheckTakenOver = false
     private set
 
   /** The kinds of call a schedule makes. [letter] names the kind in [observe]. */
@@ -329,13 +340,14 @@ internal class QueryWorld(
     val kind: Kind,
     val epoch: Int,
     val fetchesBefore: Int,
-    /** Whether a request was in flight over stale data when the call was made. */
-    val fetchWasRunning: Boolean,
   ) {
     lateinit var handle: Operation
 
     /** The earliest call that got the same handle, which is this one for a command of its own. */
     var shares = index
+
+    /** Whether the query queued a command for this call. Otherwise it shares an earlier one. */
+    var ownsCommand = true
 
     /** A save's gate, which `write` or `failWrite` opens. */
     val write = Gate()
@@ -415,14 +427,8 @@ internal class QueryWorld(
       // Counted first, since a queued fetch can start inside the call on an eager dispatcher
       epoch++
     }
-    val call =
-      Call(
-        calls.size,
-        kind,
-        epoch,
-        fetchesBefore = serverCalls.count { !it.isSave },
-        fetchWasRunning = waitingRequest() != null,
-      )
+    val call = Call(calls.size, kind, epoch, fetchesBefore = serverCalls.count { !it.isSave })
+    val earlier = queued.toList()
     val checkWasReading = gated.waiting
     if (kind == Kind.Force) {
       shielded.clear()
@@ -439,8 +445,18 @@ internal class QueryWorld(
         Kind.Followed -> query.save(afterSave = { followUp(call) }) { write(call) }
       }
     call.shares = calls.firstOrNull { it.handle === call.handle }?.index ?: call.index
-    if (call.shares != call.index) {
-      val sharedCheck = calls[call.shares].kind == Kind.Request
+    call.ownsCommand = earlier.none { it === call.handle }
+    if (!call.ownsCommand) {
+      val maker = makerOf(call.handle)
+      // The collector makes no call, and all it queues is checks
+      val collectorsCheck = maker == null
+      val sharedCheck = collectorsCheck || maker.kind == Kind.Request
+      if (collectorsCheck && kind == Kind.Request) {
+        collectorsCheckJoined = true
+      }
+      if (collectorsCheck && kind == Kind.Force) {
+        collectorsCheckTakenOver = true
+      }
       when {
         kind == Kind.Request -> requestJoined = requestJoined || sharedCheck
         sharedCheck -> {
@@ -455,8 +471,10 @@ internal class QueryWorld(
     calls += call
   }
 
-  /** The call whose own command has [handle]. A call that shares it comes later. */
-  private fun makerOf(handle: Operation?): Call? = calls.firstOrNull { it.handle === handle }
+  /** The call whose own command has [handle], or null for a check that the collector queued. */
+  private fun makerOf(handle: Operation?): Call? = calls.firstOrNull {
+    it.ownsCommand && it.handle === handle
+  }
 
   private val Call.isSave: Boolean
     get() = kind == Kind.Save || kind == Kind.Followed
@@ -754,14 +772,10 @@ internal class QueryWorld(
           .isTrue()
         if (
           call.kind == Kind.Request &&
-            call.shares == call.index &&
+            call.ownsCommand &&
             serverCalls.count { !it.isSave } == call.fetchesBefore
         ) {
-          if (call.fetchWasRunning) {
-            requestRodeAnotherFetch = true
-          } else {
-            checkDidNotFetch = true
-          }
+          checkDidNotFetch = true
         }
       }
       Kind.Invalidate -> {

@@ -231,9 +231,9 @@ class QueryFetchSchedulesTest {
     runTest(timeout = 5.minutes) {
       explore(
         QueryConfig(requests = 1, forces = 1, invalidates = 1, collects = true),
-        "a forced request took a check over",
+        "a forced request took the collector's check over",
         "a value was stored already marked stale",
-        "a request was answered by a fetch it didn't start",
+        "a request joined the collector's check",
       )
     }
 
@@ -418,7 +418,8 @@ class QueryFetchSchedulesTest {
         "an invalidation skipped its mark" to { it.markSkipped },
         "a check found fresh data" to { it.checkDidNotFetch },
         "a follow-up waited for the one ahead" to { it.followUpWaited },
-        "a request was answered by a fetch it didn't start" to { it.requestRodeAnotherFetch },
+        "a request joined the collector's check" to { it.collectorsCheckJoined },
+        "a forced request took the collector's check over" to { it.collectorsCheckTakenOver },
       )
   }
 }
