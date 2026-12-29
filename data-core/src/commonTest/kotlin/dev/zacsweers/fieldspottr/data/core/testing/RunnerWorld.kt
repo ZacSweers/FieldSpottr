@@ -250,6 +250,19 @@ internal class RunnerConfig(
 
   init {
     require(stops in 0..1) { "The owner stops at most once" }
+    // A Cancel command's walk also reaches a replaced command that hasn't run its cancel yet, and
+    // becomes the one its handle follows. When one in between doesn't follow, the handle ends as
+    // that one did or as the newest did, depending on whether a pump ran between two submits.
+    require(
+      dispatch != Dispatch.Stepped ||
+        commands
+          .filter { it.mode == OnPrevious.Cancel }
+          .groupBy { it.key }
+          .values
+          .all { line -> line.all { it.follows } || line.none { it.follows } }
+    ) {
+      "In a stepped world the Cancel commands on a key all follow their replacement or none do"
+    }
     commands.forEachIndexed { index, spec ->
       require(spec.after == null || spec.after == index - 1) {
         "Command $index can only follow the settlement of command ${index - 1}"
@@ -818,32 +831,12 @@ internal class RunnerWorld(
     checkOutcomes()
   }
 
-  /**
-   * The keys where some Cancel commands have a handle that follows its replacement and some don't.
-   */
-  private val mixedKeys =
-    config.commands
-      .filter { it.mode == OnPrevious.Cancel }
-      .groupBy { it.key }
-      .filterValues { line -> line.any { it.follows } && line.any { !it.follows } }
-      .keys
-
-  /**
-   * Checks every settled handle against what its command did.
-   *
-   * A stepped world skips a following handle on a key in [mixedKeys]. A Cancel command's walk also
-   * reaches a replaced command that hasn't run its cancel yet, and becomes the one its handle
-   * follows. Where every Cancel command follows, the handle ends the same either way. Where one in
-   * between doesn't, the handle ends as that one did or as the newest did, depending on the pumps.
-   */
+  /** Checks every settled handle against what its command did. */
   private fun checkOutcomes() {
     commands.forEach { command ->
       val handle = command.handle ?: return@forEach
       val name = "the handle of command ${command.index}"
       val own = commands[command.joined ?: command.index]
-      if (config.dispatch == Dispatch.Stepped && own.spec.follows && own.spec.key in mixedKeys) {
-        return@forEach
-      }
       if (command.rejected) {
         assertThat(handle.letter, name).isEqualTo('x')
       } else if (own.settled) {
