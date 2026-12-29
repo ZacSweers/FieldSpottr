@@ -50,6 +50,8 @@ tasks.named<Test>("jvmTest") {
   // and one file serves the task because it runs its tests in one JVM.
   val lincheckLog = "build/lincheck/lincheck.log"
   systemProperty("lincheck.logFile", lincheckLog)
+  // The tests read warnings too, so no environment setting gets to turn them off
+  systemProperty("lincheck.logLevel", "WARN")
   val staleLog = layout.projectDirectory.file(lincheckLog).asFile
   doFirst { staleLog.delete() }
 

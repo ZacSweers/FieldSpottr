@@ -17,21 +17,36 @@ import java.io.RandomAccessFile
  * Lincheck also runs a class it can't rewrite as it is, and logs a warning. It tries no thread
  * switch inside such a class, so a race over that class's code passes unchecked. Lincheck rewrites
  * a class once for the whole test JVM, so this fails on that warning from any earlier run too.
+ *
+ * Both checks need Lincheck to log warnings, which is its default. A `lincheck.logLevel` above that
+ * fails the run.
  */
 internal fun failOnLincheckError(check: () -> Unit) {
   val path =
     checkNotNull(System.getProperty(LOG_FILE_PROPERTY)) {
       "Run Lincheck tests through Gradle, which sets the $LOG_FILE_PROPERTY system property"
     }
+  val level = System.getProperty(LOG_LEVEL_PROPERTY)?.uppercase()
+  check(level == null || level in LEVELS_WITH_WARNINGS) {
+    "$LOG_LEVEL_PROPERTY is $level, which hides the warnings this check reads"
+  }
   val log = File(path)
   // Lincheck creates the file when it first logs, so it can be missing here
   val before = log.length()
   check()
+  // Lincheck empties the file when it first logs. A shorter file is all new, like a stale log that
+  // the build couldn't delete.
+  val from =
+    if (log.length() < before) {
+      0
+    } else {
+      before
+    }
   val added =
-    if (log.length() > before) {
+    if (log.length() > from) {
       RandomAccessFile(log, "r").use { file ->
-        file.seek(before)
-        ByteArray((file.length() - before).toInt()).also(file::readFully).decodeToString()
+        file.seek(from)
+        ByteArray((file.length() - from).toInt()).also(file::readFully).decodeToString()
       }
     } else {
       ""
@@ -60,10 +75,19 @@ internal fun failOnLincheckError(check: () -> Unit) {
 }
 
 private const val LOG_FILE_PROPERTY = "lincheck.logFile"
+private const val LOG_LEVEL_PROPERTY = "lincheck.logLevel"
 private const val ERROR_TAG = "[ERROR]"
 
+/** The values of `lincheck.logLevel` that still log a warning. */
+private val LEVELS_WITH_WARNINGS = setOf("VERBOSE", "DEBUG", "INFO", "WARN")
+
 /**
- * What Lincheck 4.0 logs for a class that it may run without its own instrumentation: the first
- * when its rewrite of a class throws, the second when the JVM refuses the rewritten class.
+ * What Lincheck 4.0 logs for a class that it runs without its own instrumentation: the first when
+ * its rewrite of a class throws, the second when the JVM refuses the rewritten class.
+ *
+ * The second reads "Failed to retransform classes in batch", and says that Lincheck retries each
+ * class. No line follows when the retry returns, but the class is still unchanged. Lincheck
+ * rewrites a class when something asks for it, the failed batch used that request up, and so the
+ * retry hands the JVM the class as it was.
  */
 private val UNCHECKED_CLASS = listOf("Unable to transform", "Failed to retransform")
