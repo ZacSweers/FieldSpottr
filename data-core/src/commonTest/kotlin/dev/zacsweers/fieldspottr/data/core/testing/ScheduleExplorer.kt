@@ -140,6 +140,9 @@ internal class ScheduleExplorer<W>(
     val failures = ArrayList<ScheduleFailure>()
     val covered = covers.keys.associateWithTo(LinkedHashMap()) { 0 }
     while (pending.isNotEmpty()) {
+      // The schedule leaves the list before anything of the test's runs. A cover that throws on
+      // the first state would else leave it there, and this loop would never end.
+      val first = pending.removeLast()
       val taken = ArrayList<String>()
       val reached = HashSet<String>()
       val run = Run()
@@ -147,7 +150,7 @@ internal class ScheduleExplorer<W>(
         note(run.world, reached)
         // An earlier run checked every step of these but the last, which is new. Checking them all
         // again keeps a check that remembers what it saw in step with the steps.
-        for (name in pending.removeLast()) {
+        for (name in first) {
           // The name goes in first, so a step that throws is part of the schedule that failed
           taken += name
           run.take(name)

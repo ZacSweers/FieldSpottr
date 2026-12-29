@@ -100,6 +100,28 @@ class ScheduleExplorerTest {
     assertThat(found.failures.map { it.steps }).containsExactly(listOf("a", "break"))
   }
 
+  /** The cover throws three times. Only the first schedule meets it, so only one may fail. */
+  @Test
+  fun `a cover that throws on the first state fails one schedule`() = runTest {
+    val steps = Steps()
+    var throwsLeft = 3
+    val found =
+      explorer(
+          steps.once("a"),
+          covers =
+            mapOf(
+              "throws" to
+                {
+                  check(throwsLeft-- <= 0) { "the cover threw" }
+                  true
+                }
+            ),
+        )
+        .explore()
+
+    assertThat(found.failures.map { it.steps }).containsExactly(emptyList<String>())
+  }
+
   @Test
   fun `a schedule cut off at the step limit is no pass`() = runTest {
     val again = ScheduleAction<Steps>("again", { true }) { it.ran += "again" }
