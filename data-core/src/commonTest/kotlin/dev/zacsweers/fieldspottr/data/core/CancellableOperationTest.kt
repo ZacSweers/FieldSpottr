@@ -84,14 +84,14 @@ class CancellableOperationTest {
     handle.cancel()
     testScheduler.runCurrent()
     assertThat(sawCancellation).isTrue()
-    // Still unwinding, so the handle has not settled
+    // Still unwinding, so the handle hasn't settled
     handle.assertRunning()
     assertThat(cleanedUp).isFalse()
 
     finishCleanup.complete(Unit)
     assertThat(handle.await()).isEqualTo(OperationState.Cancelled)
     assertThat(cleanedUp).isTrue()
-    // Cancellation is not a failure, so the failure handler hears nothing
+    // Cancellation isn't a failure, so the failure handler hears nothing
     data.assertNoFailures()
   }
 
@@ -171,7 +171,7 @@ class CancellableOperationTest {
     testScheduler.runCurrent()
     a.assertRunning()
 
-    // Waits for A's cleanup, as a newer command always does. Its plain handle cannot cancel it.
+    // Waits for A's cleanup, as a newer command always does. Its plain handle can't cancel it.
     val b = searches.run { ran += "B" }
     assertThat(b is CancellableOperation).isFalse()
     testScheduler.runCurrent()

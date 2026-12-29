@@ -133,7 +133,7 @@ class InMemoryQueryStoreTest {
 
     stores("a").write("a", START)
     stores("b").write("b", START + 1.hours)
-    // B is collected and a is not, so a goes although it is the only key over the cap
+    // B is collected and a isn't, so a goes although it's the only key over the cap
     assertThat(stores.size).isEqualTo(1)
     assertThat(stores("a").data.value).isEqualTo(null)
 

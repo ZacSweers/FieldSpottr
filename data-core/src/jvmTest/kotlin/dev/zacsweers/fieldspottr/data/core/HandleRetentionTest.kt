@@ -250,7 +250,7 @@ class HandleRetentionTest {
   @Test
   fun `a runner does not keep a cancelled command once it settles ahead of a running one`() =
     runTest {
-      // A scope of its own, so a walk from the runner cannot reach this test's locals through a
+      // A scope of its own, so a walk from the runner can't reach this test's locals through a
       // parent job
       val owner = CoroutineScope(StandardTestDispatcher(testScheduler) + Job())
       val actions = RealActionRunner(owner, onFailure = {})
@@ -439,7 +439,7 @@ private class ResponseException(val response: ByteArray) : Exception("Rejected")
 
 /**
  * Whether [target] is reachable from this object through instance fields, arrays, collections, maps
- * and atomic references. JDK fields that reflection cannot open are read through those interfaces
+ * and atomic references. JDK fields that reflection can't open are read through those interfaces
  * instead.
  */
 internal fun Any.reaches(target: Any): Boolean {

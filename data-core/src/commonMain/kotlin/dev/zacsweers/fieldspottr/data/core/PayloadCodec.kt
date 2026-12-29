@@ -61,8 +61,8 @@ val DefaultPayloadFormat: SerialFormat = Json { ignoreUnknownKeys = true }
 
 /**
  * [decode] of [encoded], or the failure it threw. A durable store decodes each row on its own this
- * way, so one row that does not decode never hides the others. A [CancellationException] propagates
- * to the caller. It says nothing about [encoded], so its row is never recorded as one that does not
+ * way, so one row that doesn't decode never hides the others. A [CancellationException] propagates
+ * to the caller. It says nothing about [encoded], so its row is never recorded as one that doesn't
  * decode.
  */
 fun <E> PayloadCodec<E>.decodeCatching(encoded: String): Result<E> =
@@ -75,12 +75,13 @@ fun <E> PayloadCodec<E>.decodeCatching(encoded: String): Result<E> =
   }
 
 /**
- * The rows a durable store left out of its reads because their payloads do not decode, and the
+ * The rows a durable store left out of its reads because their payloads don't decode, and the
  * listener that hears of each one, as [OutboxStore.onUndecodable] describes. A row met while no
- * listener is set waits here until one is. It holds one entry per such row, since rows this process
- * writes always decode, and [clear] empties it once the store deleted every row. A row id never
- * comes back once its row is deleted, so an id recorded by a read that overlapped the delete only
- * skips nothing.
+ * listener is set waits here until one is.
+ *
+ * It holds one entry per such row. This process adds no such rows, since the ones it writes always
+ * decode. [clear] empties it once the store deleted every row. A deleted row's id is never used
+ * again, so an id that a read recorded while it overlapped the delete does no harm.
  */
 @OptIn(ExperimentalAtomicApi::class)
 class UndecodableRows {
@@ -142,8 +143,8 @@ class UndecodableRows {
   /** A listener, compared by identity, so closing one never removes another. */
   private class Listener(private val report: (id: EntryId, cause: Throwable) -> Unit) {
     /**
-     * Hands row [id] to [report]. A throw from [report] is dropped, so it never fails the read that
-     * met the row, and each waiting row still gets its own call.
+     * Hands row [id] to [report]. It drops an exception from [report], so a throw never fails the
+     * read that met the row, and each waiting row still gets its own call.
      */
     fun deliver(id: EntryId, cause: Throwable) {
       try {
@@ -184,7 +185,7 @@ val OutboxStatus.storedCause: String?
 
 /**
  * The status a durable store wrote as [storedName], with [cause] for a failed row. A name this
- * version does not know, such as one a newer version wrote, reads as Failed, so the row stays
+ * version doesn't know, such as one a newer version wrote, reads as Failed, so the row stays
  * visible and can be retried or discarded.
  */
 fun OutboxStatus(storedName: String, cause: String? = null): OutboxStatus =

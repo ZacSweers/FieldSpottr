@@ -50,11 +50,12 @@ class ClearPublicationTest {
     val armedAmong = AtomicReference<Set<Job>>(emptySet())
     val firstJobFinished = CountDownLatch(1)
     val returnFromFirstSubmission = CountDownLatch(1)
-    // Runs work on Default, and holds the next call from another thread that dispatches a job
-    // started after the barrier was armed, until released. The clear itself resumes the query's
-    // watcher from this thread, and the watcher's recheck is the first new job after that. A job
-    // that already ran, like the watcher's backoff timer, can resume from another thread at any
-    // time, so the barrier skips it.
+    // Runs work on Default. Once the barrier is armed, it holds the next call from another thread
+    // that dispatches a job started after that, until the test releases it.
+    //
+    // The clear itself resumes the query's watcher from this thread, and the watcher's recheck is
+    // the first new job after that. A job that already ran, like the watcher's backoff timer, can
+    // resume from another thread at any time, so the barrier skips it.
     val dispatcher =
       object : CoroutineDispatcher() {
         override fun dispatch(context: CoroutineContext, block: Runnable) {
@@ -138,7 +139,7 @@ class ClearPublicationTest {
           check(unrelatedResumed.await(WAIT_SECONDS, TimeUnit.SECONDS))
           store.clear()
           check(firstJobFinished.await(WAIT_SECONDS, TimeUnit.SECONDS))
-          // The recheck finished on Default, and its submitter has not returned from dispatch yet
+          // The recheck finished on Default, and its submitter hasn't returned from dispatch yet
           assertThat(query.status.value).isEqualTo(FetchStatus.Failed(failure))
           assertThat(attempts.get()).isEqualTo(1)
           assertThat(reported.get()).isEqualTo(1)

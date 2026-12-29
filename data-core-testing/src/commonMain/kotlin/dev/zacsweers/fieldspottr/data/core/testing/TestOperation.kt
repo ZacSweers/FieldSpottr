@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * A handle the test settles by hand, for a fake that returns [Operation], like a repository fake
  * that a presenter test drives. It starts Queued. [start] moves it to Running and is optional.
+ *
  * Settling it twice throws, since that means the fake is wrong. Each move is one compare-and-set,
  * so when two threads settle it at once, exactly one wins and the other throws.
  */

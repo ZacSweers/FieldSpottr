@@ -18,7 +18,7 @@ internal class Events<out L : Any>(val listener: L, val scope: CoroutineScope) {
   }
 }
 
-/** [listener] as [Events], or null when it is [none], so its part does no listener work. */
+/** [listener] as [Events], or null when it's [none], so its part does no listener work. */
 internal fun <L : Any> eventsOf(scope: CoroutineScope, listener: L, none: L): Events<L>? =
   if (listener === none) {
     null

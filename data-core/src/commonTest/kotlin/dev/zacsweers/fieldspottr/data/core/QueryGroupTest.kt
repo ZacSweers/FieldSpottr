@@ -177,7 +177,7 @@ class QueryGroupTest {
     val refresh = schools.refresh()
     runCurrent()
 
-    // The answer from before the completion is being stored when the write wants to edit
+    // The store is still writing the answer from before the completion when the write wants to edit
     val write = completeTask(rows)
     runCurrent()
     store.release()
@@ -186,7 +186,7 @@ class QueryGroupTest {
     write.assertSucceeded()
     refresh.assertSucceeded()
     assertThat(rows.count()).isEqualTo(server.count)
-    // The answer was stored before the write started, so it is not asked again
+    // The store took the answer before the write started, so the fetch doesn't ask again
     assertThat(fetch.callCount).isEqualTo(1)
   }
 
@@ -788,7 +788,7 @@ class QueryGroupTest {
     runCurrent()
     request.fail()
     runCurrent()
-    // It does not wait for the write to settle
+    // It doesn't wait for the write to settle
     refresh.assertFailed<ServerFailure>()
     assertThat(schools.status.value).isInstanceOf<FetchStatus.Failed>()
 
@@ -878,7 +878,7 @@ class QueryGroupTest {
       order += "save"
       server.answer()
     }
-    // Called after the save, so the save does not wait for it
+    // Called after the save, so the save doesn't wait for it
     val third = data.write(group) { order += "third write" }
     runCurrent()
     gate.complete(Unit)
@@ -967,7 +967,7 @@ class QueryGroupTest {
     assertThat(rows.count()).isEqualTo(server.count)
   }
 
-  /** One request lands in time and one does not, so the wait is not started over in between. */
+  /** One request lands in time and one doesn't, so the wait doesn't start over in between. */
   @Test
   fun `a request that outlasts the wait of a write is sent again after it`() = runTest {
     setUp(waitForFetches = 10.seconds)
@@ -1688,7 +1688,7 @@ class QueryGroupTest {
     assertThat(schools.status.value).isEqualTo(Idle)
   }
 
-  // Work of a group cannot wait for other work of the group
+  // Work of a group can't wait for other work of the group
 
   @Test
   fun `awaiting work of the group inside a write throws`() = runTest {
@@ -2133,9 +2133,9 @@ private class FailingWriteStore(private val rows: InMemoryQueryStore<Counted>) :
 
 /** When a held request reads the server. */
 private enum class Read {
-  /** As it is sent, so it misses what changes while it waits. */
+  /** As it's sent, so it misses what changes while it waits. */
   OnSend,
-  /** As it is released, so it holds what changed while it waited. */
+  /** As it's released, so it holds what changed while it waited. */
   OnRelease,
 }
 

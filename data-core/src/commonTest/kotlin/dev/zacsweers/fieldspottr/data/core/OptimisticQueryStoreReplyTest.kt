@@ -37,7 +37,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.KSerializer
 
 /**
- * A server answer on an optimistic store, while its commit has not written it to the base store yet
+ * A server answer on an optimistic store, while its commit hasn't written it to the base store yet
  * and after the base store dropped it.
  */
 class OptimisticQueryStoreReplyTest {
@@ -82,7 +82,7 @@ class OptimisticQueryStoreReplyTest {
 
   /**
    * Base 0 and a pending +1, which the server answers with 1. Only the +1 applied again on top of
-   * the answer, once it is on record, could show 2.
+   * the answer, once it's on record, could show 2.
    */
   @Test
   fun `a server answer on record never shows the change again on top`() = runTest {
@@ -145,8 +145,8 @@ class OptimisticQueryStoreReplyTest {
   }
 
   /**
-   * A +1 sent before the count opened, whose stored answer cannot be decoded, then a fetch that
-   * read the server before the send. The folded value is an estimate, so the truth stays stale.
+   * A +1 sent before the count opened, whose stored answer can't be decoded, then a fetch that read
+   * the server before the send. The folded value is an estimate, so the truth stays stale.
    */
   @Test
   fun `an older fetch that folds in a change with an unknown answer leaves the truth stale`() =
@@ -276,7 +276,7 @@ class OptimisticQueryStoreReplyTest {
       sets.mutate("a", 1).awaitSucceeded()
       runCurrent()
       assertThat(stores("a").data.value).isEqualTo(Fetched(1, fetchedAt = null))
-      // A fetch that starts in the send's last millisecond cannot prove it read the change
+      // A fetch that starts in the send's last millisecond can't prove it read the change
       advanceTimeBy(1.seconds)
       queries.requestFetch("a", force = false).awaitSucceeded()
       runCurrent()
@@ -349,7 +349,7 @@ class OptimisticQueryStoreReplyTest {
   /**
    * The answer of 1, whose commit fails to read its row once, so it writes no record. A fetch of 3
    * from after the send lands before the commit runs again and finds it. The commit's record then
-   * keeps the answer of 1, which is older than the fetched value, so it does not show once that
+   * keeps the answer of 1, which is older than the fetched value, so it doesn't show once that
    * value is dropped.
    */
   @Test

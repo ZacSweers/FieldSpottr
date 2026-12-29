@@ -50,7 +50,7 @@ class ReadMarkerRepository(
 
   private data object Flush
 
-  /** Channels whose newest read marker the server has not acknowledged yet. */
+  /** Channels whose newest read marker the server hasn't acknowledged yet. */
   val unsynced: Flow<Set<String>> = pending.map { it.keys }.distinctUntilChanged()
 
   @IgnorableReturnValue

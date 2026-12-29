@@ -15,7 +15,7 @@ import kotlinx.coroutines.CompletableDeferred
 /**
  * What a test fetch records: each call, the calls that were cancelled, and how many ran at once. It
  * can also hold calls until the test releases them. [TestFetch] and [TestKeyedFetch] build on it.
- * Every record is safe to write from any thread, since a fetch can run on an I/O dispatcher.
+ * Every record is safe to write from any thread, since a fetch can run on an IO dispatcher.
  */
 @OptIn(ExperimentalAtomicApi::class)
 abstract class FetchRecorder<K> internal constructor() {

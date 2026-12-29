@@ -8,10 +8,10 @@ package dev.zacsweers.fieldspottr.data.core
  * that mixes both outcomes needs this type.
  */
 sealed interface Delivery<out T> {
-  /** Nothing. The change is applied to the truth with `apply`. */
+  /** The server answered with nothing. An optimistic store applies the change to its base value. */
   data object Acknowledged : Delivery<Nothing>
 
-  /** The value the server holds now. It replaces the truth as fresh data. */
+  /** The value the server holds now. It replaces the base value as fresh data. */
   data class Replaced<out T>(val value: T) : Delivery<T>
 }
 
@@ -21,9 +21,10 @@ sealed interface Delivery<out T> {
  * can wait for a handle to attach.
  *
  * Build one with [OutboxKey.Plain.sender] for acknowledgements, [OutboxKey.Replying.sender] for a
- * full replacement, or [OutboxKey.Replying.deliveringSender] when the server supports both. Move
- * blocking work to an I/O dispatcher. Throw [PermanentFailure] to end delivery for an unrecoverable
- * rejection.
+ * full replacement, or [OutboxKey.Replying.deliveringSender] when the server supports both.
+ *
+ * In the send, move blocking work to an IO dispatcher. Throw [PermanentFailure] to end delivery for
+ * an unrecoverable rejection.
  */
 class OutboxSender<E>
 internal constructor(
@@ -36,9 +37,9 @@ internal constructor(
   /** Decides whether a failed send retries and when, or null for the factory's policy. */
   internal val retry: RetryPolicy?,
   /**
-   * Hears the drain's failures: the failure that ends an entry for good, once per entry, entries
-   * that cannot be decoded, store errors in the drain and a retry policy that throws. A send that
-   * fails and will retry is not reported. Null uses the factory's handler.
+   * Hears the drain's failures. Those are the failure that ends an entry for good (once per entry),
+   * entries that can't be decoded, store errors in the drain and a retry policy that throws. It
+   * doesn't hear of a send that fails and will retry. Null uses the factory's handler.
    */
   internal val onFailure: ((Throwable) -> Unit)?,
 ) {

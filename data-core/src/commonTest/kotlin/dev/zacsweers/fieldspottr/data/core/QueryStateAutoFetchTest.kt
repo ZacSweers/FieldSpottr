@@ -342,7 +342,7 @@ class QueryStateAutoFetchTest {
   }
 
   /**
-   * Refreshes [query] a minute after [START], over a stored 0 that is fresh, and checks that its
+   * Refreshes [query] a minute after [START], over a stored 0 that's fresh, and checks that its
    * `stateAutoFetch` shows exactly the old value idle, then fetching, then the new value idle.
    */
   private suspend fun TestScope.assertRefreshSequence(query: DataQuery<Int>) {
@@ -452,7 +452,7 @@ class QueryStateAutoFetchTest {
 
     query.dataAutoFetch.test {
       assertThat(awaitItem()).isEqualTo(Fetched(listOf("a"), START))
-      // Like an optimistic change over a truth that did not change
+      // Like an optimistic change over a truth that didn't change
       emitted.emit(Fetched(listOf("a", "b"), START))
       assertThat(awaitItem()).isEqualTo(Fetched(listOf("a", "b"), START))
       emitted.emit(Fetched(listOf("a", "b"), START, invalidated = true))

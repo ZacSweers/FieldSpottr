@@ -16,11 +16,12 @@ import kotlinx.coroutines.flow.flow
  * like a database store that runs its calls on another dispatcher.
  *
  * Collectors see each change [lag] late. A collection's first value is what was stored when it
- * began, and comes [firstReadTakes] later, at once by default. Both are read when a collection
- * begins, so a test can give later ones another delay. Every write and clear returns
- * [writeReturnsAfter] after it changed [delegate], so its collectors can see the new value before
- * the writer goes on. Writes change [delegate] at once, so a query's status can change before its
- * collectors see the write that went with it.
+ * began, and comes [firstReadTakes] later, at once by default. The store reads both delays when a
+ * collection begins, so a test can give later ones another delay.
+ *
+ * Every write and clear returns [writeReturnsAfter] after it changed [delegate], so its collectors
+ * can see the new value before the writer goes on. Writes change [delegate] at once, so a query's
+ * status can change before its collectors see the write that went with it.
  *
  * It implements the conditional forms itself, without `by` delegation, so the default [write] and
  * [clear] and the value and time extensions all reach them.

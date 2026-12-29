@@ -190,7 +190,7 @@ class SaveScopeTest {
         skip()
       }
       query.save { 2 }
-      // The answer came from a request sent after the invalidation, so it is not marked
+      // The answer came from a request sent after the invalidation, so it isn't marked
       val after = query.save {
         seen += current()
         skip()

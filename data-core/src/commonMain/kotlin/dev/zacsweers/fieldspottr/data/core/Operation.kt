@@ -44,7 +44,7 @@ sealed interface OperationState {
  * cancelling a waiter leaves the work running.
  *
  * A write can finish before a collector sees the new value. Derive optimistic UI from the observed
- * data so that completing the operation cannot briefly bring back the old value.
+ * data so that completing the operation can't briefly bring back the old value.
  */
 @SubclassOptInRequired(DelicateDataLayerApi::class)
 interface Operation {
@@ -52,9 +52,10 @@ interface Operation {
   val state: StateFlow<OperationState>
 
   /**
-   * Wait for the outcome. A failed operation returns [OperationState.Failed]. Use [awaitOrThrow] to
-   * propagate the failure. A cancelled caller gets a `CancellationException` even when the
-   * operation has already finished. A caller that only waits for the end can drop the result.
+   * Wait for the outcome. A failed operation returns [OperationState.Failed], so use [awaitOrThrow]
+   * to propagate the failure. A caller that only waits for the end can drop the result.
+   *
+   * A cancelled caller gets a `CancellationException` even when the operation has already finished.
    *
    * @throws IllegalStateException if a command waits for itself or for a command queued behind it
    *   on the same key, or if work of a [QueryGroup] waits for other unsettled work of that group.
@@ -105,9 +106,9 @@ interface Operation {
 @SubclassOptInRequired(DelicateDataLayerApi::class)
 interface CancellableOperation : Operation {
   /**
-   * Prevent a queued command from starting or cancel a running command. Returns immediately.
-   * [await] returns [OperationState.Cancelled] after cleanup. The next command can then run.
-   * Cancellation skips failure reporting.
+   * Prevent a queued command from starting or cancel a running command. The call returns
+   * immediately. After cleanup, [await] returns [OperationState.Cancelled] and the next command can
+   * run. Cancellation skips failure reporting.
    *
    * Safe to call repeatedly from any thread. Completed commands keep their outcome.
    */

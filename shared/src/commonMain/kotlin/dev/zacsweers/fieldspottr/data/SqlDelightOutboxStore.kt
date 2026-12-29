@@ -41,18 +41,19 @@ import okio.utf8Size
 
 /**
  * Every outbox's rows in the app's database, one partition of the `outboxRow` table per name.
- * [queries] opens the generated queries on first use, for a database that opens lazily. A database
- * already open passes its queries to the other constructor.
+ * [queries] opens the generated queries on first use, for a database that opens lazily. If your
+ * database is already open, pass its queries to the other constructor.
  *
  * Rows outlive app updates, so change a payload class with care, as
  * [DataStoreOutboxStores][dev.zacsweers.fieldspottr.data.core.DataStoreOutboxStores] describes.
  *
  * Android reads each row through a cursor window of about 2 MB, and no query can read a row larger
  * than the window. So no row holds a payload with its keys, or an answer, larger than
- * [maxTextBytes]. An insert above that throws, so the outbox undoes its change and fails its
- * handle. A larger answer fails to encode, so the outbox reports it and stores the answer as
- * unknown. A row an older version stored above the cap still cannot be read on Android until
- * [clearAll] deletes it.
+ * [maxTextBytes].
+ *
+ * An insert above that limit throws, so the outbox undoes its change and fails its handle. A larger
+ * answer fails to encode, so the outbox reports it and stores the answer as unknown. A row an older
+ * version stored above the cap still can't be read on Android until [clearAll] deletes it.
  */
 class SqlDelightOutboxStores(
   private val queries: suspend () -> OutboxRowQueries,
@@ -64,7 +65,7 @@ class SqlDelightOutboxStores(
   /** The largest payload with its keys, and the largest answer, a row holds, in UTF-8 bytes. */
   private val maxTextBytes: Int = MAX_OUTBOX_TEXT_BYTES,
 ) : OutboxStores {
-  /** Over a database that is already open. */
+  /** Over a database that's already open. */
   constructor(
     queries: OutboxRowQueries,
     io: CoroutineDispatcher,
@@ -109,8 +110,8 @@ class SqlDelightOutboxStores(
   override suspend fun clearAll() {
     withContext(io) {
       val _ = queries().deleteAll()
-      // Right after the delete, with no suspension between, so a cancelled caller cannot skip them.
-      // A failed delete skips them, so the rows that did not decode stay reported.
+      // Right after the delete, with no suspension between, so a cancelled caller can't skip them.
+      // A failed delete skips them, so the rows that didn't decode stay reported.
       for (store in opened.stores) {
         store.forgetUndecodable()
         store.recordCleared()
@@ -124,7 +125,7 @@ class SqlDelightOutboxStores(
  * table from OutboxRow.sq, and [outbox] identifies this outbox's rows, so a new outbox needs no
  * schema change. Concurrent writes from different keys rely on the driver to serialize them.
  *
- * Each row's payload decodes on its own, so a row that does not decode is handled as
+ * Each row's payload decodes on its own, so a row that doesn't decode is handled as
  * [OutboxStore.onUndecodable] describes.
  *
  * [changes] names only the writes made through this store, as [OutboxChangeLog] describes, so build
@@ -147,7 +148,7 @@ class SqlDelightOutboxStore<E>(
    */
   private val maxTextBytes: Int = MAX_OUTBOX_TEXT_BYTES,
 ) : OutboxStore<E> {
-  // The rows this store cannot decode, found by its reads
+  // The rows this store can't decode, found by its reads
   private val undecodable = UndecodableRows()
   // The rows this store's writes ended, for changes
   private val ended = OutboxChangeLog()
@@ -249,7 +250,7 @@ class SqlDelightOutboxStore<E>(
       queries().owedOnKey(outbox, key).executeAsList().mapNotNull { it.toEntryOrNull() }
     }
 
-  // An id that is not one of ours finds no row, so its handle settles Cancelled
+  // An id that isn't one of ours finds no row, so its handle settles Cancelled
   override fun entry(id: EntryId): Flow<OutboxEntry<E>?> = flow {
     emitAll(
       queriesOnIo().byId(outbox, id.value).asFlow().map {
@@ -263,7 +264,7 @@ class SqlDelightOutboxStore<E>(
   /**
    * One query per change. SQLite walks the outbox's entries in the `outboxRow_key` index, which
    * holds no payloads, and returns one row per key, so a change decodes about one payload per key.
-   * A head that does not decode is stepped past with one more query.
+   * A head that doesn't decode is stepped past with one more query.
    */
   override fun heads(): Flow<List<OutboxEntry<E>>> = flow {
     val queries = queriesOnIo()
@@ -319,15 +320,18 @@ class SqlDelightOutboxStore<E>(
     return null
   }
 
-  /** Settled more than keepSettledFor ago. It reads as absent until the next insert deletes it. */
+  /**
+   * Settled more than keepSettledFor ago. It reads as absent until the next insert or update
+   * deletes it.
+   */
   private fun OutboxRow.isExpired(): Boolean = settledAt != null && settledAt < cutoff()
 
   private fun cutoff(): Long = (clock.now() - keepSettledFor).toEpochMilliseconds()
 
   /**
-   * This row as an entry, or null when its payload does not decode. A row known not to decode is
-   * skipped without decoding. A row that is not done and fails to decode is recorded in
-   * [undecodable].
+   * This row as an entry, or null when its payload doesn't decode. It skips a row that's known not
+   * to decode without decoding it. When a row that isn't done fails to decode, it records the row
+   * in [undecodable].
    */
   private fun OutboxRow.toEntryOrNull(): OutboxEntry<E>? {
     val entryId = EntryId(id)

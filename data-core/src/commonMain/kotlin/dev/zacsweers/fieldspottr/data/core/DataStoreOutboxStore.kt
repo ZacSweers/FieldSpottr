@@ -67,8 +67,8 @@ internal data class OutboxLog(val rows: List<Row> = emptyList()) {
 }
 
 /**
- * Reads and writes the log as JSON. Fields this version does not know, like ones a newer version
- * added, are ignored. A log that does not parse at all throws [CorruptionException], which the
+ * Reads and writes the log as JSON. It ignores fields this version doesn't know, like ones a newer
+ * version added. A log that doesn't parse at all throws [CorruptionException], which the
  * DataStore's corruption handler turns into an empty log.
  */
 private object OutboxLogSerializer : OkioSerializer<OutboxLog> {
@@ -97,14 +97,15 @@ private object OutboxLogSerializer : OkioSerializer<OutboxLog> {
 
 /**
  * The DataStore behind one outbox. DataStore allows one active instance per file, so build it once
- * per outbox per process. A graph-scoped repository does this by construction. DataStore does its
- * file I/O in [scope], so give it a dispatcher that suits blocking I/O, like the app scope plus an
- * I/O dispatcher. Cancelling [scope] releases the file.
+ * per outbox per process. A graph-scoped repository already does this.
  *
- * A file that does not parse as a log at all, like one cut short by a full disk, is replaced with
- * an empty log. Its rows are lost then, so their changes never send and their reverts never run.
- * The rest of the outbox keeps working. A single row whose payload no longer decodes is kept, as
- * [OutboxStore.onUndecodable] describes.
+ * DataStore does its file I/O in [scope], so give [scope] a dispatcher that suits blocking I/O,
+ * like the app scope plus an IO dispatcher. Cancelling [scope] releases the file.
+ *
+ * When a file doesn't parse as a log at all, like one cut short by a full disk, an empty log
+ * replaces it. Its rows are lost then, so their changes never send and their reverts never run, but
+ * the rest of the outbox keeps working. If only a single row's payload no longer decodes, the store
+ * keeps that row, as [OutboxStore.onUndecodable] describes.
  */
 internal fun outboxDataStore(
   scope: CoroutineScope,
@@ -118,25 +119,28 @@ internal fun outboxDataStore(
   )
 
 /**
- * One DataStore file per outbox under [directory]. Suits an outbox of a few dozen rows that rewrite
- * as a whole. DataStore does its file I/O in [scope], so give it a dispatcher that suits blocking
- * I/O, like the app scope plus an I/O dispatcher; cancelling [scope] releases the files. A name
- * becomes one file name in [directory], with any character but letters, digits, `-`, `_` and `.`
- * written as `%XX`, so no name reaches outside it. Names that differ only in case would share one
- * file on a file system that ignores case, like on iOS and macOS, so [open] throws
+ * One DataStore file per outbox under [directory]. Each change rewrites the whole file, so it suits
+ * an outbox of a few dozen rows.
+ *
+ * DataStore does its file I/O in [scope], so give [scope] a dispatcher that suits blocking I/O,
+ * like the app scope plus an IO dispatcher. Cancelling [scope] releases the files.
+ *
+ * A name becomes one file name in [directory], with any character but letters, digits, `-`, `_` and
+ * `.` written as `%XX`, so no name reaches outside it. Names that differ only in case would share
+ * one file on a file system that ignores case, like on iOS and macOS, so [open] throws
  * [IllegalArgumentException] for the second such name.
  *
  * Build one set per directory, since DataStore allows one active instance per file. Each name gets
  * one store for as long as this set lives, and an outbox built again for that name gets the same
  * store.
  *
- * A file that does not parse as a log at all, like one cut short by a full disk, is replaced with
- * an empty log. Its rows are lost then, so their changes never send and their reverts never run,
- * while the rest of the outbox keeps working.
+ * When a file doesn't parse as a log at all, like one cut short by a full disk, an empty log
+ * replaces it. Its rows are lost then, so their changes never send and their reverts never run, but
+ * the rest of the outbox keeps working.
  *
  * Rows outlive app updates, so change a payload class with care. A new field needs a default value.
  * A renamed field needs `@JsonNames` with the old name, or a default. The default format ignores
- * fields the class no longer has. A single row that still fails to decode is kept, as
+ * fields the class no longer has. If a single row still fails to decode, the store keeps it, as
  * [OutboxStore.onUndecodable] describes.
  */
 @OptIn(ExperimentalAtomicApi::class)
@@ -186,16 +190,16 @@ class DataStoreOutboxStores(
   }
 
   /**
-   * Clears every outbox file under [directory]. A store this set has opened in this process owns
-   * its file through a DataStore, and only that DataStore may write the file, so such a store is
-   * cleared through it, also when it opens while the clear runs. A file left behind by an earlier
-   * process, which no store here has opened, is deleted directly. The directory reads and the
+   * Clears every outbox file under [directory]. Only the DataStore that opened a file may write it.
+   * So when this set has opened a store in this process, the clear goes through that store's
+   * DataStore, even when the store opens while the clear runs. It deletes a file directly when an
+   * earlier process left it behind and no store here has opened it. The directory reads and the
    * deletes run on the dispatcher of [scope], since they block.
    *
-   * A [directory] that does not exist holds no files, so only the opened stores are cleared. It
-   * counts as missing only when the nearest ancestor that can be listed does not list it. Any other
-   * failure to list it throws the listing's [IOException] before anything is deleted or cleared, so
-   * every row stays.
+   * A [directory] that doesn't exist holds no files, so this clears only the opened stores. The
+   * directory counts as missing only when the nearest ancestor that can be listed doesn't list it.
+   * Any other failure to list it throws the listing's [IOException] before anything is deleted or
+   * cleared, so every row stays.
    */
   override suspend fun clearAll() {
     // Only the dispatcher, so the work stays part of the caller's job
@@ -225,7 +229,7 @@ class DataStoreOutboxStores(
         }
       }
     }
-    // A store opened during the deletes kept its file, so it is cleared here
+    // A store opened during the deletes kept its file, so it's cleared here
     clearOpened()
   }
 
@@ -241,9 +245,9 @@ class DataStoreOutboxStores(
     opened.load().keys.mapTo(HashSet()) { "${fileName(it)}.outbox" }
 
   /**
-   * Whether the nearest ancestor that can be listed shows that [path] does not exist. Okio reports
-   * a missing directory and one it cannot read alike, and on JVM and Android its metadata is null
-   * for both, so only a listing tells them apart.
+   * Whether the nearest ancestor that can be listed shows that [path] doesn't exist. Okio reports a
+   * missing directory and one it can't read alike, and on JVM and Android its metadata is null for
+   * both, so only a listing tells them apart.
    */
   private fun isMissing(path: Path): Boolean {
     var child = path
@@ -289,7 +293,7 @@ private const val HEX = "0123456789ABCDEF"
 
 /**
  * Outbox rows in a DataStore file, kept across process death. Each row's payload decodes on its
- * own, so a row that does not decode is handled as [OutboxStore.onUndecodable] describes.
+ * own, so a row that doesn't decode is handled as [OutboxStore.onUndecodable] describes.
  */
 internal class DataStoreOutboxStore<E>(
   /** From [outboxDataStore], or one the app wires itself. */
@@ -373,7 +377,7 @@ internal class DataStoreOutboxStore<E>(
       .map { log -> log.rows.filter { it.settledAt == null }.mapNotNull { it.toEntryOrNull() } }
       .distinctUntilChanged()
 
-  // Decodes only the key's rows that are not done
+  // Decodes only the key's rows that aren't done
   override suspend fun owed(key: String): List<OutboxEntry<E>> =
     dataStore.data
       .first()
@@ -402,8 +406,8 @@ internal class DataStoreOutboxStore<E>(
     undecodable.listen(report)
 
   /**
-   * The head of each key in [log], or of [key] alone when it is not null. A row that fails to
-   * decode is skipped.
+   * The head of each key in [log], or of [key] alone when it isn't null. A row that fails to decode
+   * is skipped.
    */
   private fun headsOf(log: OutboxLog, key: String?): List<OutboxEntry<E>> {
     val heads = LinkedHashMap<String, OutboxEntry<E>>()
@@ -420,7 +424,7 @@ internal class DataStoreOutboxStore<E>(
 
   /** Drops every row, settled ones included, so each handle reads its row as absent. */
   suspend fun clear() {
-    // A started clear runs to the end, also when its caller is cancelled meanwhile. It forgets the
+    // A started clear runs to the end, even when its caller is cancelled meanwhile. It forgets the
     // rows found not to decode only once its write lands.
     currentCoroutineContext().ensureActive()
     withContext(NonCancellable) {
@@ -436,9 +440,9 @@ internal class DataStoreOutboxStore<E>(
   private fun cutoff(): Long = (clock.now() - keepSettledFor).toEpochMilliseconds()
 
   /**
-   * This row as an entry, or null when its payload does not decode. A row known not to decode is
-   * skipped without decoding. A row that is not done and fails to decode is recorded in
-   * [undecodable].
+   * This row as an entry, or null when its payload doesn't decode. It skips a row that's known not
+   * to decode without decoding it. When a row that isn't done fails to decode, it records the row
+   * in [undecodable].
    */
   private fun OutboxLog.Row.toEntryOrNull(): OutboxEntry<E>? {
     val entryId = EntryId(id)

@@ -162,7 +162,7 @@ class ActionJoinTest {
 
     assertThat(otherWork).isNotSameInstanceAs(fetch)
     assertThat(otherNote).isNotSameInstanceAs(fetch)
-    // A command without a join key is never joined
+    // Nothing joins a command without a join key
     assertThat(afterUnkeyed).isNotSameInstanceAs(unkeyed)
     release.complete(Unit)
   }

@@ -299,7 +299,8 @@ class KeyedDataQueriesTest {
 
     assertThat(values.dataAutoFetch("a").first { it != null }!!.value).isEqualTo("a#1")
     testScheduler.runCurrent()
-    // The unused query was dropped once its fetch settled, so this builds a new one over the store
+    // The set dropped the unused query once its fetch settled, so this builds a new one over the
+    // store
     assertThat(values.dataAutoFetch("a").first()!!.value).isEqualTo("a#1")
     // The stored value is fresh, so only the forced request fetches here
     values.requestFetch("a", force = true).await()
@@ -334,7 +335,7 @@ class KeyedDataQueriesTest {
       testScheduler.runCurrent()
       advanceTimeBy(1.minutes)
 
-      // Collected keys are never dropped, so neither write evicts the other key
+      // The store never drops a collected key, so neither write evicts the other key
       assertThat(fetch.calls).containsExactlyInAnyOrder("a", "b")
       assertThat(stores("a").data.value?.value).isEqualTo("a#1")
       assertThat(stores("b").data.value?.value).isEqualTo("b#1")
@@ -442,7 +443,7 @@ class KeyedDataQueriesTest {
     testScheduler.runCurrent()
 
     assertThat(values.invalidateAll().await()).isEqualTo(OperationState.Succeeded)
-    // A is in use, so its store is marked. B was not, so only the set's record covers it.
+    // A is in use, so the call marks its store. B isn't, so only the set's record covers it.
     assertThat(stores("a").data.value).isEqualTo(Fetched("a#1", START, invalidated = true))
     assertThat(stores("b").data.value).isEqualTo(Fetched("b#1", START))
     advanceTimeBy(1.minutes)

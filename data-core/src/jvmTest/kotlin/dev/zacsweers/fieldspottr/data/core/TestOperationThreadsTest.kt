@@ -13,7 +13,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.Test
 
-/** Moves one [TestOperation] from two threads at once, which a common test cannot do. */
+/** Moves one [TestOperation] from two threads at once, which a common test can't do. */
 class TestOperationThreadsTest {
   private val threads: ExecutorService = Executors.newFixedThreadPool(2)
 

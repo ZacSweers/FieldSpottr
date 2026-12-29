@@ -126,7 +126,7 @@ class QueryInvalidationTest {
 
       val after = query.invalidateAndRefresh()
       runCurrent()
-      // The old fetch cannot be stopped, so its command still unwinds and the new one waits
+      // The old fetch can't be stopped, so its command still unwinds and the new one waits
       before.assertRunning()
       assertThat(after).isNotSameInstanceAs(before)
       respond.complete(Unit)
@@ -147,7 +147,7 @@ class QueryInvalidationTest {
     val query = query(store)
     val refresh = query.refresh()
     runCurrent()
-    // The fetch has handed its value to the store, and the store has not stored it yet
+    // The fetch has handed its value to the store, and the store hasn't stored it yet
     assertThat(store.pending).isEqualTo(Fetched("old", START))
 
     val invalidation = query.invalidate()
@@ -303,7 +303,7 @@ class QueryInvalidationTest {
       advanceTimeBy(1.minutes)
 
       // A limit of sharing a store: the writer invalidates only the first query. The second
-      // query's fetch is not outdated, so once the mark lands it replaces the marked value with
+      // query's fetch isn't outdated, so once the mark lands it replaces the marked value with
       // its own, unmarked.
       store.update { Fetched("written", START + 1.minutes) }
       first.invalidate()
@@ -456,7 +456,7 @@ class QueryInvalidationTest {
     change.awaitSucceeded()
     runCurrent()
 
-    // A fetch that starts in the send's last millisecond cannot prove it read the change
+    // A fetch that starts in the send's last millisecond can't prove it read the change
     advanceTimeBy(1.seconds)
     query.requestFetch(force = false).awaitSucceeded()
     assertThat(fetches).isEqualTo(1)
@@ -526,7 +526,7 @@ class QueryInvalidationTest {
     change.awaitSucceeded()
     runCurrent()
 
-    // A fetch that starts in the send's last millisecond cannot prove it read the change
+    // A fetch that starts in the send's last millisecond can't prove it read the change
     advanceTimeBy(1.seconds)
     queries.requestFetch("a", force = false).awaitSucceeded()
     assertThat(calls).containsExactly("a")
@@ -667,7 +667,7 @@ class QueryInvalidationTest {
   }
 
   /**
-   * A store whose first fetch write waits, after the query handed it the value and before it is
+   * A store whose first fetch write waits, after the query handed it the value and before it's
    * stored, until [release]. It records each value it stores, so a test reads the exact order
    * without a collector that could miss one.
    */

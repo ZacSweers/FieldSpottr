@@ -15,31 +15,33 @@ import kotlinx.coroutines.flow.Flow
  *
  * An outbox reports policy errors and retries with a fallback delay. A query reports a policy
  * exception and uses [maxDelay] or one hour if unbounded. An error outside [Exception] fails the
- * query operation without setting a delay. The original fetch failure is still reported.
+ * query operation without setting a delay. The query still reports the original fetch failure.
  */
 interface RetryPolicy {
   /**
    * How long the entry waits after [failure] ended its [attempt]th attempt, counting from 1. Null
    * fails the entry now, which runs its revert. A wait longer than [maxDelay] is cut to it. For a
-   * query's fetches, null stops the fetches the query starts on its own until a requested fetch
-   * succeeds.
+   * query's fetches, null stops the fetches the query starts on its own until a requested fetch or
+   * a save succeeds, or until the device is back online after a failure made offline.
    */
   fun delayAfter(attempt: Int, failure: Throwable): Duration?
 
   /**
-   * The longest wait this policy asks for. The backoff deadline on an entry is wall-clock time, so
-   * a deadline written while the device clock was ahead can lie far in the future once the clock is
-   * corrected. The outbox never waits on an entry longer than this from when it starts waiting, so
-   * such an entry sends once this much time has passed. The default sets no bound.
+   * The longest wait this policy asks for. The default sets no bound.
+   *
+   * The backoff deadline on an entry is wall-clock time, so a deadline written while the device
+   * clock was ahead can lie far in the future once the clock is corrected. The outbox never waits
+   * on an entry longer than this from when it starts waiting, so such an entry sends once this much
+   * time has passed.
    */
   val maxDelay: Duration
     get() = Duration.INFINITE
 
   companion object {
     /**
-     * Retries every failure for which [retryable] returns true up to [maxAttempts] attempts in all,
-     * waiting [delayFor] the number of the attempt that failed, counting from 1. [maxDelay] bounds
-     * the waits as [RetryPolicy.maxDelay] describes.
+     * Retries every failure for which [retryable] returns true, up to [maxAttempts] attempts in
+     * all. [delayFor] gets the number of the attempt that failed, counting from 1, and returns the
+     * wait. [maxDelay] caps the wait as [RetryPolicy.maxDelay] describes.
      */
     operator fun invoke(
       maxAttempts: Int = Int.MAX_VALUE,
@@ -55,9 +57,9 @@ interface RetryPolicy {
      * passes while offline sends the entry on reconnect.
      *
      * [maxAttempts] limits the attempts in all, and [retryable] fails the entry at once for a
-     * failure that retrying cannot fix, like a 4xx response. Throw [PermanentFailure] from send for
+     * failure that retrying can't fix, like a 4xx response. Throw [PermanentFailure] from send for
      * the same effect. For a query's fetches, a failure that [retryable] rejects or that reaches
-     * [maxAttempts] stops the fetches the query starts on its own until a requested fetch succeeds.
+     * [maxAttempts] stops the fetches the query starts on its own, as [delayAfter] describes.
      */
     fun exponential(
       initial: Duration = 1.seconds,
@@ -97,7 +99,7 @@ private class FixedRetryPolicy(
 }
 
 /**
- * Thrown by a sender's send for a rejection that retrying cannot fix. The entry fails and its key
+ * Thrown by a sender's send for a rejection that retrying can't fix. The entry fails and its key
  * moves on.
  */
 class PermanentFailure(message: String, cause: Throwable? = null) : Exception(message, cause) {
@@ -105,10 +107,10 @@ class PermanentFailure(message: String, cause: Throwable? = null) : Exception(me
 }
 
 /**
- * An entry of the outbox [outbox] whose payload this app version cannot decode, like one stored
+ * An entry of the outbox [outbox] whose payload this app version can't decode, like one stored
  * before its payload class changed. [cause] is the decode error. The outbox leaves such an entry
- * out, and its store hands each one on once per store instance, as [OutboxStore.onUndecodable]
- * describes. The outbox reports one of these for each to its sender's failure handler.
+ * out. Each store object reports it once, as [OutboxStore.onUndecodable] describes, and the outbox
+ * passes it to the sender's failure handler as this exception.
  */
 class UnreadableEntryException(val outbox: String, val id: EntryId, cause: Throwable) :
   Exception("Outbox $outbox cannot decode the payload of row ${id.value}", cause)
@@ -122,11 +124,11 @@ class UnreadableEntryException(val outbox: String, val id: EntryId, cause: Throw
  * the oldest eligible entry on each key when online. [RetryPolicy] decides whether a failure should
  * retry. Failed entries remain available for [retry] or [discard] and allow the next entry to send.
  *
- * The sender's failure handler hears a failure for good once. A handle on that entry in the same
- * data scope carries the exception in its failure's cause chain, as long as the outbox still
- * remembers it: until the entry is retried or discarded, for the newest 64 such entries. A handle
- * from another data scope, like one [operation] returns after a restart, knows only the stored
- * text.
+ * When an entry fails for good, the sender's failure handler hears of it once. An operation on that
+ * entry in the same data scope carries the exception in its failure's cause chain while the outbox
+ * still remembers it. The outbox remembers the newest 64 such entries, each until it's retried or
+ * discarded. An operation from another data scope, like one [operation] returns after a restart,
+ * knows only the stored text.
  *
  * ```
  * Queued ──> Sending ── accepted ──────────> Sent
@@ -134,8 +136,9 @@ class UnreadableEntryException(val outbox: String, val id: EntryId, cause: Throw
  *                └───── permanent failure ─> Failed
  * ```
  *
- * The handle owns local changes. Once the insert commits, the sender can start or even finish
- * before [OutboxOperation.stored] completes. If insertion fails, the handle reverts the change.
+ * The outbox handle owns local changes. Once the insert commits, the sender can start or even
+ * finish before [OutboxOperation.stored] completes. If insertion fails, the handle reverts the
+ * change.
  *
  * ```
  * enqueue ──> apply(payload, id) ──> insert ──> stored
@@ -147,33 +150,38 @@ class UnreadableEntryException(val outbox: String, val id: EntryId, cause: Throw
  * ```
  *
  * A failed commit retries locally with backoff. Later local commits on that key wait. The sender
- * does not repeat a successful request just because its local commit failed.
+ * doesn't repeat a successful request just because its local commit failed.
  *
- * Delivery can repeat after a crash or an unsuccessful status write. A retry delay that could not
- * be written is written again before the entry sends, so the entry waits for it while the owner
- * lives. Send [EntryId.value] as the server's idempotency key. An operation follows one attempt
- * through its automatic retries. An explicit retry returns a new handle. Use [operation] to
- * reattach after restart. Cancellation of the owner ends its handles and leaves stored entries for
- * the next owner.
+ * Delivery can repeat after a crash or an unsuccessful status write. Send [EntryId.value] as the
+ * server's idempotency key. When the outbox can't write a retry delay, it writes it again before
+ * the entry sends, so the entry still waits while the owner lives.
+ *
+ * An operation follows one attempt through its automatic retries. An explicit [retry] returns a new
+ * operation. Use [operation] to reattach after a restart. Cancelling the owner cancels its
+ * unsettled operations and leaves stored entries for the next owner.
  */
 @SubclassOptInRequired(DelicateDataLayerApi::class)
 interface Outbox<E> {
   /**
-   * Entries neither Sent nor Discarded, oldest first. An entry that cannot be decoded is left out,
+   * Entries neither Sent nor Discarded, oldest first. An entry that can't be decoded is left out,
    * never sends and never blocks another entry. The sender's failure handler hears of it as an
    * [UnreadableEntryException], and every other call treats it as absent.
    */
   val entries: Flow<List<OutboxEntry<E>>>
 
   /**
-   * Applies the local change and inserts the row. An insert failure reverts the change.
-   * [OutboxOperation.stored] settles when insertion returns. Delivery can already have started or
-   * finished by then. The operation itself follows the send attempt current at that point.
+   * Applies the local change and inserts the row. If the insert fails, the outbox reverts the
+   * change.
+   *
+   * [OutboxOperation.stored] settles when insertion returns, and delivery can already have started
+   * or finished by then. The operation itself follows the send attempt current at that point.
    *
    * With [rejectKey], a queued, sending or failed row holding the same key blocks this call across
    * all lines, even after restart. A rejection runs neither apply nor revert and fails both handles
-   * with [CommandRejectedException]. No failure handler hears of it. The check reads the
-   * outstanding entries and is serialized within one data scope. Separate scopes can race.
+   * with [CommandRejectedException]. No failure handler hears of it.
+   *
+   * The check reads the outstanding entries. Checks within one data scope run one at a time, but
+   * separate scopes can race.
    */
   @IgnorableReturnValue
   fun enqueue(
@@ -184,22 +192,24 @@ interface Outbox<E> {
 
   /**
    * Requeues a failed entry with its attempts reset, or ends a backoff early. The handle follows
-   * the entry from here. A retried entry sends before later entries on its key, except an entry the
-   * drain has already read as the next to send. That entry goes first, also while it is still
-   * stored as Queued, so a retried older change can reach the server after a newer one.
+   * the entry from here.
+   *
+   * A retried entry sends before later entries on its key, with one exception. An entry the drain
+   * has already picked to send next goes first, even while it's still stored as Queued, so a
+   * retried older change can reach the server after a newer one.
    */
   @IgnorableReturnValue fun retry(id: EntryId): Operation
 
   /**
    * Discards a queued or failed entry and reverts its optimistic change, unless that already
    * happened. Fails instead when the drainer has already taken the entry, when the entry is sent,
-   * or when there is no entry.
+   * or when there's no entry.
    */
   @IgnorableReturnValue fun discard(id: EntryId): Operation
 
   /**
-   * Re-attaches to an entry by id, for example after process death. An unknown or pruned id settles
-   * Cancelled.
+   * Reattaches to an entry by id, for example after process death. For an unknown or pruned id, the
+   * operation settles Cancelled.
    */
   fun operation(id: EntryId): Operation
 }
@@ -214,12 +224,12 @@ fun <E> Outbox<E>.enqueue(
 
 /**
  * Follows one entry through delivery and automatic retries. Await [stored] for insertion or this
- * operation for acknowledgement. A fast delivery can finish before [stored] settles.
- * Acknowledgement can also precede local commit and observation.
+ * operation for acknowledgement. A fast delivery can finish before [stored] settles. The
+ * acknowledgement can also arrive before the local commit and before a collector sees the result.
  *
  * An apply error, insert error or admission rejection fails both handles. Discarding a queued entry
- * cancels delivery. Stopping the owner cancels unsettled handles. Stored entries remain eligible
- * for delivery when a new owner starts.
+ * cancels delivery. Stopping the owner cancels unsettled handles, but stored entries remain
+ * eligible for delivery when a new owner starts.
  */
 @SubclassOptInRequired(DelicateDataLayerApi::class)
 interface OutboxOperation : Operation {
@@ -227,10 +237,12 @@ interface OutboxOperation : Operation {
   val id: EntryId
 
   /**
-   * Whether the change reached the store. It succeeds once the entry is written, so the change will
-   * send, and in a durable [OutboxStore] it outlives a restart. It fails when the store rejects the
-   * entry, and settles Cancelled when the owner stops first. Await it when keeping the change is
-   * enough, like a composer that closes once the message is saved.
+   * Whether the change reached the store. Await it when keeping the change is enough, like a
+   * composer that closes once the message is saved.
+   *
+   * It succeeds once the entry is stored, so the change will send. In a durable [OutboxStore], the
+   * entry outlives a restart. It fails when nothing was stored, as after an apply error, an insert
+   * error or a rejection, and settles Cancelled when the owner stops first.
    */
   val stored: Operation
 }

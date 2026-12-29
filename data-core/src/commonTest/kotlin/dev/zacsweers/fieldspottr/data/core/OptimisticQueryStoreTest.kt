@@ -129,7 +129,7 @@ class OptimisticQueryStoreTest {
   /** Sends each change of [TagsByItem] through [send]. */
   private fun tagsByItemSender() = TagsByItem.sender { change, id -> send(change.mutation, id) }
 
-  /** Passes when the only failure is the store's one report that [append] is not idempotent. */
+  /** Passes when the only failure is the store's one report that [append] isn't idempotent. */
   private fun assertOnlyIdempotencyReport() {
     data.fetchFailures.assertNone()
     assertThat(data.actionFailures.assertSingle<IllegalStateException>())
@@ -630,7 +630,7 @@ class OptimisticQueryStoreTest {
         assertThat(awaitItem()?.value).isEqualTo(listOf("a", "b"))
 
         // The server took the change before it answered a refresh, which lands while the send
-        // still waits. The store cannot tell that from a refresh that read the server first.
+        // still waits. The store can't tell that from a refresh that read the server first.
         fetch.respond = { listOf("a", "z", "b") }
         query.requestFetch(force = true).awaitSucceeded()
         assertThat(awaitItem()?.value).isEqualTo(listOf("a", "z", "b"))
@@ -726,7 +726,7 @@ class OptimisticQueryStoreTest {
     val handle = store.mutate(Add("b"))
     handle.stored.awaitSucceeded()
 
-    // The change is kept and shows, and the server has not answered yet
+    // The change is kept and shows, and the server hasn't answered yet
     assertThat(query.dataAutoFetch.first()?.value).isEqualTo(listOf("a", "b"))
     assertThat(handle.state.value is OperationState.Terminal).isFalse()
     assertThat(send.sent).isEmpty()
@@ -850,7 +850,7 @@ class OptimisticQueryStoreTest {
     assertThat(query.data.first()?.value).isEqualTo(listOf("a", "B"))
 
     // One that reaches the truth itself, as the store holds it between a commit's record and its
-    // write, shows the answer put back, which applying the change again could not rebuild
+    // write, shows the answer put back, which applying the change again couldn't rebuild
     truth.write(listOf("a"), START - 1.minutes)
     assertThat(query.data.first()?.value).isEqualTo(listOf("a", "B"))
     data.assertNoFailures()
@@ -1088,7 +1088,7 @@ class OptimisticQueryStoreTest {
       )
     val store = data.optimisticStore(Tags, base = failingWrites, apply = ::addOnce)
 
-    // The server took the change, so its handle succeeds and its retries are not spent
+    // The server took the change, so its handle succeeds and its retries aren't spent
     store.mutate(Add("b")).awaitSucceeded()
 
     assertThat(send.sent).containsExactly(Add("b"))
@@ -1111,7 +1111,7 @@ class OptimisticQueryStoreTest {
         store.pending.first { it.singleOrNull()?.status == OutboxStatus.Sending }
 
         // The server took the change and holds its answer. A refresh reads its count of 1, and the
-        // store cannot tell that the count holds the waiting change, so it applies it on top.
+        // store can't tell that the count holds the waiting change, so it applies it on top.
         query.requestFetch(force = true).awaitSucceeded()
         assertThat(awaitItem()?.value).isEqualTo(2)
 
@@ -1184,7 +1184,7 @@ class OptimisticQueryStoreTest {
     val handle = store.mutate(Increment("e1", 1))
     store.pending.first { it.singleOrNull()?.status == OutboxStatus.Sending }
 
-    // The server counted the change and has not answered. The refresh reads a count that lists
+    // The server counted the change and hasn't answered. The refresh reads a count that lists
     // the change, so apply skips it, where a plain counter would show 2.
     query.requestFetch(force = true).awaitSucceeded()
     assertThat(store.data.first()?.value).isEqualTo(Tally(1, setOf("e1")))
@@ -1407,7 +1407,7 @@ class OptimisticQueryStoreTest {
     assertThat(truth.data.value).isEqualTo(Fetched(listOf("a"), START, invalidated = true))
     assertThat(store.data.first()?.value).isEqualTo(listOf("a"))
     assertThat(store.pending.first()).isEmpty()
-    // The view and the commit both met the throw, and it is reported once for the change
+    // The view and the commit both met the throw, and the store reports it once for the change
     assertThat(data.actionFailures.assertSingle<IllegalStateException>().cause)
       .isSameInstanceAs(broken)
   }
@@ -1428,7 +1428,7 @@ class OptimisticQueryStoreTest {
     val store = appendsDuplicates()
     repeat(IDEMPOTENCE_CHECKS) { store.mutate(Add("t$it")).awaitSucceeded() }
 
-    // Not checked any more, so the apply that is not idempotent goes unreported
+    // Not checked any more, so the apply that isn't idempotent goes unreported
     store.mutate(Add("dup")).awaitSucceeded()
     assertThat(truth.data.value?.value?.last()).isEqualTo("dup")
     data.assertNoFailures()
@@ -1472,7 +1472,7 @@ class OptimisticQueryStoreTest {
       assertThat(awaitItem()?.value).isEqualTo(listOf("a"))
       inserts.hold()
       val handle = store.mutate(Add("b"))
-      // The slow insert has not stored the row, and the change shows already
+      // The slow insert hasn't stored the row, and the change shows already
       assertThat(awaitItem()?.value).isEqualTo(listOf("a", "b"))
       assertThat(handle.stored.state.value).isEqualTo(OperationState.Queued)
       assertThat(store.pending.first()).isEmpty()
@@ -1480,7 +1480,7 @@ class OptimisticQueryStoreTest {
       inserts.release()
       handle.stored.awaitSucceeded()
       store.pending.first { it.isNotEmpty() }
-      // The stored row took over from the local change without a gap, and append, which is not
+      // The stored row took over from the local change without a gap, and append, which isn't
       // idempotent, shows that the change applied once
       expectNoEvents()
       assertThat(store.data.first()?.value).isEqualTo(listOf("a", "b"))
@@ -1709,7 +1709,7 @@ class OptimisticQueryStoreTest {
       data.fetchFailures.assertNone()
     }
 
-  /** Passes when row [id] of [Tags] is sent and its commit has not landed. */
+  /** Passes when row [id] of [Tags] is sent and its commit hasn't landed. */
   private suspend fun assertOwed(id: EntryId) {
     val row = checkNotNull(data.outboxStore<Add>("tags").entry(id).first())
     assertThat(row.status).isEqualTo(OutboxStatus.Sent)
@@ -1884,7 +1884,7 @@ class OptimisticQueryStoreTest {
     data.assertNoFailures()
   }
 
-  /** Adds [by] to a count, which is not idempotent. */
+  /** Adds [by] to a count, which isn't idempotent. */
   @Serializable data class Bump(val by: Int)
 
   /** A change with no equals of its own, as a plain serializable class has. */
@@ -1892,8 +1892,8 @@ class OptimisticQueryStoreTest {
 
   /**
    * The outbox's heads watcher sees the row once the store shows it, and drains it while the insert
-   * has not returned. The commit then finds no local change with the row's id, so the record and
-   * the local change both apply.
+   * hasn't returned. The commit must still find the local change by the row's id, so the view never
+   * applies both the record and the local change.
    */
   @Test
   fun `a change sent before its insert returns shows once`() = runTest {
@@ -1927,7 +1927,7 @@ class OptimisticQueryStoreTest {
     val handle = count.mutate(Bump(1))
     advanceTimeBy(500.milliseconds)
     runCurrent()
-    // The server has the bump while the insert has not returned
+    // The server has the bump while the insert hasn't returned
     assertThat(server).isEqualTo(1)
     assertThat(handle.stored.state.value).isNotEqualTo(OperationState.Succeeded)
 
@@ -1943,9 +1943,8 @@ class OptimisticQueryStoreTest {
   /**
    * The rows list lags the store. The first change's insert returned, so its local change waits for
    * the rows to show it. The second change's insert starts, and the rows list that first shows the
-   * first row arrives meanwhile. That row is the newest unshown row on the key, so it is held, and
-   * its local change goes in the same update. The first change leaves the view until the second
-   * insert returns.
+   * first row arrives meanwhile. The first change must stay in the view the whole time, even though
+   * the second insert hasn't returned.
    */
   @Test
   fun `an earlier change stays in view while a later insert runs`() = runTest {
@@ -1980,8 +1979,8 @@ class OptimisticQueryStoreTest {
 
   /**
    * A fetch from after the send prunes the change's record, since the store reads its row as Sent.
-   * The shared rows still list the row as Sending, so the view applies the change again on top of a
-   * truth that holds it.
+   * The shared rows still list the row as Sending, and the view must not apply the change again on
+   * top of a truth that holds it.
    */
   @Test
   fun `a pruned record never lets a lagging row apply again`() = runTest {
@@ -2036,9 +2035,9 @@ class OptimisticQueryStoreTest {
   }
 
   /**
-   * A durable store decodes a new payload object on each read. A mutation class without equals then
-   * never matches the reported set, so one throwing change is reported on each row list, and the
-   * set grows by one entry each time.
+   * A durable store decodes a new payload object on each read, so a mutation class without equals
+   * never matches an earlier read. The store must still report a throwing change only once, however
+   * many row lists arrive.
    */
   @Test
   fun `a throwing apply is reported once per change with a decoding store`() = runTest {
@@ -2207,7 +2206,7 @@ class OptimisticQueryStoreTest {
   /**
    * A change fails, is retried six minutes later and fails again, while the list stays frozen on
    * the row as Queued. Its expiry counts from the second failure, so a fetch write eight minutes
-   * after it, which checks expiry, still finds it Failed and the stale list does not show it.
+   * after it, which checks expiry, still finds it Failed and the stale list doesn't show it.
    */
   @Test
   fun `a change that fails again starts its expiry over`() = runTest {
@@ -2365,9 +2364,9 @@ class OptimisticQueryStoreTest {
   }
 
   /**
-   * Another writer stores a change that this store's lagging list has not shown yet. A discard
-   * cannot hide a row the store has neither made nor listed, so the change shows once the list
-   * does, until the discard's write lands.
+   * Another writer stores a change that this store's lagging list hasn't shown yet. A discard can't
+   * hide a row the store has neither made nor listed, so the change shows once the list does, until
+   * the discard's write lands.
    */
   @Test
   fun `a discard does not hide a row this store has neither made nor listed`() = runTest {
@@ -2513,7 +2512,7 @@ private fun DataScope.counterStore(base: QueryStore<Int>) =
 /**
  * A counter server that reports the ids of the increments its count holds. It counts each delivery
  * once by its row id, as an idempotency key makes a real one do. Each change waits for [accept]
- * before it is counted, and each answer waits for [answer] after.
+ * before it's counted, and each answer waits for [answer] after.
  */
 private class TallyServer(
   val accept: CompletableDeferred<Unit> = CompletableDeferred(Unit),
@@ -2568,7 +2567,7 @@ private fun countOnce(
 }
 
 /**
- * Outbox stores whose inserts wait while held, like a database that is slow to write. With a
+ * Outbox stores whose inserts wait while held, like a database that's slow to write. With a
  * [failure], each insert throws it once it may go on, and stores nothing.
  */
 private class HoldingOutboxStores(private val failure: Throwable? = null) : OutboxStores {

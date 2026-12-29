@@ -69,13 +69,13 @@ import kotlinx.coroutines.sync.withLock
  * the key's base store, its truth, with the key's changes in flight applied on top.
  *
  * Views read the rows through one shared subscription to the row list, which can lag the store by
- * any time. So a view trusts what this set did or learned itself over the list. A change is known
- * by the id of its row, which [mutate] makes before the insert and its commit record keeps.
+ * any time. So a view trusts what this set did or learned itself over the list. The set knows a
+ * change by the id of its row, which [mutate] makes before the insert and its commit record keeps.
  *
  * For each change it touched, the set keeps what it last did or learned in [OptimisticState.known],
  * or as a commit record in [OptimisticState.committed]. A view decides each such change from that
- * alone, and uses the list only for rows the set knows nothing about, like rows from an earlier
- * process, using [OptimisticProjection.plan] to order the visible changes.
+ * alone. It uses the list only for rows the set knows nothing about, like rows from an earlier
+ * process, and [OptimisticProjection.plan] orders the visible changes.
  *
  * |State            |Settled by                        |View applies|Forgotten when           |
  * |-----------------|----------------------------------|------------|-------------------------|
@@ -88,31 +88,39 @@ import kotlinx.coroutines.sync.withLock
  * |                 |a commit whose [apply] threw, or  |            |                         |
  * |                 |a handle Cancelled, owner active  |            |                         |
  *
- * "Passed" means the list showed the row and a later list lacks it. Pending moves on when its
- * commit records it, when its attempt ends, or when [discard], [clear] or a newer change that
- * supersedes it drops it. Dropped is final. HandedOff means the owner's scope stopped and the row
- * waits for the next owner. Sent means the server has the change and its commit has not landed,
- * like a commit that failed on a store error and runs again later. A change whose insert failed, or
- * whose owner stopped before the insert, has no row, and the set forgets it at once.
+ * "Passed" means the list showed the row and a later list lacks it. The states work like this:
+ * - Pending moves on when its commit records it, when its attempt ends, or when [discard], [clear]
+ *   or a newer change that supersedes it drops it.
+ * - Dropped is final.
+ * - HandedOff means the owner's scope stopped and the row waits for the next owner.
+ * - Sent means the server has the change and its commit hasn't landed, like a commit that failed on
+ *   a store error and runs again later.
+ *
+ * A change whose insert failed, or whose owner stopped before the insert, has no row, and the set
+ * forgets it at once.
  *
  * A running [retry] or [discard] call puts a provisional [MutationMark] over the settled state, as
- * [KnownMutation] describes. A change with a mark is never forgotten. When its last mark goes, its
- * forget rule applies at once, and a change whose row the list already passed is forgotten then,
- * since no later list may come.
+ * [KnownMutation] describes. The set never forgets a change with a mark. When the last mark goes,
+ * the change's forget rule applies at once. If the list has already passed the row, the set forgets
+ * the change then, since no later list may come.
  *
  * HandedOff, Failed and Dropped expire [RECORD_LIFETIME] after the change entered them, for a row
  * the list never shows. HandedOff shows a change, so a timer in the set's scope ends it and its
  * bound holds on an idle set. Failed and Dropped show nothing, so the set checks their expiry only
- * on each new list, commit and fetch write. The set checks commit records only on each commit and
- * fetch write, so an idle set keeps them until its next one. The forget rules make sure the list
- * has caught up with the set first, so the list then agrees with what the set knew.
+ * on each new list, commit and fetch write.
+ *
+ * The set checks commit records only on each commit and fetch write, so an idle set keeps them
+ * until its next one. The forget rules make sure the list has caught up with the set first, so the
+ * list then agrees with what the set knew.
  *
  * A sent change reaches the truth in two writes, the base store's and the row's status, and no
  * store makes them atomic. Meanwhile a fetch that started before the send can land with a value
  * that lacks the change. So a view shows the change from its [CommittedMutation] record in place of
- * its row. Two cases fall outside the records, which is why [apply] must be idempotent, as
- * [checkIdempotent] describes. With several lines on one value, a change whose commit write failed
- * can be carried into the truth by another line's commit and then applied again by its own retry.
+ * its row.
+ *
+ * Two cases fall outside the records, which is why [apply] must be idempotent, as [checkIdempotent]
+ * describes. With several lines on one value, a change's own commit write can fail, another line's
+ * commit can carry the change into the truth, and then the change's own retry applies it again.
  *
  * Once a commit's write returned, its change landed. Another writer can then edit or remove the
  * row, and views and later commits take the row as it is. A row from another writer's fetch that
@@ -124,8 +132,8 @@ import kotlinx.coroutines.sync.withLock
 @OptIn(DelicateDataLayerApi::class, ExperimentalAtomicApi::class, ExperimentalUuidApi::class)
 internal class RealOptimisticQueryStores<K : Any, T, M>(
   /**
-   * The data scope that built this set. The set reads only whether it is active, to tell a
-   * cancelled attempt that stopped with the scope (HandedOff) from a dropped row (Dropped).
+   * The data scope that built this set. The set reads only whether it's active, to tell a cancelled
+   * attempt that stopped with the scope (HandedOff) from a dropped row (Dropped).
    */
   private val owner: CoroutineScope,
   private val rows: OutboxStore<KeyedMutation<K, M>>,
@@ -147,48 +155,54 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
   /** The clock the queries' fetch times come from, so a send time compares against them. */
   private val clock: Clock,
   /**
-   * Hears an [apply] that is not idempotent, an [apply] that throws, a failed commit, a failure to
+   * Hears an [apply] that isn't idempotent, an [apply] that throws, a failed commit, a failure to
    * read the row list, and a cleanup that failed after a fetch write.
    */
   private val onFailure: (Throwable) -> Unit,
   /**
    * The context each view computes its overlay in: the data scope's dispatcher with no job
-   * attached, so [apply] never runs on a collector's thread, such as the main thread.
+   * attached. So [apply] runs there whatever dispatcher a collector uses, such as the main
+   * thread's.
    */
   private val context: CoroutineContext,
 ) : OptimisticQueryStores<K, T, M> {
   private val state = MutableStateFlow(OptimisticState<K, T, M>())
   private val projection = OptimisticProjection<K, T, M>(apply, ::reportApply)
-  // Whether an apply that is not idempotent has been reported. Once is enough to fix it.
+  // Whether the set has reported an apply that isn't idempotent. Once is enough to fix it.
   private val reportedApply = AtomicBoolean(false)
   private val idempotenceChecks = AtomicInt(0)
-  // One base store per key, shared by the key's views and its commits, so a store that keeps state
-  // of its own, like one that caches what it loaded, sees every write. Kept for as long as this set
-  // lives, as optimisticStores promises. Updated by compare-and-set only.
+  // One base store per key. The key's views and its commits share it, so a store that keeps state
+  // of its own, like one that caches what it loaded, sees every write. This set keeps it for as
+  // long as the set lives, as optimisticStores promises. Updated by compare-and-set only.
   private val bases = AtomicReference(persistentHashMapOf<K, Base<T>>())
   // Changes whose rows are still being written, by key, so a write or clear can wait for the ones
   // requested before it. Each entry goes once its row write settles, so an idle set keeps none.
   // Updated by compare-and-set only.
   private val storing = AtomicReference(persistentHashMapOf<K, PersistentSet<Storing>>())
   // The changes whose commit wrote the truth while their rows may still be owed, each with whether
-  // the row list has shown the row since, so a commit that runs again after its row write failed
-  // never applies the change twice. An entry has no expiry, since retries can run for any time. It
-  // goes once the row is done: when the engine marks it committed, when the list showed the row and
-  // then lacks it, or when a commit finds the row done or gone. Updated by compare-and-set only.
+  // the row list has shown the row since. With this, a commit that runs again after its row write
+  // failed never applies the change twice.
+  //
+  // An entry has no expiry, since retries can run for any time. It goes once the row is done: when
+  // the engine marks it committed, when the list showed the row and then lacks it, or when a commit
+  // finds the row done or gone. Updated by compare-and-set only.
   private val landed = AtomicReference(persistentHashMapOf<EntryId, Boolean>())
   // The changes that this set's mutate made in this process, each with its key, while no save's
   // answer landed on that key, no save failed there and no invalidation reached it. Only these are
   // known to reach the server after any save and to answer after any invalidation, so only their
-  // commits may write the truth unmarked. A save or an invalidation on a key removes that key's
-  // changes, and their commits then write the truth marked stale. Any other change, like one from
-  // an earlier process, may have overlapped a save this set never saw, so its commit writes the
-  // truth marked stale too. An entry also goes once its row is done, was never stored, or is
-  // discarded, so a change that retries for any time keeps its entry. Updated by compare-and-set
-  // only, except that markAllOverlapped empties it.
+  // commits may write the truth unmarked.
+  //
+  // A save or an invalidation on a key removes that key's changes, and their commits then write the
+  // truth marked stale. Any other change, like one from an earlier process, may have overlapped a
+  // save this set never saw, so its commit writes the truth marked stale too.
+  //
+  // An entry also goes once its row is done, was never stored, or is discarded, so a change that
+  // retries for any time keeps its entry. Updated by compare-and-set only, except that
+  // markAllOverlapped empties it.
   private val mutatedHere = AtomicReference(persistentHashMapOf<EntryId, K>())
 
   /**
-   * Counts every change that has not committed as overlapped, for an invalidation of every key,
+   * Counts every change that hasn't committed as overlapped, for an invalidation of every key,
    * which reaches no store of a key that has no query.
    */
   fun markAllOverlapped() {
@@ -200,13 +214,13 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
   private val sharing = CoroutineScope(context + SupervisorJob())
 
   /**
-   * The shared subscription to the row list. It writes each list into [state] and emits nothing.
-   * [OptimisticState.watching] is set before the store is read and cleared once it stops, so a
+   * The shared subscription to the row list. It writes each list into [state] and emits nothing. It
+   * sets [OptimisticState.watching] before it reads the store and clears it once it stops, so a
    * store read can tell whether a list read before it may still arrive.
    *
-   * A store that fails to list its rows is reported and read again after a pause. Views keep the
-   * last list meanwhile, and emit nothing before the first one. Once nothing collects, the list in
-   * [state] is dropped, since nothing keeps it current.
+   * When the store fails to list its rows, the subscription reports it and reads again after a
+   * pause. Views keep the last list meanwhile, and emit nothing before the first one. Once nothing
+   * collects, the set drops the list in [state], since nothing keeps it current.
    */
   private val rowWatch: SharedFlow<Unit> =
     flow<Unit> {
@@ -225,7 +239,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
       .onCompletion { edit { it.withoutRows() } }
       .shareIn(sharing, SharingStarted.WhileSubscribed())
 
-  /** Keeps [rowWatch] running for as long as it is collected. It emits once, on subscription. */
+  /** Keeps [rowWatch] running for as long as it's collected. It emits once, on subscription. */
   private val watching: Flow<Unit> = rowWatch.onSubscription { emit(Unit) }
 
   /** [state] once it holds the rows, kept current for as long as this is collected. */
@@ -244,9 +258,9 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
    * This set as the handle of its outbox. It makes no change on insert and undoes none on revert,
    * since views read both from the rows. It commits each sent change into the truth.
    *
-   * A live commit runs right after the send, before the row is marked Sent. A row sent while no
-   * handle was attached, like in a background drain, is committed from its stored answer once this
-   * set attaches.
+   * A live commit runs right after the send, before the engine marks the row Sent. If the engine
+   * sent a row while no handle was attached, like in a background drain, this set commits the row
+   * from its stored answer once it attaches.
    */
   private inner class Owner : RowOwner<KeyedMutation<K, M>> {
     override suspend fun apply(payload: KeyedMutation<K, M>, id: EntryId) {}
@@ -344,11 +358,12 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
 
   /**
    * Gives the change its row id, records it as Pending, then enqueues its row and follows it. The
-   * row's write is registered in [storing] before the change is recorded, so a clear that finds the
-   * change also waits for its row, even while this call has not enqueued it yet. A refused
-   * [ordering] throws before the change is recorded, so no collector sees it. An enqueue that
-   * throws anyway forgets the change. A rejected change fails its stored milestone, so it is
-   * forgotten like a change whose row could not be stored.
+   * call registers the row's write in [storing] before it records the change, so a clear that finds
+   * the change also waits for its row, even while this call hasn't enqueued it yet.
+   *
+   * A refused [ordering] throws before the call records the change, so no collector sees it. An
+   * enqueue that throws anyway forgets the change. A rejected change fails its stored milestone, so
+   * the set forgets it like a change whose row it couldn't store.
    */
   override fun mutate(
     key: K,
@@ -448,7 +463,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
   }
 
   /**
-   * A timer, not yet started, that forgets [change] [RECORD_LIFETIME] from now if it is still the
+   * A timer, not yet started, that forgets [change] [RECORD_LIFETIME] from now if it's still the
    * change's timer then. It runs on [context], so a test's virtual time drives it.
    */
   private fun expiryTimer(change: EntryId): Job =
@@ -526,8 +541,8 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
       .distinctUntilChanged()
 
   /**
-   * Whether [pending] and [pendingCount] list [row]: the server has not confirmed its change, and
-   * the set does not know the change as Dropped. So a discard hides the row as it hides the change
+   * Whether [pending] and [pendingCount] list [row]: the server hasn't confirmed its change, and
+   * the set doesn't know the change as Dropped. So a discard hides the row as it hides the change
    * in views.
    */
   private fun OptimisticState<K, T, M>.listsPending(
@@ -589,28 +604,36 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
 
   /**
    * Moves [change] into the truth after a successful send that finished at [sentAt]. [result] is
-   * the server's answer, or null when a stored answer could not be decoded. It does nothing unless
-   * the row's status is still [expected], and for a Sent row, unless it is not committed yet. So a
+   * the server's answer, or null when a stored answer couldn't be decoded. It does nothing unless
+   * the row's status is still [expected], and for a Sent row, unless it isn't committed yet. So a
    * commit repeated after a crash, or one that a clear overtook, does nothing more and returns
    * false. Otherwise it returns true.
    *
-   * A server answer replaces the truth as fresh data. Otherwise the change is applied to the truth
-   * with the earlier sent changes a fetch may have dropped put back, and the truth keeps its fetch
-   * time. Either write is marked stale when a save's answer landed on the key or the key was
-   * invalidated while the change could still reach the server, or when this set did not make the
-   * change in this process, since a save may have landed where it was made. So is a write that is,
-   * or starts from, a server answer that its record marks stale, like one that was invalidated
-   * while its commit was owed. A truth fetched after the send already holds the change, so it stays
-   * as it is. The record then keeps a server answer marked stale, or no value, since that truth may
-   * lack another line's change whose write is owed.
+   * A server answer replaces the truth as fresh data. Otherwise the commit puts back the earlier
+   * sent changes a fetch may have dropped, applies this change on top, and keeps the truth's fetch
+   * time.
    *
-   * Two failures end the commit without the change written, since a retry cannot fix them, and both
-   * mark the truth stale, so the next fetch brings the server's value with the change in it. An
-   * [apply] that throws is reported, and the change settles Dropped. An unknown answer leaves a
-   * record without a value, which puts the change back on every truth fetched before the send until
-   * a fetch from after the send replaces it, or until the record expires and the stale mark alone
-   * corrects the value. A fetch from before the send that lands later keeps the stale mark, as
-   * [KeyStore.land] describes. A stale mark that fails throws, so the commit runs again.
+   * The commit marks either write stale in each of these cases:
+   * - A save's answer landed on the key, or the key was invalidated, while the change could still
+   *   reach the server.
+   * - This set didn't make the change in this process, since a save may have landed where it was
+   *   made.
+   * - The write is, or starts from, a server answer that its record marks stale, like one that was
+   *   invalidated while its commit was owed.
+   *
+   * A truth fetched after the send already holds the change, so it stays as it is. The record then
+   * keeps a server answer marked stale, or no value, since that truth may lack another line's
+   * change whose write is owed.
+   *
+   * Two failures end the commit without the change written, since a retry can't fix them. Both mark
+   * the truth stale, so the next fetch brings the server's value with the change in it:
+   * - When [apply] throws, the set reports it and the change settles Dropped.
+   * - An unknown answer leaves a record without a value. The record puts the change back on every
+   *   truth fetched before the send until a fetch from after the send replaces it, or until the
+   *   record expires and the stale mark alone corrects the value.
+   *
+   * A fetch from before the send that lands later keeps the stale mark, as [KeyStore.land]
+   * describes. A stale mark that fails throws, so the commit runs again.
    *
    * The record replaces what the set knew of the change in one update, found by the row id, so this
    * holds even when the row sent before its insert returned.
@@ -637,10 +660,11 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
         mutatedHere.update { it.removing(change) }
         return false
       }
-      // A save's answer landed while this change could still reach the server, so the order of the
-      // two is unknown, or the key was invalidated meanwhile, so this change's answer may be older
-      // than the server's value. A change this set did not make in this process may have
-      // overlapped a save that it never saw, like one in an earlier process.
+      // A save or an invalidation overlapped this change. If a save's answer landed while the
+      // change could still reach the server, the order of the two is unknown. If the key was
+      // invalidated meanwhile, this change's answer may be older than the server's value. A change
+      // this set didn't make in this process counts too, since it may have overlapped a save that
+      // the set never saw, like one in an earlier process.
       val overlapped = change !in mutatedHere.load()
       // A landed commit owes only its row write, which the engine repeats
       if (change in landed.load()) {
@@ -673,8 +697,8 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
         return true
       }
       val replaced = result is Delivery.Replaced
-      // An invalidate or a newer fetch since a commit for this answer failed marked the answer on
-      // record stale
+      // Whether the answer on record is stale: an invalidate or a newer fetch marked it since a
+      // commit for this answer failed
       val stale =
         state.value.slice(key)?.committed.orEmpty().any {
           it.change == change && it.truth?.invalidated == true
@@ -768,18 +792,23 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
   }
 
   /**
-   * Reports [mutation], row [change]'s, once per set if applying it again to [folded], which
-   * already holds it, changes the value. The report names the row id, since a payload can hold
-   * private data. Only the first [IDEMPOTENCE_CHECKS] commits of the set that fold a change run it.
-   * An [apply] that throws here is reported as a failed check, since the truth holds the change.
+   * Applies [mutation], from row [change], again to [folded], which already holds it, and reports
+   * the change if that changes the value. It reports once per set and names the row id, since a
+   * payload can hold private data.
    *
-   * Two cases fall outside the records and pass [apply] such a value, and the store cannot tell: a
+   * Only the first [IDEMPOTENCE_CHECKS] commits of the set that fold a change run the check. If
+   * [apply] throws here, this reports a failed check, since the truth holds the change.
+   *
+   * Two cases fall outside the records and pass [apply] such a value, and the store can't tell: a
    * fetch that overlapped the send but read the server after it took the change, and a restart
-   * between the truth write and the row's status. With several lines on one value, a change whose
-   * commit write failed can be carried into the truth by another line's commit and then applied
-   * again by its own retry. So a change that fails this would show twice. A change the server
-   * answers with a value is never folded, so nothing checks it, and a counter shows twice until a
-   * server answer replaces the truth.
+   * between the truth write and the row's status.
+   *
+   * With several lines on one value, a change's own commit write can also fail, another line's
+   * commit can carry the change into the truth, and then the change's own retry applies it again.
+   * So a change that fails this would show twice.
+   *
+   * The store never folds a change that the server answers with a value, so nothing checks it, and
+   * a counter shows twice until a server answer replaces the truth.
    */
   private fun checkIdempotent(folded: Fetched<T>?, mutation: M, change: EntryId) {
     if (reportedApply.load() || idempotenceChecks.fetchAndIncrement() >= IDEMPOTENCE_CHECKS) {
@@ -821,7 +850,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
    * Prunes after a truth for [key] fetched at [fetchedAt], as [OptimisticState.confirming]
    * describes. [also] runs in the same update, like adding a commit's record.
    *
-   * While no shared subscription runs, a confirmed record that the list has not passed gets a store
+   * While no shared subscription runs, a confirmed record that the list hasn't passed gets a store
    * read of its row. The update uses that read only if still no subscription runs, so no list read
    * before the store read can arrive later.
    */
@@ -853,19 +882,22 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
   }
 
   /**
-   * Discards [key]'s unconfirmed rows, sending ones included, by writing their status. It adds each
-   * row to [discarded] once its write landed or it found the row done or gone, so a caller still
-   * knows which rows went when this throws part way. That works whether or not the outbox still
-   * runs, like after a logout cancelled its scope. Handles settle Cancelled through the row, and
-   * the outbox moves the key on.
+   * Discards [key]'s unconfirmed rows, sending ones included, by writing their status. That works
+   * whether or not the outbox still runs, like after a logout cancelled its scope. Handles settle
+   * Cancelled through the row, and the outbox moves the key on.
    *
-   * A row left sending by a stopped owner would send again under the next owner, so it goes too. A
-   * drain still sending it finds the row discarded, and its [commit] does nothing. The drainer can
-   * move a row meanwhile, so each compare-and-set retries until it wins or the row is settled. A
-   * row cannot become Sent and committed meanwhile, since that waits for [commit], which needs the
-   * caller's lock. A Sent row that waits for its commit is marked committed without one, so the old
-   * change never reaches the cleared truth. The same write drops the row's stored answer, since no
-   * commit reads it now.
+   * It adds each row to [discarded] once its write landed or it found the row done or gone, so a
+   * caller still knows which rows went when this throws part way.
+   *
+   * A row that a stopped owner left sending would send again under the next owner, so it goes too.
+   * A drain still sending it finds the row discarded, and its [commit] does nothing. The drainer
+   * can move a row meanwhile, so each compare-and-set retries until it wins or the row is settled.
+   * A row can't become Sent and committed meanwhile, since that waits for [commit], which needs the
+   * caller's lock.
+   *
+   * A Sent row that waits for its commit gets marked committed without one, so the old change never
+   * reaches the cleared truth. The same write drops the row's stored answer, since no commit reads
+   * it now.
    */
   private suspend fun discardPending(
     key: K,
@@ -897,8 +929,8 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
   /**
    * Reports that [apply] threw [e] for [change], once for as long as the set remembers it: until
    * the set forgets the change and the list no longer shows its row. [OptimisticState.reported]
-   * keeps that entry, so a new collector does not report it again. The decision is made on the
-   * current state, so a view that runs late never reports a change the set already forgot.
+   * keeps that entry, so a new collector doesn't report it again. This decides on the current
+   * state, so a view that runs late never reports a change the set already forgot.
    */
   private fun reportApply(change: EntryId, e: Exception, message: () -> String) {
     var report = false
@@ -927,23 +959,24 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     private val truth = base.store
 
     // A value is unconfirmed while its plan applies a change on top of the truth that waits, sends,
-    // or was sent and is not in the truth yet. A change committed with an unknown answer is not: it
-    // shows as an estimate on a truth marked stale, which only a fetch replaces.
+    // or was sent and isn't in the truth yet. A change committed with an unknown answer doesn't
+    // count. It shows as an estimate on a truth marked stale, which only a fetch replaces.
     override val shown: Flow<ShownValue<T>> = flow {
-      // What this collection's last overlay was given and planned. The overlay reads only the
-      // truth and the key's slice, so the same read and slice instance give the last value again,
-      // or a value that the next truth replaces, and are skipped by an identity check. A slice
-      // change that leaves the plan as it was, like a row that moves from Queued to Sending, runs
-      // no apply. A state without rows runs no overlay and keeps these, so the next list compares
-      // against the inputs of the last value sent.
+      // The inputs and the plan of this collection's last overlay. The overlay reads only the truth
+      // and the key's slice, so the same read and slice instance give the last value again, or a
+      // value that the next truth replaces. An identity check skips them.
+      //
+      // A slice change that leaves the plan as it was, like a row that moves from Queued to
+      // Sending, runs no apply. A state without rows runs no overlay and keeps these, so the next
+      // list compares against the inputs of the last value sent.
       var lastRead: TruthRead<T>? = null
       var lastSlice: KeySlice<K, T, M>? = null
       var lastPlan: OptimisticProjection.Plan<T, M>? = null
       val latest = MutableStateFlow<TruthRead<T>?>(null)
       // The combine collects the truth and the state in two coroutines, so the state it passes can
-      // be older or newer than the truth it passes. So both only wake the view. The overlay reads
-      // the newest truth first and then the newest state, which holds every record and fold mark of
-      // that truth, since each lands in the state before its truth write.
+      // be older or newer than the truth. So both only wake the view. The overlay reads the newest
+      // truth first and then the newest state. That state holds every record and fold mark of that
+      // truth, since each lands in the state before its truth write.
       val views =
         combineTransform(latest, state, watching) { _, _, _ ->
           val read = latest.value
@@ -975,9 +1008,10 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     /**
      * Keeps [latest] at the truth for one view, in the view's own scope. A truth from before a
      * landing can look like one where an edit undid the change, and only a read that began after
-     * the landing tells the two apart. So each landing starts a new read. From then on the older
-     * one only keeps the key in use, until the new one has a value. So a capped store never drops
-     * the key of a view, and the view never goes back to an older truth.
+     * the landing tells the two apart. So each landing starts a new read.
+     *
+     * From then on the older one only keeps the key in use, until the new one has a value. So a
+     * capped store never drops the key of a view, and the view never goes back to an older truth.
      */
     private fun CoroutineScope.followTruth(latest: MutableStateFlow<TruthRead<T>?>) {
       val view = this
@@ -1028,28 +1062,30 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
       land(fetched, keepsStored, saved = true)
     }
 
-    /** [writeFetched] for a value that is gone. */
+    /** [writeFetched] for a value that's gone. */
     override suspend fun clearFetched(keepsStored: KeepsStored) {
       land(null, keepsStored)
     }
 
     /**
-     * Stores [fetched], or removes the truth when it is null, unless [keepsStored] says the truth
+     * Stores [fetched], or removes the truth when it's null, unless [keepsStored] says the truth
      * should stay, like for a value older than a commit. It first waits until the changes requested
      * before it are stored, so the value it publishes carries them. The truth's own conditional
      * write or removal checks again, for a writer that shares the base store without this lock.
      *
      * The value may lack a send that finished after the fetch started, which only its in-memory
      * record shows. So the truth takes those changes too, as [OptimisticProjection.withSent] puts
-     * them back, and a restart still shows them. A [fetched] marked invalidated lands marked,
-     * whatever the sent changes do to its value. So does one that lands while a change sent since
-     * its fetch has an unknown answer, since its value may be an estimate.
+     * them back, and a restart still shows them.
+     *
+     * A [fetched] marked invalidated lands marked, whatever the sent changes do to its value. So
+     * does one that lands while a change sent since its fetch has an unknown answer, since its
+     * value may be an estimate.
      *
      * A [saved] value is a save's answer, a write of its own on the server. A change sent since the
-     * save began can reach the server before or after it, so the truth then ends marked stale,
+     * save began can reach the server before or after it. So the truth then ends marked stale,
      * whether the save's answer lands or a newer kept value stays, and so does the change's record.
-     * The changes of this key that have not committed are marked as [markOverlapped] describes,
-     * since the server may order them either way against the save.
+     * This also marks the changes of this key that haven't committed, as [markOverlapped]
+     * describes, since the server may order them either way against the save.
      *
      * After a [fetched] value, it prunes on the key's lock, so the confirmation of an earlier fetch
      * never applies after a later write.
@@ -1078,7 +1114,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
         }
         val stored = truth.data.first()
         if (stored == null || !keepsStored(stored.fetchedAt, stored.invalidated)) {
-          // A value that is gone or never fetched counts as older than every send
+          // A value that's gone or never fetched counts as older than every send
           val sentSince =
             state.value.slice(key)?.committed.orEmpty().filter { record ->
               fetched?.fetchedAt.let { it == null || record.sentAt >= it }
@@ -1087,11 +1123,12 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
           val folded = projection.withSent(TruthRead(fetched, landings = 0), sentSince)
           // A server answer on record replaces the fetched value with its own, which is stale only
           // when the answer carries its own stale mark, from an invalidation or from a later value
-          // that confirmed it. A write marked stale stays stale all the same. So does a write
-          // while a change sent since its fetch has an unknown answer, so the truth never holds an
+          // that confirmed it. A write marked stale stays stale all the same. So does a write while
+          // a change sent since its fetch has an unknown answer, so the truth never holds an
           // estimate as fresh.
-          // A save's answer can be newer or older than a change sent since it began, so with one
-          // on record the truth is stale too
+          //
+          // A save's answer can be newer or older than a change sent since it began, so with one on
+          // record the truth is stale too
           val stale = fetched?.invalidated == true || sentSince.any { saved || it.answerUnknown }
           val next =
             if (stale && folded != null && !folded.invalidated) {
@@ -1154,7 +1191,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
 
     /**
      * The prune after a write of [fetched], and nothing after a clear. The prune only cleans up, so
-     * a prune that fails, like on a row read error, is reported to [onFailure] and the write still
+     * when it fails, like on a row read error, [onFailure] hears of it and the write still
      * succeeds. What it would have dropped waits for a later prune or its expiry.
      */
     private suspend fun pruneAfter(fetched: Fetched<T>?) {
@@ -1164,12 +1201,12 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     }
 
     /**
-     * Discards the key's rows, then in one update drops its records and settles Dropped each change
-     * whose row it discarded and each change whose record it dropped, so no view shows one after
-     * this returns however late the list is. A change stored after the rows were read keeps its row
-     * and its state.
+     * Discards the key's rows. Then, in one update, it drops the key's records and settles Dropped
+     * each change whose row it discarded and each change whose record it dropped. So no view shows
+     * one after this returns, however late the list is. A change stored after this read the rows
+     * keeps its row and its state.
      *
-     * Each change the set knew of when this began goes too, also when the store no longer holds its
+     * Each change the set knew of when this began goes too, even when the store no longer holds its
      * row, like after a logout deleted every row.
      *
      * When a row write fails or the caller is cancelled part way, each change whose row it already
@@ -1221,12 +1258,13 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     }
 
     /**
-     * Marks the truth stale on the key's lock, so a commit that read the truth before this cannot
+     * Marks the truth stale on the key's lock, so a commit that read the truth before this can't
      * write it back fresh. A server answer on record shows in place of a truth fetched before its
-     * send, like while its commit's write is still owed, so it takes the mark too. The changes of
-     * this key that have not committed are marked as [markOverlapped] describes, since their
-     * answers may be older than the server's value. A query calls this after a failed save too,
-     * which the server may still hold.
+     * send, like while its commit's write is still owed, so it takes the mark too.
+     *
+     * This also marks the changes of this key that haven't committed, as [markOverlapped]
+     * describes, since their answers may be older than the server's value. A query calls this after
+     * a failed save too, which the server may still hold.
      */
     override suspend fun invalidate() {
       base.lock.withLock {
@@ -1254,7 +1292,7 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
 
     /**
      * A failed handle when the set knows row [id] belongs to another key, else null. A row the set
-     * does not know passes, like before its first row list.
+     * doesn't know passes, like before its first row list.
      */
     private fun otherKey(id: EntryId): Operation? {
       val s = state.value
@@ -1300,18 +1338,18 @@ internal fun Instant.isAfterSend(sentAt: Instant): Boolean =
   toEpochMilliseconds() > sentAt.toEpochMilliseconds()
 
 /**
- * How many sent changes a set still has on record. For tests, which cannot see pruning otherwise.
+ * How many sent changes a set still has on record. For tests, which can't see pruning otherwise.
  */
 internal val OptimisticQueryStores<*, *, *>.committedRecords: Int
   get() = (this as RealOptimisticQueryStores<*, *, *>).committedRecords
 
 /**
- * How many of a set's records keep a copy of the value. For tests, which cannot see it otherwise.
+ * How many of a set's records keep a copy of the value. For tests, which can't see it otherwise.
  */
 internal val OptimisticQueryStores<*, *, *>.committedValues: Int
   get() = (this as RealOptimisticQueryStores<*, *, *>).committedValues
 
-/** How many landed commits a set remembers. For tests, which cannot see a leak otherwise. */
+/** How many landed commits a set remembers. For tests, which can't see a leak otherwise. */
 internal val OptimisticQueryStores<*, *, *>.landedCommits: Int
   get() = (this as RealOptimisticQueryStores<*, *, *>).landedCommits
 

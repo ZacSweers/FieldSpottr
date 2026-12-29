@@ -254,7 +254,7 @@ class QuerySaveTest {
       val cache = QueryStore.inMemory(old)
       val publish = CompletableDeferred<Unit>()
       // Runs the keep rule and then pauses before the answer replaces the old value, like a
-      // transaction that has not committed
+      // transaction that hasn't committed
       val query =
         query(
           QueryStore.of(
@@ -313,7 +313,7 @@ class QuerySaveTest {
       query.save { 5 }.awaitSucceeded()
       runCurrent()
       val before = seen.size
-      // The clock has not moved, so both answers carry one fetch time
+      // The clock hasn't moved, so both answers carry one fetch time
       val second = query.save { 6 }
       runCurrent()
 
@@ -392,7 +392,7 @@ class QuerySaveTest {
 
       val refresh = query.refresh()
       runCurrent()
-      // The view shows the change on top, so its value is not the one the fetch wrote
+      // The view shows the change on top, so its value isn't the one the fetch wrote
       val reopened = query.state.first()
       returns.complete(Unit)
       refresh.awaitSucceeded()
@@ -889,7 +889,7 @@ class QuerySaveTest {
     reply.complete(Unit)
     change.awaitSucceeded()
     runCurrent()
-    // The store cannot tell which one the server applied last, so the next check fetches
+    // The store can't tell which one the server applied last, so the next check fetches
     assertThat(truth.data.value).isEqualTo(Fetched(1, START + 1.minutes, invalidated = true))
   }
 
@@ -915,7 +915,7 @@ class QuerySaveTest {
     ack.complete(Unit)
     change.awaitSucceeded()
     runCurrent()
-    // The server holds 10, and the store cannot tell, so the next check fetches
+    // The server holds 10, and the store can't tell, so the next check fetches
     assertThat(truth.data.value).isEqualTo(Fetched(11, START + 1.minutes, invalidated = true))
   }
 
@@ -936,7 +936,7 @@ class QuerySaveTest {
 
       answer.complete(Unit)
       save.awaitSucceeded()
-      // The server holds 10, and the store cannot tell, so the next check fetches
+      // The server holds 10, and the store can't tell, so the next check fetches
       assertThat(truth.data.value).isEqualTo(Fetched(11, START + 1.minutes, invalidated = true))
     }
 

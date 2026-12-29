@@ -94,7 +94,7 @@ internal class OutboxOperations<E>(
     val runnerKey = rejectKey?.let(::RejectKey)
     val admission = runnerKey?.let(Admission::Reject) ?: Admission.Queue
     val written = actions.run(ordering, admission) { write(attempt) }
-    // A rejected handle is not the runner's, so it has no command to settle
+    // A rejected handle isn't the runner's, so it has no command to settle
     val refused = (written.state.value as? OperationState.Failed)?.cause
     if (rejection != null && (refused as? CommandRejectedException)?.key == runnerKey) {
       attempt.rejected(rejection)
@@ -153,9 +153,9 @@ internal class OutboxOperations<E>(
 
   /**
    * [state], after one read of its row by [firstRead] in the outbox's scope. A read that finds the
-   * row settled settles the handle. A read that throws is reported and tried again after a pause,
-   * until it works or the handle has settled another way. If the scope stops first, the handle
-   * settles Cancelled.
+   * row settled settles the handle. When a read throws, this reports it and tries again after a
+   * pause, until it works or the handle has settled another way. If the scope stops first, the
+   * handle settles Cancelled.
    */
   private fun latched(
     state: MutableStateFlow<OperationState>,
@@ -200,9 +200,9 @@ internal class OutboxOperations<E>(
 
   /**
    * Rechecks the followed rows that [OutboxStore.changes] names. Each subscription starts with
-   * [OutboxChange.Unknown], which rechecks every followed row, so a change made while the store was
-   * not watched still reaches its handles. A store that fails to report its changes is reported and
-   * watched again after a pause.
+   * [OutboxChange.Unknown], which rechecks every followed row, so a change made while nothing
+   * watched the store still reaches its handles. When the store fails to report its changes, this
+   * reports the failure and watches again after a pause.
    */
   suspend fun watchChanges() {
     var pause = STORE_RETRY_FIRST
@@ -231,7 +231,7 @@ internal class OutboxOperations<E>(
   /**
    * Reads row [id] again and settles its handles if something else settled or removed the row, like
    * a discard by an optimistic store's clear or a logout's clearAll. It only settles handles, and
-   * leaves a row that has not settled to the drain. One recheck of a row runs at a time, and a
+   * leaves a row that hasn't settled to the drain. One recheck of a row runs at a time, and a
    * request that comes meanwhile runs once more after it, so a burst of changes to one row costs at
    * most two reads.
    */
@@ -255,13 +255,13 @@ internal class OutboxOperations<E>(
   }
 
   /**
-   * The read runs off the row's key, so a slow read never holds up the drain. A row read as settled
-   * or gone is read again on its key and settled there, so a [RealOutbox.retry] never lands between
-   * that read and the settle, and a handle of the retry's new attempt never hears of an older
-   * change.
+   * The read runs off the row's key, so a slow read never holds up the drain. If it finds the row
+   * settled or gone, this reads the row again on its key and settles it there. So a
+   * [RealOutbox.retry] never lands between that read and the settle, and a handle of the retry's
+   * new attempt never hears of an older change.
    *
-   * A read that throws settles nothing. It is reported, and the row is rechecked after a pause, so
-   * its handles settle once reads work even when no other write comes.
+   * A read that throws settles nothing. This reports it and rechecks the row after a pause, so its
+   * handles settle once reads work even when no other write comes.
    */
   private suspend fun recheckOnce(id: EntryId) {
     if (id !in followers.load().orEmpty()) {
@@ -274,8 +274,8 @@ internal class OutboxOperations<E>(
       recheckLater(id)
       return
     }
-    // The drain shows a row's progress itself, and its claim is not on the row's key, so a read
-    // off the drain's order could show a state the drain already moved past
+    // The drain shows a row's progress itself, and its claim isn't on the row's key, so a read off
+    // the drain's order could show a state the drain already moved past
     if (state !is OperationState.Terminal) {
       recheckedAll(id)
       return
@@ -386,7 +386,7 @@ internal class OutboxOperations<E>(
     failedRows.update { it.removing(id) }
   }
 
-  /** How many rows handles follow. For tests, which cannot see a leak otherwise. */
+  /** How many rows handles follow. For tests, which can't see a leak otherwise. */
   internal val rowsFollowed: Int
     get() = followers.load()?.size ?: 0
 
@@ -411,7 +411,7 @@ internal class OutboxOperations<E>(
     }
   }
 
-  /** Shows [state], which is not terminal, on every handle following row [id]. */
+  /** Shows [state], which isn't terminal, on every handle following row [id]. */
   fun showFollowers(id: EntryId, state: OperationState) {
     followers.load()?.get(id)?.forEach { follower ->
       follower.update { it.settledOr(state) }
@@ -444,7 +444,7 @@ internal class OutboxOperations<E>(
   /** A row's Failed [status] as written, and the outcome with the exception send threw. */
   private class FailedRow(val status: OutboxStatus.Failed, val outcome: OperationState.Failed)
 
-  /** A row's recheck pause, and whether a recheck after it is scheduled. */
+  /** A row's recheck pause, and whether a recheck is scheduled to follow it. */
   private class Recheck(val pause: Duration, val due: Boolean)
 }
 
@@ -454,7 +454,7 @@ private const val MAX_ROW_READS = 4
 // The most failures for good an outbox remembers with the exception send threw
 private const val MAX_REMEMBERED_FAILURES = 64
 
-/** This state if it is terminal, else [next]. A settled handle never changes again. */
+/** This state if it's terminal, else [next]. A settled handle never changes again. */
 private fun OperationState.settledOr(next: OperationState): OperationState =
   if (this is OperationState.Terminal) {
     this

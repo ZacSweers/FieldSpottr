@@ -81,8 +81,8 @@ class DataStoreOutboxStoreClearTest {
   }
 
   /**
-   * A store over a file that holds row `old`, which does not decode. A read has recorded it while
-   * no listener was set, so it waits for one.
+   * A store over a file that holds row `old`, which doesn't decode. A read has recorded it while no
+   * listener was set, so it waits for one.
    */
   private suspend fun TestScope.storeWithUndecodableRow(): DataStoreOutboxStore<Change> {
     val log = OutboxLog(listOf(OutboxLog.Row("old", key = "k", OLD_CHANGE, status = "queued")))

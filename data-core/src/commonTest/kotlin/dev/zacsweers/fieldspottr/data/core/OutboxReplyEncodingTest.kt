@@ -83,7 +83,7 @@ class OutboxReplyEncodingTest {
     val factory = testDataScopeFactory(clock = testClock(START))
     val rows = factory.outboxStore<String>(Unencodable.name)
     rows.insertNew("", "b")
-    // Sent with no store attached, and its answer cannot be stored, so it commits as unknown
+    // Sent with no store attached, and its answer can't be stored, so it commits as unknown
     val data =
       factory.create(
         backgroundScope,
@@ -189,7 +189,7 @@ class OutboxReplyEncodingTest {
     return replies
   }
 
-  /** A reply serializer whose encoding always throws, like a value the format cannot hold. */
+  /** A reply serializer whose encoding always throws, like a value the format can't hold. */
   private object UnencodableTags : KSerializer<List<String>> {
     private val tags = ListSerializer(String.serializer())
 

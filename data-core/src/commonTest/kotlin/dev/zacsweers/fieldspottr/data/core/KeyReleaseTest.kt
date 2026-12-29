@@ -19,7 +19,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 
 /**
- * When the runner lets go of a key. A key stays held while any command on it has not settled, also
+ * When the runner lets go of a key. A key stays held while any command on it hasn't settled, also
  * after the newest command on it was cancelled and settled first.
  */
 class KeyReleaseTest {
@@ -32,7 +32,7 @@ class KeyReleaseTest {
       val ran = mutableListOf<String>()
       val release = CompletableDeferred<Unit>()
 
-      // Keeps running after a Cancel command cancels it, like a write that cannot be cancelled
+      // Keeps running after a Cancel command cancels it, like a write that can't be cancelled
       val a =
         actions.run(ordering) {
           ran += "A"

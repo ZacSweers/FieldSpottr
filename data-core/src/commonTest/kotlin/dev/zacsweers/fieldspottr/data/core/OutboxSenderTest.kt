@@ -151,7 +151,7 @@ class OutboxSenderTest {
     val _ = data.optimisticStore(ReplyingTags, base = truth, apply = ::addOnce)
     rows.entries().first { it.isEmpty() }
 
-    // c's answer came last, so it is the truth
+    // c's answer came last, so it's the truth
     assertThat(truth.data.first()?.value).isEqualTo(listOf("a", "C"))
     for (row in sent) {
       val committed = checkNotNull(rows.entry(row.id).first())
@@ -626,7 +626,7 @@ class OutboxSenderTest {
   fun `a send that finishes before the handle is ready keeps the change in view`() = runTest {
     val gate = CompletableDeferred<Unit>()
     val inner = InMemoryOutboxStores().open(Tags.name, Add.serializer())
-    // Owed reads wait, so the handle is not ready when the send finishes, and the commit of the
+    // Owed reads wait, so the handle isn't ready when the send finishes, and the commit of the
     // sent row waits too
     val slow =
       object : OutboxStore<Add> by inner {
@@ -970,7 +970,7 @@ class OutboxSenderTest {
   }
 
   /**
-   * A tally per key over [data], each adding its changes to 10. Adding is not idempotent, which the
+   * A tally per key over [data], each adding its changes to 10. Adding isn't idempotent, which the
    * store reports, so its own handler drops that report.
    */
   private fun tallies(data: DataScope): OptimisticQueryStores<String, Int, Int> =

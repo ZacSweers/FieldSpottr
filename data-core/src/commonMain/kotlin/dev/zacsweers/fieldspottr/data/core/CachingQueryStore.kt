@@ -43,20 +43,24 @@ sealed interface CacheSnapshot<out T> {
 
 /**
  * Loads [backing] once, then serves reads and accepts edits in memory. Build one with [cachedIn]
- * and share one instance per backing store. Changes made directly to [backing] after the load will
- * not appear here.
+ * and share one instance per backing store. Changes made directly to [backing] after the load won't
+ * appear here.
  *
- * Edits wait for the load and return when visible in memory. A single saver in [scope] writes the
- * newest queued edit after each save. Call [flush] to wait for persistence before stopping the
- * scope. Cancellation can lose pending edits and prevents new collections and edits.
+ * Edits wait for the load, then return once they're visible in memory. A single saver in [scope]
+ * writes the newest queued edit after each save.
  *
- * The scope reports load and save failures. A failed load starts empty. A failed save leaves the
- * edit in memory and the saver available for another write, even of the same value.
+ * Before you stop the scope, call [flush] to wait for persistence. Cancellation can lose pending
+ * edits, and it prevents new collections and edits.
+ *
+ * The scope reports load and save failures. After a failed load, the cache starts empty. After a
+ * failed save, the edit stays in memory and the saver can take another write, even of the same
+ * value.
  */
 class CachingQueryStore<T>
 internal constructor(private val backing: QueryStore<T>, private val scope: DataScope) :
   QueryStore<T> {
-  // Null until the load publishes the record. The load and edit write it, edit under the lock.
+  // Null until the load publishes the record. The load and edit write it, and edit holds the lock
+  // while it does.
   private val memory = MutableStateFlow<Record<T>?>(null)
 
   // Completes once memory holds the loaded record. A child of the owner's job, so stopping the
@@ -145,7 +149,7 @@ internal constructor(private val backing: QueryStore<T>, private val scope: Data
 
   /**
    * Saves each edited record to [backing], one batch at a time and in order. The loaded record has
-   * no save result, so it is not written back. A failed save completes its waiters with the failure
+   * no save result, so it isn't written back. A failed save completes its waiters with the failure
    * and leaves the saver running for the next edit.
    */
   private suspend fun save() {

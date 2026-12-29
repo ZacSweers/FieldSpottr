@@ -30,8 +30,8 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 
 /**
- * The rules every [OutboxStores] set keeps. A store set implementation runs these by subclassing
- * this in a test source set, next to an [OutboxStoreContract] subclass for the stores it opens.
+ * The rules every [OutboxStores] set keeps. To check a store set of your own, subclass this in a
+ * test source set, next to an [OutboxStoreContract] subclass for the stores it opens.
  */
 abstract class OutboxStoresContract {
   /** A new set over empty storage. */
@@ -40,7 +40,7 @@ abstract class OutboxStoresContract {
   /**
    * A new set over storage that already holds one Queued row of the outbox called [outbox], with
    * [id], [key] and the encoded [payload], as an earlier version of the app left it. Null for a set
-   * that keeps payloads as objects, which skips the check of a row that does not decode.
+   * that keeps payloads as objects, which skips the check of a row that doesn't decode.
    */
   protected open suspend fun TestScope.newStoresHolding(
     outbox: String,
@@ -82,9 +82,9 @@ abstract class OutboxStoresContract {
 
   /**
    * An outbox called `changes` over a set that holds row `old` on key `k` in a format the outbox
-   * cannot decode. Rows enqueued after it, on its key and on another, send. The full list leaves it
-   * out. The failure handler hears about it once. An operation, retry or discard of the row treats
-   * it as a row that does not exist.
+   * can't decode. Rows enqueued after it still send, on its key and on another. The full list
+   * leaves the old row out, and the failure handler hears about it once. An operation, retry or
+   * discard of the row treats it as a row that doesn't exist.
    */
   @Test
   fun `a stored row that does not decode is reported once and blocks no other row`() = runTest {
@@ -128,7 +128,7 @@ abstract class OutboxStoresContract {
     failures.assertSingle<UnreadableEntryException>()
     failures.take()
 
-    // A discard fails as for a row that does not exist, and that failure is reported too
+    // A discard fails as for a row that doesn't exist, and that failure is reported too
     assertThat(outbox.discard(old).awaitFailed<IllegalStateException>()).hasMessage("$old is gone")
     assertThat(failures.take().map { it.message }).containsExactly("$old is gone")
     assertThat(send.reverted).isEmpty()

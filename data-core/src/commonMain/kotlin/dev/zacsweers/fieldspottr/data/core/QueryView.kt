@@ -8,8 +8,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /**
- * A read-only projection of one or more queries. The sources retain their own caches, freshness
- * rules and write APIs. Collecting a view does not keep it alive after the collector stops.
+ * A read-only view of one or more queries. Each source keeps its own cache, freshness rule and
+ * write API. Collecting a view doesn't keep it alive after the collector stops.
  */
 @SubclassOptInRequired(DelicateDataLayerApi::class)
 interface QueryView<out S> {
@@ -25,7 +25,9 @@ interface QueryView<out S> {
   @IgnorableReturnValue fun invalidate(): Operation
 }
 
-/** Project each state while retaining refresh and invalidation of the source. */
+/**
+ * A view that maps each state with [transform]. Refresh and invalidation still go to the source.
+ */
 fun <S, R> QueryView<S>.mapState(transform: (S) -> R): QueryView<R> =
   DerivedView(
     state.map { transform(it) },
@@ -35,9 +37,10 @@ fun <S, R> QueryView<S>.mapState(transform: (S) -> R): QueryView<R> =
   )
 
 /**
- * Combine the latest states of two independent queries after both have emitted. [transform] decides
- * how to represent partial results, errors and timestamps. The inputs can update independently.
- * Commands start on both sources and follow [Operation.all] in argument order.
+ * Combine the latest states of two independent queries after both have emitted. The inputs can
+ * update independently, and [transform] decides how to represent partial results, errors and
+ * timestamps. Each command starts on both sources, and its handle combines theirs as
+ * [Operation.all] does, in argument order.
  *
  * ```kotlin
  * val profile = profiles.view(userId)
@@ -50,7 +53,7 @@ fun <S, R> QueryView<S>.mapState(transform: (S) -> R): QueryView<R> =
  * ```
  *
  * Collecting `updates` checks each source independently. Refreshing the screen requests both
- * sources. Refreshing `title` requests only the selected profile.
+ * sources, while refreshing `title` requests only the selected profile.
  */
 fun <A, B, R> combineQueries(
   first: QueryView<A>,
@@ -64,7 +67,9 @@ fun <A, B, R> combineQueries(
     { Operation.all(first.invalidate(), second.invalidate()) },
   )
 
-/** Bind a key without acquiring or retaining its query until a collection or command starts. */
+/**
+ * A view of [key]. It doesn't build or hold the key's query until a collection or command starts.
+ */
 fun <K : Any, T> KeyedDataQueries<K, T>.view(key: K): QueryView<QueryState<T>> =
   DerivedView(
     state(key),

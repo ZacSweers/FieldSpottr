@@ -201,7 +201,7 @@ class OutboxSupersedeTest {
 
   /**
    * a fails for good, which reverts it, and the caller retries it while offline. A newer
-   * superseding entry discards the retried a. The discard does not revert a again, since its row
+   * superseding entry discards the retried a. The discard doesn't revert a again, since its row
    * keeps the reverted mark.
    */
   @Test
@@ -232,7 +232,7 @@ class OutboxSupersedeTest {
   }
 
   /**
-   * a fails once and backs off, so it is Queued with a timer. A newer superseding entry discards a
+   * a fails once and backs off, so it's Queued with a timer. A newer superseding entry discards a
    * and its timer, and b sends.
    */
   @Test

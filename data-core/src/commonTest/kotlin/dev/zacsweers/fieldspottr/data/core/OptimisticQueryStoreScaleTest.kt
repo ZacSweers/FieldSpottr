@@ -331,7 +331,7 @@ class OptimisticQueryStoreScaleTest {
 
   /**
    * Outbox stores that count reads of the row list: [live] is how many subscriptions to it are
-   * collected now, and [reads] is how many lists they delivered. Narrow reads are not counted.
+   * collected now, and [reads] is how many lists they delivered. Narrow reads aren't counted.
    */
   private class CountingOutboxStores : OutboxStores {
     private val delegate = InMemoryOutboxStores()

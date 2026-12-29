@@ -254,7 +254,7 @@ class UnreadableRowTest {
   }
 }
 
-/** Decodes a string, and throws [next] instead from the next decode after it is set. */
+/** Decodes a string, and throws [next] instead from the next decode after it's set. */
 private class FailOnceSerializer : KSerializer<String> {
   @Volatile var next: Throwable? = null
 

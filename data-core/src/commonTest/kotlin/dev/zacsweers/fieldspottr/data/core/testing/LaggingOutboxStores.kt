@@ -25,13 +25,17 @@ import kotlinx.serialization.json.Json
  *
  * An insert waits [insertStartsAfter] before it stores the row and [insertReturnsAfter] after, so
  * the list can show a row before its insert returns. A status write waits [updateTakes] first. Each
- * row list arrives [rowsLag] late, so the list can lag the store. With [firstListOnly], the list
- * emits once and then never again, like a list that never catches up. With [decodeEachRead], each
- * list holds new payload objects, as a durable store that decodes on each read does. While
- * [failEntryReads] is set, each read of a single row throws, like a disk error. While
- * [failCommittedWrite] is set, a write that marks a Sent row committed throws and writes nothing,
- * like a process that dies between a commit and its row write. While [failDiscards] is set, a write
- * that discards a row throws and writes nothing, like a disk error.
+ * row list arrives [rowsLag] late, so the list can lag the store.
+ *
+ * With [firstListOnly], the list emits once and then never again, like a list that never catches
+ * up. With [decodeEachRead], each list holds new payload objects, as a durable store that decodes
+ * on each read does.
+ *
+ * Each of these flags makes some calls throw while it's set:
+ * - With [failEntryReads], each read of a single row throws, like a disk error.
+ * - With [failCommittedWrite], a write that marks a Sent row committed throws and writes nothing,
+ *   like a process that dies between a commit and its row write.
+ * - With [failDiscards], a write that discards a row throws and writes nothing, like a disk error.
  */
 class LaggingOutboxStores(
   private val insertStartsAfter: Duration = Duration.ZERO,

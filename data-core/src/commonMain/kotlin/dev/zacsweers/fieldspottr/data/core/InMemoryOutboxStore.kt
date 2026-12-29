@@ -18,9 +18,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.serialization.KSerializer
 
 /**
- * Rows in memory, lost with the process. A row that is [isDone] stays observable for
- * [keepSettledFor], so a handle that re-attaches soon after still sees its outcome, and the next
- * write prunes it. Payloads are kept as objects, so no row is ever unreadable.
+ * Rows in memory, lost with the process. A done row, as [OutboxEntry.isDone] describes, stays
+ * observable for [keepSettledFor], so a handle that re-attaches soon after still sees its outcome,
+ * and the next write prunes it. Payloads are kept as objects, so no row is ever unreadable.
  */
 internal fun <E> inMemoryOutboxStore(
   keepSettledFor: Duration = 1.minutes,
@@ -29,8 +29,8 @@ internal fun <E> inMemoryOutboxStore(
 
 /**
  * An [OutboxStores] that keeps every outbox in memory, with one store per name for as long as this
- * set lives. It is the default store set, and the one tests and previews use. Rows hold each
- * payload as the object itself, so these stores use the serializer only to check the payload type.
+ * set lives. It's the default store set, and the one tests and previews use. Rows hold each payload
+ * as the object itself, so these stores use the serializer only to check the payload type.
  */
 class InMemoryOutboxStores : OutboxStores {
   private val opened = OutboxStoreRegistry<InMemoryOutboxStore<*>>()
@@ -89,7 +89,7 @@ internal class InMemoryOutboxStore<E>(
             reply = entry.reply,
           )
         if (updated.status.isSettled) {
-          // A Sent row waits in all until it is committed, and only then gets a settled time
+          // A Sent row waits in all until it's committed, and only then gets a settled time
           val settledAt = time.markNow().takeIf { updated.isDone }
           val key = updated.key
           val waiting = pruned.byKey[key]?.removing(entry.id)
@@ -150,7 +150,7 @@ internal class InMemoryOutboxStore<E>(
     ended.recordAll()
   }
 
-  /** [key]'s oldest row that is Queued or Sending. Failed rows before it are skipped. */
+  /** [key]'s oldest row that's Queued or Sending. Failed rows before it are skipped. */
   private fun Rows<E>.headOf(key: String): OutboxEntry<E>? {
     for (id in byKey[key].orEmpty()) {
       val row = all[id]?.entry ?: continue
@@ -163,7 +163,7 @@ internal class InMemoryOutboxStore<E>(
 
   /**
    * These rows without the settled ones that expired. [Rows.settled] is in settle order, so this
-   * stops at the first row that has not expired, and costs nothing while none has.
+   * stops at the first row that hasn't expired, and costs nothing while none has.
    */
   private fun Rows<E>.pruned(): Rows<E> {
     var all = all
@@ -193,7 +193,7 @@ internal class InMemoryOutboxStore<E>(
    * @property all every row, settled ones included until they expire.
    * @property byKey each key's rows that are neither Sent nor Discarded, oldest first. A key with
    *   none has no entry.
-   * @property settled when each row that is [isDone] settled, oldest first, for pruning.
+   * @property settled when each done row settled, oldest first, for pruning.
    */
   private class Rows<E>(
     val all: PersistentMap<EntryId, Row<E>> = persistentMapOf(),

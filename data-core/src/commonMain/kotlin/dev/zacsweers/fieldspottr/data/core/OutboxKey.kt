@@ -92,9 +92,9 @@ private constructor(val name: String, val serializer: KSerializer<E>) {
   ) : OutboxKey<E, R>(name, serializer) {
     /**
      * A sender for a server that answers each send with the value it now holds. An optimistic store
-     * replaces its truth with that value as fresh data. Use it for a change that cannot be applied
-     * twice safely, like a counter's increment, or for an answer with fields the client cannot
-     * compute.
+     * replaces its base value with that answer as fresh data. Use it for a change that can't be
+     * applied twice safely, like a counter's increment, or for an answer with fields the client
+     * can't compute.
      *
      * ```kotlin
      * internal val CounterOutboxKey = OutboxKey.replying<CounterChange, Int>("counter")
@@ -122,9 +122,9 @@ private constructor(val name: String, val serializer: KSerializer<E>) {
       )
 
     /**
-     * The general sender, for a server that answers some sends with nothing and others with a
-     * value. [deliver] returns [Delivery.Acknowledged] to have an optimistic store apply the change
-     * itself, or [Delivery.Replaced] to replace the truth with the server's value. Use [sender]
+     * A sender for a server that answers some sends with nothing and others with a value. Return
+     * [Delivery.Acknowledged] from [deliver] to have an optimistic store apply the change to its
+     * base value, or [Delivery.Replaced] to replace the base value with the server's. Use [sender]
      * when every send returns a replacement value.
      *
      * ```kotlin

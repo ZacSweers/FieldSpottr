@@ -24,9 +24,10 @@ import dev.zacsweers.fieldspottr.data.core.impl.RealQueryGroup
  *   }
  * ```
  *
- * The answer of a school refresh that runs during the write may already hold the completion, and
- * only the server knows whether it does. So a fetch that overlaps a write of its group drops its
- * answer and runs again after the write:
+ * The answer of a school refresh that runs during the write may already count the completion.
+ * Adding one to that count would count the task twice, and only the server knows whether the answer
+ * includes it. So a fetch that overlaps a write of its group drops its answer and runs again after
+ * the write:
  * ```
  * refresh  [ request ] dropped              [ request ][ store ]
  * write          [ api call ][ edit rows ]
@@ -52,25 +53,28 @@ import dev.zacsweers.fieldspottr.data.core.impl.RealQueryGroup
  * write          waits         [ api call ][ edit rows ]
  * ```
  *
- * At its turn, a write or a save then waits until each request in flight has stored its answer,
- * failed or been cancelled, but no longer than `waitForFetches`. A request that still runs after
- * that is overlapped, as above, and no later write waits for it. A refresh made after the write
- * still replaces a running fetch, and the write then goes without that fetch's answer.
+ * When its turn comes, a write or a save then waits until each request in flight has stored its
+ * answer, failed or been cancelled, but no longer than `waitForFetches`. A request still running
+ * when that wait ends counts as overlapped, as above, and no later write waits for it. A refresh
+ * made after the write still replaces a running fetch, and the write then goes without that fetch's
+ * answer.
  *
- * When a write or a save fails, the server may still hold the change. The group then marks every
- * query of the group stale, as [DataQuery.invalidate] and [KeyedDataQueries.invalidateAll] do. A
- * write that cancels itself does the same. A save that cancels itself marks nothing, and neither
- * does a data scope that ends. Build a group's queries once, before its first write. A failed write
- * marks only the queries that exist by then, and the group keeps every query built with it.
+ * When a write or a save fails, the server may still hold the change. So the group marks all of its
+ * queries stale, as [DataQuery.invalidate] and [KeyedDataQueries.invalidateAll] do. A write that
+ * cancels itself does the same. A save that cancels itself marks nothing, and neither does a data
+ * scope that ends.
+ *
+ * Build a group's queries once, before its first write. A failed write marks only the queries that
+ * exist by then, and the group keeps every query built with it.
  *
  * A group has these limits:
- * - Work of a group cannot wait for other work of it. Awaiting an unsettled handle of the group
- *   inside a write, a save, a fetch or a store call throws [IllegalStateException]. Collecting a
- *   query of the group until a fetch lands never ends inside a write, a save or the store write of
- *   an answer, since that fetch waits for it.
- * - A fetch that writes overlap 10 times in a row fails with an error that says so. A fetch that
- *   starts a write of its own group in each run can end this way.
- * - A query over an [OptimisticQueryStore] cannot join a group. Its outbox stores answers outside
+ * - Work in a group can't wait for other work in the same group. Awaiting an unsettled handle of
+ *   the group inside a write, a save, a fetch or a store call throws [IllegalStateException].
+ *   Inside a write, a save or the store write of an answer, don't collect a query of the group
+ *   until a fetch lands. That fetch waits for the work around the collection, so neither ever ends.
+ * - When writes overlap a fetch 10 times in a row, the fetch fails with an error that says so. A
+ *   fetch that starts a write of its own group in each run can end this way.
+ * - A query over an [OptimisticQueryStore] can't join a group. Its outbox stores answers outside
  *   the group's order, so one from before a write could replace the write's edit.
  * - A group belongs to the data scope that built it. Every other data scope throws
  *   [IllegalArgumentException] for it.

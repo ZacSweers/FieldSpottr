@@ -43,7 +43,7 @@ import kotlinx.coroutines.test.runTest
 /**
  * How queries and outboxes follow the network state that [DataScope.Factory] takes: the state at
  * creation, repeated disconnects and reconnects, retries, who collects the state and for how long,
- * and what the core reads from a flow that is current or stale.
+ * and what the core reads from a flow that's current or stale.
  */
 class ConnectivityTest {
 

@@ -61,10 +61,11 @@ class OptimisticQueryStoreLinesTest {
   /**
    * Sends C on ordering [c], and its commit fails once on its base write. A forced fetch from after
    * C's send lands with c. Then B sends on ordering [b], and its commit fails twice on its base
-   * write, so its first retry fails too. C's retry lands meanwhile. Returns every value the view
-   * emitted from B's send through B's first retry, after checking that every change reaches the
-   * truth in the end. Each of those values must hold b. With [keyedSet], the store is the [Unit]
-   * key of a keyed set.
+   * write, so its first retry fails too. C's retry lands meanwhile.
+   *
+   * Returns every value the view emitted from B's send through B's first retry, after checking that
+   * every change reaches the truth in the end. Each of those values must hold b. With [keyedSet],
+   * the store is the [Unit] key of a keyed set.
    */
   private suspend fun TestScope.valuesWhileCommitOwed(
     c: OutboxOrdering,
@@ -145,9 +146,10 @@ class OptimisticQueryStoreLinesTest {
   /**
    * C on one line fails its first base write, and a fetch from after C's send lands with c. B on
    * another line then commits, and its write lands. C's retry writes nothing, since the truth was
-   * fetched after C's send, and D on B's line commits last. Every value of the view and the final
-   * truth must hold b once. The store applies with [append], which is not idempotent, so a change
-   * applied twice shows twice.
+   * fetched after C's send, and D on B's line commits last.
+   *
+   * Every value of the view and the final truth must hold b once. The store applies with [append],
+   * which isn't idempotent, so a change applied twice shows twice.
    */
   @Test
   fun `a commit that writes nothing leaves another line's stored change applied once`() = runTest {
@@ -243,7 +245,7 @@ class OptimisticQueryStoreLinesTest {
     store.mutate(Add("b"), OutboxOrdering.Keyed("")).stored.awaitSucceeded()
     store.mutate(Add("c")).stored.awaitSucceeded()
 
-    // Both rows share the whole queue's row key, so the keyed one is not a line of its own
+    // Both rows share the whole queue's row key, so the keyed one isn't a line of its own
     assertThat(data.outboxStore<Add>("tags").entries().first().map { it.key })
       .isEqualTo(listOf("", ""))
   }
@@ -376,9 +378,10 @@ class OptimisticQueryStoreLinesTest {
    * C sends on ordering [c], and its commit fails once on its base write. A forced fetch from after
    * C's send lands with c. P sends on ordering [p] and fails its first write too, so P's record
    * holds a value whose write is owed. C's retry lands first and writes nothing, since the truth
-   * was fetched after C's send. B on ordering [b] commits last. Every value the view emits from
-   * each send on must hold that send's change, and once the truth holds every change the set
-   * forgets them all.
+   * was fetched after C's send. B on ordering [b] commits last.
+   *
+   * Every value the view emits from each send on must hold that send's change, and once the truth
+   * holds every change the set forgets them all.
    */
   private suspend fun TestScope.assertThreeCommitsKeepEveryChange(
     c: OutboxOrdering,
