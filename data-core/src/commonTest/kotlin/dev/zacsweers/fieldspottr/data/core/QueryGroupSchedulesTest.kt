@@ -51,7 +51,15 @@ class QueryGroupSchedulesTest {
 
   @Test
   fun `a save and a write keep the count in every order`() = runTest {
-    explore(GroupConfig(saves = 1), "a fetch ran again", "a save waited for a write")
+    explore(GroupConfig(saves = 1), "a fetch ran again")
+  }
+
+  @Test
+  fun `a save and two writes reach the server in call order in every order`() = runTest {
+    explore(
+      GroupConfig(refreshes = 0, writes = 2, saves = 1),
+      "a save let a write called before it go first",
+    )
   }
 
   @Test
@@ -166,19 +174,27 @@ class QueryGroupSchedulesTest {
       mapOf(
         "a fetch ran again" to GroupWorld::someFetchRanAgain,
         "a request read between a commit and its edit" to { it.readBetweenCommitAndEdit },
-        "a save waited for a write" to
+        // One earlier write has finished and the next one has the lock, so the lock was free in
+        // between and the save didn't take it
+        "a save let a write called before it go first" to
           { world ->
             world.saves.flatten().any { save ->
-              !save.commit.waiting && save.version == -1 && save.earlier.any { !it.finished }
+              !save.commit.waiting &&
+                save.version == -1 &&
+                save.earlier.any { it.finished } &&
+                save.earlier.any { it.commit.waiting }
             }
           },
         "a write failed" to { world -> world.writes.any { it.fails && it.finished } },
         "a wait ran out" to { it.timeouts > 0 },
+        // The write was seen waiting for the request. No limit ran out and no fetch ran again, so
+        // the request stored its answer before the write started.
         "a write waited and a request stored" to
           { world ->
-            world.timeouts == 0 &&
+            world.waitedForARequest &&
+              world.timeouts == 0 &&
               world.writes.any { it.finished } &&
-              world.fetches.indices.all { world.fetches[it].callCount == world.refreshes[it].size }
+              !world.someFetchRanAgain()
           },
       )
   }

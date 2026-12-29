@@ -102,6 +102,10 @@ internal class GroupWorld(
   var timeouts = 0
     private set
 
+  /** Whether a write or a save was seen waiting while a request was in flight. */
+  var waitedForARequest = false
+    private set
+
   /** A refresh call: its handle, and the writes called before it. */
   class Refresh(val handle: Operation, val earlier: List<Write>)
 
@@ -278,6 +282,11 @@ internal class GroupWorld(
 
   /** What must hold after every step. */
   fun checkStep() {
+    val inFlight =
+      rows.indices.any { server.waitingToRead(it) != null || server.waitingToAnswer(it) != null }
+    if (inFlight && waitsForRequests()) {
+      waitedForARequest = true
+    }
     data.fetchFailures.assertNone()
     val failures = data.actionFailures.all
     assertThat(failures.all { it is WriteFailure }, "only failing writes fail: $failures").isTrue()
