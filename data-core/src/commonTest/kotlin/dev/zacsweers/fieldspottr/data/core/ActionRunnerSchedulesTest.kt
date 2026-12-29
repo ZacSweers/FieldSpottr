@@ -188,6 +188,28 @@ class ActionRunnerSchedulesTest {
     )
   }
 
+  // The next two worlds run on a dispatcher that the world steps itself, so a schedule can make a
+  // call while a resumed coroutine still waits to run.
+
+  @Test
+  fun `a replaced command never starts even when its resume was queued first`() = runTest {
+    exploreStepped(RunnerConfig("0s,0s,0s"), "a command was replaced after its turn came")
+  }
+
+  @Test
+  fun `a cancelled command is passed while its cancel waits to run`() = runTest {
+    exploreStepped(
+      RunnerConfig("0w,0s,0wx,0s", cancels = 1),
+      "a command was replaced past one whose cancel waited to run",
+    )
+  }
+
+  private fun TestScope.exploreStepped(config: RunnerConfig, vararg covers: String) {
+    explorer(config.on(Dispatch.Stepped), COVERS.filterKeys { it in covers })
+      .explore()
+      .assertPassed()
+  }
+
   private fun TestScope.explore(config: RunnerConfig, vararg covers: String) {
     for (dispatch in listOf(Dispatch.Queued, Dispatch.Inline)) {
       try {
@@ -255,6 +277,26 @@ class ActionRunnerSchedulesTest {
                     world.between(older.index, newer.index).any {
                       it.waits && it.spec.mode != newer.spec.mode
                     }
+                }
+            }
+          },
+        // Nothing ahead of it held its key, so its coroutine had been resumed to start
+        "a command was replaced after its turn came" to
+          { world ->
+            world.commands.any { replaced ->
+              replaced.replaced &&
+                !replaced.settled &&
+                world.commands.take(replaced.index).none {
+                  it.inLine && it.spec.key == replaced.spec.key
+                }
+            }
+          },
+        "a command was replaced past one whose cancel waited to run" to
+          { world ->
+            world.commands.any { replaced ->
+              replaced.replaced &&
+                world.commands.drop(replaced.index + 1).any {
+                  it.handleCancelled && !it.started && !it.settled
                 }
             }
           },
