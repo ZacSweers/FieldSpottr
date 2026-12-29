@@ -1,5 +1,6 @@
 -- Copyright (C) 2026 Zac Sweers
 -- SPDX-License-Identifier: Apache-2.0
+import DataCore.Lists
 
 /-!
 # A model of the query group
@@ -27,17 +28,6 @@ data.
 -/
 
 namespace DataCore.QueryGroup
-
-/-- `f` applied to the item at `index`, with the other items unchanged. -/
-def update {α : Type} (f : α → α) : Nat → List α → List α
-  | _, [] => []
-  | 0, item :: rest => f item :: rest
-  | index + 1, item :: rest => item :: update f index rest
-
-/-- Each item with its position, counted from `first`. -/
-def indexed {α : Type} : List α → Nat → List (Nat × α)
-  | [], _ => []
-  | item :: rest, first => (first, item) :: indexed rest (first + 1)
 
 /-! ## State -/
 
