@@ -34,6 +34,7 @@ internal class EntrySpec(
   val supersedes: Boolean = false,
   val rejectKey: String? = null,
 ) {
+  /** The line's number, `s` when it supersedes or `k` when it doesn't, then the reject key. */
   override fun toString(): String =
     "$line" +
       if (supersedes) {
@@ -42,6 +43,19 @@ internal class EntrySpec(
         "k"
       } +
       (rejectKey ?: "")
+
+  companion object {
+    /** The entry that [toString] wrote as [text]. */
+    fun parse(text: String): EntrySpec {
+      val line = text.takeWhile { it.isDigit() }
+      val rest = text.drop(line.length)
+      return EntrySpec(
+        line = line.toInt(),
+        supersedes = rest.first() == 's',
+        rejectKey = rest.drop(1).ifEmpty { null },
+      )
+    }
+  }
 }
 
 /** How much an [OutboxWorld] may do in one schedule. */

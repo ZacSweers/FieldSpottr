@@ -72,9 +72,9 @@ class OutboxLinesSchedulesTest {
     explore(
       OutboxConfig(
         listOf(
-          EntrySpec(line = 0, rejectKey = "r"),
-          EntrySpec(line = 1, rejectKey = "r"),
-          EntrySpec(line = 1, rejectKey = "r"),
+          EntrySpec(line = 0, rejectKey = "r0"),
+          EntrySpec(line = 1, rejectKey = "r0"),
+          EntrySpec(line = 1, rejectKey = "r0"),
         )
       ),
       "a call was rejected while the holder's insert waited",
@@ -134,12 +134,28 @@ class OutboxLinesSchedulesTest {
   fun `a call is rejected while the holder of its reject key waits for its insert`() = runTest {
     val config =
       OutboxConfig(
-        listOf(EntrySpec(line = 0, rejectKey = "r"), EntrySpec(line = 1, rejectKey = "r"))
+        listOf(EntrySpec(line = 0, rejectKey = "r0"), EntrySpec(line = 1, rejectKey = "r0"))
       )
     val world = explorer(config).replay("enqueue0", "enqueue1")
 
     assertThat(world.rejected(1)).isEqualTo(true)
     assertThat(world.enabled()).containsExactly("insert0")
+  }
+
+  /**
+   * The drain reads entry 1 as the next head and holds that read. The caller discards entry 1, and
+   * the drain must not send it.
+   */
+  @Test
+  fun `a drain skips an entry that was discarded while it held its read`() = runTest {
+    val config = OutboxConfig(listOf(KEYED, KEYED), discards = 1)
+    val world =
+      explorer(config)
+        .replay("enqueue0", "insert0", "enqueue1", "insert1", "send0", "discard1", "head0")
+
+    assertThat(world.enabled()).isEqualTo(emptyList())
+    assertThat(world.attempts[1]).isEqualTo(0)
+    assertThat(world.reverted[1]).isEqualTo(1)
   }
 
   private fun TestScope.explore(config: OutboxConfig, vararg covers: String) {
