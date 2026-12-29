@@ -1,7 +1,7 @@
 -- Copyright (C) 2026 Zac Sweers
 -- SPDX-License-Identifier: Apache-2.0
 import DataCore.Projection
-import DataCore.Regressions
+import DataCore.ProjectionRegressions
 
 /-!
 # Projection cases for the Kotlin replay test
@@ -241,7 +241,7 @@ def caseTimes : List Time :=
 def optionalTimes : List (Option Time) :=
   none :: caseTimes.map some
 
-/-- The inputs of `Regressions.lean`, so the engine runs the same ones. -/
+/-- The inputs of `ProjectionRegressions.lean`, so the engine runs the same ones. -/
 def namedCases : List Case :=
   [ { name := "record-with-value-lacks-earlier-record"
       read := { truth := some owedWriteRow, landings := 0 }

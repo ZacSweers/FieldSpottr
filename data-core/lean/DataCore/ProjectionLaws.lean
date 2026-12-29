@@ -3,7 +3,7 @@
 import DataCore.Finding
 import DataCore.Projection
 import DataCore.ProjectionCases
-import DataCore.Regressions
+import DataCore.ProjectionRegressions
 
 /-!
 # What `sentPlan` relies on, and what it gives in return
@@ -190,7 +190,7 @@ def eachOnce (rule : LandingRule) (input : Input) : Bool :=
 
 /-! ## The witnesses, read as promises
 
-The inputs of `Regressions.lean` again. Each bug is an input that breaks one promise, and each fix
+The inputs of `ProjectionRegressions.lean` again. Each bug is an input that breaks one promise, and each fix
 is the same input with the promises kept.
 -/
 

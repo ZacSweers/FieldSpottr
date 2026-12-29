@@ -4,9 +4,10 @@ import DataCore.Finding
 import DataCore.Projection
 import DataCore.ProjectionCases
 import DataCore.ProjectionLaws
+import DataCore.ProjectionRegressions
 import DataCore.QueryGroup
 import DataCore.QueryGroupGraph
-import DataCore.Regressions
+import DataCore.QueryGroupRegressions
 
 /-!
 Lean models of data-core rules. Each module models one part of the engine and states what the
