@@ -550,10 +550,11 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
   ): Boolean = row.status is OutboxStatus.Unsettled && known[row.id]?.kind != MutationStatus.Dropped
 
   /**
-   * Puts a provisional Pending mark of this call on row [id]'s change, so views show it from now,
-   * then requeues the row. When the new attempt ends, the call's mark goes and the change settles
-   * by the outcome, in one update. If the requeue itself fails, like on a store error, only the
-   * mark goes, and the view falls back to the change's settled state, whatever happened meanwhile.
+   * Puts a provisional Pending mark of this call on row [id]'s change, then requeues the row. Views
+   * show the change from now on, or once every discard still running on it has failed. When the new
+   * attempt ends, the call's mark goes and the change settles by the outcome, in one update. If the
+   * requeue itself fails, like on a store error, only the mark goes, and the view falls back to the
+   * change's settled state, whatever happened meanwhile.
    */
   override fun retry(id: EntryId): Operation {
     val mark = MutationMark(MutationStatus.Pending)
@@ -577,7 +578,8 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
   /**
    * Puts a provisional Dropped mark of this call on row [id]'s change, so no view shows it from now
    * however late the list is, then discards the row. Once the discard succeeds, the change settles
-   * Dropped. If it fails, as when the row already sends, only the call's mark goes.
+   * Dropped. If it fails, as when the row already sends, only the call's mark goes. A retry made
+   * meanwhile has a mark of its own, so the change then shows while that retry sends it.
    */
   override fun discard(id: EntryId): Operation {
     val mark = MutationMark(MutationStatus.Dropped)

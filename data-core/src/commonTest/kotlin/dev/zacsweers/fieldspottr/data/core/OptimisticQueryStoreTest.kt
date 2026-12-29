@@ -2307,11 +2307,13 @@ class OptimisticQueryStoreTest {
 
   /**
    * A discarded change is Dropped for good. A retry of its row, while a lagging list still shows
-   * the row, leaves no mark, so the change never shows again.
+   * the row, leaves no mark, so the change never shows again. The retry reads the row slowly, so a
+   * mark it left would show the change meanwhile.
    */
   @Test
   fun `a retry of a discarded change does not show it`() = runTest {
-    val tags = factoryTags(LaggingOutboxStores(rowsLag = 1.seconds), online = false) { _, _ -> }
+    val stores = SlowEntryOutboxStores()
+    val tags = factoryTags(stores, online = false) { _, _ -> }
     val seen = mutableListOf<List<String>?>()
     backgroundScope.launch { tags.data.collect { seen += it?.value } }
     advanceTimeBy(2.seconds)
@@ -2323,6 +2325,7 @@ class OptimisticQueryStoreTest {
     tags.discard(id).awaitSucceeded()
     runCurrent()
     val discardedAt = seen.size
+    stores.slowEntryReads = true
     tags.retry(id).await()
     runCurrent()
     advanceTimeBy(5.seconds)
@@ -2332,8 +2335,7 @@ class OptimisticQueryStoreTest {
 
   /**
    * A discard of a failed row runs slowly, since each status write takes a second. A retry of the
-   * row meanwhile adds no mark over the discard's, so the change never shows while the discard
-   * settles.
+   * row meanwhile doesn't outrank the discard, so the change never shows while the discard settles.
    */
   @Test
   fun `a retry while a discard runs does not show the change`() = runTest {
@@ -2359,6 +2361,61 @@ class OptimisticQueryStoreTest {
     runCurrent()
     assertThat(seen.drop(discardedAt).filter { it != null && "b" in it }).isEmpty()
     assertThat(tags.data.first()?.value).isEqualTo(listOf("a"))
+  }
+
+  /**
+   * A discard of a failed row runs slowly, and a retry comes meanwhile. The row starts to send
+   * before the discard's write, so the discard fails and the retry follows the send. Nothing
+   * collects the store, so no row list tells it that the row sends. The change shows from the
+   * failed discard on, and leaves again when the retry's send fails for good.
+   */
+  @Test
+  fun `a failed discard shows a change that a retry made meanwhile still sends`() = runTest {
+    val stores = LaggingOutboxStores(updateTakes = 1.seconds)
+    val sets =
+      DataScope.Factory(
+          onFailure = TestFailures(),
+          online = MutableStateFlow(true),
+          stores = stores,
+          clock = testClock(START),
+        )
+        .create(
+          backgroundScope,
+          setOf(UnitTags.sender { change, id -> send(change.mutation, id) }),
+        )
+        .optimisticStores<Unit, List<String>, Add>(
+          UnitTags,
+          base = { QueryStore.inMemory(Fetched(listOf("a"), START)) },
+          apply = ::addOnce,
+        )
+    val tags = sets(Unit)
+    send.failPermanently()
+    val change = tags.mutate(Add("b"))
+    change.awaitFailed<PermanentFailure>()
+    runCurrent()
+    send.hold(Add("b"))
+
+    val discarding = tags.discard(change.id)
+    runCurrent()
+    val retrying = tags.retry(change.id)
+    val rows = stores.delegate.open(UnitTags.name, UnitTags.serializer)
+    val row = checkNotNull(rows.entry(change.id).first())
+    check(rows.update(row.copy(status = OutboxStatus.Sending), row.status))
+    assertThat(tags.data.first()?.value).isEqualTo(listOf("a"))
+    discarding.awaitFailed<IllegalStateException>()
+    advanceTimeBy(5.seconds)
+    runCurrent()
+    assertThat(retrying.state.value).isEqualTo(OperationState.Running)
+    assertThat(tags.data.first()?.value).isEqualTo(listOf("a", "b"))
+
+    send.release(Add("b"))
+    retrying.awaitFailed<PermanentFailure>()
+    runCurrent()
+    assertThat(tags.data.first()?.value).isEqualTo(listOf("a"))
+    // A list that shows the row Failed agrees with the store, which then remembers nothing
+    backgroundScope.launch { tags.data.collect {} }
+    runCurrent()
+    assertThat(sets.knownChanges).isEqualTo(0)
   }
 
   /**

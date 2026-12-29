@@ -58,9 +58,18 @@ internal class KnownMutation<K, M>(
   val marks: PersistentList<MutationMark> = persistentListOf(),
   val expiry: Job? = null,
 ) {
-  /** The state that decides the view: the newest mark, else the settled state. */
+  /**
+   * The state that decides the view: a discard's mark, else a retry's, else the settled state. A
+   * discard outranks a retry made after it, since the retry can't bring a discarded row back. If
+   * the discard fails, the retry's mark decides, and the change shows while its row sends.
+   */
   val kind: MutationStatus?
-    get() = marks.lastOrNull()?.kind ?: settled
+    get() =
+      if (marks.any { it.kind == MutationStatus.Dropped }) {
+        MutationStatus.Dropped
+      } else {
+        marks.lastOrNull()?.kind ?: settled
+      }
 
   fun copy(
     settled: MutationStatus? = this.settled,
@@ -301,8 +310,9 @@ internal class OptimisticState<K, T, M>(
 
   /**
    * A retry or discard can mark a known change or a listed row. A sent row or a commit record
-   * already reflects the server's decision, even if the list lags. A retry must also leave a
-   * discarded change hidden while its discard is pending or final.
+   * already reflects the server's decision, even if the list lags. A retry can't mark a change that
+   * settled Dropped, since that's final. While a discard still runs, the retry's mark goes on, and
+   * [KnownMutation.kind] keeps the change hidden.
    */
   fun marking(change: EntryId, mark: MutationMark): OptimisticState<K, T, M> {
     if (change in committed || listed[change]?.status == OutboxStatus.Sent) {
@@ -315,7 +325,7 @@ internal class OptimisticState<K, T, M>(
           payload = (listed[change] ?: return this).payload,
           shown = true,
         )
-    if (mark.kind == MutationStatus.Pending && entry.kind == MutationStatus.Dropped) {
+    if (mark.kind == MutationStatus.Pending && entry.settled == MutationStatus.Dropped) {
       return this
     }
     return knowing(change, entry.copy(marks = entry.marks.adding(mark)))
