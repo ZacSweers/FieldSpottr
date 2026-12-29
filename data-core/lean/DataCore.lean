@@ -14,6 +14,9 @@ import DataCore.QueryGroupGraph
 import DataCore.QueryGroupProof
 import DataCore.QueryGroupRefinement
 import DataCore.QueryGroupRegressions
+import DataCore.QueryFetch
+import DataCore.QueryFetchGraph
+import DataCore.QueryFetchRegressions
 import DataCore.ReleaseTail
 import DataCore.Runner
 import DataCore.RunnerGraph

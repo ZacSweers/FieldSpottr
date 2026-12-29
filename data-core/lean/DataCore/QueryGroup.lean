@@ -22,9 +22,11 @@ The model has two kinds of step, and the difference matters for everything built
 So one event can have several outcomes. The engine may pick any of them, and every one of them
 has to keep the rules below.
 
-What the model leaves out: a fetch that gives up after 10 runs, requests that share or replace one
-another, checks, failed requests, saves that fail or cancel themselves, and a query without stored
-data.
+What the model leaves out: a fetch that gives up after 10 runs, checks, failed requests, saves
+that fail or cancel themselves, and a query without stored data. A query takes one refresh at a
+time unless a world sets `Bounds.shares`. Then a second refresh shares the request in flight or
+replaces it, as `RealQueryGroup.canShare` decides. `QueryFetch.lean` has the rest of a query's
+sharing rules, for a query without a group.
 -/
 
 namespace DataCore.QueryGroup
@@ -84,6 +86,11 @@ structure Design where
   wait : Wait := .none
   /-- A fetch sends a request only once the writes called before it have settled. -/
   fetchWaitsForWrites : Bool := true
+  /--
+  A refresh shares a request in flight only when no write is pending. When false it shares any
+  request sent since the newest write started, also while a write waits behind that request.
+  -/
+  sharingChecksWrites : Bool := true
 
 /-- How much a schedule may do. The Kotlin `GroupConfig` has the same fields. -/
 structure Bounds where
@@ -100,6 +107,11 @@ structure Bounds where
   a page whose request waits for another page's data.
   -/
   needs : Bool := false
+  /--
+  When true, a query may refresh again while its request is in flight. A world with this set has
+  one query, no saves and no failing writes, so the query's line holds one fetch at most.
+  -/
+  shares : Bool := false
 
 /-- Who can hold the lock: a write, or the command at the head of a query's line. -/
 inductive User where
@@ -203,6 +215,8 @@ structure Query where
   /-- Refreshes called, and how many of them have settled. -/
   refreshes : Nat := 0
   refreshed : Nat := 0
+  /-- The refreshes that got the handle of the refresh before them, by position. -/
+  shared : List Nat := []
   saves : Nat := 0
   saved : Nat := 0
   /-- How many entries the writes' line had when the refresh in flight was called. -/
@@ -224,6 +238,8 @@ structure State where
   earlySave : Bool := false
   /-- Set when a stale mark leaves a row alone, since a later request had stored its answer. -/
   markSkipped : Bool := false
+  /-- Set when a refresh replaces the fetch of the one before it. -/
+  replacedRequest : Bool := false
   deriving DecidableEq, Repr, Hashable, Inhabited
 
 /-- The state before anything happens. -/
@@ -231,6 +247,10 @@ def start (bounds : Bounds) : State :=
   { queries := List.replicate bounds.queries {} }
 
 /-! ## Reading a state -/
+
+/-- Whether some refresh shared the fetch of the one before it. -/
+def State.sharedRequest (s : State) : Bool :=
+  s.queries.any (!·.shared.isEmpty)
 
 /-- Whether the first `count` entries of the writes' line have settled. They settle in order. -/
 def State.settledBefore (s : State) : Nat → Bool
@@ -519,18 +539,54 @@ def settlePlace (query : Nat) : List Write → List Write
     else
       write :: settlePlace query rest
 
+/--
+A refresh of query `index` while its fetch is in flight, in a world with `Bounds.shares`.
+
+`RealQueryGroup.canShare` lets it share that fetch when no write is pending and the fetch either
+hasn't sent a request yet or sent its latest one since the newest write started. The refresh then
+gets the same handle. Otherwise the query cancels the fetch, wherever it is, and starts one for the
+new refresh, which waits for the writes called so far. The first refresh's handle follows the new
+fetch, so both settle with it.
+-/
+def refreshAgain (d : Design) (index : Nat) (query : Query) (s : State) : State :=
+  let sent := query.phase.sentIn?
+  let shares :=
+    (s.pendingWrites == 0 || !d.sharingChecksWrites) && (sent.isNone || sent == some s.generation)
+  if shares then
+    { s.setQuery index fun query =>
+        { query with
+          refreshes := query.refreshes + 1
+          shared := query.shared ++ [query.refreshes]
+          floor := s.writes.length } with
+      -- The request went out before a write that this refresh was called after
+      earlyRequest := s.earlyRequest || (sent.isSome && s.pendingWrites != 0) }
+  else
+    let cancelled :=
+      { s.setQuery index fun query =>
+          { query with
+            refreshes := query.refreshes + 1
+            floor := s.writes.length
+            phase := .idle } with
+        waiters := s.waiters.filter (· != User.query index)
+        replacedRequest := true }
+    cancelled.release (.query index)
+
 /-- The state right after an event, before the engine's inner steps. `none` when it can't happen now. -/
 def fire (d : Design) (b : Bounds) (s : State) : Event → Option State
   | .refresh index =>
     match s.queries[index]? with
     | some query =>
-      if query.refreshes < b.refreshes && query.refreshed == query.refreshes then
+      if query.refreshes ≥ b.refreshes then
+        none
+      else if query.refreshed == query.refreshes then
         some
           (s.setQuery index fun query =>
             { query with
               refreshes := query.refreshes + 1
               line := query.line ++ [.fetch]
               floor := s.writes.length })
+      else if b.shares then
+        some (refreshAgain d index query s)
       else
         none
     | none => none
@@ -564,7 +620,8 @@ def fire (d : Design) (b : Bounds) (s : State) : Event → Option State
       | .fetchAtStore _ started answer stale =>
         let next :=
           s.setQuery index fun query =>
-            { stored started answer stale query with refreshed := query.refreshed + 1 }
+            -- Every refresh that shared this fetch, or was replaced by it, settles with it
+            { stored started answer stale query with refreshed := query.refreshes }
         some (next.release (.query index))
       | .saveAtStore started answer stale =>
         let next :=

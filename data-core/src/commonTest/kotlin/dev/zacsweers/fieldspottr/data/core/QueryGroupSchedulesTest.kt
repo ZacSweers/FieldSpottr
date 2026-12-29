@@ -5,6 +5,7 @@ package dev.zacsweers.fieldspottr.data.core
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEqualTo
+import assertk.assertions.isTrue
 import dev.zacsweers.fieldspottr.data.core.testing.GroupConfig
 import dev.zacsweers.fieldspottr.data.core.testing.GroupWorld
 import dev.zacsweers.fieldspottr.data.core.testing.ScheduleExplorer
@@ -24,9 +25,12 @@ import kotlinx.coroutines.test.runTest
  * "the request of query 0 reads the server" or "the write edits the rows", and the explorer runs
  * every order of them. After each step, and once a schedule ends, the world checks what
  * [QueryGroup] promises: a stored count never counts a completion twice, a refresh never settles on
- * a value from before a write that had returned, a save reaches the server after the writes called
- * before it, pending work never waits for nothing, and at the end every count is right and the
- * group is free.
+ * a value from before a write that had returned, a refresh settles after the writes called before
+ * it, a save reaches the server after the writes called before it, pending work never waits for
+ * nothing, and at the end every count is right and the group is free.
+ *
+ * In most worlds a query has one refresh in flight at a time. Three worlds set
+ * [GroupConfig.shares], so a second refresh shares the request in flight or replaces it.
  */
 class QueryGroupSchedulesTest {
   @Test
@@ -143,6 +147,54 @@ class QueryGroupSchedulesTest {
     assertThat(world.enabled()).containsExactly("read0")
   }
 
+  @Test
+  fun `a second refresh shares a request only when no write is pending`() = runTest {
+    explore(
+      GroupConfig(refreshes = 2, shares = true),
+      "a refresh shared a request in flight",
+      "a refresh replaced a request in flight",
+      "a fetch ran again",
+    )
+  }
+
+  @Test
+  fun `a second refresh replaces a request that a write waits for`() = runTest {
+    explore(
+      GroupConfig(refreshes = 2, waits = true, shares = true),
+      "a refresh shared a request in flight",
+      "a refresh replaced a request in flight",
+      "a wait ran out",
+    )
+  }
+
+  @Test
+  fun `a second refresh around two writes shares only when none is pending`() = runTest {
+    explore(
+      GroupConfig(refreshes = 2, writes = 2, shares = true),
+      "a refresh shared a request in flight",
+      "a refresh replaced a request in flight",
+      "a fetch ran again",
+    )
+  }
+
+  // The schedule of `refreshBehindAQueuedWrite` in QueryGroupRegressions.lean
+  @Test
+  fun `a refresh replaces a request that a write queued behind`() = runTest {
+    val config = GroupConfig(refreshes = 2, shares = true)
+    val world = explorer(config).replay("refresh0", "read0", "answer0", "write", "refresh0")
+    assertThat(world.replacedARequest).isTrue()
+    // The first fetch's store call never lands, and the new fetch waits for the write
+    assertThat(world.enabled()).containsExactly("commit")
+  }
+
+  @Test
+  fun `a refresh shares a request when no write is pending`() = runTest {
+    val config = GroupConfig(refreshes = 2, shares = true)
+    val world = explorer(config).replay("refresh0", "read0", "refresh0", "answer0", "store0")
+    assertThat(world.sharedARequest).isTrue()
+    assertThat(world.observe()).isEqualTo("0.0 q0=0.0/1/ss=/ w=")
+  }
+
   /**
    * Query 1's request waits for query 0, whose refresh waits for the write, which waits for query
    * 1's request. Only the limit on the write's wait ends that.
@@ -194,6 +246,8 @@ class QueryGroupSchedulesTest {
           },
         "a write failed" to { world -> world.writes.any { it.fails && it.finished } },
         "a wait ran out" to { it.timeouts > 0 },
+        "a refresh shared a request in flight" to { it.sharedARequest },
+        "a refresh replaced a request in flight" to { it.replacedARequest },
         // The write was seen waiting for the request. No limit ran out and no fetch ran again, so
         // the request stored its answer before the write started.
         "a write waited and a request stored" to

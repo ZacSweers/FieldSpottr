@@ -1,4 +1,4 @@
-world || one refresh and one write || queries=1 refreshes=1 writes=1 saves=0 failures=0 waits=false needs=false
+world || one refresh and one write || queries=1 refreshes=1 writes=1 saves=0 failures=0 waits=false needs=false shares=false
 state || 0 || ! || 0.0 q0=0.0/0// w= || refresh0>1,write>2
 state || 1 || ! || 0.0 q0=0.0/1/p/ w= || read0>3,write>4
 state || 2 || ! || 0.0 q0=0.0/0// w=p || refresh0>5,commit>6
@@ -29,7 +29,7 @@ state || 26 || ! || 1.1 q0=1.0/2/p/ w=s || answer0>28
 state || 27 || ! || 1.1 q0=1.1/1/s/ w=s || -
 state || 28 || ! || 1.1 q0=1.0/2/p/ w=s || store0>29
 state || 29 || ! || 1.1 q0=1.1/2/s/ w=s || -
-world || two refreshes and one write || queries=1 refreshes=2 writes=1 saves=0 failures=0 waits=false needs=false
+world || two refreshes and one write || queries=1 refreshes=2 writes=1 saves=0 failures=0 waits=false needs=false shares=false
 state || 0 || ! || 0.0 q0=0.0/0// w= || refresh0>1,write>2
 state || 1 || ! || 0.0 q0=0.0/1/p/ w= || read0>3,write>4
 state || 2 || ! || 0.0 q0=0.0/0// w=p || refresh0>5,commit>6
@@ -92,7 +92,7 @@ state || 58 || ! || 1.1 q0=1.1/3/sp/ w=s || answer0>60
 state || 59 || ! || 1.1 q0=1.0/3/sp/ w=s || store0>61
 state || 60 || ! || 1.1 q0=1.1/3/sp/ w=s || store0>61
 state || 61 || ! || 1.1 q0=1.1/3/ss/ w=s || -
-world || one refresh and two writes || queries=1 refreshes=1 writes=2 saves=0 failures=0 waits=false needs=false
+world || one refresh and two writes || queries=1 refreshes=1 writes=2 saves=0 failures=0 waits=false needs=false shares=false
 state || 0 || ! || 0.0 q0=0.0/0// w= || refresh0>1,write>2
 state || 1 || ! || 0.0 q0=0.0/1/p/ w= || read0>3,write>4
 state || 2 || ! || 0.0 q0=0.0/0// w=p || refresh0>5,write>6,commit>7
@@ -182,7 +182,7 @@ state || 85 || ! || 2.2 q0=2.1/2/s/ w=ss || -
 state || 86 || ! || 2.2 q0=2.0/3/p/ w=ss || answer0>87
 state || 87 || ! || 2.2 q0=2.0/3/p/ w=ss || store0>88
 state || 88 || ! || 2.2 q0=2.2/3/s/ w=ss || -
-world || two queries and one write || queries=2 refreshes=1 writes=1 saves=0 failures=0 waits=false needs=false
+world || two queries and one write || queries=2 refreshes=1 writes=1 saves=0 failures=0 waits=false needs=false shares=false
 state || 0 || ! || 0.0 q0=0.0/0// q1=0.0/0// w= || refresh0>1,refresh1>2,write>3
 state || 1 || ! || 0.0 q0=0.0/1/p/ q1=0.0/0// w= || read0>4,refresh1>5,write>6
 state || 2 || ! || 0.0 q0=0.0/0// q1=0.0/1/p/ w= || refresh0>5,read1>7,write>8
@@ -455,7 +455,7 @@ state || 268 || ! || 1.1 q0=1.1/1/s/ q1=1.1/2/s/ w=s || -
 state || 269 || ! || 1.1 q0=1.1/2/s/ q1=1.0/2/p/ w=s || store1>271
 state || 270 || ! || 1.1 q0=1.0/2/p/ q1=1.1/2/s/ w=s || store0>271
 state || 271 || ! || 1.1 q0=1.1/2/s/ q1=1.1/2/s/ w=s || -
-world || two queries and two writes || queries=2 refreshes=1 writes=2 saves=0 failures=0 waits=false needs=false
+world || two queries and two writes || queries=2 refreshes=1 writes=2 saves=0 failures=0 waits=false needs=false shares=false
 state || 0 || ! || 0.0 q0=0.0/0// q1=0.0/0// w= || refresh0>1,refresh1>2,write>3
 state || 1 || ! || 0.0 q0=0.0/1/p/ q1=0.0/0// w= || read0>4,refresh1>5,write>6
 state || 2 || ! || 0.0 q0=0.0/0// q1=0.0/1/p/ w= || refresh0>5,read1>7,write>8
@@ -1569,7 +1569,7 @@ state || 1109 || ! || 2.2 q0=2.2/2/s/ q1=2.2/3/s/ w=ss || -
 state || 1110 || ! || 2.2 q0=2.2/3/s/ q1=2.0/3/p/ w=ss || store1>1112
 state || 1111 || ! || 2.2 q0=2.0/3/p/ q1=2.2/3/s/ w=ss || store0>1112
 state || 1112 || ! || 2.2 q0=2.2/3/s/ q1=2.2/3/s/ w=ss || -
-world || a save and a write || queries=1 refreshes=1 writes=1 saves=1 failures=0 waits=false needs=false
+world || a save and a write || queries=1 refreshes=1 writes=1 saves=1 failures=0 waits=false needs=false shares=false
 state || 0 || ! || 0.0 q0=0.0/0// w= || refresh0>1,save0>2,write>3
 state || 1 || ! || 0.0 q0=0.0/1/p/ w= || read0>4,save0>5,write>6
 state || 2 || ! || 0.0 q0=0.0/0//p w= || refresh0>7,saveCommit0>8,write>9
@@ -1693,7 +1693,7 @@ state || 119 || ! || 2.2 q0=2.1/2/p/s w=s || answer0>121
 state || 120 || ! || 2.2 q0=1.1/2/s/p w=s || store0>122
 state || 121 || ! || 2.2 q0=2.1/2/p/s w=s || store0>122
 state || 122 || ! || 2.2 q0=2.2/2/s/s w=s || -
-world || a save and a refresh of another query || queries=2 refreshes=1 writes=0 saves=1 failures=0 waits=false needs=false
+world || a save and a refresh of another query || queries=2 refreshes=1 writes=0 saves=1 failures=0 waits=false needs=false shares=false
 state || 0 || ! || 0.0 q0=0.0/0// q1=0.0/0// w= || refresh0>1,save0>2,refresh1>3,save1>4
 state || 1 || ! || 0.0 q0=0.0/1/p/ q1=0.0/0// w= || read0>5,save0>6,refresh1>7,save1>8
 state || 2 || ! || 0.0 q0=0.0/0//p q1=0.0/0// w= || refresh0>9,saveCommit0>10,refresh1>11
@@ -2004,7 +2004,7 @@ state || 306 || ! || 1.1 q0=1.1/2/s/ q1=1.1/1/p/s w= || store1>309
 state || 307 || ! || 1.1 q0=1.1/1/p/s q1=1.1/2/s/ w= || store0>308
 state || 308 || ! || 1.1 q0=1.1/1/s/s q1=1.1/2/s/ w= || -
 state || 309 || ! || 1.1 q0=1.1/2/s/ q1=1.1/1/s/s w= || -
-world || two queries with a save and a write || queries=2 refreshes=1 writes=1 saves=1 failures=0 waits=false needs=false
+world || two queries with a save and a write || queries=2 refreshes=1 writes=1 saves=1 failures=0 waits=false needs=false shares=false
 state || 0 || ! || 0.0 q0=0.0/0// q1=0.0/0// w= || refresh0>1,save0>2,refresh1>3,save1>4,write>5
 state || 1 || ! || 0.0 q0=0.0/1/p/ q1=0.0/0// w= || read0>6,save0>7,refresh1>8,save1>9,write>10
 state || 2 || ! || 0.0 q0=0.0/0//p q1=0.0/0// w= || refresh0>11,saveCommit0>12,refresh1>13,write>14
@@ -4509,7 +4509,7 @@ state || 2500 || ! || 2.2 q0=2.2/3/s/ q1=2.1/2/p/s w=s || store1>2503
 state || 2501 || ! || 2.2 q0=2.1/2/p/s q1=2.2/3/s/ w=s || store0>2502
 state || 2502 || ! || 2.2 q0=2.2/2/s/s q1=2.2/3/s/ w=s || -
 state || 2503 || ! || 2.2 q0=2.2/3/s/ q1=2.2/2/s/s w=s || -
-world || a write that may fail || queries=1 refreshes=1 writes=1 saves=0 failures=1 waits=false needs=false
+world || a write that may fail || queries=1 refreshes=1 writes=1 saves=0 failures=1 waits=false needs=false shares=false
 state || 0 || ! || 0.0 q0=0.0/0// w= || refresh0>1,write>2
 state || 1 || ! || 0.0 q0=0.0/1/p/ w= || read0>3,write>4
 state || 2 || ! || 0.0 q0=0.0/0// w=p || refresh0>5,commit>6
@@ -4555,7 +4555,7 @@ state || 41 || ! || 1.1 q0=1.0/2/p/ w=s || store0>43
 state || 42 || ! || 1.1 q0=0.0/2/p/ w=f || store0>44
 state || 43 || ! || 1.1 q0=1.1/2/s/ w=s || -
 state || 44 || ! || 1.1 q0=1.1/2/s/ w=f || -
-world || two writes that may fail and two refreshes || queries=1 refreshes=2 writes=2 saves=0 failures=2 waits=false needs=false
+world || two writes that may fail and two refreshes || queries=1 refreshes=2 writes=2 saves=0 failures=2 waits=false needs=false shares=false
 state || 0 || ! || 0.0 q0=0.0/0// w= || refresh0>1,write>2
 state || 1 || ! || 0.0 q0=0.0/1/p/ w= || read0>3,write>4
 state || 2 || ! || 0.0 q0=0.0/0// w=p || refresh0>5,write>6,commit>7
@@ -5117,7 +5117,7 @@ state || 557 || ! || 2.2 q0=2.2/4/ss/ w=ss || -
 state || 558 || ! || 2.2 q0=2.2/4/ss/ w=sf || -
 state || 559 || ! || 2.2 q0=2.2/4/ss/ w=fs || -
 state || 560 || ! || 2.2 q0=2.2/4/ss/ w=ff || -
-world || a save and a write that may fail || queries=1 refreshes=1 writes=1 saves=1 failures=1 waits=false needs=false
+world || a save and a write that may fail || queries=1 refreshes=1 writes=1 saves=1 failures=1 waits=false needs=false shares=false
 state || 0 || ! || 0.0 q0=0.0/0// w= || refresh0>1,save0>2,write>3
 state || 1 || ! || 0.0 q0=0.0/1/p/ w= || read0>4,save0>5,write>6
 state || 2 || ! || 0.0 q0=0.0/0//p w= || refresh0>7,saveCommit0>8,write>9
@@ -5310,7 +5310,7 @@ state || 188 || ! || 2.2 q0=2.1/2/p/s w=s || store0>190
 state || 189 || ! || 2.2 q0=1.1/2/p/s w=f || store0>191
 state || 190 || ! || 2.2 q0=2.2/2/s/s w=s || -
 state || 191 || ! || 2.2 q0=2.2/2/s/s w=f || -
-world || a save behind two writes || queries=1 refreshes=0 writes=2 saves=1 failures=0 waits=false needs=false
+world || a save behind two writes || queries=1 refreshes=0 writes=2 saves=1 failures=0 waits=false needs=false shares=false
 state || 0 || ! || 0.0 q0=0.0/0// w= || save0>1,write>2
 state || 1 || ! || 0.0 q0=0.0/0//p w= || saveCommit0>3,write>4
 state || 2 || ! || 0.0 q0=0.0/0// w=p || save0>5,write>6,commit>7
@@ -5360,7 +5360,7 @@ state || 45 || ! || 3.3 q0=2.2/0//s w=sp || edit>48
 state || 46 || ! || 3.3 q0=3.1/0//s w=ss || -
 state || 47 || ! || 3.3 q0=3.3/0//s w=ss || -
 state || 48 || ! || 3.3 q0=3.2/0//s w=ss || -
-world || a write that waits for requests || queries=1 refreshes=1 writes=1 saves=0 failures=0 waits=true needs=false
+world || a write that waits for requests || queries=1 refreshes=1 writes=1 saves=0 failures=0 waits=true needs=false shares=false
 state || 0 || ! || 0.0 q0=0.0/0// w= || refresh0>1,write>2
 state || 1 || ! || 0.0 q0=0.0/1/p/ w= || read0>3,write>4
 state || 2 || ! || 0.0 q0=0.0/0// w=p || refresh0>5,commit>6
@@ -5393,7 +5393,7 @@ state || 28 || ! || 1.1 q0=1.1/1/s/ w=s || -
 state || 29 || ! || 1.1 q0=1.0/2/p/ w=s || answer0>30
 state || 30 || ! || 1.1 q0=1.0/2/p/ w=s || store0>31
 state || 31 || ! || 1.1 q0=1.1/2/s/ w=s || -
-world || two queries and two writes that wait for requests || queries=2 refreshes=1 writes=2 saves=0 failures=0 waits=true needs=false
+world || two queries and two writes that wait for requests || queries=2 refreshes=1 writes=2 saves=0 failures=0 waits=true needs=false shares=false
 state || 0 || ! || 0.0 q0=0.0/0// q1=0.0/0// w= || refresh0>1,refresh1>2,write>3
 state || 1 || ! || 0.0 q0=0.0/1/p/ q1=0.0/0// w= || read0>4,refresh1>5,write>6
 state || 2 || ! || 0.0 q0=0.0/0// q1=0.0/1/p/ w= || refresh0>5,read1>7,write>8
@@ -6635,7 +6635,7 @@ state || 1237 || ! || 2.2 q0=2.2/2/s/ q1=2.2/3/s/ w=ss || -
 state || 1238 || ! || 2.2 q0=2.2/3/s/ q1=2.0/3/p/ w=ss || store1>1240
 state || 1239 || ! || 2.2 q0=2.0/3/p/ q1=2.2/3/s/ w=ss || store0>1240
 state || 1240 || ! || 2.2 q0=2.2/3/s/ q1=2.2/3/s/ w=ss || -
-world || a save and a write that wait for requests || queries=2 refreshes=1 writes=1 saves=1 failures=0 waits=true needs=false
+world || a save and a write that wait for requests || queries=2 refreshes=1 writes=1 saves=1 failures=0 waits=true needs=false shares=false
 state || 0 || ! || 0.0 q0=0.0/0// q1=0.0/0// w= || refresh0>1,save0>2,refresh1>3,save1>4,write>5
 state || 1 || ! || 0.0 q0=0.0/1/p/ q1=0.0/0// w= || read0>6,save0>7,refresh1>8,save1>9,write>10
 state || 2 || ! || 0.0 q0=0.0/0//p q1=0.0/0// w= || refresh0>11,saveCommit0>12,refresh1>13,write>14
@@ -9382,7 +9382,7 @@ state || 2742 || ! || 2.2 q0=2.2/2/s/s q1=2.2/3/s/ w=s || -
 state || 2743 || ! || 2.2 q0=2.2/3/s/ q1=2.2/2/s/s w=s || -
 state || 2744 || ! || 2.2 q0=2.2/3/s/ q1=2.1/2/p/s w=s || store1>2743
 state || 2745 || ! || 2.2 q0=2.1/2/p/s q1=2.2/3/s/ w=s || store0>2742
-world || a request that waits for another query behind a waiting write || queries=2 refreshes=1 writes=1 saves=0 failures=0 waits=true needs=true
+world || a request that waits for another query behind a waiting write || queries=2 refreshes=1 writes=1 saves=0 failures=0 waits=true needs=true shares=false
 state || 0 || ! || 0.0 q0=0.0/0// q1=0.0/0// w= || refresh0>1,refresh1>2,write>3
 state || 1 || ! || 0.0 q0=0.0/1/p/ q1=0.0/0// w= || read0>4,refresh1>5,write>6
 state || 2 || ! || 0.0 q0=0.0/0// q1=0.0/1/p/ w= || refresh0>5,read1>7,write>8
@@ -9635,13 +9635,555 @@ state || 248 || ! || 1.1 q0=1.1/2/s/ q1=1.0/1/s/ w=s || -
 state || 249 || ! || 1.1 q0=1.1/1/s/ q1=1.1/2/s/ w=s || -
 state || 250 || ! || 1.1 q0=1.1/2/s/ q1=1.0/2/p/ w=s || store1>251
 state || 251 || ! || 1.1 q0=1.1/2/s/ q1=1.1/2/s/ w=s || -
-cover || a fetch ran again || 7138
-cover || an answer waits for the lock || 4137
-cover || a fetch waits for a write || 1370
+world || a second refresh while the first is in flight || queries=1 refreshes=2 writes=1 saves=0 failures=0 waits=false needs=false shares=true
+state || 0 || ! || 0.0 q0=0.0/0// w= || refresh0>1,write>2
+state || 1 || ! || 0.0 q0=0.0/1/p/ w= || refresh0>3,read0>4,write>5
+state || 2 || ! || 0.0 q0=0.0/0// w=p || refresh0>6,commit>7
+state || 3 || ! || 0.0 q0=0.0/1/pp=/ w= || read0>8,write>9
+state || 4 || ! || 0.0 q0=0.0/1/p/ w= || refresh0>8,answer0>10,write>11
+state || 5 || ! || 0.0 q0=0.0/1/p/ w=p || refresh0>12,read0>11,commit>13
+state || 6 || ! || 0.0 q0=0.0/0/p/ w=p || refresh0>14,commit>15
+state || 7 || ! || 1.1 q0=0.0/0// w=p || refresh0>15,edit>16
+state || 8 || ! || 0.0 q0=0.0/1/pp=/ w= || answer0>17,write>18
+state || 9 || ! || 0.0 q0=0.0/1/pp=/ w=p || read0>18,commit>19
+state || 10 || ! || 0.0 q0=0.0/1/p/ w= || refresh0>17,store0>20,write>21
+state || 11 || ! || 0.0 q0=0.0/1/p/ w=p || refresh0>12,answer0>22,commit>23
+state || 12 || ! || 0.0 q0=0.0/1/pp/ w=p || commit>24
+state || 13 || ! || 1.1 q0=0.0/1/p/ w=p || refresh0>24,read0>23,edit>25
+state || 14 || ! || 0.0 q0=0.0/0/pp/ w=p || commit>26
+state || 15 || ! || 1.1 q0=0.0/0/p/ w=p || refresh0>26,edit>27
+state || 16 || ! || 1.1 q0=1.0/0// w=s || refresh0>27
+state || 17 || ! || 0.0 q0=0.0/1/pp=/ w= || store0>28,write>29
+state || 18 || ! || 0.0 q0=0.0/1/pp=/ w=p || answer0>30,commit>31
+state || 19 || ! || 1.1 q0=0.0/1/pp=/ w=p || read0>31,edit>32
+state || 20 || ! || 0.0 q0=0.0/1/s/ w= || refresh0>33,write>34
+state || 21 || ! || 0.0 q0=0.0/1/p/ w=p || refresh0>12,store0>34
+state || 22 || ! || 0.0 q0=0.0/1/p/ w=p || refresh0>12,commit>35
+state || 23 || ! || 1.1 q0=0.0/1/p/ w=p || refresh0>24,answer0>35,edit>36
+state || 24 || ! || 1.1 q0=0.0/1/pp/ w=p || edit>37
+state || 25 || ! || 1.1 q0=1.0/1/p/ w=s || refresh0>37,read0>36
+state || 26 || ! || 1.1 q0=0.0/0/pp/ w=p || edit>38
+state || 27 || ! || 1.1 q0=1.0/1/p/ w=s || refresh0>39,read0>40
+state || 28 || ! || 0.0 q0=0.0/1/ss=/ w= || write>41
+state || 29 || ! || 0.0 q0=0.0/1/pp=/ w=p || store0>41
+state || 30 || ! || 0.0 q0=0.0/1/pp=/ w=p || commit>42
+state || 31 || ! || 1.1 q0=0.0/1/pp=/ w=p || answer0>42,edit>43
+state || 32 || ! || 1.1 q0=1.0/1/pp=/ w=s || read0>43
+state || 33 || ! || 0.0 q0=0.0/2/sp/ w= || read0>44,write>45
+state || 34 || ! || 0.0 q0=0.0/1/s/ w=p || refresh0>46,commit>47
+state || 35 || ! || 1.1 q0=0.0/1/p/ w=p || refresh0>24,edit>48
+state || 36 || ! || 1.1 q0=1.0/1/p/ w=s || refresh0>37,answer0>48
+state || 37 || ! || 1.1 q0=1.0/2/pp/ w=s || read0>49
+state || 38 || ! || 1.1 q0=1.0/1/pp/ w=s || read0>50
+state || 39 || ! || 1.1 q0=1.0/1/pp=/ w=s || read0>51
+state || 40 || ! || 1.1 q0=1.0/1/p/ w=s || refresh0>51,answer0>52
+state || 41 || ! || 0.0 q0=0.0/1/ss=/ w=p || commit>53
+state || 42 || ! || 1.1 q0=0.0/1/pp=/ w=p || edit>54
+state || 43 || ! || 1.1 q0=1.0/1/pp=/ w=s || answer0>54
+state || 44 || ! || 0.0 q0=0.0/2/sp/ w= || answer0>55,write>56
+state || 45 || ! || 0.0 q0=0.0/2/sp/ w=p || read0>56,commit>57
+state || 46 || ! || 0.0 q0=0.0/1/sp/ w=p || commit>58
+state || 47 || ! || 1.1 q0=0.0/1/s/ w=p || refresh0>58,edit>59
+state || 48 || ! || 1.1 q0=1.0/2/p/ w=s || refresh0>54,read0>60
+state || 49 || ! || 1.1 q0=1.0/2/pp/ w=s || answer0>61
+state || 50 || ! || 1.1 q0=1.0/1/pp/ w=s || answer0>62
+state || 51 || ! || 1.1 q0=1.0/1/pp=/ w=s || answer0>63
+state || 52 || ! || 1.1 q0=1.0/1/p/ w=s || refresh0>63,store0>64
+state || 53 || ! || 1.1 q0=0.0/1/ss=/ w=p || edit>65
+state || 54 || ! || 1.1 q0=1.0/2/pp=/ w=s || read0>66
+state || 55 || ! || 0.0 q0=0.0/2/sp/ w= || store0>67,write>68
+state || 56 || ! || 0.0 q0=0.0/2/sp/ w=p || answer0>69,commit>70
+state || 57 || ! || 1.1 q0=0.0/2/sp/ w=p || read0>70,edit>71
+state || 58 || ! || 1.1 q0=0.0/1/sp/ w=p || edit>72
+state || 59 || ! || 1.1 q0=1.0/1/s/ w=s || refresh0>72
+state || 60 || ! || 1.1 q0=1.0/2/p/ w=s || refresh0>66,answer0>73
+state || 61 || ! || 1.1 q0=1.0/2/pp/ w=s || store0>74
+state || 62 || ! || 1.1 q0=1.0/1/pp/ w=s || store0>75
+state || 63 || ! || 1.1 q0=1.0/1/pp=/ w=s || store0>76
+state || 64 || ! || 1.1 q0=1.1/1/s/ w=s || refresh0>77
+state || 65 || ! || 1.1 q0=1.0/1/ss=/ w=s || -
+state || 66 || ! || 1.1 q0=1.0/2/pp=/ w=s || answer0>78
+state || 67 || ! || 0.0 q0=0.0/2/ss/ w= || write>79
+state || 68 || ! || 0.0 q0=0.0/2/sp/ w=p || store0>79
+state || 69 || ! || 0.0 q0=0.0/2/sp/ w=p || commit>80
+state || 70 || ! || 1.1 q0=0.0/2/sp/ w=p || answer0>80,edit>81
+state || 71 || ! || 1.1 q0=1.0/2/sp/ w=s || read0>81
+state || 72 || ! || 1.1 q0=1.0/2/sp/ w=s || read0>82
+state || 73 || ! || 1.1 q0=1.0/2/p/ w=s || refresh0>78,store0>83
+state || 74 || ! || 1.1 q0=1.1/2/ss/ w=s || -
+state || 75 || ! || 1.1 q0=1.1/1/ss/ w=s || -
+state || 76 || ! || 1.1 q0=1.1/1/ss=/ w=s || -
+state || 77 || ! || 1.1 q0=1.1/2/sp/ w=s || read0>84
+state || 78 || ! || 1.1 q0=1.0/2/pp=/ w=s || store0>85
+state || 79 || ! || 0.0 q0=0.0/2/ss/ w=p || commit>86
+state || 80 || ! || 1.1 q0=0.0/2/sp/ w=p || edit>87
+state || 81 || ! || 1.1 q0=1.0/2/sp/ w=s || answer0>87
+state || 82 || ! || 1.1 q0=1.0/2/sp/ w=s || answer0>88
+state || 83 || ! || 1.1 q0=1.1/2/s/ w=s || refresh0>89
+state || 84 || ! || 1.1 q0=1.1/2/sp/ w=s || answer0>90
+state || 85 || ! || 1.1 q0=1.1/2/ss=/ w=s || -
+state || 86 || ! || 1.1 q0=0.0/2/ss/ w=p || edit>91
+state || 87 || ! || 1.1 q0=1.0/3/sp/ w=s || read0>92
+state || 88 || ! || 1.1 q0=1.0/2/sp/ w=s || store0>74
+state || 89 || ! || 1.1 q0=1.1/3/sp/ w=s || read0>93
+state || 90 || ! || 1.1 q0=1.1/2/sp/ w=s || store0>74
+state || 91 || ! || 1.1 q0=1.0/2/ss/ w=s || -
+state || 92 || ! || 1.1 q0=1.0/3/sp/ w=s || answer0>94
+state || 93 || ! || 1.1 q0=1.1/3/sp/ w=s || answer0>95
+state || 94 || ! || 1.1 q0=1.0/3/sp/ w=s || store0>96
+state || 95 || ! || 1.1 q0=1.1/3/sp/ w=s || store0>96
+state || 96 || ! || 1.1 q0=1.1/3/ss/ w=s || -
+world || a second refresh while a write waits for the first || queries=1 refreshes=2 writes=1 saves=0 failures=0 waits=true needs=false shares=true
+state || 0 || ! || 0.0 q0=0.0/0// w= || refresh0>1,write>2
+state || 1 || ! || 0.0 q0=0.0/1/p/ w= || refresh0>3,read0>4,write>5
+state || 2 || ! || 0.0 q0=0.0/0// w=p || refresh0>6,commit>7
+state || 3 || ! || 0.0 q0=0.0/1/pp=/ w= || read0>8,write>9
+state || 4 || ! || 0.0 q0=0.0/1/p/ w= || refresh0>8,answer0>10,write>11
+state || 5 || ! || 0.0 q0=0.0/1/p/ w=p || refresh0>12,read0>11,timeout>13
+state || 6 || ! || 0.0 q0=0.0/0/p/ w=p || refresh0>14,commit>15
+state || 7 || ! || 1.1 q0=0.0/0// w=p || refresh0>15,edit>16
+state || 8 || ! || 0.0 q0=0.0/1/pp=/ w= || answer0>17,write>18
+state || 9 || ! || 0.0 q0=0.0/1/pp=/ w=p || read0>18,timeout>19
+state || 10 || ! || 0.0 q0=0.0/1/p/ w= || refresh0>17,store0>20,write>21
+state || 11 || ! || 0.0 q0=0.0/1/p/ w=p || refresh0>12,answer0>21,timeout>22
+state || 12 || ! || 0.0 q0=0.0/1/pp/ w=p || commit>23
+state || 13 || ! || 0.0 q0=0.0/1/p/ w=p || refresh0>12,read0>22,commit>24
+state || 14 || ! || 0.0 q0=0.0/0/pp/ w=p || commit>25
+state || 15 || ! || 1.1 q0=0.0/0/p/ w=p || refresh0>25,edit>26
+state || 16 || ! || 1.1 q0=1.0/0// w=s || refresh0>26
+state || 17 || ! || 0.0 q0=0.0/1/pp=/ w= || store0>27,write>28
+state || 18 || ! || 0.0 q0=0.0/1/pp=/ w=p || answer0>28,timeout>29
+state || 19 || ! || 0.0 q0=0.0/1/pp=/ w=p || read0>29,commit>30
+state || 20 || ! || 0.0 q0=0.0/1/s/ w= || refresh0>31,write>32
+state || 21 || ! || 0.0 q0=0.0/1/p/ w=p || refresh0>12,store0>32
+state || 22 || ! || 0.0 q0=0.0/1/p/ w=p || refresh0>12,answer0>33,commit>34
+state || 23 || ! || 1.1 q0=0.0/1/pp/ w=p || edit>35
+state || 24 || ! || 1.1 q0=0.0/1/p/ w=p || refresh0>23,read0>34,edit>36
+state || 25 || ! || 1.1 q0=0.0/0/pp/ w=p || edit>37
+state || 26 || ! || 1.1 q0=1.0/1/p/ w=s || refresh0>38,read0>39
+state || 27 || ! || 0.0 q0=0.0/1/ss=/ w= || write>40
+state || 28 || ! || 0.0 q0=0.0/1/pp=/ w=p || store0>40
+state || 29 || ! || 0.0 q0=0.0/1/pp=/ w=p || answer0>41,commit>42
+state || 30 || ! || 1.1 q0=0.0/1/pp=/ w=p || read0>42,edit>43
+state || 31 || ! || 0.0 q0=0.0/2/sp/ w= || read0>44,write>45
+state || 32 || ! || 0.0 q0=0.0/1/s/ w=p || refresh0>46,commit>47
+state || 33 || ! || 0.0 q0=0.0/1/p/ w=p || refresh0>12,commit>48
+state || 34 || ! || 1.1 q0=0.0/1/p/ w=p || refresh0>23,answer0>48,edit>49
+state || 35 || ! || 1.1 q0=1.0/2/pp/ w=s || read0>50
+state || 36 || ! || 1.1 q0=1.0/1/p/ w=s || refresh0>35,read0>49
+state || 37 || ! || 1.1 q0=1.0/1/pp/ w=s || read0>51
+state || 38 || ! || 1.1 q0=1.0/1/pp=/ w=s || read0>52
+state || 39 || ! || 1.1 q0=1.0/1/p/ w=s || refresh0>52,answer0>53
+state || 40 || ! || 0.0 q0=0.0/1/ss=/ w=p || commit>54
+state || 41 || ! || 0.0 q0=0.0/1/pp=/ w=p || commit>55
+state || 42 || ! || 1.1 q0=0.0/1/pp=/ w=p || answer0>55,edit>56
+state || 43 || ! || 1.1 q0=1.0/1/pp=/ w=s || read0>56
+state || 44 || ! || 0.0 q0=0.0/2/sp/ w= || answer0>57,write>58
+state || 45 || ! || 0.0 q0=0.0/2/sp/ w=p || read0>58,timeout>59
+state || 46 || ! || 0.0 q0=0.0/1/sp/ w=p || commit>60
+state || 47 || ! || 1.1 q0=0.0/1/s/ w=p || refresh0>60,edit>61
+state || 48 || ! || 1.1 q0=0.0/1/p/ w=p || refresh0>23,edit>62
+state || 49 || ! || 1.1 q0=1.0/1/p/ w=s || refresh0>35,answer0>62
+state || 50 || ! || 1.1 q0=1.0/2/pp/ w=s || answer0>63
+state || 51 || ! || 1.1 q0=1.0/1/pp/ w=s || answer0>64
+state || 52 || ! || 1.1 q0=1.0/1/pp=/ w=s || answer0>65
+state || 53 || ! || 1.1 q0=1.0/1/p/ w=s || refresh0>65,store0>66
+state || 54 || ! || 1.1 q0=0.0/1/ss=/ w=p || edit>67
+state || 55 || ! || 1.1 q0=0.0/1/pp=/ w=p || edit>68
+state || 56 || ! || 1.1 q0=1.0/1/pp=/ w=s || answer0>68
+state || 57 || ! || 0.0 q0=0.0/2/sp/ w= || store0>69,write>70
+state || 58 || ! || 0.0 q0=0.0/2/sp/ w=p || answer0>70,timeout>71
+state || 59 || ! || 0.0 q0=0.0/2/sp/ w=p || read0>71,commit>72
+state || 60 || ! || 1.1 q0=0.0/1/sp/ w=p || edit>73
+state || 61 || ! || 1.1 q0=1.0/1/s/ w=s || refresh0>73
+state || 62 || ! || 1.1 q0=1.0/2/p/ w=s || refresh0>68,read0>74
+state || 63 || ! || 1.1 q0=1.0/2/pp/ w=s || store0>75
+state || 64 || ! || 1.1 q0=1.0/1/pp/ w=s || store0>76
+state || 65 || ! || 1.1 q0=1.0/1/pp=/ w=s || store0>77
+state || 66 || ! || 1.1 q0=1.1/1/s/ w=s || refresh0>78
+state || 67 || ! || 1.1 q0=1.0/1/ss=/ w=s || -
+state || 68 || ! || 1.1 q0=1.0/2/pp=/ w=s || read0>79
+state || 69 || ! || 0.0 q0=0.0/2/ss/ w= || write>80
+state || 70 || ! || 0.0 q0=0.0/2/sp/ w=p || store0>80
+state || 71 || ! || 0.0 q0=0.0/2/sp/ w=p || answer0>81,commit>82
+state || 72 || ! || 1.1 q0=0.0/2/sp/ w=p || read0>82,edit>83
+state || 73 || ! || 1.1 q0=1.0/2/sp/ w=s || read0>84
+state || 74 || ! || 1.1 q0=1.0/2/p/ w=s || refresh0>79,answer0>85
+state || 75 || ! || 1.1 q0=1.1/2/ss/ w=s || -
+state || 76 || ! || 1.1 q0=1.1/1/ss/ w=s || -
+state || 77 || ! || 1.1 q0=1.1/1/ss=/ w=s || -
+state || 78 || ! || 1.1 q0=1.1/2/sp/ w=s || read0>86
+state || 79 || ! || 1.1 q0=1.0/2/pp=/ w=s || answer0>87
+state || 80 || ! || 0.0 q0=0.0/2/ss/ w=p || commit>88
+state || 81 || ! || 0.0 q0=0.0/2/sp/ w=p || commit>89
+state || 82 || ! || 1.1 q0=0.0/2/sp/ w=p || answer0>89,edit>90
+state || 83 || ! || 1.1 q0=1.0/2/sp/ w=s || read0>90
+state || 84 || ! || 1.1 q0=1.0/2/sp/ w=s || answer0>91
+state || 85 || ! || 1.1 q0=1.0/2/p/ w=s || refresh0>87,store0>92
+state || 86 || ! || 1.1 q0=1.1/2/sp/ w=s || answer0>93
+state || 87 || ! || 1.1 q0=1.0/2/pp=/ w=s || store0>94
+state || 88 || ! || 1.1 q0=0.0/2/ss/ w=p || edit>95
+state || 89 || ! || 1.1 q0=0.0/2/sp/ w=p || edit>96
+state || 90 || ! || 1.1 q0=1.0/2/sp/ w=s || answer0>96
+state || 91 || ! || 1.1 q0=1.0/2/sp/ w=s || store0>75
+state || 92 || ! || 1.1 q0=1.1/2/s/ w=s || refresh0>97
+state || 93 || ! || 1.1 q0=1.1/2/sp/ w=s || store0>75
+state || 94 || ! || 1.1 q0=1.1/2/ss=/ w=s || -
+state || 95 || ! || 1.1 q0=1.0/2/ss/ w=s || -
+state || 96 || ! || 1.1 q0=1.0/3/sp/ w=s || read0>98
+state || 97 || ! || 1.1 q0=1.1/3/sp/ w=s || read0>99
+state || 98 || ! || 1.1 q0=1.0/3/sp/ w=s || answer0>100
+state || 99 || ! || 1.1 q0=1.1/3/sp/ w=s || answer0>101
+state || 100 || ! || 1.1 q0=1.0/3/sp/ w=s || store0>102
+state || 101 || ! || 1.1 q0=1.1/3/sp/ w=s || store0>102
+state || 102 || ! || 1.1 q0=1.1/3/ss/ w=s || -
+world || a second refresh around two writes || queries=1 refreshes=2 writes=2 saves=0 failures=0 waits=false needs=false shares=true
+state || 0 || ! || 0.0 q0=0.0/0// w= || refresh0>1,write>2
+state || 1 || ! || 0.0 q0=0.0/1/p/ w= || refresh0>3,read0>4,write>5
+state || 2 || ! || 0.0 q0=0.0/0// w=p || refresh0>6,write>7,commit>8
+state || 3 || ! || 0.0 q0=0.0/1/pp=/ w= || read0>9,write>10
+state || 4 || ! || 0.0 q0=0.0/1/p/ w= || refresh0>9,answer0>11,write>12
+state || 5 || ! || 0.0 q0=0.0/1/p/ w=p || refresh0>13,read0>12,write>14,commit>15
+state || 6 || ! || 0.0 q0=0.0/0/p/ w=p || refresh0>16,write>17,commit>18
+state || 7 || ! || 0.0 q0=0.0/0// w=pp || refresh0>19,commit>20
+state || 8 || ! || 1.1 q0=0.0/0// w=p || refresh0>18,write>20,edit>21
+state || 9 || ! || 0.0 q0=0.0/1/pp=/ w= || answer0>22,write>23
+state || 10 || ! || 0.0 q0=0.0/1/pp=/ w=p || read0>23,write>24,commit>25
+state || 11 || ! || 0.0 q0=0.0/1/p/ w= || refresh0>22,store0>26,write>27
+state || 12 || ! || 0.0 q0=0.0/1/p/ w=p || refresh0>13,answer0>28,write>29,commit>30
+state || 13 || ! || 0.0 q0=0.0/1/pp/ w=p || write>31,commit>32
+state || 14 || ! || 0.0 q0=0.0/1/p/ w=pp || refresh0>33,read0>29,commit>34
+state || 15 || ! || 1.1 q0=0.0/1/p/ w=p || refresh0>32,read0>30,write>34,edit>35
+state || 16 || ! || 0.0 q0=0.0/0/pp/ w=p || write>36,commit>37
+state || 17 || ! || 0.0 q0=0.0/0/p/ w=pp || refresh0>38,commit>39
+state || 18 || ! || 1.1 q0=0.0/0/p/ w=p || refresh0>37,write>39,edit>40
+state || 19 || ! || 0.0 q0=0.0/0/p/ w=pp || refresh0>38,commit>41
+state || 20 || ! || 1.1 q0=0.0/0// w=pp || refresh0>41,edit>42
+state || 21 || ! || 1.1 q0=1.0/0// w=s || refresh0>40,write>42
+state || 22 || ! || 0.0 q0=0.0/1/pp=/ w= || store0>43,write>44
+state || 23 || ! || 0.0 q0=0.0/1/pp=/ w=p || answer0>45,write>46,commit>47
+state || 24 || ! || 0.0 q0=0.0/1/pp=/ w=pp || read0>46,commit>48
+state || 25 || ! || 1.1 q0=0.0/1/pp=/ w=p || read0>47,write>48,edit>49
+state || 26 || ! || 0.0 q0=0.0/1/s/ w= || refresh0>50,write>51
+state || 27 || ! || 0.0 q0=0.0/1/p/ w=p || refresh0>13,store0>51,write>52
+state || 28 || ! || 0.0 q0=0.0/1/p/ w=p || refresh0>13,write>53,commit>54
+state || 29 || ! || 0.0 q0=0.0/1/p/ w=pp || refresh0>33,answer0>53,commit>55
+state || 30 || ! || 1.1 q0=0.0/1/p/ w=p || refresh0>32,answer0>54,write>55,edit>56
+state || 31 || ! || 0.0 q0=0.0/1/pp/ w=pp || commit>57
+state || 32 || ! || 1.1 q0=0.0/1/pp/ w=p || write>57,edit>58
+state || 33 || ! || 0.0 q0=0.0/1/pp/ w=pp || commit>59
+state || 34 || ! || 1.1 q0=0.0/1/p/ w=pp || refresh0>59,read0>55,edit>60
+state || 35 || ! || 1.1 q0=1.0/1/p/ w=s || refresh0>58,read0>56,write>60
+state || 36 || ! || 0.0 q0=0.0/0/pp/ w=pp || commit>61
+state || 37 || ! || 1.1 q0=0.0/0/pp/ w=p || write>61,edit>62
+state || 38 || ! || 0.0 q0=0.0/0/pp/ w=pp || commit>63
+state || 39 || ! || 1.1 q0=0.0/0/p/ w=pp || refresh0>63,edit>60/64
+state || 40 || ! || 1.1 q0=1.0/1/p/ w=s || refresh0>65,read0>66,write>60
+state || 41 || ! || 1.1 q0=0.0/0/p/ w=pp || refresh0>63,edit>64
+state || 42 || ! || 1.1 q0=1.0/0// w=sp || refresh0>64,commit>67
+state || 43 || ! || 0.0 q0=0.0/1/ss=/ w= || write>68
+state || 44 || ! || 0.0 q0=0.0/1/pp=/ w=p || store0>68,write>69
+state || 45 || ! || 0.0 q0=0.0/1/pp=/ w=p || write>70,commit>71
+state || 46 || ! || 0.0 q0=0.0/1/pp=/ w=pp || answer0>70,commit>72
+state || 47 || ! || 1.1 q0=0.0/1/pp=/ w=p || answer0>71,write>72,edit>73
+state || 48 || ! || 1.1 q0=0.0/1/pp=/ w=pp || read0>72,edit>74
+state || 49 || ! || 1.1 q0=1.0/1/pp=/ w=s || read0>73,write>74
+state || 50 || ! || 0.0 q0=0.0/2/sp/ w= || read0>75,write>76
+state || 51 || ! || 0.0 q0=0.0/1/s/ w=p || refresh0>77,write>78,commit>79
+state || 52 || ! || 0.0 q0=0.0/1/p/ w=pp || refresh0>33,store0>78
+state || 53 || ! || 0.0 q0=0.0/1/p/ w=pp || refresh0>33,commit>80
+state || 54 || ! || 1.1 q0=0.0/1/p/ w=p || refresh0>32,write>80,edit>81
+state || 55 || ! || 1.1 q0=0.0/1/p/ w=pp || refresh0>59,answer0>80,edit>82
+state || 56 || ! || 1.1 q0=1.0/1/p/ w=s || refresh0>58,answer0>81,write>82
+state || 57 || ! || 1.1 q0=0.0/1/pp/ w=pp || edit>83/84
+state || 58 || ! || 1.1 q0=1.0/2/pp/ w=s || read0>85,write>84
+state || 59 || ! || 1.1 q0=0.0/1/pp/ w=pp || edit>83
+state || 60 || ! || 1.1 q0=1.0/1/p/ w=sp || refresh0>83,read0>82,commit>86
+state || 61 || ! || 1.1 q0=0.0/0/pp/ w=pp || edit>87/88
+state || 62 || ! || 1.1 q0=1.0/1/pp/ w=s || read0>89,write>88
+state || 63 || ! || 1.1 q0=0.0/0/pp/ w=pp || edit>87
+state || 64 || ! || 1.1 q0=1.0/0/p/ w=sp || refresh0>87,commit>90
+state || 65 || ! || 1.1 q0=1.0/1/pp=/ w=s || read0>91,write>74
+state || 66 || ! || 1.1 q0=1.0/1/p/ w=s || refresh0>91,answer0>92,write>82
+state || 67 || ! || 2.2 q0=1.0/0// w=sp || refresh0>90,edit>93
+state || 68 || ! || 0.0 q0=0.0/1/ss=/ w=p || write>94,commit>95
+state || 69 || ! || 0.0 q0=0.0/1/pp=/ w=pp || store0>94
+state || 70 || ! || 0.0 q0=0.0/1/pp=/ w=pp || commit>96
+state || 71 || ! || 1.1 q0=0.0/1/pp=/ w=p || write>96,edit>97
+state || 72 || ! || 1.1 q0=0.0/1/pp=/ w=pp || answer0>96,edit>98
+state || 73 || ! || 1.1 q0=1.0/1/pp=/ w=s || answer0>97,write>98
+state || 74 || ! || 1.1 q0=1.0/1/pp=/ w=sp || read0>98,commit>99
+state || 75 || ! || 0.0 q0=0.0/2/sp/ w= || answer0>100,write>101
+state || 76 || ! || 0.0 q0=0.0/2/sp/ w=p || read0>101,write>102,commit>103
+state || 77 || ! || 0.0 q0=0.0/1/sp/ w=p || write>104,commit>105
+state || 78 || ! || 0.0 q0=0.0/1/s/ w=pp || refresh0>106,commit>107
+state || 79 || ! || 1.1 q0=0.0/1/s/ w=p || refresh0>105,write>107,edit>108
+state || 80 || ! || 1.1 q0=0.0/1/p/ w=pp || refresh0>59,edit>109
+state || 81 || ! || 1.1 q0=1.0/2/p/ w=s || refresh0>97,read0>110,write>111
+state || 82 || ! || 1.1 q0=1.0/1/p/ w=sp || refresh0>83,answer0>109,commit>112
+state || 83 || ! || 1.1 q0=1.0/1/pp/ w=sp || commit>113
+state || 84 || ! || 1.1 q0=1.0/2/pp/ w=sp || read0>114,commit>115
+state || 85 || ! || 1.1 q0=1.0/2/pp/ w=s || answer0>116,write>114
+state || 86 || ! || 2.2 q0=1.0/1/p/ w=sp || refresh0>113,read0>112,edit>117
+state || 87 || ! || 1.1 q0=1.0/0/pp/ w=sp || commit>118
+state || 88 || ! || 1.1 q0=1.0/1/pp/ w=sp || read0>119,commit>120
+state || 89 || ! || 1.1 q0=1.0/1/pp/ w=s || answer0>121,write>119
+state || 90 || ! || 2.2 q0=1.0/0/p/ w=sp || refresh0>118,edit>122
+state || 91 || ! || 1.1 q0=1.0/1/pp=/ w=s || answer0>123,write>98
+state || 92 || ! || 1.1 q0=1.0/1/p/ w=s || refresh0>123,store0>124,write>125
+state || 93 || ! || 2.2 q0=2.0/0// w=ss || refresh0>122
+state || 94 || ! || 0.0 q0=0.0/1/ss=/ w=pp || commit>126
+state || 95 || ! || 1.1 q0=0.0/1/ss=/ w=p || write>126,edit>127
+state || 96 || ! || 1.1 q0=0.0/1/pp=/ w=pp || edit>128
+state || 97 || ! || 1.1 q0=1.0/2/pp=/ w=s || read0>129,write>130
+state || 98 || ! || 1.1 q0=1.0/1/pp=/ w=sp || answer0>128,commit>131
+state || 99 || ! || 2.2 q0=1.0/1/pp=/ w=sp || read0>131,edit>132
+state || 100 || ! || 0.0 q0=0.0/2/sp/ w= || store0>133,write>134
+state || 101 || ! || 0.0 q0=0.0/2/sp/ w=p || answer0>135,write>136,commit>137
+state || 102 || ! || 0.0 q0=0.0/2/sp/ w=pp || read0>136,commit>138
+state || 103 || ! || 1.1 q0=0.0/2/sp/ w=p || read0>137,write>138,edit>139
+state || 104 || ! || 0.0 q0=0.0/1/sp/ w=pp || commit>140
+state || 105 || ! || 1.1 q0=0.0/1/sp/ w=p || write>140,edit>141
+state || 106 || ! || 0.0 q0=0.0/1/sp/ w=pp || commit>142
+state || 107 || ! || 1.1 q0=0.0/1/s/ w=pp || refresh0>142,edit>143
+state || 108 || ! || 1.1 q0=1.0/1/s/ w=s || refresh0>141,write>143
+state || 109 || ! || 1.1 q0=1.0/1/p/ w=sp || refresh0>83,commit>144
+state || 110 || ! || 1.1 q0=1.0/2/p/ w=s || refresh0>129,answer0>145,write>146
+state || 111 || ! || 1.1 q0=1.0/2/p/ w=sp || refresh0>147,read0>146,commit>148
+state || 112 || ! || 2.2 q0=1.0/1/p/ w=sp || refresh0>113,answer0>144,edit>149
+state || 113 || ! || 2.2 q0=1.0/1/pp/ w=sp || edit>150
+state || 114 || ! || 1.1 q0=1.0/2/pp/ w=sp || answer0>147,commit>151
+state || 115 || ! || 2.2 q0=1.0/2/pp/ w=sp || read0>151,edit>152
+state || 116 || ! || 1.1 q0=1.0/2/pp/ w=s || store0>153,write>154
+state || 117 || ! || 2.2 q0=2.0/1/p/ w=ss || refresh0>150,read0>149
+state || 118 || ! || 2.2 q0=1.0/0/pp/ w=sp || edit>155
+state || 119 || ! || 1.1 q0=1.0/1/pp/ w=sp || answer0>83,commit>156
+state || 120 || ! || 2.2 q0=1.0/1/pp/ w=sp || read0>156,edit>157
+state || 121 || ! || 1.1 q0=1.0/1/pp/ w=s || store0>158,write>159
+state || 122 || ! || 2.2 q0=2.0/1/p/ w=ss || refresh0>160,read0>161
+state || 123 || ! || 1.1 q0=1.0/1/pp=/ w=s || store0>162,write>163
+state || 124 || ! || 1.1 q0=1.1/1/s/ w=s || refresh0>164,write>165
+state || 125 || ! || 1.1 q0=1.0/1/p/ w=sp || refresh0>83,store0>165
+state || 126 || ! || 1.1 q0=0.0/1/ss=/ w=pp || edit>166
+state || 127 || ! || 1.1 q0=1.0/1/ss=/ w=s || write>166
+state || 128 || ! || 1.1 q0=1.0/1/pp=/ w=sp || commit>167
+state || 129 || ! || 1.1 q0=1.0/2/pp=/ w=s || answer0>168,write>169
+state || 130 || ! || 1.1 q0=1.0/2/pp=/ w=sp || read0>169,commit>170
+state || 131 || ! || 2.2 q0=1.0/1/pp=/ w=sp || answer0>167,edit>171
+state || 132 || ! || 2.2 q0=2.0/1/pp=/ w=ss || read0>171
+state || 133 || ! || 0.0 q0=0.0/2/ss/ w= || write>172
+state || 134 || ! || 0.0 q0=0.0/2/sp/ w=p || store0>172,write>173
+state || 135 || ! || 0.0 q0=0.0/2/sp/ w=p || write>174,commit>175
+state || 136 || ! || 0.0 q0=0.0/2/sp/ w=pp || answer0>174,commit>176
+state || 137 || ! || 1.1 q0=0.0/2/sp/ w=p || answer0>175,write>176,edit>177
+state || 138 || ! || 1.1 q0=0.0/2/sp/ w=pp || read0>176,edit>178
+state || 139 || ! || 1.1 q0=1.0/2/sp/ w=s || read0>177,write>178
+state || 140 || ! || 1.1 q0=0.0/1/sp/ w=pp || edit>178/179
+state || 141 || ! || 1.1 q0=1.0/2/sp/ w=s || read0>180,write>178
+state || 142 || ! || 1.1 q0=0.0/1/sp/ w=pp || edit>179
+state || 143 || ! || 1.1 q0=1.0/1/s/ w=sp || refresh0>179,commit>181
+state || 144 || ! || 2.2 q0=1.0/1/p/ w=sp || refresh0>113,edit>182
+state || 145 || ! || 1.1 q0=1.0/2/p/ w=s || refresh0>168,store0>183,write>184
+state || 146 || ! || 1.1 q0=1.0/2/p/ w=sp || refresh0>147,answer0>185,commit>186
+state || 147 || ! || 1.1 q0=1.0/2/pp/ w=sp || commit>187
+state || 148 || ! || 2.2 q0=1.0/2/p/ w=sp || refresh0>187,read0>186,edit>188
+state || 149 || ! || 2.2 q0=2.0/1/p/ w=ss || refresh0>150,answer0>182
+state || 150 || ! || 2.2 q0=2.0/2/pp/ w=ss || read0>189
+state || 151 || ! || 2.2 q0=1.0/2/pp/ w=sp || answer0>187,edit>190
+state || 152 || ! || 2.2 q0=2.0/2/pp/ w=ss || read0>190
+state || 153 || ! || 1.1 q0=1.1/2/ss/ w=s || write>191
+state || 154 || ! || 1.1 q0=1.0/2/pp/ w=sp || store0>191
+state || 155 || ! || 2.2 q0=2.0/1/pp/ w=ss || read0>192
+state || 156 || ! || 2.2 q0=1.0/1/pp/ w=sp || answer0>113,edit>193
+state || 157 || ! || 2.2 q0=2.0/1/pp/ w=ss || read0>193
+state || 158 || ! || 1.1 q0=1.1/1/ss/ w=s || write>194
+state || 159 || ! || 1.1 q0=1.0/1/pp/ w=sp || store0>194
+state || 160 || ! || 2.2 q0=2.0/1/pp=/ w=ss || read0>195
+state || 161 || ! || 2.2 q0=2.0/1/p/ w=ss || refresh0>195,answer0>196
+state || 162 || ! || 1.1 q0=1.1/1/ss=/ w=s || write>197
+state || 163 || ! || 1.1 q0=1.0/1/pp=/ w=sp || store0>197
+state || 164 || ! || 1.1 q0=1.1/2/sp/ w=s || read0>198,write>199
+state || 165 || ! || 1.1 q0=1.1/1/s/ w=sp || refresh0>200,commit>201
+state || 166 || ! || 1.1 q0=1.0/1/ss=/ w=sp || commit>202
+state || 167 || ! || 2.2 q0=1.0/1/pp=/ w=sp || edit>203
+state || 168 || ! || 1.1 q0=1.0/2/pp=/ w=s || store0>204,write>205
+state || 169 || ! || 1.1 q0=1.0/2/pp=/ w=sp || answer0>206,commit>207
+state || 170 || ! || 2.2 q0=1.0/2/pp=/ w=sp || read0>207,edit>208
+state || 171 || ! || 2.2 q0=2.0/1/pp=/ w=ss || answer0>203
+state || 172 || ! || 0.0 q0=0.0/2/ss/ w=p || write>209,commit>210
+state || 173 || ! || 0.0 q0=0.0/2/sp/ w=pp || store0>209
+state || 174 || ! || 0.0 q0=0.0/2/sp/ w=pp || commit>211
+state || 175 || ! || 1.1 q0=0.0/2/sp/ w=p || write>211,edit>212
+state || 176 || ! || 1.1 q0=0.0/2/sp/ w=pp || answer0>211,edit>213
+state || 177 || ! || 1.1 q0=1.0/2/sp/ w=s || answer0>212,write>213
+state || 178 || ! || 1.1 q0=1.0/2/sp/ w=sp || read0>213,commit>214
+state || 179 || ! || 1.1 q0=1.0/1/sp/ w=sp || commit>215
+state || 180 || ! || 1.1 q0=1.0/2/sp/ w=s || answer0>216,write>213
+state || 181 || ! || 2.2 q0=1.0/1/s/ w=sp || refresh0>215,edit>217
+state || 182 || ! || 2.2 q0=2.0/2/p/ w=ss || refresh0>203,read0>218
+state || 183 || ! || 1.1 q0=1.1/2/s/ w=s || refresh0>219,write>220
+state || 184 || ! || 1.1 q0=1.0/2/p/ w=sp || refresh0>147,store0>220
+state || 185 || ! || 1.1 q0=1.0/2/p/ w=sp || refresh0>147,commit>221
+state || 186 || ! || 2.2 q0=1.0/2/p/ w=sp || refresh0>187,answer0>221,edit>222
+state || 187 || ! || 2.2 q0=1.0/2/pp/ w=sp || edit>223
+state || 188 || ! || 2.2 q0=2.0/2/p/ w=ss || refresh0>223,read0>222
+state || 189 || ! || 2.2 q0=2.0/2/pp/ w=ss || answer0>224
+state || 190 || ! || 2.2 q0=2.0/2/pp/ w=ss || answer0>223
+state || 191 || ! || 1.1 q0=1.1/2/ss/ w=sp || commit>225
+state || 192 || ! || 2.2 q0=2.0/1/pp/ w=ss || answer0>226
+state || 193 || ! || 2.2 q0=2.0/1/pp/ w=ss || answer0>150
+state || 194 || ! || 1.1 q0=1.1/1/ss/ w=sp || commit>227
+state || 195 || ! || 2.2 q0=2.0/1/pp=/ w=ss || answer0>228
+state || 196 || ! || 2.2 q0=2.0/1/p/ w=ss || refresh0>228,store0>229
+state || 197 || ! || 1.1 q0=1.1/1/ss=/ w=sp || commit>230
+state || 198 || ! || 1.1 q0=1.1/2/sp/ w=s || answer0>231,write>232
+state || 199 || ! || 1.1 q0=1.1/2/sp/ w=sp || read0>232,commit>233
+state || 200 || ! || 1.1 q0=1.1/1/sp/ w=sp || commit>234
+state || 201 || ! || 2.2 q0=1.1/1/s/ w=sp || refresh0>234,edit>235
+state || 202 || ! || 2.2 q0=1.0/1/ss=/ w=sp || edit>236
+state || 203 || ! || 2.2 q0=2.0/2/pp=/ w=ss || read0>237
+state || 204 || ! || 1.1 q0=1.1/2/ss=/ w=s || write>238
+state || 205 || ! || 1.1 q0=1.0/2/pp=/ w=sp || store0>238
+state || 206 || ! || 1.1 q0=1.0/2/pp=/ w=sp || commit>239
+state || 207 || ! || 2.2 q0=1.0/2/pp=/ w=sp || answer0>239,edit>240
+state || 208 || ! || 2.2 q0=2.0/2/pp=/ w=ss || read0>240
+state || 209 || ! || 0.0 q0=0.0/2/ss/ w=pp || commit>241
+state || 210 || ! || 1.1 q0=0.0/2/ss/ w=p || write>241,edit>242
+state || 211 || ! || 1.1 q0=0.0/2/sp/ w=pp || edit>243
+state || 212 || ! || 1.1 q0=1.0/3/sp/ w=s || read0>244,write>245
+state || 213 || ! || 1.1 q0=1.0/2/sp/ w=sp || answer0>243,commit>246
+state || 214 || ! || 2.2 q0=1.0/2/sp/ w=sp || read0>246,edit>247
+state || 215 || ! || 2.2 q0=1.0/1/sp/ w=sp || edit>248
+state || 216 || ! || 1.1 q0=1.0/2/sp/ w=s || store0>153,write>249
+state || 217 || ! || 2.2 q0=2.0/1/s/ w=ss || refresh0>248
+state || 218 || ! || 2.2 q0=2.0/2/p/ w=ss || refresh0>237,answer0>250
+state || 219 || ! || 1.1 q0=1.1/3/sp/ w=s || read0>251,write>252
+state || 220 || ! || 1.1 q0=1.1/2/s/ w=sp || refresh0>253,commit>254
+state || 221 || ! || 2.2 q0=1.0/2/p/ w=sp || refresh0>187,edit>255
+state || 222 || ! || 2.2 q0=2.0/2/p/ w=ss || refresh0>223,answer0>255
+state || 223 || ! || 2.2 q0=2.0/3/pp/ w=ss || read0>256
+state || 224 || ! || 2.2 q0=2.0/2/pp/ w=ss || store0>257
+state || 225 || ! || 2.2 q0=1.1/2/ss/ w=sp || edit>258
+state || 226 || ! || 2.2 q0=2.0/1/pp/ w=ss || store0>259
+state || 227 || ! || 2.2 q0=1.1/1/ss/ w=sp || edit>260
+state || 228 || ! || 2.2 q0=2.0/1/pp=/ w=ss || store0>261
+state || 229 || ! || 2.2 q0=2.2/1/s/ w=ss || refresh0>262
+state || 230 || ! || 2.2 q0=1.1/1/ss=/ w=sp || edit>263
+state || 231 || ! || 1.1 q0=1.1/2/sp/ w=s || store0>153,write>264
+state || 232 || ! || 1.1 q0=1.1/2/sp/ w=sp || answer0>253,commit>265
+state || 233 || ! || 2.2 q0=1.1/2/sp/ w=sp || read0>265,edit>266
+state || 234 || ! || 2.2 q0=1.1/1/sp/ w=sp || edit>267
+state || 235 || ! || 2.2 q0=2.1/1/s/ w=ss || refresh0>267
+state || 236 || ! || 2.2 q0=2.0/1/ss=/ w=ss || -
+state || 237 || ! || 2.2 q0=2.0/2/pp=/ w=ss || answer0>268
+state || 238 || ! || 1.1 q0=1.1/2/ss=/ w=sp || commit>269
+state || 239 || ! || 2.2 q0=1.0/2/pp=/ w=sp || edit>270
+state || 240 || ! || 2.2 q0=2.0/2/pp=/ w=ss || answer0>270
+state || 241 || ! || 1.1 q0=0.0/2/ss/ w=pp || edit>271
+state || 242 || ! || 1.1 q0=1.0/2/ss/ w=s || write>271
+state || 243 || ! || 1.1 q0=1.0/2/sp/ w=sp || commit>272
+state || 244 || ! || 1.1 q0=1.0/3/sp/ w=s || answer0>273,write>274
+state || 245 || ! || 1.1 q0=1.0/3/sp/ w=sp || read0>274,commit>275
+state || 246 || ! || 2.2 q0=1.0/2/sp/ w=sp || answer0>272,edit>276
+state || 247 || ! || 2.2 q0=2.0/2/sp/ w=ss || read0>276
+state || 248 || ! || 2.2 q0=2.0/2/sp/ w=ss || read0>277
+state || 249 || ! || 1.1 q0=1.0/2/sp/ w=sp || store0>191
+state || 250 || ! || 2.2 q0=2.0/2/p/ w=ss || refresh0>268,store0>278
+state || 251 || ! || 1.1 q0=1.1/3/sp/ w=s || answer0>279,write>280
+state || 252 || ! || 1.1 q0=1.1/3/sp/ w=sp || read0>280,commit>281
+state || 253 || ! || 1.1 q0=1.1/2/sp/ w=sp || commit>282
+state || 254 || ! || 2.2 q0=1.1/2/s/ w=sp || refresh0>282,edit>283
+state || 255 || ! || 2.2 q0=2.0/3/p/ w=ss || refresh0>270,read0>284
+state || 256 || ! || 2.2 q0=2.0/3/pp/ w=ss || answer0>285
+state || 257 || ! || 2.2 q0=2.2/2/ss/ w=ss || -
+state || 258 || ! || 2.2 q0=2.1/2/ss/ w=ss || -
+state || 259 || ! || 2.2 q0=2.2/1/ss/ w=ss || -
+state || 260 || ! || 2.2 q0=2.1/1/ss/ w=ss || -
+state || 261 || ! || 2.2 q0=2.2/1/ss=/ w=ss || -
+state || 262 || ! || 2.2 q0=2.2/2/sp/ w=ss || read0>286
+state || 263 || ! || 2.2 q0=2.1/1/ss=/ w=ss || -
+state || 264 || ! || 1.1 q0=1.1/2/sp/ w=sp || store0>191
+state || 265 || ! || 2.2 q0=1.1/2/sp/ w=sp || answer0>282,edit>287
+state || 266 || ! || 2.2 q0=2.1/2/sp/ w=ss || read0>287
+state || 267 || ! || 2.2 q0=2.1/2/sp/ w=ss || read0>288
+state || 268 || ! || 2.2 q0=2.0/2/pp=/ w=ss || store0>289
+state || 269 || ! || 2.2 q0=1.1/2/ss=/ w=sp || edit>290
+state || 270 || ! || 2.2 q0=2.0/3/pp=/ w=ss || read0>291
+state || 271 || ! || 1.1 q0=1.0/2/ss/ w=sp || commit>292
+state || 272 || ! || 2.2 q0=1.0/2/sp/ w=sp || edit>293
+state || 273 || ! || 1.1 q0=1.0/3/sp/ w=s || store0>294,write>295
+state || 274 || ! || 1.1 q0=1.0/3/sp/ w=sp || answer0>296,commit>297
+state || 275 || ! || 2.2 q0=1.0/3/sp/ w=sp || read0>297,edit>298
+state || 276 || ! || 2.2 q0=2.0/2/sp/ w=ss || answer0>293
+state || 277 || ! || 2.2 q0=2.0/2/sp/ w=ss || answer0>299
+state || 278 || ! || 2.2 q0=2.2/2/s/ w=ss || refresh0>300
+state || 279 || ! || 1.1 q0=1.1/3/sp/ w=s || store0>294,write>301
+state || 280 || ! || 1.1 q0=1.1/3/sp/ w=sp || answer0>302,commit>303
+state || 281 || ! || 2.2 q0=1.1/3/sp/ w=sp || read0>303,edit>304
+state || 282 || ! || 2.2 q0=1.1/2/sp/ w=sp || edit>305
+state || 283 || ! || 2.2 q0=2.1/2/s/ w=ss || refresh0>305
+state || 284 || ! || 2.2 q0=2.0/3/p/ w=ss || refresh0>291,answer0>306
+state || 285 || ! || 2.2 q0=2.0/3/pp/ w=ss || store0>307
+state || 286 || ! || 2.2 q0=2.2/2/sp/ w=ss || answer0>308
+state || 287 || ! || 2.2 q0=2.1/2/sp/ w=ss || answer0>305
+state || 288 || ! || 2.2 q0=2.1/2/sp/ w=ss || answer0>309
+state || 289 || ! || 2.2 q0=2.2/2/ss=/ w=ss || -
+state || 290 || ! || 2.2 q0=2.1/2/ss=/ w=ss || -
+state || 291 || ! || 2.2 q0=2.0/3/pp=/ w=ss || answer0>310
+state || 292 || ! || 2.2 q0=1.0/2/ss/ w=sp || edit>311
+state || 293 || ! || 2.2 q0=2.0/3/sp/ w=ss || read0>312
+state || 294 || ! || 1.1 q0=1.1/3/ss/ w=s || write>313
+state || 295 || ! || 1.1 q0=1.0/3/sp/ w=sp || store0>313
+state || 296 || ! || 1.1 q0=1.0/3/sp/ w=sp || commit>314
+state || 297 || ! || 2.2 q0=1.0/3/sp/ w=sp || answer0>314,edit>315
+state || 298 || ! || 2.2 q0=2.0/3/sp/ w=ss || read0>315
+state || 299 || ! || 2.2 q0=2.0/2/sp/ w=ss || store0>257
+state || 300 || ! || 2.2 q0=2.2/3/sp/ w=ss || read0>316
+state || 301 || ! || 1.1 q0=1.1/3/sp/ w=sp || store0>313
+state || 302 || ! || 1.1 q0=1.1/3/sp/ w=sp || commit>317
+state || 303 || ! || 2.2 q0=1.1/3/sp/ w=sp || answer0>317,edit>318
+state || 304 || ! || 2.2 q0=2.1/3/sp/ w=ss || read0>318
+state || 305 || ! || 2.2 q0=2.1/3/sp/ w=ss || read0>319
+state || 306 || ! || 2.2 q0=2.0/3/p/ w=ss || refresh0>310,store0>320
+state || 307 || ! || 2.2 q0=2.2/3/ss/ w=ss || -
+state || 308 || ! || 2.2 q0=2.2/2/sp/ w=ss || store0>257
+state || 309 || ! || 2.2 q0=2.1/2/sp/ w=ss || store0>257
+state || 310 || ! || 2.2 q0=2.0/3/pp=/ w=ss || store0>321
+state || 311 || ! || 2.2 q0=2.0/2/ss/ w=ss || -
+state || 312 || ! || 2.2 q0=2.0/3/sp/ w=ss || answer0>322
+state || 313 || ! || 1.1 q0=1.1/3/ss/ w=sp || commit>323
+state || 314 || ! || 2.2 q0=1.0/3/sp/ w=sp || edit>324
+state || 315 || ! || 2.2 q0=2.0/3/sp/ w=ss || answer0>324
+state || 316 || ! || 2.2 q0=2.2/3/sp/ w=ss || answer0>325
+state || 317 || ! || 2.2 q0=1.1/3/sp/ w=sp || edit>326
+state || 318 || ! || 2.2 q0=2.1/3/sp/ w=ss || answer0>326
+state || 319 || ! || 2.2 q0=2.1/3/sp/ w=ss || answer0>327
+state || 320 || ! || 2.2 q0=2.2/3/s/ w=ss || refresh0>328
+state || 321 || ! || 2.2 q0=2.2/3/ss=/ w=ss || -
+state || 322 || ! || 2.2 q0=2.0/3/sp/ w=ss || store0>307
+state || 323 || ! || 2.2 q0=1.1/3/ss/ w=sp || edit>329
+state || 324 || ! || 2.2 q0=2.0/4/sp/ w=ss || read0>330
+state || 325 || ! || 2.2 q0=2.2/3/sp/ w=ss || store0>307
+state || 326 || ! || 2.2 q0=2.1/4/sp/ w=ss || read0>331
+state || 327 || ! || 2.2 q0=2.1/3/sp/ w=ss || store0>307
+state || 328 || ! || 2.2 q0=2.2/4/sp/ w=ss || read0>332
+state || 329 || ! || 2.2 q0=2.1/3/ss/ w=ss || -
+state || 330 || ! || 2.2 q0=2.0/4/sp/ w=ss || answer0>333
+state || 331 || ! || 2.2 q0=2.1/4/sp/ w=ss || answer0>334
+state || 332 || ! || 2.2 q0=2.2/4/sp/ w=ss || answer0>335
+state || 333 || ! || 2.2 q0=2.0/4/sp/ w=ss || store0>336
+state || 334 || ! || 2.2 q0=2.1/4/sp/ w=ss || store0>336
+state || 335 || ! || 2.2 q0=2.2/4/sp/ w=ss || store0>336
+state || 336 || ! || 2.2 q0=2.2/4/ss/ w=ss || -
+cover || a fetch ran again || 7281
+cover || an answer waits for the lock || 4221
+cover || a fetch waits for a write || 1430
 cover || a save waits for a write || 224
-cover || a write waits for a request || 661
+cover || a write waits for a request || 670
 cover || a save waits for a request || 128
 cover || a row is marked stale || 148
 cover || a stale mark left alone a row that a later request had filled || 195
-cover || an event with more than one outcome || 168
-total || 9621
+cover || a refresh shared the request in flight || 201
+cover || a refresh replaced the request in flight || 108
+cover || an event with more than one outcome || 172
+total || 10158

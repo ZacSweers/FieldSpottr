@@ -43,10 +43,22 @@ internal class GroupConfig(
    * whose request waits for another page's data.
    */
   val needs: Boolean = false,
+  /**
+   * Whether a query may refresh again while its request is in flight. The second refresh then
+   * shares that request or replaces it. Such a world has one query, no saves and no failing writes,
+   * so the query has one fetch at a time and a request in flight serves the newest refresh.
+   */
+  val shares: Boolean = false,
 ) {
+  init {
+    require(!shares || (queries == 1 && saves == 0 && failures == 0)) {
+      "A sharing world has one query, which only refreshes, and writes that don't fail"
+    }
+  }
+
   override fun toString(): String =
     "queries=$queries refreshes=$refreshes writes=$writes saves=$saves failures=$failures " +
-      "waits=$waits needs=$needs"
+      "waits=$waits needs=$needs shares=$shares"
 }
 
 /**
@@ -62,7 +74,8 @@ internal class GroupConfig(
  *
  * A write completes one task on the server and adds it to every query's stored count. A save does
  * the same for the other queries and returns the server's count for its own. A query has one
- * refresh in flight at a time, so no request shares or replaces another.
+ * refresh in flight at a time, so no request shares or replaces another, unless the world sets
+ * [GroupConfig.shares].
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class GroupWorld(
@@ -106,8 +119,19 @@ internal class GroupWorld(
   var waitedForARequest = false
     private set
 
+  /** Whether a refresh got the handle of a refresh whose request was in flight. */
+  var sharedARequest = false
+    private set
+
+  /** Whether a refresh started a request of its own in place of one in flight. */
+  var replacedARequest = false
+    private set
+
   /** A refresh call: its handle, and the writes called before it. */
-  class Refresh(val handle: Operation, val earlier: List<Write>)
+  class Refresh(val handle: Operation, val earlier: List<Write>) {
+    /** Whether the handle had settled after the last step. */
+    var wasSettled = false
+  }
 
   /** A write call. Its block parks at [commit] before the server call and at [edit] after it. */
   class Write {
@@ -135,15 +159,27 @@ internal class GroupWorld(
   /** The steps that some coroutine of the engine waits for. The others start new work. */
   private val gateSteps = actions.filter { !STARTS.matches(it.name) }
 
-  /** A query takes one request at a time here, so a refresh never shares or replaces another. */
+  /**
+   * A query takes one request at a time, so a refresh never shares or replaces another, unless the
+   * world sets [GroupConfig.shares].
+   */
   fun canRefresh(query: Int): Boolean =
-    refreshes[query].size < config.refreshes && refreshes[query].all { it.handle.isSettled }
+    refreshes[query].size < config.refreshes &&
+      (config.shares || refreshes[query].all { it.handle.isSettled })
 
   fun canSave(): Boolean = saves.sumOf { it.size } < config.saves
 
   fun refresh(query: Int) {
     val earlier = writes.toList()
+    val inFlight = refreshes[query].lastOrNull()?.takeUnless { it.handle.isSettled }
     val refresh = Refresh(queries[query].refresh(), earlier)
+    if (inFlight != null) {
+      if (refresh.handle === inFlight.handle) {
+        sharedARequest = true
+      } else {
+        replacedARequest = true
+      }
+    }
     refreshes[query] += refresh
     calls[query] += refresh
   }
@@ -255,7 +291,8 @@ internal class GroupWorld(
    * What a test and the Lean model can both see: the server's count and version, then for each
    * query its stored count and version (with `!` when marked stale), how many requests it sent, and
    * one letter per refresh and per save, then one letter per write. A letter is `p` for pending,
-   * `s` for succeeded, `f` for failed and `c` for cancelled.
+   * `s` for succeeded, `f` for failed and `c` for cancelled. A refresh that got the same handle as
+   * the refresh of its query before it has `=` after its letter.
    */
   fun observe(): String = buildString {
     append(server.count).append('.').append(server.version)
@@ -272,12 +309,17 @@ internal class GroupWorld(
       }
       append('/').append(fetches[query].callCount)
       append('/')
-      refreshes[query].forEach { append(it.handle.letter) }
+      refreshes[query].forEachIndexed { index, refresh ->
+        append(refresh.handle.outcomeLetter)
+        if (refresh.handle === refreshes[query].getOrNull(index - 1)?.handle) {
+          append('=')
+        }
+      }
       append('/')
-      saves[query].forEach { append(it.handle.letter) }
+      saves[query].forEach { append(it.handle.outcomeLetter) }
     }
     append(" w=")
-    writes.forEach { append(it.handle.letter) }
+    writes.forEach { append(it.handle.outcomeLetter) }
   }
 
   /** What must hold after every step. */
@@ -295,7 +337,8 @@ internal class GroupWorld(
       assertThat(stored.count() ?: 0, "the stored count of query $query")
         .isLessThanOrEqualTo(server.count)
       // A fetch sends a request only once the writes called before it have settled. A query has
-      // one refresh in flight at a time, so a request that waits to read belongs to the last one.
+      // one fetch at a time, and a newer refresh shares it or replaces it, so a request that waits
+      // to read serves the last one.
       if (server.waitingToRead(query) != null) {
         val unsettled = refreshes[query].last().earlier.count { !it.handle.isSettled }
         assertThat(
@@ -303,6 +346,17 @@ internal class GroupWorld(
             "writes called before a refresh of query $query that its request passed",
           )
           .isEqualTo(0)
+      }
+    }
+    // A refresh brings what the writes called before it left, so it settles after them
+    refreshes.flatten().forEach { refresh ->
+      if (refresh.handle.isSettled && !refresh.wasSettled) {
+        refresh.wasSettled = true
+        assertThat(
+            refresh.earlier.all { it.handle.isSettled },
+            "a refresh settled after the writes called before it",
+          )
+          .isTrue()
       }
     }
     saves.flatten().forEach { save ->
@@ -442,10 +496,11 @@ internal fun groupActions(config: GroupConfig): List<ScheduleAction<GroupWorld>>
   add(ScheduleAction("timeout", { it.waitsForRequests() }, { it.timeOut() }))
 }
 
-private val Operation.isSettled: Boolean
+internal val Operation.isSettled: Boolean
   get() = state.value is OperationState.Terminal
 
-private val Operation.letter: Char
+/** How the handle settled, as [GroupWorld.observe] and [QueryWorld.observe] show it. */
+internal val Operation.outcomeLetter: Char
   get() =
     when (state.value) {
       OperationState.Succeeded -> 's'

@@ -26,17 +26,25 @@ namespace DataCore.QueryGroup
 def letters (settled called : Nat) : String :=
   ("".pushn 's' settled).pushn 'p' (called - settled)
 
+/-- A letter per refresh, as in `letters`, with `=` after one that got the handle before it. -/
+def refreshLetters (query : Query) : String :=
+  String.join
+    ((List.range query.refreshes).map fun index =>
+      (if index < query.refreshed then "s" else "p") ++
+        (if query.shared.contains index then "=" else ""))
+
 /--
 What a test and the model can both see, in the format of `GroupWorld.observe`: the server's count
 and version, then for each query its stored count and version (with `!` when marked stale), how
-many requests it sent, and a letter per refresh and per save, then a letter per write.
+many requests it sent, and a letter per refresh and per save, then a letter per write. A refresh
+that got the handle of the one before it has `=` after its letter.
 -/
 def observe (s : State) : String :=
   let queries :=
     (indexed s.queries 0).map fun (index, query) =>
       let row :=
         s!"{query.row.count}.{query.row.version}" ++ (if query.row.stale then "!" else "")
-      s!" q{index}={row}/{query.runs}/{letters query.refreshed query.refreshes}/" ++
+      s!" q{index}={row}/{query.runs}/{refreshLetters query}/" ++
         letters query.saved query.saves
   let writes :=
     (s.writes.filter (·.placeOf.isNone)).foldl
@@ -89,12 +97,20 @@ def worlds : List World :=
       design := { wait := .limited }, bounds := { queries := 2, saves := 1 } },
     { name := "a request that waits for another query behind a waiting write"
       design := { wait := .limited }
-      bounds := { queries := 2, needs := true } } ]
+      bounds := { queries := 2, needs := true } },
+    { name := "a second refresh while the first is in flight"
+      bounds := { refreshes := 2, shares := true } },
+    { name := "a second refresh while a write waits for the first"
+      design := { wait := .limited }
+      bounds := { refreshes := 2, shares := true } },
+    { name := "a second refresh around two writes"
+      bounds := { refreshes := 2, writes := 2, shares := true } } ]
 
 def World.header (world : World) : String :=
   let b := world.bounds
   s!"queries={b.queries} refreshes={b.refreshes} writes={b.writes} saves={b.saves} " ++
-    s!"failures={b.failures} waits={decide (world.design.wait != .none)} needs={b.needs}"
+    s!"failures={b.failures} waits={decide (world.design.wait != .none)} needs={b.needs} " ++
+    s!"shares={b.shares}"
 
 /-- States the file must contain, by name, so the worlds are known to reach the cases that matter. -/
 def covers : List (String × (State → Bool)) :=
@@ -125,7 +141,9 @@ def covers : List (String × (State → Bool)) :=
         | .saveAwaitsRuns _ => true
         | _ => false),
     ("a row is marked stale", fun s => s.queries.any (·.row.stale)),
-    ("a stale mark left alone a row that a later request had filled", fun s => s.markSkipped) ]
+    ("a stale mark left alone a row that a later request had filled", fun s => s.markSkipped),
+    ("a refresh shared the request in flight", fun s => s.sharedRequest),
+    ("a refresh replaced the request in flight", fun s => s.replacedRequest) ]
 
 /--
 The file that `QueryGroupModelTest` replays. A `world` line starts a graph. A `state` line gives a
@@ -201,6 +219,11 @@ def variants : List Variant :=
     { name := "a fetch that doesn't wait for the writes called before it"
       design := { fetchWaitsForWrites := false }
       bounds := { writes := 2 }
+      fault := "a request sent before a write called ahead of its refresh settled"
+      found := fun _ _ graph => graph.states.any (·.earlyRequest) },
+    { name := "a refresh that shares a request while a write waits behind it"
+      design := { sharingChecksWrites := false }
+      bounds := { refreshes := 2, shares := true }
       fault := "a request sent before a write called ahead of its refresh settled"
       found := fun _ _ graph => graph.states.any (·.earlyRequest) },
     { name := "a save that takes its turn between queued writes"

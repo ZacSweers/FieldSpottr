@@ -174,4 +174,43 @@ theorem limitedWait_letsTheWriteStart :
       (offers { wait := .limited } needsBounds [.commit]) = true := by
   decide
 
+/-! ## A second refresh while a write waits -/
+
+/-- One query that may refresh again while its request is in flight. -/
+def sharing : Bounds :=
+  { refreshes := 2, shares := true }
+
+/--
+A fetch is in its store call when a write queues behind it. Then the query refreshes again, after
+the write was called.
+-/
+def refreshBehindAQueuedWrite : List Event :=
+  [.refresh 0, .read 0, .answer 0, .write, .refresh 0]
+
+/--
+A refresh that shares any request of the current generation shares this one, which was sent
+before the write the refresh came after.
+-/
+theorem sharingAcrossAWrite_sharesAnEarlyRequest :
+    always { sharingChecksWrites := false } sharing refreshBehindAQueuedWrite
+      (fun s => s.sharedRequest && s.earlyRequest) = true := by
+  decide
+
+/--
+The engine replaces the fetch. Its store call never lands, the write runs next, and the new fetch
+waits for it.
+-/
+theorem refresh_replacesARequestBehindAWrite :
+    always {} sharing refreshBehindAQueuedWrite
+      (fun s => s.replacedRequest && !s.earlyRequest && offers {} sharing [.commit] s) = true := by
+  decide
+
+/-- With no write pending, the second refresh shares the request, and one answer settles both. -/
+theorem refresh_sharesARequestWithoutAWrite :
+    always {} sharing [.refresh 0, .read 0, .refresh 0, .answer 0, .store 0]
+      (fun s =>
+        s.sharedRequest && !s.replacedRequest &&
+          s.queries.all (fun query => query.runs == 1 && query.refreshed == 2)) = true := by
+  decide
+
 end DataCore.QueryGroup
