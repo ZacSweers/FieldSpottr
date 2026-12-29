@@ -25,6 +25,9 @@ internal fun InMemoryQueryStore<Counted>.addCompletion() {
 /** A failed request, with the server [version] it read. */
 internal class ServerFailure(val version: Int) : Exception("The request failed at version $version")
 
+/** What a test's failing write or save throws from its block. */
+internal class WriteFailure : Exception("The write failed")
+
 /**
  * A point where a coroutine parks until the test opens it. [waiting] tells whether one is parked
  * there now, so a schedule test offers the step that opens the gate only when the engine has

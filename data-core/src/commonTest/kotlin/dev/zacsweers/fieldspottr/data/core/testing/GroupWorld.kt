@@ -50,9 +50,6 @@ internal class GroupConfig(
       "waits=$waits needs=$needs"
 }
 
-/** What a failing write of a [GroupWorld] throws after its server call. */
-internal class WriteFailure : Exception("The write failed")
-
 /**
  * One [QueryGroup] with count queries over a [CountServer], and the refreshes, writes and saves a
  * schedule has started.

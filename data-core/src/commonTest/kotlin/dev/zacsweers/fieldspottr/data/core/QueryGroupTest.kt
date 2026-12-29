@@ -24,6 +24,7 @@ import dev.zacsweers.fieldspottr.data.core.testing.TestDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
 import dev.zacsweers.fieldspottr.data.core.testing.TestFetch
 import dev.zacsweers.fieldspottr.data.core.testing.TestKeyedFetch
+import dev.zacsweers.fieldspottr.data.core.testing.WriteFailure
 import dev.zacsweers.fieldspottr.data.core.testing.addCompletion
 import dev.zacsweers.fieldspottr.data.core.testing.assertCancelled
 import dev.zacsweers.fieldspottr.data.core.testing.assertFailed
@@ -2102,8 +2103,6 @@ class QueryGroupTest {
     val NeverStale: Freshness = Freshness.NeverStale
   }
 }
-
-private class WriteFailure : Exception("The write failed")
 
 private class StoreFailure : Exception("The store call failed")
 
