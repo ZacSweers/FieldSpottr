@@ -14,7 +14,7 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.test.Test
 import kotlinx.coroutines.CompletableDeferred
 
-/** Reads that may join one another while a write lands, in every order of their threads. */
+/** Reads that may join one another while a write lands, in any order of their threads. */
 @OptIn(ExperimentalAtomicApi::class)
 class RunOrJoinRaceTest {
   @Test

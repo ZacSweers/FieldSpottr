@@ -25,7 +25,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 
-/** The factory's backlog while its outboxes report and end, in every order of their threads. */
+/** The factory's backlog while its outboxes report and end, in any order of their threads. */
 class OutboxBacklogRaceTest {
   // The model-checked races call the factory's `track` themselves, as each outbox does when it's
   // built. They call it inside the actors, because the factory keys its reports by object identity,

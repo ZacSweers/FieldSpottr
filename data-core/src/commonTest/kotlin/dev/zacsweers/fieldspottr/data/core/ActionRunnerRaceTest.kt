@@ -13,7 +13,7 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.test.Test
 import kotlinx.coroutines.CompletableDeferred
 
-/** Commands that replace a queued one while its turn comes, in every order of their threads. */
+/** Commands that replace a queued one while its turn comes, in any order of their threads. */
 @OptIn(ExperimentalAtomicApi::class)
 class ActionRunnerRaceTest {
   @Test

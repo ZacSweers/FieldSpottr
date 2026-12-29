@@ -14,7 +14,7 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.test.Test
 import kotlinx.coroutines.CompletableDeferred
 
-/** A queued command cancelled while its key changes, in every order of the threads involved. */
+/** A queued command cancelled while its key changes, in any order of the threads involved. */
 @OptIn(ExperimentalAtomicApi::class)
 class CancellableOperationRaceTest {
   @Test

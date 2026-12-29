@@ -15,7 +15,7 @@ import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.test.Test
 import kotlinx.coroutines.CompletableDeferred
 
-/** Reject keys while callers submit at once, in every order of their threads. */
+/** Reject keys while callers submit at once, in any order of their threads. */
 @OptIn(ExperimentalAtomicApi::class)
 class CommandAdmissionRaceTest {
   @Test

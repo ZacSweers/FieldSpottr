@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 
-/** Edits and flushes of a caching store against its saver, in every order of their threads. */
+/** Edits and flushes of a caching store against its saver, in any order of their threads. */
 class CachingQueryStoreRaceTest {
   @Test
   fun `of two callers that edit and flush at once each finds its edit or a later one saved`() =

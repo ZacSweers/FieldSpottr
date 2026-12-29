@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 
-/** Reads that meet rows they can't decode, in every order of the readers' threads. */
+/** Reads that meet rows they can't decode, in any order of the readers' threads. */
 class UnreadableRowRaceTest {
   @Test
   fun `two reads that meet an undecodable row at once report it once`() = raceTest {

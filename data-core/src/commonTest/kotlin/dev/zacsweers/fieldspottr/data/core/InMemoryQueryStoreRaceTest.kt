@@ -15,7 +15,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Capped in-memory stores while a collector comes or goes as another key's write passes the cap, in
- * every order of their threads.
+ * any order of their threads.
  */
 class InMemoryQueryStoreRaceTest {
   @Test

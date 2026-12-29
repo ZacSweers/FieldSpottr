@@ -13,7 +13,7 @@ import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.test.Test
 import kotlinx.serialization.builtins.serializer
 
-/** Callers that open one outbox store name at once, in every order of their threads. */
+/** Callers that open one outbox store name at once, in any order of their threads. */
 @OptIn(ExperimentalAtomicApi::class)
 class OutboxStoresRaceTest {
   @Test

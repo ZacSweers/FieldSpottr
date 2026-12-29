@@ -7,7 +7,7 @@ import kotlin.test.Test
 import org.jetbrains.lincheck.datastructures.Operation
 
 /**
- * Checks that each move of a [TestOperation] acts as one step in every thread order. A move that
+ * Checks that each move of a [TestOperation] acts as one step in any thread order. A move that
  * loses throws, and Lincheck counts that exception as the call's result. So two moves that both
  * return, where one of them has to throw when they run one after another, fail the test.
  *

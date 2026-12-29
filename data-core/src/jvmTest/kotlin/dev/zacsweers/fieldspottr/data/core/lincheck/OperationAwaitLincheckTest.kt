@@ -20,7 +20,7 @@ import org.jetbrains.lincheck.scenario.Actor
 
 /**
  * Checks a running command's handle against [CommandModel] while callers wait on it, cancel it and
- * let its block return, in every thread order.
+ * let its block return, in any thread order.
  *
  * In some scenarios Lincheck cancels a waiting `await()` call, and the model's waiter just leaves.
  * Lincheck cancels the call's continuation and never resumes it, so this covers what the

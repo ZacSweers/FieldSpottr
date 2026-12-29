@@ -11,9 +11,9 @@ import org.jetbrains.lincheck.datastructures.Operation
 import org.jetbrains.lincheck.datastructures.Param
 
 /**
- * Checks that each write and read of keyed in-memory query stores is one step in every thread
- * order. The stores hold one entry at most, so a write to one key drops the other key's value while
- * other callers write, edit and read it.
+ * Checks that each write and read of keyed in-memory query stores is one step in any thread order.
+ * The stores hold one entry at most, so a write to one key drops the other key's value while other
+ * callers write, edit and read it.
  *
  * Key 1 holds a value from the start, so an edit of it in any scenario has something to change.
  */
