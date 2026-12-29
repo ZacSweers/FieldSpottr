@@ -28,6 +28,7 @@ import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -70,7 +71,8 @@ import kotlinx.coroutines.withTimeout
  *
  * A race fails when its property throws, when an actor throws or never starts, and when a coroutine
  * of [RaceScope.scope] throws something that nothing catches. An actor that's cancelled before the
- * race ends counts as one that threw.
+ * race ends counts as one that threw. A race also fails when work of the scope is still there after
+ * the race cancelled it.
  */
 internal expect fun raceTest(modelChecked: Boolean = true, scenario: RaceScope.() -> Unit)
 
@@ -237,8 +239,8 @@ internal class Race(
   /**
    * Runs the property, then cancels the race's scope and waits for what that woke. It throws the
    * first of these and attaches the others to it: an actor that never started, what the property
-   * threw, a cleanup that didn't go quiet, what an actor threw, and each failure that no coroutine
-   * of the scope caught.
+   * threw, a cleanup that didn't go quiet or left work behind, what an actor threw, and each
+   * failure that no coroutine of the scope caught.
    */
   fun finish() {
     val failures = mutableListOf<Throwable>()
@@ -253,6 +255,11 @@ internal class Race(
     try {
       cancel()
       idler()
+      // A coroutine that outlives the cancel can also hold back a failure, since a failed
+      // coroutine reports only once its children ended
+      check(scope.coroutineContext.job.isCompleted) {
+        "Work of the race's scope is still there after the race cancelled it"
+      }
     } catch (thrown: Throwable) {
       failures += thrown
     }

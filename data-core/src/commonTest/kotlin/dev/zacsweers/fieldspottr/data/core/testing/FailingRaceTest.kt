@@ -11,10 +11,12 @@ import kotlin.test.Test
 import kotlin.test.assertFails
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Races that are wrong on purpose, to check that [raceTest] fails each of them. A race test only
@@ -89,6 +91,21 @@ class FailingRaceTest {
     }
 
     assertThat(failure.messages()).contains("thrown by work an actor started")
+  }
+
+  @Test
+  fun `a race fails when work of its scope outlives the cancel`() {
+    val failure = assertFails {
+      raceTest {
+        val never = CompletableDeferred<Unit>()
+        val _ = actor {
+          val _ = scope.launch { withContext(NonCancellable) { never.await() } }
+        }
+        after {}
+      }
+    }
+
+    assertThat(failure.messages()).contains("still there after the race cancelled it")
   }
 
   @Test
