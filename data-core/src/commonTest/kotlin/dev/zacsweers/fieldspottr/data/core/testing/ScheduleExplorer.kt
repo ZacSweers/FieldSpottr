@@ -205,20 +205,15 @@ internal class ScheduleExplorer<W>(
 
   /**
    * Runs one schedule, the steps called [names] in order, and returns its world. [afterStep] runs
-   * after each step and [atEnd] after the last, as in [explore]. [onStep] gets the step's number
-   * from 0, the world and the steps enabled after it.
+   * after each step and [atEnd] after the last, as in [explore].
    *
    * The world's coroutines keep running, so the caller can inspect it. They stop with the test.
    */
-  fun replay(
-    vararg names: String,
-    onStep: (index: Int, world: W, enabled: List<String>) -> Unit = { _, _, _ -> },
-  ): W {
+  fun replay(vararg names: String): W {
     val run = Run()
-    names.forEachIndexed { index, name ->
+    for (name in names) {
       run.take(name)
       afterStep(run.world)
-      onStep(index, run.world, run.enabled())
     }
     if (run.enabled().isEmpty()) {
       atEnd(run.world)
