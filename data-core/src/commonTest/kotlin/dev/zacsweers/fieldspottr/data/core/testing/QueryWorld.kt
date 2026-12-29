@@ -549,7 +549,7 @@ internal class QueryWorld(
    * unforced fetch, `F` a forced one, `x` failed) with `+` while [saving], one entry per call, and
    * how many times the query called its fetch. A call's entry is its kind, then `p` for pending,
    * `s` for succeeded, `f` for failed or `c` for cancelled, then `=n` when it got the handle of
-   * call `n`.
+   * call `n`. A world with follow-ups ends with how many of them have started.
    */
   fun observe(): String = buildString {
     append(server.count).append('|')
@@ -589,6 +589,9 @@ internal class QueryWorld(
       }
     }
     append('|').append(serverCalls.count { !it.isSave })
+    if (config.followed > 0) {
+      append('|').append(followed.size)
+    }
   }
 
   private fun startEpochOf(call: Int): Int = serverCalls.getOrNull(call)?.startEpoch ?: 0

@@ -155,15 +155,15 @@ def stopWhileAFollowUpWaits : List Event :=
 /-- A follow-up that doesn't check its owner starts as the one ahead unwinds. -/
 theorem uncheckedFollowUp_startsAfterTheStop :
     leads { followUpChecksOwner := false } followUpsAndAStop stopWhileAFollowUpWaits
-      (fun s => s.followUpAfterStop) = true := by
+      (fun s => s.followUps == 2 && s.followUpAfterStop) = true := by
   decide
 
-/-- The engine cancels both saves, and no follow-up starts. -/
+/-- The engine cancels both saves, and the second follow-up never starts. -/
 theorem followUp_checksItsOwner :
     leads {} followUpsAndAStop stopWhileAFollowUpWaits
       (fun s =>
         handleOutcome s 0 == some .cancelled && handleOutcome s 1 == some .cancelled &&
-          !s.followUpAfterStop) = true := by
+          s.followUps == 1 && !s.followUpAfterStop) = true := by
   decide
 
 /-! ## A mark behind newer data -/

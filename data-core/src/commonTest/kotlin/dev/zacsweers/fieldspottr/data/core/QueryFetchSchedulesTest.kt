@@ -312,7 +312,7 @@ class QueryFetchSchedulesTest {
       "saveFollowed",
       "write",
       "stop",
-      shows = "2|2|i|ac.ac|0",
+      shows = "2|2|i|ac.ac|0|1",
     )
   }
 

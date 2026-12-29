@@ -260,6 +260,8 @@ structure State where
   settledBeforeSave : Bool := false
   /-- A forced request cancelled or replaced a forced fetch across a queued save. -/
   cancelledAcrossSave : Bool := false
+  /-- How many follow-ups have started. -/
+  followUps : Nat := 0
   /-- A follow-up started after the owner stopped. -/
   followUpAfterStop : Bool := false
   /-- The owner stopped while a follow-up waited for the one ahead. -/
@@ -672,7 +674,12 @@ def fire (d : Design) (b : Bounds) (s : State) : Event → Option State
         -- It gives up the key, and waits while another follow-up runs or waits
         let ahead := stored.slots.any fun slot =>
           slot.phase == .following || slot.phase == .followWaiting
-        some ((stored.setPhase c (if ahead then .followWaiting else .following)).go d b)
+        let next : State :=
+          if ahead then
+            stored.setPhase c .followWaiting
+          else
+            { stored.setPhase c .following with followUps := stored.followUps + 1 }
+        some (next.go d b)
       else
         some ((stored.settle c .succeeded).go d b)
     | none => none
@@ -694,7 +701,8 @@ def fire (d : Design) (b : Bounds) (s : State) : Event → Option State
     | some c =>
       let ended := s.settle c .succeeded
       match (calls ended).find? fun next => (ended.slotOf next).phase == .followWaiting with
-      | some next => some (ended.setPhase next .following)
+      | some next =>
+        some { ended.setPhase next .following with followUps := ended.followUps + 1 }
       | none => some ended
     | none => none
   | .readStore =>
@@ -729,6 +737,7 @@ def fire (d : Design) (b : Bounds) (s : State) : Event → Option State
             match s.status with
             | .fetching _ => .idle
             | other => other
+          followUps := s.followUps + (if starts then 1 else 0)
           followUpAfterStop := s.followUpAfterStop || starts }
 
 def enabled (d : Design) (b : Bounds) (s : State) : List Event :=
@@ -748,6 +757,7 @@ The text `QueryWorld.observe` builds from the engine, in parts separated by `|`:
 count, the stored count (`-` for nothing, with `!` when marked), the status (with `+` while a save
 is in progress), one entry per call, and how many times the query called its fetch. A world that
 holds store reads has no `+`, since the collector that tells the test about saves reads the store.
+A world with follow-ups ends with how many of them have started.
 -/
 def observe (b : Bounds) (s : State) : String :=
   let stored :=
@@ -766,7 +776,8 @@ def observe (b : Bounds) (s : State) : String :=
       match slot.phase with
       | .shared target => s!"={target}"
       | _ => ""
-  s!"{s.server}|{stored}|{status}{saving}|{".".intercalate entries}|{s.fetches}"
+  let followUps := if b.followed > 0 then s!"|{s.followUps}" else ""
+  s!"{s.server}|{stored}|{status}{saving}|{".".intercalate entries}|{s.fetches}{followUps}"
 
 /-! ## What must hold -/
 
