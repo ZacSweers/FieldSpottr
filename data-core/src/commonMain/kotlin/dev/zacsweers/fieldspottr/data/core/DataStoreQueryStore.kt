@@ -58,7 +58,7 @@ fun <T> DataStore<Fetched<T>?>.asQueryStore(): QueryStore<T> =
  * fetches.
  *
  * DataStore allows one active instance per file, so build it once per process. It does its file I/O
- * in [scope], so give [scope] a dispatcher that suits blocking I/O, like the app scope plus an I/O
+ * in [scope], so give [scope] a dispatcher that suits blocking I/O, like the app scope plus an IO
  * dispatcher. Cancelling [scope] releases the file.
  */
 fun <T> fetchedDataStore(

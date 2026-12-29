@@ -76,7 +76,7 @@ fun <T> Flow<Fetched<T>?>.values(): Flow<T?> = map { it?.value }
  * a shared resource, like a database, must handle concurrent calls.
  *
  * Calls run on the dispatcher of the query's data scope, usually `Dispatchers.Default`, so they
- * must not block it. A store that blocks, like a JDBC driver or file I/O, moves that work to an I/O
+ * must not block it. A store that blocks, like a JDBC driver or file I/O, moves that work to an IO
  * dispatcher it takes in its constructor. A store that only suspends, like DataStore, needs
  * nothing.
  *
