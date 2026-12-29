@@ -9,26 +9,28 @@ import kotlin.test.Test
 import kotlin.test.assertFails
 
 /**
- * A race that passes when its actors run in the order they're listed and fails in another order.
- * [raceTest] runs the listed order itself before it starts Lincheck, so only Lincheck can find this
- * failure. It shows on every run that the model checker runs the race's property and that a failure
- * there reaches the test.
+ * A race whose property holds when its actors run in the order they're listed and fails in another
+ * order. [raceTest] runs the listed order itself before it starts Lincheck, so only Lincheck can
+ * find this failure. It shows on every run that the model checker runs the race's `after` block and
+ * that a failure there reaches the test.
  */
 class ModelCheckedRaceTest {
   @Test
-  fun `a model-checked race fails when an actor throws in one order only`() {
+  fun `a model-checked race fails when its property fails in one order only`() {
     val failure = assertFails {
       raceTest {
-        val second = AtomicBoolean(false)
-        val _ = actor { check(!second.get()) { "thrown after the other actor" } }
-        val _ = actor { second.set(true) }
-        after {}
+        val secondRan = AtomicBoolean(false)
+        val firstRanLast = AtomicBoolean(false)
+        val _ = actor { firstRanLast.set(secondRan.get()) }
+        val _ = actor { secondRan.set(true) }
+        after { check(!firstRanLast.get()) { "the first actor ran after the second" } }
       }
     }
 
-    val messages = failure.messages()
-    assertThat(messages).contains("thrown after the other actor")
-    // Lincheck's own report, which the run in listed order never produces
-    assertThat(messages).contains("property()")
+    // Lincheck's own report, which names the validation function and what it threw. The run in
+    // listed order never produces it, and neither does a failure of the log check.
+    val report = failure.message.orEmpty()
+    assertThat(report).contains("property()")
+    assertThat(report).contains("the first actor ran after the second")
   }
 }
