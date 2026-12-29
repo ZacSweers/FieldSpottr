@@ -87,8 +87,8 @@ class QueryOwnerStopRaceTest {
       val query = data.query(store, Freshness.NeverStale) { FETCHED }
       idle()
 
-      val saved = AtomicBoolean(false)
-      val savedFirst = AtomicBoolean(false)
+      val settled = AtomicBoolean(false)
+      val settledFirst = AtomicBoolean(false)
       val stopped = AtomicBoolean(false)
       val stoppedFirst = AtomicBoolean(false)
       val save = actor {
@@ -99,19 +99,20 @@ class QueryOwnerStopRaceTest {
           yield()
           SAVED
         }
-        saved.store(handle.state.value == OperationState.Succeeded)
+        val _ = handle.state.first { it is OperationState.Terminal }
+        settled.store(true)
         handle
       }
       val _ = actor {
-        // True when the save had succeeded before the stop
-        savedFirst.store(saved.load())
+        // True when the save had settled before the stop, so it ended on its own
+        settledFirst.store(settled.load())
         owner.cancel()
         stopped.store(true)
       }
 
       after {
         val stored = store.data.value
-        if (savedFirst.load()) {
+        if (settledFirst.load()) {
           assertThat(save.result.state.value).isEqualTo(OperationState.Succeeded)
           assertThat(stored?.value).isEqualTo(SAVED)
         }
