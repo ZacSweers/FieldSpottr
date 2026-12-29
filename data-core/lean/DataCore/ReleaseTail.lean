@@ -20,13 +20,14 @@ This model takes each read and each compare-and-set of the loop as its own step,
 It asks one question the race tests left open. After a write that lands, `releaseTail` reads the
 key again, in case the command it chose gave up the key in the meantime. A runner without that
 second read passes every test. `Design.rereadsAfterWrite` is that runner. In the worlds searched
-here no order of steps tells it from the engine's, as long as a call that loses a race reads
-again. `releaseTailFindings` has the details.
+here no order of steps tells it from the engine's, because a call whose compare-and-set fails
+reads again. `releaseTailFindings` has the details.
 
 These are compiled searches of small worlds. Their result says nothing about larger ones.
 
-What the model leaves out: other keys, which only make a compare-and-set fail more often, and
-reject keys. The submitted command never gives up its key here. A command's link to the one ahead
+The map holds every key, so a write for another key also makes a compare-and-set fail. The model
+has one such write, as a step of its own that changes nothing else. Reject keys are left out, and
+their writes do the same. The submitted command never gives up its key here. A command's link to the one ahead
 of it is read in one step with whether it gave up the key, since a command's link no longer
 changes once it has. In the engine a waiting command's link also moves past commands that gave up
 the key. The model keeps the first link, since a walk passes those commands either way.
@@ -41,7 +42,7 @@ structure Design where
   returns after any write that lands.
   -/
   rereadsAfterWrite : Bool := true
-  /-- After a compare-and-set that lost to another write, the call reads the key again. -/
+  /-- After a compare-and-set that failed, the call reads the key again. -/
   retriesLostRace : Bool := true
   /--
   The call looks for the nearest command that still holds the key. When false it removes the key
@@ -58,6 +59,8 @@ structure Bounds where
   waiting : Nat := 1
   /-- Whether one more command is submitted while the others give up their keys. -/
   submits : Bool := true
+  /-- How many writes for another key land in the map meanwhile. -/
+  otherWrites : Nat := 1
 
 /-- Where a call of `releaseTail` is. It keeps what it read, as the engine's local variables do. -/
 inductive Call where
@@ -104,6 +107,8 @@ structure State where
   /-- How many writes the map has taken. A compare-and-set lands when this hasn't moved. -/
   version : Nat := 0
   submit : Submit := .notCalled
+  /-- How many writes for another key have landed. -/
+  otherWrites : Nat := 0
   deriving DecidableEq, Repr, Hashable, Inhabited
 
 /-- Command 0 runs, the others wait in a line behind it, and the last one isn't submitted yet. -/
@@ -134,6 +139,8 @@ inductive Event where
   | call (c : Nat)
   /-- The next step of the new command's `submit`. -/
   | submit
+  /-- A write for another key lands. It moves the map on and leaves this key as it was. -/
+  | other
   deriving DecidableEq, Repr, Hashable
 
 def Event.name : Event → String
@@ -142,10 +149,11 @@ def Event.name : Event → String
   | .cancel c => s!"cancel{c}"
   | .call c => s!"call{c}"
   | .submit => "submit"
+  | .other => "other"
 
 def events (b : Bounds) : List Event :=
   ((List.range (b.waiting + 1)).map fun c => [.start c, .finish c, .cancel c, .call c]).flatten ++
-    [.submit]
+    [.submit, .other]
 
 /-- One step of a `releaseTail` call. -/
 def callStep (d : Design) (s : State) (c : Nat) : Option State :=
@@ -221,6 +229,11 @@ def fire (d : Design) (b : Bounds) (s : State) : Event → Option State
       none
   | .call c => if c ≤ b.waiting then callStep d s c else none
   | .submit => submitStep b s
+  | .other =>
+    if s.otherWrites < b.otherWrites then
+      some { s with version := s.version + 1, otherWrites := s.otherWrites + 1 }
+    else
+      none
 
 /-! ## What must hold -/
 
@@ -262,7 +275,8 @@ structure Found where
   quiet : Nat
 
 def search (d : Design) (b : Bounds) : Except String Found := do
-  let graph ← explore (start b) (fun s => !s.freeWhileHeld) (moves d b)
+  -- The largest world here has more states than the search's default limit
+  let graph ← explore (start b) (fun s => !s.freeWhileHeld) (moves d b) (limit := 1000000)
   return
     { states := graph.states.size
       freeWhileHeld := graph.count State.freeWhileHeld
@@ -290,13 +304,18 @@ def twoAndASubmit : Bounds := {}
 /-- Three commands that give up the key while a fourth is submitted. -/
 def threeAndASubmit : Bounds := { waiting := 2 }
 
+/-- Two commands that give up the key and a submit, with no write for another key. -/
+def oneKeyOnly : Bounds := { otherWrites := 0 }
+
 /--
 The engine's loop keeps both rules in both worlds. So does a loop without the second read after a
-write, and so does one that gives up after a lost race: in these worlds no order of steps tells
-either from the engine's. A loop with neither leaves a command that gave up the key in the map.
-So each of the two covers for the other. When one call writes a command that has since given up
-the key, that command's own call is in its loop too and loses the race, and one of the two has to
-read again.
+write that lands. When a call writes a command that has since given up the key, that command's
+own call began after the first call read the map, so one of the two compare-and-sets fails and
+that call reads again.
+
+A loop that gives up after a failed compare-and-set leaves a command that gave up the key in the
+map, since a write for another key can fail it with no other call on this key to do the work.
+With no such write the second read hides that, and with neither the loop breaks again.
 
 The last design breaks the first rule, which shows the search can find that break too.
 -/
@@ -307,12 +326,12 @@ def releaseTailFindings : List Finding :=
       { rereadsAfterWrite := false } twoAndASubmit false,
     finding "three commands and a submit, no second read after a write"
       { rereadsAfterWrite := false } threeAndASubmit false,
-    finding "two commands and a submit, no retry after a lost race" { retriesLostRace := false }
-      twoAndASubmit false,
-    finding "three commands and a submit, no retry after a lost race" { retriesLostRace := false }
-      threeAndASubmit false,
-    finding "two commands and a submit, neither"
-      { rereadsAfterWrite := false, retriesLostRace := false } twoAndASubmit true,
+    finding "two commands and a submit, no retry after a failed write"
+      { retriesLostRace := false } twoAndASubmit true,
+    finding "one key only, no retry after a failed write" { retriesLostRace := false } oneKeyOnly
+      false,
+    finding "one key only, no retry and no second read"
+      { rereadsAfterWrite := false, retriesLostRace := false } oneKeyOnly true,
     finding "two commands and a submit, a key freed by its newest command"
       { walksToHolder := false } twoAndASubmit true ]
 

@@ -57,7 +57,7 @@ lake exe check-models
 lake exe gen-schedules
 ```
 
-`lake build --wfail` checks every theorem and treats a warning as a failure. `check-models` takes about 25 seconds. `gen-schedules` writes the same bytes on every run, so `git diff` shows exactly what a model change did to the cases.
+`lake build --wfail` checks every theorem and treats a warning as a failure. `check-models` takes about 30 seconds. `gen-schedules` writes the same bytes on every run, so `git diff` shows exactly what a model change did to the cases.
 
 Then run the Kotlin side from the repository root:
 
