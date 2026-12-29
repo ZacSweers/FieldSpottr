@@ -9635,13 +9635,13 @@ state || 248 || ! || 1.1 q0=1.1/2/s/ q1=1.0/1/s/ w=s || -
 state || 249 || ! || 1.1 q0=1.1/1/s/ q1=1.1/2/s/ w=s || -
 state || 250 || ! || 1.1 q0=1.1/2/s/ q1=1.0/2/p/ w=s || store1>251
 state || 251 || ! || 1.1 q0=1.1/2/s/ q1=1.1/2/s/ w=s || -
-cover || a fetch ran again || 11004
-cover || an answer waits for the lock || 6643
-cover || a fetch waits for a write || 1738
+cover || a fetch ran again || 7124
+cover || an answer waits for the lock || 4134
+cover || a fetch waits for a write || 1368
 cover || a save waits for a write || 224
-cover || a write waits for a request || 1051
-cover || a save waits for a request || 186
-cover || a row is marked stale || 151
-cover || a failed write left a row fresh || 65
-cover || an event with more than one outcome || 166
+cover || a write waits for a request || 661
+cover || a save waits for a request || 128
+cover || a row is marked stale || 143
+cover || a failed write left a row fresh || 69
+cover || an event with more than one outcome || 168
 total || 9621

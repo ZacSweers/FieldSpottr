@@ -82,6 +82,8 @@ structure Design where
   storesUnderLock : Bool := true
   saveOrder : SaveOrder := .afterEarlierWrites
   wait : Wait := .none
+  /-- A fetch sends a request only once the writes called before it have settled. -/
+  fetchWaitsForWrites : Bool := true
 
 /-- How much a schedule may do. The Kotlin `GroupConfig` has the same fields. -/
 structure Bounds where
@@ -203,7 +205,7 @@ structure Query where
   refreshed : Nat := 0
   saves : Nat := 0
   saved : Nat := 0
-  /-- The newest version a write or a save had returned when the refresh in flight was called. -/
+  /-- How many entries the writes' line had when the refresh in flight was called. -/
   floor : Nat := 0
   deriving DecidableEq, Repr, Hashable
 
@@ -216,10 +218,8 @@ structure State where
   waiters : List User := []
   writes : List Write := []
   queries : List Query := []
-  /-- The newest version that a write or a save has returned. -/
-  returned : Nat := 0
-  /-- Set when a refresh settles on a version older than a write that returned before its call. -/
-  lateStore : Bool := false
+  /-- Set when a request is sent before a write called ahead of its refresh has settled. -/
+  earlyRequest : Bool := false
   /-- Set when a save reaches the server before a write called ahead of it has finished. -/
   earlySave : Bool := false
   deriving DecidableEq, Repr, Hashable, Inhabited
@@ -324,15 +324,12 @@ def writeStep (d : Design) (s : State) (index : Nat) : Option State :=
               |>.setWritePhase index .atCommit)
         else
           none
-      | .ending =>
-        some
-          { s.setWritePhase index .settled with
-            returned := if write.ok then max s.returned write.version else s.returned }
+      | .ending => some (s.setWritePhase index .settled)
       | _ => none
 
 /-- A fetch begins a run: it waits for the writes called so far, then for the lock. -/
-def startRun (index : Nat) (s : State) : State :=
-  if s.pendingWrites == 0 then
+def startRun (d : Design) (index : Nat) (s : State) : State :=
+  if !d.fetchWaitsForWrites || s.pendingWrites == 0 then
     (s.setPhase index .fetchWantsSend).enqueue (.query index)
   else
     s.setPhase index (.fetchWaitsWrites s.pendingWrites)
@@ -351,7 +348,7 @@ def queryStep (d : Design) (s : State) (index : Nat) : Option State :=
     | .idle =>
       match query.line with
       | [] => none
-      | .fetch :: _ => some (startRun index s)
+      | .fetch :: _ => some (startRun d index s)
       | .save earlier :: _ =>
         if d.saveOrder != .atItsTurn && !s.settledBefore earlier then
           some (s.setPhase index (.saveWaitsWrites earlier))
@@ -377,11 +374,12 @@ def queryStep (d : Design) (s : State) (index : Nat) : Option State :=
       if s.granted (.query index) then
         -- It notes the generation with the lock and gives the lock back before it sends
         some
-          (s.dequeue.setQuery index fun query =>
-            { query with
-              runs := query.runs + 1
-              ticket := query.ticket + 1
-              phase := .fetchAtRead s.generation (query.ticket + 1) })
+          { s.dequeue.setQuery index fun query =>
+              { query with
+                runs := query.runs + 1
+                ticket := query.ticket + 1
+                phase := .fetchAtRead s.generation (query.ticket + 1) } with
+            earlyRequest := s.earlyRequest || !s.settledBefore query.floor }
       else
         none
     | .fetchWantsStore sentIn started answer =>
@@ -392,7 +390,7 @@ def queryStep (d : Design) (s : State) (index : Nat) : Option State :=
           some (if d.storesUnderLock then { s with holder := some (.query index) } else s)
         else
           -- A write or a save started during the request, so the answer is dropped
-          some (startRun index s.dequeue)
+          some (startRun d index s.dequeue)
       else
         none
     | .saveWaitsWrites upTo =>
@@ -532,7 +530,7 @@ def fire (d : Design) (b : Bounds) (s : State) : Event → Option State
             { query with
               refreshes := query.refreshes + 1
               line := query.line ++ [.fetch]
-              floor := s.returned })
+              floor := s.writes.length })
       else
         none
     | none => none
@@ -567,17 +565,12 @@ def fire (d : Design) (b : Bounds) (s : State) : Event → Option State
         let next :=
           s.setQuery index fun query =>
             { stored started answer stale query with refreshed := query.refreshed + 1 }
-        some
-          { next.release (.query index) with
-            lateStore := s.lateStore || decide (answer.version < query.floor) }
+        some (next.release (.query index))
       | .saveAtStore started answer stale =>
         let next :=
           s.setQuery index fun query =>
             { stored started answer stale query with saved := query.saved + 1 }
-        some
-          { next.release (.query index) with
-            returned := max s.returned answer.version
-            writes := settlePlace index s.writes }
+        some { next.release (.query index) with writes := settlePlace index s.writes }
       | _ => none
     | none => none
   | .save index =>
@@ -684,11 +677,11 @@ def State.pending (s : State) : Bool :=
 
 /--
 What must hold in every state, between inner steps too: no stored count holds a completion
-twice, no refresh settled on a value from before a write that had returned, and no save reached
-the server before a write called ahead of it.
+twice, no request was sent before a write called ahead of its refresh had settled, and no save
+reached the server before a write called ahead of it.
 -/
 def State.sound (s : State) : Bool :=
-  !s.lateStore && !s.earlySave &&
+  !s.earlyRequest && !s.earlySave &&
     s.queries.all fun query =>
       match query.row with
       | some row => decide (row.count ≤ s.server.count)

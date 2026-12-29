@@ -79,6 +79,27 @@ theorem neitherRule_countsTwice :
       [.refresh 0, .write, .commit, .read 0, .answer 0, .store 0, .edit] countsTwice = true := by
   decide
 
+/-! ## A fetch behind the writes called before it -/
+
+/-- Two writes are called, then a refresh, and the first write runs. -/
+def refreshBehindTwoWrites : List Event :=
+  [.write, .write, .refresh 0, .commit, .edit]
+
+/--
+A fetch that only waits for the lock gets it ahead of the second write, so its request is sent
+before a write that was called first.
+-/
+theorem fetchAtItsTurn_passesAWrite :
+    always { fetchWaitsForWrites := false } { writes := 2 } refreshBehindTwoWrites
+      (·.earlyRequest) = true := by
+  decide
+
+/-- The engine's fetch waits for both writes, so the second write's server call is the next step. -/
+theorem fetch_waitsForEarlierWrites :
+    always {} { writes := 2 } refreshBehindTwoWrites (offers {} { writes := 2 } [.commit]) =
+      true := by
+  decide
+
 /-! ## A save's place among the writes -/
 
 /-- One save and two writes, with no refresh. -/

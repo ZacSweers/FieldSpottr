@@ -103,6 +103,14 @@ class QueryGroupSchedulesTest {
   }
 
   @Test
+  fun `a fetch waits for both writes called before it`() = runTest {
+    val world =
+      explorer(GroupConfig(writes = 2)).replay("write", "write", "refresh0", "commit", "edit")
+
+    assertThat(world.enabled()).containsExactly("commit")
+  }
+
+  @Test
   fun `a save waits for both writes called before it`() = runTest {
     val world =
       explorer(GroupConfig(refreshes = 0, writes = 2, saves = 1))

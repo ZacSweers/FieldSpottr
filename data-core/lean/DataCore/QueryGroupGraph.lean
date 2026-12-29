@@ -202,6 +202,11 @@ def variants : List Variant :=
       fault := "a completion counted twice"
       found := fun _ _ graph => graph.states.any fun s =>
         s.queries.any fun query => (query.row.map fun row => decide (row.count > s.server.count)).getD false },
+    { name := "a fetch that doesn't wait for the writes called before it"
+      design := { fetchWaitsForWrites := false }
+      bounds := { writes := 2 }
+      fault := "a request sent before a write called ahead of its refresh settled"
+      found := fun _ _ graph => graph.states.any (·.earlyRequest) },
     { name := "a save that takes its turn between queued writes"
       design := { saveOrder := .atItsTurn }
       bounds := { refreshes := 0, writes := 2, saves := 1 }

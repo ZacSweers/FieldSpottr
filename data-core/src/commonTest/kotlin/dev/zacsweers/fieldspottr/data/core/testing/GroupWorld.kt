@@ -5,7 +5,6 @@ package dev.zacsweers.fieldspottr.data.core.testing
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
-import assertk.assertions.isGreaterThanOrEqualTo
 import assertk.assertions.isLessThanOrEqualTo
 import assertk.assertions.isTrue
 import dev.zacsweers.fieldspottr.data.core.DataQuery
@@ -103,18 +102,14 @@ internal class GroupWorld(
   var timeouts = 0
     private set
 
-  /** A refresh call: its handle, and the newest server version a write or save had returned. */
-  class Refresh(val handle: Operation, val floor: Int) {
-    var checked = false
-  }
+  /** A refresh call: its handle, and the writes called before it. */
+  class Refresh(val handle: Operation, val earlier: List<Write>)
 
   /** A write call. Its block parks at [commit] before the server call and at [edit] after it. */
   class Write {
     val commit = Gate()
     val edit = Gate()
 
-    /** The server's version after this write's server call, or -1 before it. */
-    var version = -1
     var fails = false
 
     /** Whether the block has returned or thrown. */
@@ -143,15 +138,8 @@ internal class GroupWorld(
   fun canSave(): Boolean = saves.sumOf { it.size } < config.saves
 
   fun refresh(query: Int) {
-    val returned =
-      writes.filter { it.handle.state.value == OperationState.Succeeded }.map { it.version } +
-        saves
-          .flatten()
-          .filter { it.handle.state.value == OperationState.Succeeded }
-          .map {
-            it.version
-          }
-    val refresh = Refresh(queries[query].refresh(), returned.maxOrNull() ?: -1)
+    val earlier = writes.toList()
+    val refresh = Refresh(queries[query].refresh(), earlier)
     refreshes[query] += refresh
     calls[query] += refresh
   }
@@ -187,7 +175,6 @@ internal class GroupWorld(
         try {
           write.commit.pass()
           server.complete()
-          write.version = server.version
           write.edit.pass()
           if (write.fails) {
             throw WriteFailure()
@@ -298,12 +285,15 @@ internal class GroupWorld(
       // A count above the server's holds a completion twice
       assertThat(stored.count() ?: 0, "the stored count of query $query")
         .isLessThanOrEqualTo(server.count)
-      for (refresh in refreshes[query]) {
-        if (!refresh.checked && refresh.handle.state.value == OperationState.Succeeded) {
-          refresh.checked = true
-          assertThat(stored.data.value?.value?.version ?: -1, "the version query $query settled on")
-            .isGreaterThanOrEqualTo(refresh.floor)
-        }
+      // A fetch sends a request only once the writes called before it have settled. A query has
+      // one refresh in flight at a time, so a request that waits to read belongs to the last one.
+      if (server.waitingToRead(query) != null) {
+        val unsettled = refreshes[query].last().earlier.count { !it.handle.isSettled }
+        assertThat(
+            unsettled,
+            "writes called before a refresh of query $query that its request passed",
+          )
+          .isEqualTo(0)
       }
     }
     saves.flatten().forEach { save ->
