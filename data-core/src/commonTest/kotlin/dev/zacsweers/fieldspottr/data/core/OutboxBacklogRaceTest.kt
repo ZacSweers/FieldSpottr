@@ -80,8 +80,12 @@ class OutboxBacklogRaceTest {
       val factory = factory(failures, online = false)
       val owner = childScope()
       val outbox = factory.create(owner, setOf(Changes.sender { _, _ -> })).outbox(Changes)
+      // A row that waits before the race, which shows that this outbox reports to the factory
+      val _ = outbox.enqueue("a")
+      idle()
+      assertThat(currentBacklog(factory)).isEqualTo(Ready)
 
-      val _ = actor { outbox.enqueue("a") }
+      val _ = actor { outbox.enqueue("b") }
       val _ = actor { owner.cancel() }
 
       after {
