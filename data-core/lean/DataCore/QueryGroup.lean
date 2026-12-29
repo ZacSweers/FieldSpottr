@@ -222,6 +222,8 @@ structure State where
   earlyRequest : Bool := false
   /-- Set when a save reaches the server before a write called ahead of it has finished. -/
   earlySave : Bool := false
+  /-- Set when a stale mark leaves a row alone, since a later request had stored its answer. -/
+  markSkipped : Bool := false
   deriving DecidableEq, Repr, Hashable, Inhabited
 
 /-- The state before anything happens. -/
@@ -356,11 +358,13 @@ def queryStep (d : Design) (s : State) (index : Nat) : Option State :=
           some (startChange d index s)
       | .invalidate ticket :: rest =>
         -- The mark skips when a request with a later ticket has stored its answer
+        let lands := decide (query.lastWrite < ticket)
         some
-          (s.setQuery index fun query =>
-            { query with
-              line := rest
-              row := if query.lastWrite < ticket then { query.row with stale := true } else query.row })
+          { s.setQuery index fun query =>
+              { query with
+                line := rest
+                row := if lands then { query.row with stale := true } else query.row } with
+            markSkipped := s.markSkipped || !lands }
     | .fetchWaitsWrites upTo =>
       if s.settledBefore upTo then
         some ((s.setPhase index .fetchWantsSend).enqueue (.query index))

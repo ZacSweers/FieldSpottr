@@ -125,9 +125,7 @@ def covers : List (String × (State → Bool)) :=
         | .saveAwaitsRuns _ => true
         | _ => false),
     ("a row is marked stale", fun s => s.queries.any (·.row.stale)),
-    ("a failed write left a row fresh",
-      fun s => s.writes.any (!·.ok) && !s.pending &&
-        s.queries.any (!·.row.stale)) ]
+    ("a stale mark left alone a row that a later request had filled", fun s => s.markSkipped) ]
 
 /--
 The file that `QueryGroupModelTest` replays. A `world` line starts a graph. A `state` line gives a
