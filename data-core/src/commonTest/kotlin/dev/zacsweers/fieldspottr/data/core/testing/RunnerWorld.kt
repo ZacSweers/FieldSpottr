@@ -251,6 +251,19 @@ internal class RunnerConfig(
       require(spec.cancels == null || commands[spec.cancels].cancellable) {
         "Command $index cancels one that has no cancel"
       }
+      // What such a call could join depends on the dispatcher: an inline one has taken the
+      // settled or cancelled command off its key by the time of the call, and a queued one hasn't.
+      require(
+        (spec.after == null && spec.cancels == null) ||
+          (spec.joinKey == null && spec.joins.isEmpty())
+      ) {
+        "Command $index joins, so it can't be called in a settlement or after its caller's cancel"
+      }
+      require(
+        spec.after == null || commands[spec.after].let { it.tag == null && it.joinKey == null }
+      ) {
+        "Command $index follows the settlement of a handle that may show another command"
+      }
     }
   }
 
@@ -748,21 +761,35 @@ internal class RunnerWorld(
       assertThat(gateSteps.any { it.enabled(this) }, "some step lets the pending work go on")
         .isTrue()
     }
-    if (config.dispatch != Dispatch.Stepped) {
-      checkOutcomes()
-    }
+    checkOutcomes()
   }
 
   /**
-   * Checks every settled handle against what its command did. A stepped world skips this: there a
-   * Cancel command can reach a replaced command that hasn't run its cancel yet and become the one
-   * its handle follows, so which command a handle follows depends on the pumps.
+   * The keys where some Cancel commands have a handle that follows its replacement and some don't.
+   */
+  private val mixedKeys =
+    config.commands
+      .filter { it.mode == OnPrevious.Cancel }
+      .groupBy { it.key }
+      .filterValues { line -> line.any { it.follows } && line.any { !it.follows } }
+      .keys
+
+  /**
+   * Checks every settled handle against what its command did.
+   *
+   * A stepped world skips a following handle on a key in [mixedKeys]. A Cancel command's walk also
+   * reaches a replaced command that hasn't run its cancel yet, and becomes the one its handle
+   * follows. Where every Cancel command follows, the handle ends the same either way. Where one in
+   * between doesn't, the handle ends as that one did or as the newest did, depending on the pumps.
    */
   private fun checkOutcomes() {
     commands.forEach { command ->
       val handle = command.handle ?: return@forEach
       val name = "the handle of command ${command.index}"
       val own = commands[command.joined ?: command.index]
+      if (config.dispatch == Dispatch.Stepped && own.spec.follows && own.spec.key in mixedKeys) {
+        return@forEach
+      }
       if (command.rejected) {
         assertThat(handle.letter, name).isEqualTo('x')
       } else if (own.settled) {
