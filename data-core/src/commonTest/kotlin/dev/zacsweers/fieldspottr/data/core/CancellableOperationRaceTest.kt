@@ -69,13 +69,26 @@ class CancellableOperationRaceTest {
     val target = actions.runCancellable(ordering) { ran.store(true) }
     val next = actions.run(ordering) {}
 
-    // The running command ends, which starts the target on that thread, as the cancel lands
-    val _ = actor { release.complete(Unit) }
-    val _ = actor { target.cancel() }
+    // The running command ends, which starts the target, as the cancel lands
+    val cancelled = AtomicBoolean(false)
+    val cancelledFirst = AtomicBoolean(false)
+    val _ = actor {
+      // True when the cancel had returned before the running command ends
+      cancelledFirst.store(cancelled.load())
+      release.complete(Unit)
+    }
+    val _ = actor {
+      target.cancel()
+      cancelled.store(true)
+    }
 
     after {
       idle()
       assertThat(running.state.value).isEqualTo(OperationState.Succeeded)
+      if (cancelledFirst.load()) {
+        // Cancelled while it was still queued, so it never starts
+        assertThat(ran.load()).isFalse()
+      }
       if (ran.load()) {
         // The cancel came after the start, in time to cancel the run or too late for it
         assertThat(target.state.value is OperationState.Terminal).isTrue()
