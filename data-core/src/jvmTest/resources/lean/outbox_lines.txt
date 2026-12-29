@@ -1708,12 +1708,12 @@ state || 1070 || ! || up map=0 e0=t1110sc e1=t1110ss e2=t1110ss || -
 cover || a newer entry superseded a waiting one || 530
 cover || a send in flight outlived a newer entry || 148
 cover || the caller discarded an entry || 944
-cover || a drain holds an empty read beside a waiting row || 142
+cover || a drain holds an empty read beside a waiting row || 143
 cover || a drain holds a read of a row that was discarded since || 104
 cover || a line keeps its superseding entry while offline with nothing waiting || 217
-cover || a call was rejected while the holder's insert waited || 22
-cover || a call was rejected for a stored row || 21
-cover || a call was accepted after the holder was sent || 71
+cover || a call was rejected while the holder's call was in flight || 64
+cover || a call was rejected for a stored row || 43
+cover || a call was accepted after the holder was sent || 83
 cover || a send was cut off and started again || 802
 cover || an entry from the last owner waits beside a newer one || 25
 cover || two lines have a send in flight || 10

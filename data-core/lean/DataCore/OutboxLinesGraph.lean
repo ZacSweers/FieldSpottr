@@ -96,10 +96,9 @@ def covers : List (String × (Bounds → State → Bool)) :=
         | _ => false),
     ("a line keeps its superseding entry while offline with nothing waiting", fun _ s =>
       !s.online && !s.waiting && s.lines.any (·.map.isSome)),
-    ("a call was rejected while the holder's insert waited", fun _ s =>
-      s.slots.any (·.call == .rejected) && s.slots.any (·.call == .atInsert)),
-    ("a call was rejected for a stored row", fun _ s =>
-      s.slots.any (·.call == .rejected) && !s.slots.any (·.call.inFlight) && s.waiting),
+    ("a call was rejected while the holder's call was in flight", fun _ s =>
+      s.slots.any fun slot => slot.call == .rejected && !slot.rejectedByRow),
+    ("a call was rejected for a stored row", fun _ s => s.slots.any (·.rejectedByRow)),
     ("a call was accepted after the holder was sent", fun b s =>
       (indexed s.slots 0).any fun (entry, slot) =>
         slot.status == some .sent &&

@@ -77,7 +77,7 @@ class OutboxLinesSchedulesTest {
           EntrySpec(line = 1, rejectKey = "r0"),
         )
       ),
-      "a call was rejected while the holder's insert waited",
+      "a call was rejected while the holder's call was in flight",
       "a call was rejected for a stored row",
       "a call was accepted after the holder was sent",
     )
@@ -139,6 +139,7 @@ class OutboxLinesSchedulesTest {
     val world = explorer(config).replay("enqueue0", "enqueue1")
 
     assertThat(world.rejected(1)).isEqualTo(true)
+    assertThat(world.rejectedAtCall).isEqualTo(setOf(1))
     assertThat(world.enabled()).containsExactly("insert0")
   }
 
@@ -154,6 +155,7 @@ class OutboxLinesSchedulesTest {
       explorer(config).replay("enqueue0", "insert0", "enqueue1", "enqueue2", "enqueue3", "insert1")
 
     assertThat(world.rejected(2)).isEqualTo(true)
+    assertThat(world.rejectedAtCall).isEqualTo(emptySet())
     assertThat(world.enabled()).isEqualTo(listOf("send0", "insert3"))
   }
 
@@ -232,14 +234,13 @@ class OutboxLinesSchedulesTest {
           { world ->
             world.statusOf(0) == OutboxStatus.Queued && world.statusOf(2) == OutboxStatus.Queued
           },
-        "a call was rejected while the holder's insert waited" to
+        "a call was rejected while the holder's call was in flight" to
           { world ->
-            world.entries().any { world.rejected(it) } && world.insertWaits(0)
+            world.rejectedAtCall.isNotEmpty()
           },
         "a call was rejected for a stored row" to
           { world ->
-            world.rejected(2) && !world.rejected(1) ||
-              world.rejected(1) && world.statusOf(0) != null
+            world.entries().any { world.rejected(it) && it !in world.rejectedAtCall }
           },
         "a call was accepted after the holder was sent" to
           { world ->

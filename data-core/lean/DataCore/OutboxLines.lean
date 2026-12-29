@@ -138,6 +138,8 @@ structure Slot where
   /-- The owner it was enqueued under, counted from 0. -/
   owner : Nat := 0
   callerDiscarded : Bool := false
+  /-- Set when a stored row rejected the call. A call in flight rejects one without it. -/
+  rejectedByRow : Bool := false
   deriving DecidableEq, Repr, Hashable, Inhabited
 
 /-- Where a line's drain is. -/
@@ -299,7 +301,12 @@ that still waits holds its reject key. Else it applies its change and goes on to
 def startCommand (b : Bounds) (entry : Nat) (s : State) : State :=
   if (List.range s.slots.length).any (holdsKey b s (specOf b entry).rejectKey) then
     s.setSlot entry fun slot =>
-      { slot with call := .rejected, stored := .failed, handle := .failed, owner := s.owner }
+      { slot with
+        call := .rejected
+        stored := .failed
+        handle := .failed
+        owner := s.owner
+        rejectedByRow := true }
   else
     s.setSlot entry fun slot =>
       { slot with

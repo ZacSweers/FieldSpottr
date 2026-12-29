@@ -189,7 +189,15 @@ internal class OutboxWorld(
       }
     operations += outbox.enqueue(payloadOf(entry), ordering, spec.rejectKey)
     enqueuedUnder += owners
+    // A call in flight with the same reject key turns this one away before `enqueue` returns. A
+    // stored row rejects it later, once its command runs.
+    if (rejected(entry)) {
+      rejectedAtCall += entry
+    }
   }
+
+  /** The entries that a call in flight rejected. A stored row rejected the other rejected ones. */
+  val rejectedAtCall = HashSet<Int>()
 
   fun insertWaits(entry: Int): Boolean = rows.insertWaiting(payloadOf(entry))
 
