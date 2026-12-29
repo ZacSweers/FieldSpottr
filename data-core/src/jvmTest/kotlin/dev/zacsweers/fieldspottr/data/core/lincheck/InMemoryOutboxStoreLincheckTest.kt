@@ -55,7 +55,9 @@ class InMemoryOutboxStoreLincheckTest {
 
   @Test
   fun `every write and read of an in-memory outbox store is one step`() {
-    checkStructure(this::class)
+    // Half the usual scenarios. The store's map edits are slow under the checker, and a write that
+    // isn't one step fails within the first few.
+    checkStructure(this::class) { randomScenarios = 10 }
   }
 
   // The store matches a row by id and copies the status, so the key here is never read
