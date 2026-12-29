@@ -21,10 +21,22 @@ import kotlinx.coroutines.launch
 /** A retry of a failed change beside a discard of it, in any order of their threads. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class OptimisticRetryDiscardRaceTest {
-  // Lincheck 4.0 can't rewrite the reader that every outbox handle starts, so the checker would try
-  // no thread switch inside it. This one runs as rounds everywhere.
   @Test
   fun `a retry beside a discard shows the change exactly when its row still sends`() =
+    retryBesideDiscard(collected = true)
+
+  @Test
+  fun `a retry beside a discard with no collector shows the change exactly when its row still sends`() =
+    retryBesideDiscard(collected = false)
+
+  /**
+   * The race. With [collected], a collector keeps the store's row list current. Without it the
+   * store has no list, so it shows only what it knows from its own calls.
+   *
+   * Lincheck 4.0 can't rewrite the reader that every outbox handle starts, so the checker would try
+   * no thread switch inside it. This one runs as rounds everywhere.
+   */
+  private fun retryBesideDiscard(collected: Boolean) =
     raceTest(modelChecked = false) {
       val failures = TestFailures()
       val send = TestSend<Add>()
@@ -34,9 +46,10 @@ class OptimisticRetryDiscardRaceTest {
         DataScope.Factory(onFailure = failures, stores = stores, clock = clock)
           .create(scope, setOf(Tags.sender(send = send)))
           .optimisticStore(Tags, base = truth, apply = ::addOnce)
-      // A screen that shows the tags, which keeps the store's row list current
-      val _ = scope.launch { tags.data.collect {} }
-      idle()
+      if (collected) {
+        val _ = scope.launch { tags.data.collect {} }
+        idle()
+      }
       send.failPermanently()
       val id = tags.mutate(Add("b")).id
       idle()
