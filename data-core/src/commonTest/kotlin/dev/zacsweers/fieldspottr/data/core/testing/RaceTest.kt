@@ -84,7 +84,7 @@ internal class RaceScope(
   /**
    * Runs on the race's dispatcher, with a supervisor job. The race cancels it after the property
    * ran. Keep all of a race's work on this dispatcher. The race doesn't wait for work that moved to
-   * another one, so it can end before that work fails.
+   * another one, and it fails when that work is still running after the race cancelled its scope.
    */
   val scope: CoroutineScope,
   /** Moves one millisecond ahead on each read, so no two reads tie and a schedule replays. */
