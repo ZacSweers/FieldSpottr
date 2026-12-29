@@ -13,16 +13,23 @@ import assertk.assertions.isInstanceOf
 import assertk.assertions.isNotNull
 import assertk.assertions.messageContains
 import dev.zacsweers.fieldspottr.data.core.FetchStatus.Idle
+import dev.zacsweers.fieldspottr.data.core.testing.CountServer
+import dev.zacsweers.fieldspottr.data.core.testing.Counted
 import dev.zacsweers.fieldspottr.data.core.testing.HeldStoreReadQueryStore
 import dev.zacsweers.fieldspottr.data.core.testing.HeldStoreReadQueryStore.HeldRead
+import dev.zacsweers.fieldspottr.data.core.testing.HeldWriteStore
+import dev.zacsweers.fieldspottr.data.core.testing.Read
+import dev.zacsweers.fieldspottr.data.core.testing.ServerFailure
 import dev.zacsweers.fieldspottr.data.core.testing.TestDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
 import dev.zacsweers.fieldspottr.data.core.testing.TestFetch
 import dev.zacsweers.fieldspottr.data.core.testing.TestKeyedFetch
+import dev.zacsweers.fieldspottr.data.core.testing.addCompletion
 import dev.zacsweers.fieldspottr.data.core.testing.assertCancelled
 import dev.zacsweers.fieldspottr.data.core.testing.assertFailed
 import dev.zacsweers.fieldspottr.data.core.testing.assertRunning
 import dev.zacsweers.fieldspottr.data.core.testing.assertSucceeded
+import dev.zacsweers.fieldspottr.data.core.testing.count
 import dev.zacsweers.fieldspottr.data.core.testing.testClock
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScopeFactory
@@ -2096,23 +2103,6 @@ class QueryGroupTest {
   }
 }
 
-/** What a count query stores: [count] completions, as of the server's [version]. */
-private data class Counted(val count: Int, val version: Int)
-
-/** The stored count, or null when nothing is stored. */
-private fun InMemoryQueryStore<Counted>.count(): Int? = data.value?.value?.count
-
-/**
- * Adds one completion to the stored count, as a write's row edit does. It keeps the fetch time and
- * the version.
- */
-private fun InMemoryQueryStore<Counted>.addCompletion() {
-  update { it?.copy(value = it.value.copy(count = it.value.count + 1)) }
-}
-
-/** A failed request, with the server [version] it read. */
-private class ServerFailure(val version: Int) : Exception("The request failed at version $version")
-
 private class WriteFailure : Exception("The write failed")
 
 private class StoreFailure : Exception("The store call failed")
@@ -2127,97 +2117,6 @@ private class FailingWriteStore(private val rows: InMemoryQueryStore<Counted>) :
       failNext = false
       throw StoreFailure()
     }
-    rows.writeFetched(fetched, keepsStored)
-  }
-}
-
-/** When a held request reads the server. */
-private enum class Read {
-  /** As it's sent, so it misses what changes while it waits. */
-  OnSend,
-  /** As it's released, so it holds what changed while it waited. */
-  OnRelease,
-}
-
-/**
- * A fake server that counts completions. Each completion raises [count] and [version]. A row edit
- * never changes a version, so a stored version tells which server state an answer came from. A
- * request answers at once, unless the test held it with [hold].
- */
-private class CountServer {
-  var count = 0
-    private set
-
-  var version = 0
-    private set
-
-  private val holds = ArrayDeque<HeldRequest>()
-
-  fun complete() {
-    count++
-    version++
-  }
-
-  fun answer(): Counted = Counted(count, version)
-
-  /** Holds the next request, or the next one for [key], until the test releases or fails it. */
-  @IgnorableReturnValue
-  fun hold(read: Read, key: Any? = null): HeldRequest =
-    HeldRequest(read, key).also { holds.addLast(it) }
-
-  suspend fun respond(key: Any? = null): Counted {
-    val held = holds.firstOrNull { it.key == null || it.key == key } ?: return answer()
-    holds.remove(held)
-    return held.respond(this)
-  }
-}
-
-/** A request that waits until the test releases or fails it. */
-private class HeldRequest(private val read: Read, val key: Any?) {
-  // Completes with true to fail, false to answer
-  private val gate = CompletableDeferred<Boolean>()
-
-  fun release() {
-    gate.complete(false)
-  }
-
-  /** Fails the request with a [ServerFailure] that holds the version it read. */
-  fun fail() {
-    gate.complete(true)
-  }
-
-  suspend fun respond(server: CountServer): Counted {
-    val sent = server.answer()
-    val fails = gate.await()
-    val answer =
-      if (read == Read.OnSend) {
-        sent
-      } else {
-        server.answer()
-      }
-    if (fails) {
-      throw ServerFailure(answer.version)
-    }
-    return answer
-  }
-}
-
-/** A store whose next write waits until [release], like a slow database transaction. */
-private class HeldWriteStore(private val rows: InMemoryQueryStore<Counted>) :
-  QueryStore<Counted> by rows {
-  private var gate: CompletableDeferred<Unit>? = null
-
-  fun holdNextWrite() {
-    gate = CompletableDeferred()
-  }
-
-  fun release() {
-    gate?.complete(Unit)
-  }
-
-  override suspend fun writeFetched(fetched: Fetched<Counted>, keepsStored: KeepsStored) {
-    gate?.await()
-    gate = null
     rows.writeFetched(fetched, keepsStored)
   }
 }
