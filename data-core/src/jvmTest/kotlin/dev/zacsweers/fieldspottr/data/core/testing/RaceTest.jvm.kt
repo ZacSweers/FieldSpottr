@@ -75,6 +75,11 @@ internal val RACE_SCHEDULES: Int = Integer.getInteger("fs.race.schedules", 1_000
  * Lincheck follows a coroutine only on the threads it runs operations on. So each operation starts
  * its actor on [InlineRaceDispatcher], which keeps every coroutine of the race on those threads.
  * Lincheck's lambda form with a thread pool loses track of suspended calls in 4.0.
+ *
+ * The scenario is built with the instance, outside the code Lincheck checks. Built by an operation
+ * ahead of the threads, a coroutine that the scenario left waiting and another thread resumes hits
+ * the same fault in 4.0. The cost is that identity hash codes differ between the scenario and the
+ * actors, as [raceTest] describes.
  */
 internal class RaceHarness {
   private val race =

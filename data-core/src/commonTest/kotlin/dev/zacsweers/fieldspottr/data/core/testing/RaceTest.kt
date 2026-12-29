@@ -41,7 +41,20 @@ import kotlinx.coroutines.withTimeout
  *
  * [scenario] runs once per schedule or round, so it builds all its own state, from fixtures that
  * are safe to use from several threads. A race never sleeps or times out, and it reads time only
- * from [RaceScope.clock]. A `delay` or a `withTimeout` on [RaceScope.scope] never fires.
+ * from [RaceScope.clock].
+ *
+ * A `withTimeout` on [RaceScope.scope] never fires. A `delay` there never ends in the rounds. Under
+ * the model checker, a `delay` that an actor's step or the property reaches returns at once,
+ * because Lincheck rewrites the call. So a property has to hold whether or not a timer of the
+ * engine has fired. Code that waits for a time on the clock reads it until it gets there, a
+ * millisecond per read, so keep such a time a few milliseconds ahead. A far one looks like a hang
+ * to the checker.
+ *
+ * Under the model checker, give every hash key that [scenario] stores a `hashCode` of its own, like
+ * a string or a data class of strings. Lincheck gives an object without one, like a listener, a
+ * plain token or an enum entry, the hash 0 in the actors and the property and its real hash in
+ * [scenario]. A hash map or set that [scenario] put such a key in can't find it later. If the
+ * engine keys a map that way, make that call in an actor.
  *
  * Work that [scenario] starts runs at once under the model checker and on other threads in the
  * rounds. If a later setup step builds on it, like a second command that must queue behind a
@@ -183,7 +196,8 @@ internal class Race(
 /**
  * The `Delay` of every race coroutine, with timers that never fire. So the engine's `delay` and
  * `withTimeout` calls start no timer thread, which a model checker couldn't see, and a race never
- * depends on real time.
+ * depends on real time. Under the model checker only a `delay` that the scenario block reaches gets
+ * here, since Lincheck makes each later one return at once.
  */
 @OptIn(InternalCoroutinesApi::class)
 internal abstract class RaceDispatcher : CoroutineDispatcher(), Delay {
