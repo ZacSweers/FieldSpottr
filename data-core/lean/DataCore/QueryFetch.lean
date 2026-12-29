@@ -156,8 +156,8 @@ structure Request where
 /-- Whether a forced request has taken a check over. -/
 inductive Takeover where
   | open
-  /-- Taken over with ticket `taken`, when the newest `invalidate()` ticket was `passed`. -/
-  | replaced (taken passed : Nat)
+  /-- Taken over with ticket `taken`. -/
+  | replaced (taken : Nat)
   deriving DecidableEq, Repr, Hashable
 
 /-- Where a call is. -/
@@ -456,7 +456,7 @@ def lookBack (d : Design) (s : State) : List Nat → Found
       else
         match slot.takeover with
         | .open => .takeOver c
-        | .replaced taken _ =>
+        | .replaced taken =>
           if taken > s.lastInvalidation then .share c else lookBack d s older
     | .invalidate => lookBack d s older
     | .save | .followed => .nothing
@@ -500,7 +500,7 @@ def State.takeOver (d : Design) (s : State) (c : Nat) : State :=
   let ticket := s.tickets + 1
   let passed := s.lastInvalidation
   let taken : State :=
-    { s.setSlot c fun slot => { slot with takeover := .replaced ticket passed } with
+    { s.setSlot c fun slot => { slot with takeover := .replaced ticket } with
       tickets := ticket }
   -- The marks of the invalidate() calls it passed still wait behind the check
   let marked : State :=
