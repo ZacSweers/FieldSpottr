@@ -89,12 +89,18 @@ def worlds : List World :=
       design := { wait := .limited }, bounds := { queries := 2, saves := 1 } },
     { name := "a request that waits for another query behind a waiting write"
       design := { wait := .limited }
-      bounds := { queries := 2, needs := true } } ]
+      bounds := { queries := 2, needs := true } },
+    { name := "a second refresh while the first is in flight"
+      bounds := { refreshes := 2, shares := true } },
+    { name := "a second refresh while a write waits for the first"
+      design := { wait := .limited }
+      bounds := { refreshes := 2, shares := true } } ]
 
 def World.header (world : World) : String :=
   let b := world.bounds
   s!"queries={b.queries} refreshes={b.refreshes} writes={b.writes} saves={b.saves} " ++
-    s!"failures={b.failures} waits={decide (world.design.wait != .none)} needs={b.needs}"
+    s!"failures={b.failures} waits={decide (world.design.wait != .none)} needs={b.needs} " ++
+    s!"shares={b.shares}"
 
 /-- States the file must contain, by name, so the worlds are known to reach the cases that matter. -/
 def covers : List (String × (State → Bool)) :=
@@ -125,7 +131,9 @@ def covers : List (String × (State → Bool)) :=
         | .saveAwaitsRuns _ => true
         | _ => false),
     ("a row is marked stale", fun s => s.queries.any (·.row.stale)),
-    ("a stale mark left alone a row that a later request had filled", fun s => s.markSkipped) ]
+    ("a stale mark left alone a row that a later request had filled", fun s => s.markSkipped),
+    ("a refresh shared the request in flight", fun s => s.sharedRequest),
+    ("a refresh replaced the request in flight", fun s => s.replacedRequest) ]
 
 /--
 The file that `QueryGroupModelTest` replays. A `world` line starts a graph. A `state` line gives a
@@ -201,6 +209,11 @@ def variants : List Variant :=
     { name := "a fetch that doesn't wait for the writes called before it"
       design := { fetchWaitsForWrites := false }
       bounds := { writes := 2 }
+      fault := "a request sent before a write called ahead of its refresh settled"
+      found := fun _ _ graph => graph.states.any (·.earlyRequest) },
+    { name := "a refresh that shares a request while a write waits behind it"
+      design := { sharingChecksWrites := false }
+      bounds := { refreshes := 2, shares := true }
       fault := "a request sent before a write called ahead of its refresh settled"
       found := fun _ _ graph => graph.states.any (·.earlyRequest) },
     { name := "a save that takes its turn between queued writes"
