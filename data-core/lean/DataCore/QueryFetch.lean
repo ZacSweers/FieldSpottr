@@ -262,6 +262,8 @@ structure State where
   cancelledAcrossSave : Bool := false
   /-- A follow-up started after the owner stopped. -/
   followUpAfterStop : Bool := false
+  /-- The owner stopped while a follow-up waited for the one ahead. -/
+  stoppedAWaitingFollowUp : Bool := false
   /-- An invalidation skipped its mark. -/
   markSkipped : Bool := false
   /-- A takeover marked a stored value that wasn't marked yet. -/
@@ -721,6 +723,7 @@ def fire (d : Design) (b : Bounds) (s : State) : Event → Option State
           slots := s.slots.map fun slot =>
             if slot.pending then { slot with phase := .ended .cancelled } else slot
           stopped := true
+          stoppedAWaitingFollowUp := s.slots.any (·.phase == .followWaiting)
           saves := 0
           status :=
             match s.status with

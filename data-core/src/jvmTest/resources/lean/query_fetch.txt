@@ -3839,5 +3839,5 @@ cover || a follow-up waited for the one ahead || 40
 cover || a fetch ran beside a follow-up || 63
 cover || a save's write failed || 263
 cover || a request failed || 378
-cover || the owner stopped while a follow-up waited || 6
+cover || the owner stopped while a follow-up waited || 1
 total || 3807

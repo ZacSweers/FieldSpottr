@@ -155,8 +155,7 @@ def covers : List (String × (State → Bool)) :=
       s.inFlight.isSome && s.slots.any (·.phase == .following)),
     ("a save's write failed", fun s => s.writeFailsTaken > 0),
     ("a request failed", fun s => s.status == .failed),
-    ("the owner stopped while a follow-up waited", fun s =>
-      s.stopped && (s.slots.filter fun slot => slot.kind == .followed).length > 1) ]
+    ("the owner stopped while a follow-up waited", fun s => s.stoppedAWaitingFollowUp) ]
 
 /--
 The file that `QueryFetchModelTest` replays, in the form `Search.lean` describes. Each event has
