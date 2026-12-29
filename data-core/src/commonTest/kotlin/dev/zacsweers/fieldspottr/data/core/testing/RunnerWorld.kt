@@ -492,15 +492,10 @@ internal class RunnerWorld(
     // by the time the call returns.
     val line =
       commands.take(index).filter { it.spec.key == spec.key && it.inLine }.map { it to it.started }
-    // A reject key is free once its holder's handle has settled. A call made inside that settlement
-    // comes before the holder's [Command.settled].
+    // A reject key is free once its holder's handle has settled
     command.rejectKeyHeld =
       spec.rejectKey != null &&
-        commands.any {
-          it.accepted &&
-            it.spec.rejectKey == spec.rejectKey &&
-            it.handle?.state?.value !is OperationState.Terminal
-        }
+        commands.any { it.accepted && it.spec.rejectKey == spec.rejectKey && !it.settled }
     val handle =
       when {
         spec.tag != null ->
@@ -547,6 +542,8 @@ internal class RunnerWorld(
         val _ =
           scope.launch(Dispatchers.Unconfined) {
             handle.state.first { it is OperationState.Terminal }
+            // The handler above may not have run yet, and the call must find this command settled
+            command.settled = true
             submit(next.index)
           }
       }
@@ -686,14 +683,14 @@ internal class RunnerWorld(
 
   private fun cancelByHandle(index: Int) {
     val command = commands[index]
-    if (!command.alive) {
-      return
+    if (command.alive) {
+      command.cancelSent = true
+      command.handleCancelled = true
+      if (!command.started) {
+        command.dropped = true
+      }
     }
-    command.cancelSent = true
-    command.handleCancelled = true
-    if (!command.started) {
-      command.dropped = true
-    }
+    // A command that has ended gets the cancel too, which must change nothing
     (command.handle as CancellableOperation).cancel()
   }
 
