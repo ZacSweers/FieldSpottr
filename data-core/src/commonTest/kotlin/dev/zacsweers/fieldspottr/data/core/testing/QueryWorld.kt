@@ -567,7 +567,7 @@ internal class QueryWorld(
       if (index > 0) {
         append('.')
       }
-      append(call.kind.letter).append(call.handle.letter)
+      append(call.kind.letter).append(call.handle.outcomeLetter)
       if (call.shares != call.index) {
         append('=').append(call.shares)
       }
@@ -807,15 +807,3 @@ internal fun queryActions(config: QueryConfig): List<ScheduleAction<QueryWorld>>
   add(ScheduleAction("serverChange", QueryWorld::canChangeServer, QueryWorld::changeServer))
   add(ScheduleAction("stop", QueryWorld::canStop, QueryWorld::stop))
 }
-
-private val Operation.isSettled: Boolean
-  get() = state.value is OperationState.Terminal
-
-private val Operation.letter: Char
-  get() =
-    when (state.value) {
-      OperationState.Succeeded -> 's'
-      is OperationState.Failed -> 'f'
-      OperationState.Cancelled -> 'c'
-      else -> 'p'
-    }

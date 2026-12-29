@@ -308,12 +308,12 @@ internal class GroupWorld(
       }
       append('/').append(fetches[query].callCount)
       append('/')
-      refreshes[query].forEach { append(it.handle.letter) }
+      refreshes[query].forEach { append(it.handle.outcomeLetter) }
       append('/')
-      saves[query].forEach { append(it.handle.letter) }
+      saves[query].forEach { append(it.handle.outcomeLetter) }
     }
     append(" w=")
-    writes.forEach { append(it.handle.letter) }
+    writes.forEach { append(it.handle.outcomeLetter) }
   }
 
   /** What must hold after every step. */
@@ -490,10 +490,11 @@ internal fun groupActions(config: GroupConfig): List<ScheduleAction<GroupWorld>>
   add(ScheduleAction("timeout", { it.waitsForRequests() }, { it.timeOut() }))
 }
 
-private val Operation.isSettled: Boolean
+internal val Operation.isSettled: Boolean
   get() = state.value is OperationState.Terminal
 
-private val Operation.letter: Char
+/** How the handle settled, as [GroupWorld.observe] and [QueryWorld.observe] show it. */
+internal val Operation.outcomeLetter: Char
   get() =
     when (state.value) {
       OperationState.Succeeded -> 's'
