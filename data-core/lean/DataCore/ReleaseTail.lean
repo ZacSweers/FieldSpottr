@@ -26,8 +26,10 @@ again. `releaseTailFindings` has the details.
 These are compiled searches of small worlds. Their result says nothing about larger ones.
 
 What the model leaves out: other keys, which only make a compare-and-set fail more often, and
-reject keys. A command's link to the one ahead of it is read in one step with whether it gave up
-the key, since a command's link no longer changes once it has.
+reject keys. The submitted command never gives up its key here. A command's link to the one ahead
+of it is read in one step with whether it gave up the key, since a command's link no longer
+changes once it has. In the engine a waiting command's link also moves past commands that gave up
+the key. The model keeps the first link, since a walk passes those commands either way.
 -/
 
 namespace DataCore.ReleaseTail
