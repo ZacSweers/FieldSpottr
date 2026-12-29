@@ -27,8 +27,6 @@ import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -70,7 +68,8 @@ import kotlinx.coroutines.withTimeout
  * launched it there, which the rounds on real threads do try.
  *
  * A race fails when its property throws, when an actor throws or never starts, and when a coroutine
- * of [RaceScope.scope] throws something that nothing catches.
+ * of [RaceScope.scope] throws something that nothing catches. An actor that's cancelled before the
+ * race ends counts as one that threw.
  */
 internal expect fun raceTest(modelChecked: Boolean = true, scenario: RaceScope.() -> Unit)
 
@@ -139,16 +138,19 @@ internal class RaceActor<T>(private val block: suspend () -> T) {
   internal val failure: Throwable?
     get() = ended.load()?.exceptionOrNull()
 
-  internal suspend fun run() {
+  /** Runs the block. [raceEnds] says whether the race has begun to cancel its scope. */
+  internal suspend fun run(raceEnds: () -> Boolean) {
     entered.store(true)
     val outcome =
       try {
         Result.success(block())
       } catch (thrown: Throwable) {
-        if (thrown is CancellationException) {
-          // The race's own cancel ends an actor that still waited, which is no failure. Anything
-          // else counts, also a throw from the actor's cleanup while the race ends.
-          currentCoroutineContext().ensureActive()
+        if (thrown is CancellationException && raceEnds()) {
+          // The race's own cancel ends an actor that still waited, which is no failure. The race
+          // says so itself, since its cancel can reach what the actor waits for before it reaches
+          // the actor's own job. A cancellation before the race ends counts, and so does any other
+          // exception, also one from the actor's cleanup while the race ends.
+          throw thrown
         }
         Result.failure(thrown)
       }
@@ -188,6 +190,8 @@ internal class Race(
     val _ = uncaught.compareAndSet(null, failure)
   }
   private val scope = CoroutineScope(SupervisorJob() + dispatcher + handler)
+  // Set before the race cancels its scope, so an actor can tell that cancel from any other
+  private val ending = AtomicBoolean(false)
   private val race =
     try {
       RaceScope(scope, RaceClock(), idler).apply(scenario).also {
@@ -209,7 +213,7 @@ internal class Race(
     val actor = race.actors[index]
     val _ = scope.launch {
       gate?.await()
-      actor.run()
+      actor.run(ending::load)
     }
   }
 
@@ -246,8 +250,14 @@ internal class Race(
     throw first
   }
 
-  /** Cancels the race's scope. A race that fails before [finish] ends this way. */
-  fun cancel() = scope.cancel()
+  /**
+   * Cancels the race's scope. The rounds and the run in listed order end a race that failed before
+   * [finish] this way.
+   */
+  fun cancel() {
+    ending.store(true)
+    scope.cancel()
+  }
 }
 
 /**

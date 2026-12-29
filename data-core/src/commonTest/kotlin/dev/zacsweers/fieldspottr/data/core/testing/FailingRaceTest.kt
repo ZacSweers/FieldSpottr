@@ -5,15 +5,20 @@ package dev.zacsweers.fieldspottr.data.core.testing
 import assertk.assertThat
 import assertk.assertions.contains
 import assertk.assertions.isTrue
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertFails
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 
 /**
  * Races that are wrong on purpose, to check that [raceTest] fails each of them. A race test only
- * means something if a throw anywhere in the race reaches the test.
+ * means something if a throw anywhere in the race reaches the test. One race here is right and has
+ * to pass, since a harness that fails a correct race is as wrong.
  */
 class FailingRaceTest {
   @Test
@@ -45,6 +50,30 @@ class FailingRaceTest {
     }
 
     assertThat(failure.messages()).contains("thrown by an actor's cleanup")
+  }
+
+  @Test
+  fun `a race passes when its end cancels what an actor waits for`() = raceTest {
+    // A child of the race's scope from before the actor, so the race's cancel reaches it first and
+    // the actor hears of it while its own job is still active
+    val pending = CompletableDeferred<Unit>(parent = scope.coroutineContext[Job])
+    val _ = actor { pending.await() }
+    after {}
+  }
+
+  @Test
+  fun `a race fails when an actor is cancelled before the race ends`() {
+    val failure = assertFails {
+      raceTest {
+        val _ = actor {
+          currentCoroutineContext().cancel(CancellationException("cancelled by the actor"))
+          awaitCancellation()
+        }
+        after {}
+      }
+    }
+
+    assertThat(failure.messages()).contains("cancelled by the actor")
   }
 
   @Test
