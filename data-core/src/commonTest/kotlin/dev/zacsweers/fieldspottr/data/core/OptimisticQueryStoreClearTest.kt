@@ -150,6 +150,68 @@ class OptimisticQueryStoreClearTest {
     assertThat(clearing.isCancelled).isTrue()
     assertThat(h.tags.data.first()?.value).isEqualTo(listOf("c"))
   }
+
+  /**
+   * As above after the owner stopped, with the caller cancelled after the first status write landed
+   * and before it returned, as a store that writes on another dispatcher allows. The handles
+   * settled when the owner stopped, so no handle tells the set that the row is gone. That row is
+   * discarded, so its change leaves the view when the clear throws.
+   */
+  @Test
+  fun `a clear cancelled as its first discard returns after its owner stopped drops that change`() =
+    runTest {
+      val stores = LaggingOutboxStores(updateReturnsAfter = 1.seconds, firstListOnly = true)
+      val h = Harness(this, stores)
+      val first = h.tags.mutate(Add("b"))
+      first.stored.await()
+      val second = h.tags.mutate(Add("c"))
+      second.stored.await()
+      backgroundScope.launch { h.tags.data.collect {} }
+      runCurrent()
+      h.owner.cancel()
+      assertThat(first.await()).isEqualTo(OperationState.Cancelled)
+      assertThat(second.await()).isEqualTo(OperationState.Cancelled)
+      runCurrent()
+      val clearing = launch { h.tags.clear() }
+      advanceTimeBy(0.5.seconds)
+      clearing.cancel()
+      runCurrent()
+
+      assertThat(clearing.isCancelled).isTrue()
+      assertThat(h.tags.data.first()?.value).isEqualTo(listOf("c"))
+    }
+
+  /**
+   * Another writer moves the row while the clear's status write waits, so the write changes nothing
+   * and the clear reads the row again. That read never returns. A caller that gives up ends at
+   * once, since no write of the clear landed that it would have to look for. The row is still
+   * stored, so its change keeps showing, and the owner can stop.
+   */
+  @Test
+  fun `a clear cancelled while its row read never returns ends at once`() = runTest {
+    val stores = LaggingOutboxStores(updateTakes = 1.seconds)
+    val h = Harness(this, stores)
+    val change = h.tags.mutate(Add("b"))
+    change.stored.await()
+    val clearing = backgroundScope.launch { h.tags.clear() }
+    runCurrent()
+    val rows = stores.delegate.open("clearTags", Add.serializer())
+    val row = checkNotNull(rows.entry(change.id).first())
+    check(rows.update(row.copy(status = OutboxStatus.Sending), row.status))
+    stores.hangEntryReads = true
+    advanceTimeBy(1.seconds)
+    runCurrent()
+    check(clearing.isActive) { "setup: the clear ended before its row read" }
+    clearing.cancel()
+    runCurrent()
+
+    assertThat(clearing.isCompleted).isTrue()
+    stores.hangEntryReads = false
+    assertThat(h.tags.data.first()?.value).isEqualTo(listOf("b"))
+    h.owner.cancel()
+    runCurrent()
+    assertThat(h.owner.isCompleted).isTrue()
+  }
 }
 
 private val START = Instant.fromEpochSeconds(1_700_000_000)

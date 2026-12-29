@@ -24,8 +24,9 @@ import kotlinx.serialization.json.Json
  * In-memory outbox stores that make the row list and the store's calls race, like a slow database.
  *
  * An insert waits [insertStartsAfter] before it stores the row and [insertReturnsAfter] after, so
- * the list can show a row before its insert returns. A status write waits [updateTakes] first. Each
- * row list arrives [rowsLag] late, so the list can lag the store.
+ * the list can show a row before its insert returns. A status write waits [updateTakes] first and
+ * [updateReturnsAfter] once it has written, so a caller can be cancelled after its write landed.
+ * Each row list arrives [rowsLag] late, so the list can lag the store.
  *
  * With [firstListOnly], the list emits once and then never again, like a list that never catches
  * up. With [decodeEachRead], each list holds new payload objects, as a durable store that decodes
@@ -38,11 +39,15 @@ import kotlinx.serialization.json.Json
  * - With [failDiscards], a write that discards a row throws and writes nothing, like a disk error.
  * - With [failRequeues], a write that requeues a Failed row throws and writes nothing, like a disk
  *   error.
+ *
+ * With [hangEntryReads], each read of a single row that starts while it's set never returns, like a
+ * store that stopped answering.
  */
 class LaggingOutboxStores(
   private val insertStartsAfter: Duration = Duration.ZERO,
   private val insertReturnsAfter: Duration = Duration.ZERO,
   private val updateTakes: Duration = Duration.ZERO,
+  private val updateReturnsAfter: Duration = Duration.ZERO,
   private val rowsLag: Duration = Duration.ZERO,
   private val firstListOnly: Boolean = false,
   private val decodeEachRead: Boolean = false,
@@ -51,6 +56,8 @@ class LaggingOutboxStores(
   val delegate = InMemoryOutboxStores()
 
   @Volatile var failEntryReads = false
+
+  @Volatile var hangEntryReads = false
 
   @Volatile var failCommittedWrite = false
 
@@ -76,12 +83,16 @@ class LaggingOutboxStores(
         check(!failRequeues || expected !is OutboxStatus.Failed || !entry.status.isSendable) {
           "Disk error"
         }
-        return rows.update(entry, expected)
+        val written = rows.update(entry, expected)
+        delay(updateReturnsAfter)
+        return written
       }
 
       override fun entry(id: EntryId): Flow<OutboxEntry<E>?> =
         if (failEntryReads) {
           flow { throw IllegalStateException("Disk error") }
+        } else if (hangEntryReads) {
+          flow { awaitCancellation() }
         } else {
           rows.entry(id)
         }
