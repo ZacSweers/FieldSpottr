@@ -368,9 +368,13 @@ def Event.name : Event → String
   | .reconnect => "reconnect"
   | .restart => "restart"
 
-/-- Whether an event lets a waiting entry go on. The others start new work or take the network or the owner away. -/
+/--
+Whether an event is the engine going on with a waiting entry. The others are the caller's: they
+start new work, discard an entry, or take the network or the owner away. A caller's discard
+doesn't count, or a line that never sends would pass while a discard is on offer.
+-/
 def Event.moves : Event → Bool
-  | .insert _ | .send _ | .discard _ | .head _ | .reconnect => true
+  | .insert _ | .send _ | .head _ | .reconnect => true
   | _ => false
 
 /-- Every event of a world with these bounds, in the order `OutboxWorld.kt` declares its steps. -/

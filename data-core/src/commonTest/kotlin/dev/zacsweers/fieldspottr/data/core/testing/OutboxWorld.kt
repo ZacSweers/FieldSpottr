@@ -373,7 +373,14 @@ internal class OutboxWorld(
     }
     val pending = (0 until count).any { statusOf(it)?.isSettled == false }
     if (pending) {
-      check(enabled().any { !it.startsWith("enqueue") && it != "drop" && it != "restart" }) {
+      // The caller's own steps don't count. A line that never sends would pass while a discard is
+      // on offer.
+      val callers = setOf("drop", "restart")
+      val moving =
+        enabled().filter {
+          !it.startsWith("enqueue") && !it.startsWith("discard") && it !in callers
+        }
+      check(moving.isNotEmpty()) {
         "an entry waits and no step would move it: ${observe()} ${enabled()}"
       }
     }
