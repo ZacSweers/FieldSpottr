@@ -3832,7 +3832,7 @@ cover || a forced fetch was replaced and its handle followed || 111
 cover || a handle followed its replacement to a third forced fetch || 3
 cover || a value was stored already marked stale || 203
 cover || an invalidation skipped its mark || 244
-cover || a takeover marked the stored value || 56
+cover || a takeover marked the stored value || 8
 cover || a check found a value that wasn't stale || 526
 cover || a forced fetch ran while a save waited behind it || 223
 cover || a follow-up waited for the one ahead || 40

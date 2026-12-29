@@ -264,7 +264,7 @@ structure State where
   followUpAfterStop : Bool := false
   /-- An invalidation skipped its mark. -/
   markSkipped : Bool := false
-  /-- A takeover marked the stored value. -/
+  /-- A takeover marked a stored value that wasn't marked yet. -/
   takeoverMarked : Bool := false
   /-- A check found a value that wasn't stale, so it fetched nothing. -/
   checkedWithoutFetch : Bool := false
@@ -505,7 +505,10 @@ def State.takeOver (d : Design) (s : State) (c : Nat) : State :=
   -- The marks of the invalidate() calls it passed still wait behind the check
   let marked : State :=
     if d.marksAtTakeover && passed > max taken.lastWrite taken.lastMarked then
-      { taken.mark with lastMarked := max taken.lastMarked passed, takeoverMarked := true }
+      { taken.mark with
+        lastMarked := max taken.lastMarked passed
+        -- Only a stored value that wasn't marked yet counts
+        takeoverMarked := taken.takeoverMarked || !taken.isStale }
     else
       taken
   marked.startFetch c true
