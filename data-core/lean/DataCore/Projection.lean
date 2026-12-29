@@ -282,24 +282,34 @@ def mayLack (stored : Option Fetched) (sentAt : Time) : Bool :=
   | some fetchedAt => decide (fetchedAt ≤ sentAt)
 
 /--
+The records after the newest one that `stored` holds. Every record up to that one is in the truth.
+Follows `held` in `sentPlan`.
+-/
+def afterHeld (stored : Option Fetched) (sent : List Record) : List Record :=
+  match splitAtLast (fun record => record.isHeldBy stored) sent with
+  | some (_, rest) => rest
+  | none => sent
+
+/--
+The records whose change the truth of `read` may lack: those after the held one that did not land
+in this row and that the truth was not fetched after. Follows `missing` in `sentPlan`.
+-/
+def missing (rule : LandingRule) (read : TruthRead) (sent : List Record) : List Record :=
+  (afterHeld read.truth sent).filter fun record =>
+    !record.landedIn rule read && mayLack read.truth record.sentAt
+
+/--
 `OptimisticProjection.sentPlan`: the plan that puts back on the truth of `read` every sent change
 it may lack, oldest first.
 
-The steps follow the Kotlin. `afterHeld` is the records after the newest one the store holds.
-`missing` is those that did not land in this row and that the truth may lack. If one of them is a
-server answer, the newest answer replaces the truth and only the changes after it apply again.
+If one of the missing records is a server answer, the newest answer replaces the truth and only
+the changes after it apply again.
 -/
 def sentPlan (rule : LandingRule) (read : TruthRead) (sent : List Record) : Plan :=
-  let stored := read.truth
-  let afterHeld :=
-    match splitAtLast (fun record => record.isHeldBy stored) sent with
-    | some (_, rest) => rest
-    | none => sent
-  let missing :=
-    afterHeld.filter fun record => !record.landedIn rule read && mayLack stored record.sentAt
+  let missing := missing rule read sent
   match splitAtLast (fun record => record.replaced && record.hasValue) missing with
   | some (answer, rest) => { start := answer.truth, changes := rest.map Record.planned }
-  | none => { start := stored, changes := missing.map Record.planned }
+  | none => { start := read.truth, changes := missing.map Record.planned }
 
 /-- The known kind of change `id` in a slice. Follows `slice.known[change]?.kind`. -/
 def Slice.kindOf (slice : Slice) (id : ChangeId) : Option KnownKind :=
