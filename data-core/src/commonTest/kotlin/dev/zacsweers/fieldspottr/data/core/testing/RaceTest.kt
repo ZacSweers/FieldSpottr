@@ -117,6 +117,21 @@ internal class RaceActor<T>(private val block: suspend () -> T) {
   }
 }
 
+/** A list that a race's actors add to from several threads, for the property to read. */
+@OptIn(ExperimentalAtomicApi::class)
+internal class RaceLog<T> {
+  private val items = AtomicReference<List<T>>(emptyList())
+
+  /** Everything added so far, oldest first. */
+  val all: List<T>
+    get() = items.load()
+
+  /** Adds [item] after everything added so far. */
+  fun add(item: T) {
+    items.update { it + item }
+  }
+}
+
 /**
  * One run of a scenario. It builds the scenario on creation. The caller starts each actor with
  * [start], waits until the race is quiet in its own way, and then calls [finish].
