@@ -538,11 +538,11 @@ def settlePlace (query : Nat) : List Write → List Write
 /--
 A refresh of query `index` while its fetch is in flight, in a world with `Bounds.shares`.
 
-`RealQueryGroup.canShare` lets it share that fetch when no write is pending and the fetch hasn't
-sent a request since the newest write started. The refresh then gets the same handle. Otherwise
-the query cancels the fetch, wherever it is, and starts one for the new refresh, which waits for
-the writes called so far. The first refresh's handle follows the new fetch, so both settle with
-it.
+`RealQueryGroup.canShare` lets it share that fetch when no write is pending and the fetch either
+hasn't sent a request yet or sent its latest one since the newest write started. The refresh then
+gets the same handle. Otherwise the query cancels the fetch, wherever it is, and starts one for the
+new refresh, which waits for the writes called so far. The first refresh's handle follows the new
+fetch, so both settle with it.
 -/
 def refreshAgain (d : Design) (index : Nat) (query : Query) (s : State) : State :=
   let sent := query.phase.sentIn?
