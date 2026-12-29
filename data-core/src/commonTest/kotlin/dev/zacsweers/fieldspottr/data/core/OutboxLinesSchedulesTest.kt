@@ -143,6 +143,21 @@ class OutboxLinesSchedulesTest {
   }
 
   /**
+   * Entry 2 waits for its line behind entry 1. At its turn the row of entry 0 holds its reject key,
+   * so it's rejected. Its call ends at once, and entry 3 behind it must reach its insert.
+   */
+  @Test
+  fun `a call behind a rejected one takes its turn`() = runTest {
+    val holder = EntrySpec(rejectKey = "r0")
+    val config = OutboxConfig(listOf(holder, KEYED, holder, KEYED))
+    val world =
+      explorer(config).replay("enqueue0", "insert0", "enqueue1", "enqueue2", "enqueue3", "insert1")
+
+    assertThat(world.rejected(2)).isEqualTo(true)
+    assertThat(world.enabled()).isEqualTo(listOf("send0", "insert3"))
+  }
+
+  /**
    * The drain reads entry 1 as the next head and holds that read. The caller discards entry 1, and
    * the drain must not send it.
    */

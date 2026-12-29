@@ -49,6 +49,8 @@ def worlds : List World :=
       bounds := { entries := [superseding, keyed, superseding], online := false } },
     { name := "three entries with one reject key on two lines"
       bounds := { entries := [rejecting 0, rejecting 1, rejecting 1] } },
+    { name := "a call rejected for a stored row with another call behind it"
+      bounds := { entries := [rejecting 0, keyed, rejecting 0, keyed] } },
     { name := "two superseding entries with a network drop and a restart"
       bounds := { entries := [superseding, superseding], drops := 1, restarts := 1 } },
     { name := "two entries on one line and one on another"

@@ -309,6 +309,25 @@ def startCommand (b : Bounds) (entry : Nat) (s : State) : State :=
         handle := .pending
         owner := s.owner }
 
+/--
+The calls that wait for `line` take their turn, first come first served. A call that is rejected
+ends at once, so the one behind it starts too. `fuel` bounds the walk: each round ends one call.
+-/
+def startWaiting (b : Bounds) (line : Nat) : Nat → State → State
+  | 0, s => s
+  | fuel + 1, s =>
+    let next :=
+      (List.range s.slots.length).find? fun other =>
+        (s.slotOf other).call == .waitsForLane && (specOf b other).line == line
+    match next with
+    | none => s
+    | some other =>
+      let started := startCommand b other s
+      if (started.slotOf other).call == .rejected then
+        startWaiting b line fuel started
+      else
+        started
+
 /-- A newer entry discards `entry` if its row is still queued. A row whose send started stays. -/
 def supersede (entry : Nat) (s : State) : State :=
   if (s.slotOf entry).status == some .queued then
@@ -400,14 +419,7 @@ def fire (d : Design) (b : Bounds) (s : State) : Event → Option State
         | some old => supersede old mapped
         | none => mapped
       -- The next call on the line takes its turn
-      let next :=
-        (List.range s.slots.length).find? fun other =>
-          (superseded.slotOf other).call == .waitsForLane && (specOf b other).line == spec.line
-      let continued :=
-        match next with
-        | some other => startCommand b other superseded
-        | none => superseded
-      some (kick d b spec.line continued)
+      some (kick d b spec.line (startWaiting b spec.line s.slots.length superseded))
     else
       none
   | .send entry =>

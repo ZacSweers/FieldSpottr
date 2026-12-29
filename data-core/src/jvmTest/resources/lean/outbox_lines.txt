@@ -292,6 +292,80 @@ state || 45 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss || head0>46,head1>
 state || 46 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss || head1>48
 state || 47 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss || head0>48
 state || 48 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss || -
+world || a call rejected for a stored row with another call behind it || entries=0kr0,0k,0kr0,0k discards=0 drops=0 restarts=0 online=true
+state || 0 || ! || up map=0 e0=-0000-- e1=-0000-- e2=-0000-- e3=-0000-- || enqueue0>1
+state || 1 || ! || up map=0 e0=-1000pp e1=-0000-- e2=-0000-- e3=-0000-- || insert0>2,enqueue1>3
+state || 2 || ! || up map=0 e0=s1100sp e1=-0000-- e2=-0000-- e3=-0000-- || send0>4,enqueue1>5
+state || 3 || ! || up map=0 e0=-1000pp e1=-0000pp e2=-0000-- e3=-0000-- || insert0>5,enqueue2>6
+state || 4 || ! || up map=0 e0=t1110ss e1=-0000-- e2=-0000-- e3=-0000-- || enqueue1>7,head0>8
+state || 5 || ! || up map=0 e0=s1100sp e1=-1000pp e2=-0000-- e3=-0000-- || send0>7,insert1>9,enqueue2>10
+state || 6 || ! || up map=0 e0=-1000pp e1=-0000pp e2=-0000ff e3=-0000-- || insert0>11,enqueue3>12
+state || 7 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000-- e3=-0000-- || insert1>13,enqueue2>14,head0>15
+state || 8 || ! || up map=0 e0=t1110ss e1=-0000-- e2=-0000-- e3=-0000-- || enqueue1>15
+state || 9 || ! || up map=0 e0=s1100sp e1=q1000sp e2=-0000-- e3=-0000-- || send0>13,enqueue2>16
+state || 10 || ! || up map=0 e0=s1100sp e1=-1000pp e2=-0000pp e3=-0000-- || send0>14,insert1>16,enqueue3>17
+state || 11 || ! || up map=0 e0=s1100sp e1=-1000pp e2=-0000ff e3=-0000-- || send0>18,insert1>16,enqueue3>19
+state || 12 || ! || up map=0 e0=-1000pp e1=-0000pp e2=-0000ff e3=-0000pp || insert0>19
+state || 13 || ! || up map=0 e0=t1110ss e1=q1000sp e2=-0000-- e3=-0000-- || enqueue2>20,head0>21
+state || 14 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000pp e3=-0000-- || insert1>20,enqueue3>22,head0>23
+state || 15 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000-- e3=-0000-- || insert1>21,enqueue2>23
+state || 16 || ! || up map=0 e0=s1100sp e1=q1000sp e2=-0000ff e3=-0000-- || send0>24,enqueue3>25
+state || 17 || ! || up map=0 e0=s1100sp e1=-1000pp e2=-0000pp e3=-0000pp || send0>22,insert1>25
+state || 18 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000ff e3=-0000-- || insert1>24,enqueue3>26,head0>27
+state || 19 || ! || up map=0 e0=s1100sp e1=-1000pp e2=-0000ff e3=-0000pp || send0>26,insert1>25
+state || 20 || ! || up map=0 e0=t1110ss e1=q1000sp e2=-1000pp e3=-0000-- || insert2>28,enqueue3>29,head0>30
+state || 21 || ! || up map=0 e0=t1110ss e1=s1100sp e2=-0000-- e3=-0000-- || send1>31,enqueue2>30
+state || 22 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000pp e3=-0000pp || insert1>29,head0>32
+state || 23 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000pp e3=-0000-- || insert1>30,enqueue3>32
+state || 24 || ! || up map=0 e0=t1110ss e1=q1000sp e2=-0000ff e3=-0000-- || enqueue3>33,head0>34
+state || 25 || ! || up map=0 e0=s1100sp e1=q1000sp e2=-0000ff e3=-1000pp || send0>33,insert3>35
+state || 26 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000ff e3=-0000pp || insert1>33,head0>36
+state || 27 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000ff e3=-0000-- || insert1>34,enqueue3>36
+state || 28 || ! || up map=0 e0=t1110ss e1=q1000sp e2=q1000sp e3=-0000-- || enqueue3>37,head0>38
+state || 29 || ! || up map=0 e0=t1110ss e1=q1000sp e2=-1000pp e3=-0000pp || insert2>37,head0>39
+state || 30 || ! || up map=0 e0=t1110ss e1=s1100sp e2=-1000pp e3=-0000-- || send1>40,insert2>38,enqueue3>39
+state || 31 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000-- e3=-0000-- || enqueue2>40,head0>41
+state || 32 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000pp e3=-0000pp || insert1>39
+state || 33 || ! || up map=0 e0=t1110ss e1=q1000sp e2=-0000ff e3=-1000pp || insert3>42,head0>43
+state || 34 || ! || up map=0 e0=t1110ss e1=s1100sp e2=-0000ff e3=-0000-- || send1>44,enqueue3>43
+state || 35 || ! || up map=0 e0=s1100sp e1=q1000sp e2=-0000ff e3=q1000sp || send0>42
+state || 36 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000ff e3=-0000pp || insert1>43
+state || 37 || ! || up map=0 e0=t1110ss e1=q1000sp e2=q1000sp e3=-1000pp || insert3>45,head0>46
+state || 38 || ! || up map=0 e0=t1110ss e1=s1100sp e2=q1000sp e3=-0000-- || send1>47,enqueue3>46
+state || 39 || ! || up map=0 e0=t1110ss e1=s1100sp e2=-1000pp e3=-0000pp || send1>48,insert2>46
+state || 40 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-1000pp e3=-0000-- || insert2>47,enqueue3>48,head0>49
+state || 41 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000-- e3=-0000-- || enqueue2>49
+state || 42 || ! || up map=0 e0=t1110ss e1=q1000sp e2=-0000ff e3=q1000sp || head0>50
+state || 43 || ! || up map=0 e0=t1110ss e1=s1100sp e2=-0000ff e3=-1000pp || send1>51,insert3>50
+state || 44 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000ff e3=-0000-- || enqueue3>51,head0>52
+state || 45 || ! || up map=0 e0=t1110ss e1=q1000sp e2=q1000sp e3=q1000sp || head0>53
+state || 46 || ! || up map=0 e0=t1110ss e1=s1100sp e2=q1000sp e3=-1000pp || send1>54,insert3>53
+state || 47 || ! || up map=0 e0=t1110ss e1=t1110ss e2=q1000sp e3=-0000-- || enqueue3>54,head0>55
+state || 48 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-1000pp e3=-0000pp || insert2>54,head0>56
+state || 49 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-1000pp e3=-0000-- || insert2>55,enqueue3>56
+state || 50 || ! || up map=0 e0=t1110ss e1=s1100sp e2=-0000ff e3=q1000sp || send1>57
+state || 51 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000ff e3=-1000pp || insert3>57,head0>58
+state || 52 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000ff e3=-0000-- || enqueue3>58
+state || 53 || ! || up map=0 e0=t1110ss e1=s1100sp e2=q1000sp e3=q1000sp || send1>59
+state || 54 || ! || up map=0 e0=t1110ss e1=t1110ss e2=q1000sp e3=-1000pp || insert3>59,head0>60
+state || 55 || ! || up map=0 e0=t1110ss e1=t1110ss e2=s1100sp e3=-0000-- || send2>61,enqueue3>60
+state || 56 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-1000pp e3=-0000pp || insert2>60
+state || 57 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000ff e3=q1000sp || head0>62
+state || 58 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000ff e3=-1000pp || insert3>62
+state || 59 || ! || up map=0 e0=t1110ss e1=t1110ss e2=q1000sp e3=q1000sp || head0>63
+state || 60 || ! || up map=0 e0=t1110ss e1=t1110ss e2=s1100sp e3=-1000pp || send2>64,insert3>63
+state || 61 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss e3=-0000-- || enqueue3>64,head0>65
+state || 62 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000ff e3=s1100sp || send3>66
+state || 63 || ! || up map=0 e0=t1110ss e1=t1110ss e2=s1100sp e3=q1000sp || send2>67
+state || 64 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss e3=-1000pp || insert3>67,head0>68
+state || 65 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss e3=-0000-- || enqueue3>68
+state || 66 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000ff e3=t1110ss || head0>69
+state || 67 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss e3=q1000sp || head0>70
+state || 68 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss e3=-1000pp || insert3>70
+state || 69 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000ff e3=t1110ss || -
+state || 70 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss e3=s1100sp || send3>71
+state || 71 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss e3=t1110ss || head0>72
+state || 72 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss e3=t1110ss || -
 world || two superseding entries with a network drop and a restart || entries=0s,0s discards=0 drops=1 restarts=1 online=true
 state || 0 || ! || up map=0 e0=-0000-- e1=-0000-- || enqueue0>1,drop>2,restart>3
 state || 1 || ! || up map=0 e0=-1000pp e1=-0000-- || insert0>4,enqueue1>5,drop>6
@@ -1634,13 +1708,13 @@ state || 1070 || ! || up map=0 e0=t1110sc e1=t1110ss e2=t1110ss || -
 cover || a newer entry superseded a waiting one || 530
 cover || a send in flight outlived a newer entry || 148
 cover || the caller discarded an entry || 944
-cover || a drain holds an empty read beside a waiting row || 128
+cover || a drain holds an empty read beside a waiting row || 142
 cover || a drain holds a read of a row that was discarded since || 104
 cover || a line keeps its superseding entry while offline with nothing waiting || 217
-cover || a call was rejected while the holder's insert waited || 6
-cover || a call was rejected for a stored row || 6
-cover || a call was accepted after the holder was sent || 30
+cover || a call was rejected while the holder's insert waited || 22
+cover || a call was rejected for a stored row || 21
+cover || a call was accepted after the holder was sent || 71
 cover || a send was cut off and started again || 802
 cover || an entry from the last owner waits beside a newer one || 25
 cover || two lines have a send in flight || 10
-total || 1625
+total || 1698

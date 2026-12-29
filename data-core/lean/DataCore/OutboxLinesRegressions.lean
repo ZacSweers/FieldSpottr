@@ -66,6 +66,20 @@ theorem rejectKey_turnsTheSecondCallAway :
         true := by
   decide
 
+/-- Entry 0 and entry 2 share a reject key, and all four entries share a line. -/
+def rejectedInLineBounds : Bounds :=
+  { entries := [rejecting 0, keyed, rejecting 0, keyed] }
+
+/--
+Entry 2 waits for its line behind entry 1. When its turn comes, entry 0's row holds its key, so it
+is rejected. A rejected call ends at once, so entry 3 behind it starts and reaches its insert.
+-/
+theorem rejectedCall_letsTheNextOneStart :
+    leads {} rejectedInLineBounds
+      [.enqueue 0, .insert 0, .enqueue 1, .enqueue 2, .enqueue 3, .insert 1]
+      (fun s => (s.slotOf 2).call == .rejected && (s.slotOf 3).call == .atInsert) = true := by
+  decide
+
 /-! ## The status check of a claim -/
 
 /-- Two keyed entries, and one discard by the caller. -/
