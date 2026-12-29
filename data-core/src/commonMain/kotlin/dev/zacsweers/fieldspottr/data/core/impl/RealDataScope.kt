@@ -65,8 +65,8 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 
 /**
- * The JSON that encodes a key into its rows' ordering key. Defaults are encoded, so a key's
- * ordering key does not change when a later version changes a property's default.
+ * The JSON that encodes a key into its rows' ordering key. It encodes defaults, so a key's ordering
+ * key doesn't change when a later version changes a property's default.
  */
 private val ORDER_KEY_JSON = Json { encodeDefaults = true }
 
@@ -76,7 +76,7 @@ private const val WHOLE_QUEUE = ""
 /**
  * The factory behind `DataScope.Factory(...)`: the settings every data scope from one factory
  * shares, the outbox names they have running, and what every running outbox still has to send. The
- * names live here, so scopes from one factory cannot run two senders over the same rows. The
+ * names live here, so scopes from one factory can't run two senders over the same rows. The
  * backlogs live here, so one combined state reaches [backlog] and the scheduler.
  */
 @OptIn(ExperimentalAtomicApi::class, DelicateDataLayerApi::class)
@@ -101,20 +101,20 @@ internal class RealDataScopeFactory(
   private val runningOutboxes = AtomicReference(persistentHashSetOf<String>())
   // Each running outbox's last reported backlog, null until its first read
   private val reported = AtomicReference(persistentHashMapOf<Any, OutboxBacklog?>())
-  // The combined backlog, null while a running outbox has not read its rows yet
+  // The combined backlog, null while a running outbox hasn't read its rows yet
   private val combined = MutableStateFlow<OutboxBacklog?>(OutboxBacklog.Empty)
   // The last combined result the scheduler took, so it hears each change once. A call that threw
   // took nothing, so the next report makes it again.
   private val told = AtomicReference<OutboxBacklog?>(null)
   // One publisher at a time, so the scheduler hears changes in order. A report made while one
-  // publishes marks it dirty, and the publisher goes round again.
+  // publishes sets dirty, and the publisher then runs again.
   private val publishing = AtomicBoolean(false)
   private val dirty = AtomicBoolean(false)
 
-  // A backoff whose deadline the wall clock has passed reads as Ready, since the outbox's timer
-  // follows a clock that can stop while the device sleeps, so a waiter waits for the send instead.
-  // A backoff turns Ready at its deadline on its own too, so a collector that waits sees it even
-  // when no row changes and no report comes, like while offline.
+  // The outbox's timer follows a clock that can stop while the device sleeps. So a backoff whose
+  // deadline the wall clock has passed reads as Ready, and a waiter waits for the send instead. A
+  // backoff turns Ready at its deadline on its own too, so a collector that waits sees it even when
+  // no row changes and no report comes, like while offline.
   @OptIn(ExperimentalCoroutinesApi::class)
   override val backlog: Flow<OutboxBacklog> =
     combined
@@ -167,12 +167,14 @@ internal class RealDataScopeFactory(
 
   /**
    * Combines the reports into [combined] and tells the scheduler when the result changed to rows
-   * that wait. An empty result is kept but not told, as [OutboxScheduler] explains. A scheduler
-   * that throws is reported to [onFactoryFailure], whichever data scope's report published, and
-   * neither holds up the drain that reported nor the next report. Its call counts as made only once
-   * it returns, so the next report makes it again, even one with the same result.
+   * that wait. It keeps an empty result but doesn't tell it, as [OutboxScheduler] explains.
    *
-   * While an outbox has not read its rows, the result stays unknown, and the scheduler hears the
+   * When the scheduler throws, [onFactoryFailure] hears of it, whichever data scope's report
+   * published. The throw holds up neither the drain that reported nor the next report. A call
+   * counts as made only once it returns, so the next report makes it again, even one with the same
+   * result.
+   *
+   * While an outbox hasn't read its rows, the result stays unknown, and the scheduler hears the
    * earliest backoff the other outboxes reported, so a known deadline still gets its platform job.
    */
   private fun publish() {
@@ -205,7 +207,7 @@ internal class RealDataScopeFactory(
 
   /**
    * Combines the running outboxes' backlogs: Ready if any outbox is ready, otherwise null if any
-   * outbox has not read its rows yet, otherwise BackingOff with the earliest deadline, otherwise
+   * outbox hasn't read its rows yet, otherwise BackingOff with the earliest deadline, otherwise
    * Empty.
    */
   private fun combinedOf(states: Collection<OutboxBacklog?>): OutboxBacklog? {
@@ -264,10 +266,12 @@ internal class RealDataScopeFactory(
 /**
  * Hands [thrown] to the platform's uncaught exception handler without failing any data scope. It
  * throws in a root coroutine that has no job and no exception handler, so the failure takes the
- * path of any uncaught coroutine failure. On the JVM and Android that is the thread's uncaught
- * exception handler, which by default ends an Android app. On iOS it is the process's unhandled
- * exception path, which by default ends the app too. The coroutine starts undispatched, so this
- * happens before the call returns, on the caller's thread.
+ * path of any uncaught coroutine failure. The coroutine starts undispatched, so this happens before
+ * the call returns, on the caller's thread.
+ *
+ * On the JVM and Android that's the thread's uncaught exception handler, which by default ends an
+ * Android app. On iOS it's the process's unhandled exception path, which by default ends the app
+ * too.
  */
 @OptIn(DelicateCoroutinesApi::class)
 internal fun throwUncaught(thrown: Throwable) {
@@ -325,7 +329,7 @@ private fun OutboxBacklog.asOf(now: Instant): OutboxBacklog =
  * scope is built, and each handler of its own when the part is built. So no part ever calls a
  * handler that can throw, and none has to guard it again.
  *
- * It builds an outbox engine for each of [senders] when it is built, so their rows drain from then
+ * It builds an outbox engine for each of [senders] when it's built, so their rows drain from then
  * on. A handle builder attaches to the engine of its key.
  */
 @OptIn(DelicateDataLayerApi::class, ExperimentalAtomicApi::class)
@@ -341,7 +345,7 @@ internal class RealDataScope(
   /** Each sender's engine, by key name. */
   private val engines: Map<String, RealOutbox<*>> = engines(senders)
 
-  /** The handler of a part built with [own], guarded, or the factory's handler when it is null. */
+  /** The handler of a part built with [own], guarded, or the factory's handler when it's null. */
   private fun handlerOf(own: ((Throwable) -> Unit)?): (Throwable) -> Unit =
     if (own == null) {
       defaultOnFailure
@@ -354,7 +358,7 @@ internal class RealDataScope(
     onFailure: ((Throwable) -> Unit)?,
   ): ActionRunner = newActionRunner(listener, onFailure, group = null)
 
-  /** [newActionRunner] for the writes of [group], or for no group when it is null. */
+  /** [newActionRunner] for the writes of [group], or for no group when it's null. */
   fun newActionRunner(
     listener: ActionListener,
     onFailure: ((Throwable) -> Unit)?,
@@ -458,12 +462,15 @@ internal class RealDataScope(
   }
 
   /**
-   * Builds an engine for each of [senders], keyed by name. Names must be unique. It first opens
-   * every sender's rows and claims each name opened from the factory's store set, and only then
-   * builds the engines, so a failure in the first part leaves nothing running. Opening comes before
-   * the claim, so a store that fails to open leaves its name free, and opening again is harmless. A
-   * failure cancels the engines built before it and releases every claim made once they have
-   * stopped, so the caller can create the scope again. A sender over a store of its own is checked
+   * Builds an engine for each of [senders], keyed by name. Names must be unique.
+   *
+   * It first opens every sender's rows and claims each name opened from the factory's store set,
+   * and only then builds the engines, so a failure in the first part leaves nothing running.
+   * Opening comes before the claim, so a store that fails to open leaves its name free, and opening
+   * again is harmless.
+   *
+   * A failure cancels the engines built before it. Once they have stopped, it releases every claim
+   * made, so the caller can create the scope again. This checks a sender over a store of its own
    * only within this scope, since nothing else knows its store.
    */
   private fun engines(senders: Set<OutboxSender<*>>): Map<String, RealOutbox<*>> {
@@ -651,11 +658,12 @@ internal class RealDataScope(
 
   /**
    * A query in this scope that hears the factory's network state. It reports to [onFailure], which
-   * is already guarded, or to the factory's handlers when that is null, and holds off by [retry],
-   * or by the factory's `fetchRetry` when that is null. A keyed set passes the [holdOff] record and
-   * the [staleMark] rule it keeps per key, and [holds] on the key's entry. [listener] hears its
-   * commands and fetches. A query in [group] cannot have an optimistic store, since its outbox
-   * stores answers outside the group's order.
+   * is already guarded, or to the factory's handlers when that's null. It holds off by [retry], or
+   * by the factory's `fetchRetry` when that's null. [listener] hears its commands and fetches.
+   *
+   * A keyed set passes the [holdOff] record and the [staleMark] rule it keeps per key, and [holds]
+   * on the key's entry. A query in [group] can't have an optimistic store, since its outbox stores
+   * answers outside the group's order.
    */
   private fun <T> newQuery(
     store: QueryStore<T>,

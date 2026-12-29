@@ -75,7 +75,7 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 internal interface RowOwner<E> {
   /**
    * Makes the optimistic change of a row about to be inserted. A throw inserts nothing. The owner's
-   * stop does not cut it off, so a change is never left half applied with no row to send or undo.
+   * stop doesn't cut it off, so a change is never left half applied with no row to send or undo.
    */
   suspend fun apply(payload: E, id: EntryId)
 
@@ -84,16 +84,18 @@ internal interface RowOwner<E> {
 
   /**
    * Takes a sent row into the local state, like an optimistic store that writes the change into its
-   * truth. [delivery] is the server's answer, or null when the answer is unknown. [entry] was read
-   * with status [expected]. The handle checks under its own lock that the row still has it, and for
-   * a Sent row that it is not committed yet. It does nothing and returns false when either check
-   * fails, like after a clear. Otherwise it returns true.
+   * truth. [delivery] is the server's answer, or null when the answer is unknown.
    *
-   * A throw means the commit did not land, like on a store error. The engine then keeps the row
-   * owed and calls this again later with the same row. The handle absorbs a failure that a retry
-   * cannot fix, like an answer that cannot be decoded, and returns true. After a return the engine
-   * marks the row committed. A process that dies between the two calls this again with the same
-   * row, so a commit must be safe to repeat.
+   * The engine read [entry] with status [expected]. The handle checks under its own lock that the
+   * row still has it, and for a Sent row that it isn't committed yet. When either check fails, like
+   * after a clear, it does nothing and returns false. Otherwise it returns true.
+   *
+   * A throw means the commit didn't land, like on a store error. The engine then keeps the row owed
+   * and calls this again later with the same row. The handle absorbs a failure that a retry can't
+   * fix, like an answer it can't decode, and returns true.
+   *
+   * After a return the engine marks the row committed. If the process dies between the two, this
+   * runs again with the same row, so a commit must be safe to repeat.
    */
   suspend fun commit(
     entry: OutboxEntry<E>,
@@ -103,13 +105,13 @@ internal interface RowOwner<E> {
   ): Boolean
 
   /**
-   * Row [id] is marked committed, or was lost to a clear, so no commit for it runs again in this
-   * process. A handle that kept state for a commit that may repeat lets it go here.
+   * The engine marked row [id] committed, or lost it to a clear, so no commit for it runs again in
+   * this process. A handle that kept state for a commit that may repeat lets it go here.
    */
   fun committed(id: EntryId) {}
 
   /**
-   * Row [id] was discarded because a newer entry on its line superseded it. The engine calls this
+   * The engine discarded row [id] because a newer entry on its line superseded it. It calls this
    * once the write that discards the row landed, before the row's handles settle and before
    * [revert] runs for it. A handle that hides a discarded change only when it discards the row
    * itself hides this one here.
@@ -172,15 +174,21 @@ internal class AttachedOutbox<E>(val engine: RealOutbox<E>) : Outbox<E>, OwnedRo
  * handle joins it later through [attach], once per engine.
  *
  * A change costs the outbox one row per key with a waiting row: its watcher follows the store's
- * heads, and a drain reads only its key's head. Handles hold no store subscription of their own.
- * Each reads its row once after it starts following, and then the drain settles it with the
- * attempt's outcome. A change the outbox did not make, like a discard by an optimistic store's
- * clear, reaches handles through one [OutboxStore.changes] subscription in
- * [OutboxOperations.watchChanges].
+ * heads, and a drain reads only its key's head.
  *
- * Every handle settles one of these ways: its first read finds the row settled or gone, the drain
- * settles the attempt it follows, [discard] settles the row's handles Cancelled, a recheck after a
- * change finds its row settled or gone, or the scope stops. A failed store read settles nothing.
+ * Handles hold no store subscription of their own. Each reads its row once after it starts
+ * following, and then the drain settles it with the attempt's outcome. A change the outbox didn't
+ * make, like a discard by an optimistic store's clear, reaches handles through one
+ * [OutboxStore.changes] subscription in [OutboxOperations.watchChanges].
+ *
+ * Every handle settles in one of these ways:
+ * - Its first read finds the row settled or gone.
+ * - The drain settles the attempt it follows.
+ * - [discard] settles the row's handles Cancelled.
+ * - A recheck after a change finds its row settled or gone.
+ * - The scope stops.
+ *
+ * A failed store read settles nothing.
  */
 @OptIn(ExperimentalAtomicApi::class, DelicateDataLayerApi::class)
 internal class RealOutbox<E>(
@@ -207,7 +215,7 @@ internal class RealOutbox<E>(
   private val clock: Clock,
   /**
    * The sender's handler. It hears the drain's failures: a store's failures to report its rows,
-   * rows that fail for good, rows that cannot be decoded and a retry policy that throws. The
+   * rows that fail for good, rows that can't be decoded and a retry policy that throws. The
    * handle's own handler hears its apply, revert and commit failures and its failed commands.
    */
   private val onFailure: (Throwable) -> Unit,
@@ -235,7 +243,7 @@ internal class RealOutbox<E>(
   // list read under an older count.
   private val rowWrites = MutableStateFlow(0)
   // Wake-up timers for keys in backoff. The deadline itself is the row's retryAt. A timer that
-  // fired stays until a drain claims its row, so a claim that throws does not start the wait again.
+  // fired stays until a drain claims its row, so a claim that throws doesn't start the wait again.
   private val waking = AtomicReference(persistentMapOf<String, Timer>())
   // How long each key whose drain failed waits to try again. A drain that finishes clears it.
   private val failing = AtomicReference(persistentMapOf<String, Duration>())
@@ -251,7 +259,8 @@ internal class RealOutbox<E>(
   // The row of each key whose send failed and whose write of its wait threw, as that write stores
   // it. The key's next drain writes it before it sends.
   private val unwritten = AtomicReference(persistentMapOf<String, OutboxEntry<E>>())
-  // The policy's bound on a wait, read once. A policy that throws here is reported and unbounded.
+  // The policy's bound on a wait, read once. If the policy throws here, the outbox reports it and
+  // sets no bound.
   private val maxWait: Duration =
     try {
       policy.maxDelay.coerceAtLeast(Duration.ZERO)
@@ -266,7 +275,7 @@ internal class RealOutbox<E>(
       .entries()
       .map { rows -> rows.filter { it.status != OutboxStatus.Sent } }
       .distinctUntilChanged()
-  // Reports each row the store cannot decode until the scope stops
+  // Reports each row the store can't decode until the scope stops
   private val undecodable: AutoCloseable = store.onUndecodable { id, cause ->
     onFailure(UnreadableEntryException(name, id, cause))
   }
@@ -287,19 +296,20 @@ internal class RealOutbox<E>(
     scope.launch { drainWhenBackOnline() }
     scope.launch { operations.watchChanges() }
     // The watcher and drains read only heads, which are Queued or Sending. One read of every row
-    // lets the store meet a Failed row that does not decode, so it hands that row on too. A failed
-    // read is reported and stops nothing.
+    // lets the store meet a Failed row that doesn't decode, so it hands that row on too. A failed
+    // read goes to the handler and stops nothing.
     scope.launch { runCatchingCancellable { store.entries().first() }.onFailure(onFailure) }
-    // Completes when the scope stops, also when it had stopped before this outbox was built
+    // Completes when the scope stops, even when it had stopped before this outbox was built
     scope.launch { awaitCancellation() }.invokeOnCompletion { stop() }
   }
 
   /**
    * Reports the backlog on every change of the heads and every network change, and starts a drain
-   * for new or changed heads while online. A reconnect rechecks every head. A store that fails to
-   * report its heads is reported and watched again after a pause, or at once on reconnect, so rows
-   * already stored still send. It also reads the heads again after each command that wrote a row,
-   * as [rowWritten] explains.
+   * for new or changed heads while online. A reconnect rechecks every head. It also reads the heads
+   * again after each command that wrote a row, as [rowWritten] explains.
+   *
+   * When the store fails to report its heads, this reports the failure and watches again after a
+   * pause, or at once on reconnect, so rows already stored still send.
    */
   @OptIn(ExperimentalCoroutinesApi::class)
   private suspend fun watch() {
@@ -379,7 +389,7 @@ internal class RealOutbox<E>(
       val until =
         when {
           timer == null -> wakeAt(retryAt, now)
-          // Fired, and the drain it started has not claimed the row yet
+          // Fired, and the drain it started hasn't claimed the row yet
           !timer.job.isActive -> return OutboxBacklog.Ready
           else -> timer.wakeAt
         }
@@ -416,7 +426,7 @@ internal class RealOutbox<E>(
    * Reads the rows owed to [handle] once, like rows sent in an earlier process that no handle
    * committed. It marks their keys before it marks [handle] ready for live commits, then drains the
    * keys, which settles the rows in send order per key. Each drain reads only its own key's owed
-   * rows. A failed read is reported and tried again after a pause.
+   * rows. When the read fails, this reports it and tries again after a pause.
    */
   private suspend fun readOwed(handle: Attached<E>) {
     var pause = STORE_RETRY_FIRST
@@ -448,8 +458,8 @@ internal class RealOutbox<E>(
    * and the receiver's default [line], as [rowKeyOf] gives it.
    *
    * With [rejectKey], the stored reject key is its key on [line], as [onLine] gives it. The runner
-   * rejects the call while an earlier command with that key has not settled, which covers a row
-   * whose insert has not returned. The command then reads the rows once and records a rejection
+   * rejects the call while an earlier command with that key hasn't settled, which covers a row
+   * whose insert hasn't returned. The command then reads the rows once and records a rejection
    * while an unsettled row holds the key, which covers a stored row and a restart.
    *
    * With [OutboxOrdering.Supersede], once the row is in, the command discards the row before it on
@@ -565,34 +575,36 @@ internal class RealOutbox<E>(
         }
         else -> Unit
       }
-      // A row that is gone still gets a handle, which its first read settles Cancelled
+      // A row that's gone still gets a handle, which its first read settles Cancelled
       attempt.started()
       row?.let { drain(it.key) }
     }
 
   /**
    * Reports the backlog Ready after a command wrote a row, then has the watcher read the heads
-   * again. The watcher's list can lag the write, so a waiter that subscribes once the write
-   * returned still sees work owed. A list read before the write reports nothing. The new read is at
-   * least as new as the write, so its report replaces this one, also when the write changed no
-   * head, left nothing to send, or the watcher saw the row come and go before the write returned.
+   * again. The watcher's list can lag the write, so this way a waiter that subscribes once the
+   * write returned still sees work owed. A list read before the write reports nothing.
+   *
+   * The new read is at least as new as the write, so its report replaces this one. That holds even
+   * when the write changed no head, left nothing to send, or the watcher saw the row come and go
+   * before the write returned.
    */
   private fun rowWritten() {
     onBacklog(OutboxBacklog.Ready)
     rowWrites.update { it + 1 }
   }
 
-  // Its caller does not own the command, so the handle cannot cancel it
+  // Its caller doesn't own the command, so the handle can't cancel it
   fun discard(id: EntryId): Operation =
     actions.run(Ordering.Keyed(Row(id))) { discardRow(id, superseded = false) }
 
   /**
    * Discards row [id] and reverts its change, unless that already happened. It runs on the row's
-   * lane. A row that is gone or no longer pending throws.
+   * lane. A row that's gone or no longer pending throws.
    *
-   * With [superseded], a newer row on the key replaced this one. Then only a Queued row is
-   * discarded, a row that is gone or no longer waits is left as it is, and [RowOwner.superseded]
-   * hears of the row once its discard landed.
+   * With [superseded], a newer row on the key replaced this one. Then this discards only a Queued
+   * row, and leaves a row that's gone or no longer waits as it is. [RowOwner.superseded] hears of
+   * the row once its discard landed.
    */
   private suspend fun discardRow(id: EntryId, superseded: Boolean) {
     val row = store.entry(id).first()
@@ -635,9 +647,9 @@ internal class RealOutbox<E>(
   fun operation(id: EntryId): Operation = operations.operation(id)
 
   /**
-   * One drainer per key, through [sendQueued]. Repeated calls coalesce. A drain that throws, like
-   * on a store failure, is reported and tried again after a pause, since no new row or reconnect
-   * may come to start another.
+   * One drainer per key, through [sendQueued]. Repeated calls coalesce. When a drain throws, like
+   * on a store failure, the outbox reports it and tries again after a pause, since no new row or
+   * reconnect may come to start another.
    */
   private fun drain(key: String) {
     drains.run(Ordering.Keyed(Drain(key), OnPrevious.Supersede)) {
@@ -685,15 +697,17 @@ internal class RealOutbox<E>(
    *
    * [inSendOrder] commits owed rows by send time, so a row that will be owed records a time later
    * than every owed Sent row on [key], even when two sends read the same time or the clock was set
-   * back between them. A call reads the latest of those times at most once, before a send, and only
-   * while no [liveHandle] rules such a row out. Only this lane writes owed Sent rows on [key], so
-   * after the read the call keeps the time current itself.
+   * back between them.
+   *
+   * A call reads the latest of those times at most once, before a send, and only while no
+   * [liveHandle] rules such a row out. Only this lane writes owed Sent rows on [key], so after the
+   * read the call keeps the time current itself.
    *
    * The read comes before the timer check and the claim. If it throws, or the owner stops while it
-   * runs, the key's timer stays and the head is not sent, so no row is sent and then stored without
+   * runs, the key's timer stays and the head isn't sent, so no row is sent and then stored without
    * that send time.
    *
-   * A wait that [writeWait] could not store is stored first, so the head it leaves Sending is not
+   * If [writeWait] couldn't store a wait, this stores it first, so the head it leaves Sending isn't
    * sent at once.
    */
   private suspend fun sendHeads(key: String) {
@@ -736,12 +750,13 @@ internal class RealOutbox<E>(
       if (!online.value) {
         continue
       }
-      // A timer holds the key only while its row is still the head with the same deadline, so one
-      // left from a row discarded or retried meanwhile is dropped. Wall time can pass a timer's
-      // wake time first, like while the device sleeps, so the clock decides too. A timer that
-      // fired ends the wait even when the row's deadline still lies ahead, like after the clock
-      // was set back. A timer whose wait is over stays until the claim lands, so a claim that
-      // throws does not start the wait again.
+      // A timer holds the key only while its row is still the head with the same deadline, so this
+      // drops one left from a row discarded or retried meanwhile.
+      //
+      // Wall time can pass a timer's wake time first, like while the device sleeps, so the clock
+      // decides too. A timer that fired ends the wait even when the row's deadline still lies
+      // ahead, like after the clock was set back. A timer whose wait is over stays until the claim
+      // lands, so a claim that throws doesn't start the wait again.
       val now = clock.now()
       val timer = waking.load()[key]
       var waited = false
@@ -817,7 +832,7 @@ internal class RealOutbox<E>(
         // One millisecond is the precision the stores keep
         val owedAt = latestOwed?.let { maxOf(sentAt, it + 1.milliseconds) } ?: sentAt
         delivered(head, result.getOrThrow(), sentAt, owedAt)
-        // An upper bound from here on. A row committed at once is not owed, and a later time on the
+        // An upper bound from here on. A row committed at once isn't owed, and a later time on the
         // next owed row does no harm.
         latestOwed = owedAt
         continue
@@ -872,9 +887,9 @@ internal class RealOutbox<E>(
    * A [liveHandle] commits the row first, even if the owner stops, and then one write marks it Sent
    * and committed, with no answer kept.
    *
-   * Otherwise, or when the live commit threw, the row is written owed: Sent and not committed, with
-   * the answer encoded on it and [owedAt] as its send time. After a live commit threw,
-   * [settleLater] commits again. An answer that fails to encode is reported, and the row keeps
+   * Otherwise, or when the live commit threw, this writes the row owed: Sent and not committed,
+   * with the answer encoded on it and [owedAt] as its send time. After a live commit threw,
+   * [settleLater] commits again. If the answer fails to encode, this reports it and the row keeps
    * [UNKNOWN_REPLY], so its commit runs with the answer unknown.
    */
   private suspend fun delivered(
@@ -953,7 +968,7 @@ internal class RealOutbox<E>(
   }
 
   /**
-   * The handle when it can take the outcome of a send on [key] at once: it is ready, and [owedKeys]
+   * The handle when it can take the outcome of a send on [key] at once: it's ready, and [owedKeys]
    * marks no owed row on [key], so nothing older has to settle first. The mark answers without a
    * store read.
    */
@@ -989,10 +1004,9 @@ internal class RealOutbox<E>(
   /**
    * Marks [key] as holding a row owed to the handle, then settles it if a handle is attached.
    *
-   * The order makes sure an owed row never waits for nothing. The caller wrote the row, and this
-   * marks the key and then reads the handle. [attach] sets the handle and then reads the store. So
-   * either this sees the handle and settles the row, or the attach's read finds the row and drains
-   * its key.
+   * The order makes sure no owed row is missed. The caller wrote the row, and this marks the key
+   * and then reads the handle. [attach] sets the handle and then reads the store. So either this
+   * sees the handle and settles the row, or the attach's read finds the row and drains its key.
    */
   private suspend fun owe(key: String) {
     owedKeys.update { it.adding(key) }
@@ -1026,8 +1040,8 @@ internal class RealOutbox<E>(
    * owed rows. It skips a key whose commit retry is due, for the reason [settleLater] gives.
    *
    * It runs on [key]'s drain lane, so no two settles of a key overlap, and no row on [key] becomes
-   * owed while it runs. A store call or commit that throws is reported, stops the key there and
-   * leaves it marked, so later rows wait until [settleLater] drains the key again.
+   * owed while it runs. When a store call or commit throws, this reports it, stops the key there
+   * and leaves it marked, so later rows wait until [settleLater] drains the key again.
    */
   private suspend fun settleKey(key: String) {
     val handle = attached.load() ?: return
@@ -1060,8 +1074,8 @@ internal class RealOutbox<E>(
         val took =
           commit(handle, row, decodeReply(handle, row), sentAt, expected = OutboxStatus.Sent)
             ?: return@withContext false
-        // The answer is cleared in the write that marks the row committed. A write that throws
-        // keeps the row owed with its answer for the next commit, after a pause.
+        // The write that marks the row committed also clears the answer. A write that throws keeps
+        // the row owed with its answer for the next commit, after a pause.
         val written =
           store.update(row.copy(committed = true, reply = null), expected = OutboxStatus.Sent)
         handle.owner.committed(row.id)
@@ -1072,7 +1086,7 @@ internal class RealOutbox<E>(
       } else if (row.status is OutboxStatus.Failed && !row.reverted) {
         onRow(row.id) {
           // The reverted mark and the revert are one step, as OutboxEntry.reverted requires. The
-          // step runs in the owner's scope, which the NonCancellable above does not cover.
+          // step runs in the owner's scope, which the NonCancellable above doesn't cover.
           withContext(NonCancellable) {
             // The row may have been retried or discarded since the read, and then this writes
             // nothing
@@ -1087,9 +1101,9 @@ internal class RealOutbox<E>(
     }
 
   /**
-   * The answer stored on [row], or null when it is unknown. It is unknown when [UNKNOWN_REPLY]
-   * stands in for one that failed to encode, which the send already reported, or when it does not
-   * decode, which this reports to [handle]'s handler.
+   * The answer stored on [row], or null when it's unknown. It's unknown when [UNKNOWN_REPLY] stands
+   * in for one that failed to encode, which the send already reported, or when it doesn't decode,
+   * which this reports to [handle]'s handler.
    */
   private fun decodeReply(handle: Attached<E>, row: OutboxEntry<E>): Delivery<*>? {
     val text = row.reply ?: return Delivery.Acknowledged
@@ -1111,8 +1125,8 @@ internal class RealOutbox<E>(
   }
 
   /**
-   * [RowOwner.commit] on [handle], and whether the handle took the row, or null when it threw. A
-   * throw is reported to the handle's handler, and the caller keeps the row owed.
+   * [RowOwner.commit] on [handle], and whether the handle took the row, or null when it threw. The
+   * handle's handler hears of a throw, and the caller keeps the row owed.
    */
   private suspend fun commit(
     handle: Attached<E>,
@@ -1128,12 +1142,11 @@ internal class RealOutbox<E>(
 
   /**
    * Fails [head] for good after [failure] ended its [attempts]th attempt. Handles that follow the
-   * attempt settle with [failure] when it is a [PermanentFailure], or else with a
-   * [PermanentFailure] caused by it, so a caller can branch on its type. The sender's handler hears
-   * [failure] once.
+   * attempt settle with [failure] when it's a [PermanentFailure], or else with a [PermanentFailure]
+   * caused by it, so a caller can branch on its type. The sender's handler hears [failure] once.
    *
-   * A [liveHandle] then reverts the row's change. Otherwise the row is written owed, and the handle
-   * reverts it in its turn among the key's owed rows.
+   * A [liveHandle] then reverts the row's change. Otherwise this writes the row owed, and the
+   * handle reverts it in its turn among the key's owed rows.
    */
   private suspend fun fail(head: OutboxEntry<E>, failure: Throwable, attempts: Int) {
     val status = OutboxStatus.Failed(failure.errorText())
@@ -1174,8 +1187,8 @@ internal class RealOutbox<E>(
 
   /**
    * The policy's wait after [failure] ended attempt [attempt], cut to [maxWait], or null to fail
-   * the row. A policy that throws is reported, and the row waits [POLICY_FAILURE_DELAY], so a
-   * broken policy never drops a change.
+   * the row. When the policy throws, the outbox reports it and the row waits
+   * [POLICY_FAILURE_DELAY], so a broken policy never drops a change.
    */
   private fun delayAfter(attempt: Int, failure: Throwable): Duration? {
     val delay =
@@ -1200,11 +1213,11 @@ internal class RealOutbox<E>(
     }
 
   /**
-   * Runs [block] as a step on row [id]'s key, where [retry] and [discard] run, and returns what it
-   * returned. A throw from [block] is rethrown here.
+   * Runs [block] as a step on row [id]'s key, where [retry] and [discard] run. It returns what
+   * [block] returned, or rethrows what it threw.
    *
-   * The step runs in the owner's scope. The owner's stop cancels a step that has not started, and
-   * this then throws a CancellationException, also to a caller that waits in NonCancellable. That
+   * The step runs in the owner's scope. The owner's stop cancels a step that hasn't started, and
+   * this then throws a CancellationException, even to a caller that waits in NonCancellable. That
    * exception also takes the place of a throw from [block] while the owner stops. A step that must
    * finish once it starts takes NonCancellable inside [block].
    */
@@ -1224,18 +1237,22 @@ internal class RealOutbox<E>(
   /**
    * Runs [block], the write that ends the attempt of the Sending row [id], and returns what it
    * returned. Once a send has ended, this write comes before the drain reads anything, and the
-   * owner's stop does not cut it off. So the owner's stop leaves a row Sending only when it comes
-   * after the row's claim and before its send has ended. A crash or a store that cannot write
-   * leaves one too, and the next drain sends it again with the same id. A row whose wait could not
-   * be written still waits while this outbox lives, since [writeWait] writes the wait again first.
+   * owner's stop doesn't cut it off. So the owner's stop leaves a row Sending only when it comes
+   * after the row's claim and before its send has ended.
+   *
+   * A crash or a store that can't write leaves one too, and the next drain sends it again with the
+   * same id. A row whose wait the store couldn't write still waits while this outbox lives, since
+   * [writeWait] writes the wait again first.
    *
    * While the owner lives, [block] runs as a step on the row's key through [onRow]. So a [retry]
    * never starts between the write and the settle of the row's handles, a handle the retry
    * registers hears only the new attempt, and a retry that read the row earlier never writes its
-   * old copy over this write. The owner's stop cancels a step that has not started, and the drain
-   * then runs [block] itself. That is safe because the drain owns a Sending row: [retry] and
-   * [discard] leave it as it is, no command starts after the stop, and a clear that discards the
-   * row fails the status check in the write.
+   * old copy over this write.
+   *
+   * The owner's stop cancels a step that hasn't started, and the drain then runs [block] itself.
+   * That's safe because the drain owns a Sending row: [retry] and [discard] leave it as it is, no
+   * command starts after the stop, and a clear that discards the row fails the status check in the
+   * write.
    */
   private suspend fun <R> endAttempt(id: EntryId, block: suspend () -> R): R =
     withContext(NonCancellable) {
@@ -1243,7 +1260,7 @@ internal class RealOutbox<E>(
       try {
         onRow(id) {
           started = true
-          // The step runs in the owner's scope, which the NonCancellable above does not cover
+          // The step runs in the owner's scope, which the NonCancellable above doesn't cover
           withContext(NonCancellable) { block() }
         }
       } catch (e: CancellationException) {
@@ -1290,7 +1307,7 @@ internal class RealOutbox<E>(
     dropTimer(key, timer)
   }
 
-  /** How many backoff timers this outbox holds. For tests, which cannot see a leak otherwise. */
+  /** How many backoff timers this outbox holds. For tests, which can't see a leak otherwise. */
   internal val timersHeld: Int
     get() = waking.load().size
 
@@ -1358,8 +1375,8 @@ private const val WHOLE_QUEUE = ""
 internal const val UNKNOWN_REPLY = "} unknown reply"
 
 /**
- * How many chars of a failure's text an entry keeps. A longer text is cut, so an error message
- * never makes a stored row too large to read back.
+ * How many chars of a failure's text an entry keeps. The outbox cuts a longer text, so an error
+ * message never makes a stored row too large to read back.
  */
 internal const val MAX_ERROR_CHARS = 16384
 
@@ -1390,7 +1407,7 @@ private val POLICY_FAILURE_DELAY = 1.minutes
  * `delay` follows a monotonic clock, which stops while an Android device sleeps, so this waits in
  * steps of at most [TIMER_STEP] and reads the clock after each. A deadline that passed during sleep
  * then fires within one step of waking. The steps add up to the time waited, so a clock set back
- * meanwhile cannot stretch the wait past [maxWait].
+ * meanwhile can't stretch the wait past [maxWait].
  */
 internal suspend fun awaitClock(
   clock: Clock,

@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 
 /**
- * Projects outstanding mutations over a confirmed base value. Create one with
+ * Shows the confirmed base value with the outstanding changes applied on top. Create one with
  * [DataScope.optimisticStore]. Use it directly or pass it to [DataScope.query] to expose reads,
  * saves and mutations through one [OptimisticDataQuery].
  *
@@ -29,39 +29,44 @@ import kotlinx.serialization.Serializable
  * or removal of the base value shows as it is. A permanently failed entry stays in [pending] for
  * retry or discard and no longer affects the visible value.
  *
- * Reads wait for the initial outbox snapshot. Pending changes survive overlapping fetches. After a
- * restart, durable entries rebuild the projection.
+ * Reads wait for the initial outbox snapshot. Pending changes survive overlapping fetches, and
+ * durable entries rebuild the visible value after a restart.
  *
- * A change this store did not make in this process, like one from before a restart, commits marked
- * stale, since a [DataQuery.save] there may have overlapped it. So the next check fetches the
- * server's value.
+ * When the store commits a change it didn't make in this process, like one from before a restart,
+ * it marks the value stale, since a [DataQuery.save] there may have overlapped the change. So the
+ * next check fetches the server's value.
  *
- * Keep the reducer pure and cheap. For acknowledgements without a replacement value, applying the
- * same mutation twice must give the same result. A restart between the base write and the commit
- * marker can repeat that write. A throwing reducer is reported and skipped. An unreadable reply
- * leaves an estimate on a stale record so the next fetch can reconcile it.
+ * `apply` must be cheap and have no side effects. For acknowledgements without a replacement value,
+ * applying the same change twice must give the same result, because a restart between the base
+ * write and the commit marker can repeat that write.
+ *
+ * When `apply` throws, the store reports it and skips the change. When a reply is unreadable, the
+ * store leaves an estimate on a stale record so the next fetch can reconcile it.
  */
 @SubclassOptInRequired(DelicateDataLayerApi::class)
 interface OptimisticQueryStore<T, M> : QueryStore<T>, Mutations<M> {
   /**
-   * Removes the truth and drops every change the server has not confirmed, so nothing sends later,
-   * as on logout. Once this returns, each value [data] computes lacks the dropped changes. A send
-   * already in flight may still reach the server, but its result is ignored and its handle settles
-   * Cancelled. A change still being stored is dropped once it is in. When a store write fails part
-   * way, this throws, and the changes dropped so far stay dropped.
+   * Clears the base value and drops every change the server hasn't confirmed, so nothing sends
+   * later. Use it on logout, for example. After this returns, every new value [data] computes
+   * leaves out the dropped changes.
+   *
+   * A send already in flight may still reach the server, but the store ignores its result and its
+   * handle settles Cancelled. If a change is still being inserted, the store drops it once its
+   * insert returns. When a store write fails partway, this throws, and the changes dropped so far
+   * stay dropped.
    */
   override suspend fun clear()
 }
 
 /**
- * A change the server has not confirmed yet. A failed change no longer shows in the store's data
- * until it is retried.
+ * A change the server hasn't confirmed yet. A failed change no longer shows in the store's data
+ * until it's retried.
  */
 data class PendingMutation<out M>(
   val id: EntryId,
   val mutation: M,
   val status: OutboxStatus.Unsettled,
-  /** Transient failures so far. */
+  /** Failed sends so far, the last one included when the change has failed. */
   val attempts: Int = 0,
   val lastError: String? = null,
   /** When the current backoff ends, or null when not backing off. */
@@ -71,7 +76,7 @@ data class PendingMutation<out M>(
 /**
  * One [OptimisticQueryStore] per key, all sharing one set of entries. Pass it as the store of a
  * [DataScope.keyed] query, and call [mutate] with the key. With [OutboxOrdering.Serial], entries
- * for one key send in order. Keys do not wait on each other.
+ * for one key send in order. Keys don't wait on each other.
  */
 @SubclassOptInRequired(DelicateDataLayerApi::class)
 interface OptimisticQueryStores<K : Any, T, M> :
@@ -90,17 +95,18 @@ interface Mutations<M> {
   /**
    * Show [mutation] immediately and queue it for delivery. An already computed value can still
    * arrive first. A failed insert, rejection, discard or supersession removes the change from the
-   * projection. [rejectKey] is checked during enqueue, so a duplicate can appear briefly.
+   * visible value. The outbox checks [rejectKey] during enqueue, so a duplicate can appear briefly.
    *
-   * [ordering] defaults to serial delivery. Independent lines must commute. Use supersession only
-   * for absolute assignments. With a sender that answers with a value, an ordering other than
-   * [OutboxOrdering.Serial] throws [IllegalArgumentException], stores nothing and leaves the data
-   * as it was.
+   * [ordering] defaults to serial delivery. Changes on independent lines must give the same result
+   * in either order. Use supersession only for absolute assignments.
    *
-   * Await [OutboxOperation.stored] for insertion or the returned operation for acknowledgement.
-   * Only persisted entries survive a restart. The handle succeeds once sent, fails once rejected
-   * for good or out of attempts, and settles Cancelled once the change is discarded or its data
-   * scope ends.
+   * When the sender can answer with a value, use [OutboxOrdering.Serial]. Any other ordering then
+   * throws [IllegalArgumentException], stores nothing and leaves the data as it was.
+   *
+   * Await [OutboxOperation.stored] for insertion or the returned operation for acknowledgement. The
+   * returned handle succeeds once the change is sent, fails once it's rejected for good or out of
+   * attempts, and settles Cancelled once it's discarded or its data scope ends. Only entries in a
+   * durable store survive a restart.
    */
   @IgnorableReturnValue
   fun mutate(
@@ -110,23 +116,25 @@ interface Mutations<M> {
   ): OutboxOperation
 
   /**
-   * Stored queued, sending and failed changes, oldest first. A mutation can appear in the projected
+   * Stored queued, sending and failed changes, oldest first. A mutation can appear in the visible
    * value before insertion and disappear from this list before local commit.
    */
   val pending: Flow<List<PendingMutation<M>>>
 
   /**
-   * Retry a failed change or end its backoff early. A retry resets the attempt count and restores
-   * the optimistic change. A failed requeue restores the previous state. If only the local commit
-   * is outstanding, the operation succeeds without sending again. The handle fails, and nothing
-   * changes, for an entry this store knows is another key's.
+   * Retry a failed change, or end the backoff of a queued one early. Retrying a failed change
+   * resets its attempt count and shows the change again. A failed requeue restores the previous
+   * state.
+   *
+   * If only the local commit is outstanding, the operation succeeds without sending again. If this
+   * store knows that the entry belongs to another key, the handle fails and nothing changes.
    */
   @IgnorableReturnValue fun retry(id: EntryId): Operation
 
   /**
-   * Drop a queued or failed change. Known changes leave the projection immediately. A failed
-   * discard restores the change. The handle fails, and nothing changes, for an entry this store
-   * knows is another key's.
+   * Drop a queued or failed change. Known changes leave the visible value immediately. A failed
+   * discard restores the change. If this store knows that the entry belongs to another key, the
+   * handle fails and nothing changes.
    */
   @IgnorableReturnValue fun discard(id: EntryId): Operation
 }
@@ -135,8 +143,8 @@ interface Mutations<M> {
 @SubclassOptInRequired(DelicateDataLayerApi::class)
 interface KeyedMutations<K : Any, M> {
   /**
-   * [OptimisticQueryStore.mutate] on [key]'s store, with [ordering] and [rejectKey] among [key]'s
-   * changes. So a reject key on one key never rejects a change on another.
+   * Calls [OptimisticQueryStore.mutate] on [key]'s store. [ordering] and [rejectKey] apply only
+   * among [key]'s changes, so a reject key on one key never rejects a change on another.
    */
   @IgnorableReturnValue
   fun mutate(
@@ -147,15 +155,15 @@ interface KeyedMutations<K : Any, M> {
   ): OutboxOperation
 
   /**
-   * [key]'s changes the server has not confirmed, oldest first, from stored entries only. A change
+   * [key]'s changes the server hasn't confirmed, oldest first, from stored entries only. A change
    * that [discard] or [OptimisticQueryStore.clear] dropped leaves the list at once.
    */
   fun pending(key: K): Flow<List<PendingMutation<M>>>
 
   /**
-   * How many changes across every key the server has not confirmed, for a sync badge. It counts
-   * stored entries only, and no sent change that waits for its commit. A change that [discard] or
-   * [OptimisticQueryStore.clear] dropped leaves the count at once.
+   * How many changes across every key the server hasn't confirmed, for a sync badge. It counts
+   * stored entries only and leaves out a sent change that waits for its commit. A change that
+   * [discard] or [OptimisticQueryStore.clear] dropped leaves the count at once.
    */
   val pendingCount: Flow<Int>
 

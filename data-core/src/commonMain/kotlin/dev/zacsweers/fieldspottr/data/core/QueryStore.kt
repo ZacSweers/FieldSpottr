@@ -24,7 +24,8 @@ import kotlinx.coroutines.flow.update
 data class Fetched<out T>(
   val value: T,
   /**
-   * When the value was fetched. Null when it never was, like local changes over an evicted truth.
+   * When the value was fetched, or null when it never was. That's so for local changes that remain
+   * after the base value was evicted, for example.
    */
   val fetchedAt: Instant?,
   /**
@@ -49,13 +50,13 @@ internal fun sameFetched(a: Fetched<*>?, b: Fetched<*>?): Boolean {
 }
 
 /**
- * Whether a store keeps what it holds when it gets a conditional write or clear. It gets the stored
- * value's fetch time, null when it was never fetched, and its invalidated flag. It is cheap and may
- * run more than once, like a `MutableStateFlow.update` transform.
+ * Returns true to keep the stored value during a conditional write or clear. It gets the stored
+ * value's fetch time, null when it was never fetched, and its invalidated flag. Keep it cheap,
+ * since it may run more than once, like a `MutableStateFlow.update` transform.
  */
 typealias KeepsStored = (storedAt: Instant?, invalidated: Boolean) -> Boolean
 
-/** Just the values, for readers that do not need the fetch time. */
+/** Just the values, for readers that don't need the fetch time. */
 fun <T> Flow<Fetched<T>?>.values(): Flow<T?> = map { it?.value }
 
 /**
@@ -71,7 +72,7 @@ fun <T> Flow<Fetched<T>?>.values(): Flow<T?> = map { it?.value }
  * whose data goes away fetches again at once, so two such keys would then evict and refetch each
  * other without end.
  *
- * A query calls its store one write at a time. Different queries do not coordinate, so a store over
+ * A query calls its store one write at a time. Different queries don't coordinate, so a store over
  * a shared resource, like a database, must handle concurrent calls.
  *
  * Calls run on the dispatcher of the query's data scope, usually `Dispatchers.Default`, so they
@@ -80,7 +81,7 @@ fun <T> Flow<Fetched<T>?>.values(): Flow<T?> = map { it?.value }
  * nothing.
  *
  * A store implements [data], [writeFetched], [clearFetched] and [invalidate]. [write] and [clear]
- * call the conditional forms with a [KeepsStored] that is always false, and the `write` and
+ * call the conditional forms with a [KeepsStored] that's always false, and the `write` and
  * `writeFetched` extensions that take a value and a time call [write] and [writeFetched].
  *
  * A wrapper built with `by` delegation forwards [write] and [clear] straight to the wrapped store.
@@ -90,7 +91,7 @@ fun <T> Flow<Fetched<T>?>.values(): Flow<T?> = map { it?.value }
 interface QueryStore<T> {
   /**
    * The stored value with its fetch time and flag, or null when nothing is stored. Each collection
-   * starts with what is stored then, so it shows every write that returned before it.
+   * starts with what's stored then, so it shows every write that returned before it.
    */
   val data: Flow<Fetched<T>?>
 
@@ -100,17 +101,17 @@ interface QueryStore<T> {
   }
 
   /**
-   * A conditional write. Stores [fetched] unless [keepsStored] says the stored value should stay.
-   * [keepsStored] is not called when nothing is stored.
+   * A conditional write that stores [fetched] unless [keepsStored] says the stored value should
+   * stay. When nothing is stored, it doesn't call [keepsStored].
    *
    * The check and the write are one update, like one transaction. So when two queries share a
    * store, a fetch that read the server first never replaces what a later fetch stored meanwhile.
    *
-   * A query's fetch writes with a real fetch time. It keeps only a stored value that is not
+   * A query's fetch writes with a real fetch time. It keeps only a stored value that isn't
    * invalidated and was fetched later than its own fetch but not ahead of the clock. So it replaces
    * a value that was never fetched, was invalidated, or has a fetch time ahead of the clock. A
    * fetch that started before an invalidate() call writes its value with the invalidated flag set,
-   * and also keeps a value fetched later that is already invalidated.
+   * and also keeps a value fetched later that's already invalidated.
    */
   suspend fun writeFetched(fetched: Fetched<T>, keepsStored: KeepsStored)
 
@@ -120,7 +121,7 @@ interface QueryStore<T> {
   }
 
   /**
-   * [writeFetched] for a value that is gone: removes the stored value unless [keepsStored] says it
+   * [writeFetched] for a value that's gone: removes the stored value unless [keepsStored] says it
    * should stay, in one update. A writer that shares the store, like an optimistic store whose
    * change deletes the value, uses it so it never removes what another writer stored meanwhile.
    */
@@ -141,9 +142,9 @@ interface QueryStore<T> {
     fun <T> inMemory(initial: Fetched<T>? = null): InMemoryQueryStore<T> = SingleValueStore(initial)
 
     /**
-     * A value per key held in memory, lost with the process. [maxEntries] caps the keys that nobody
-     * collects, as [InMemoryQueryStores] describes. A dropped key's query fetches again the next
-     * time it is collected.
+     * A value per key held in memory, lost with the process. [maxEntries] caps how many keys hold a
+     * value, as [InMemoryQueryStores] describes. A dropped key's query fetches again the next time
+     * it's collected.
      */
     fun <K : Any, T> inMemoryByKey(maxEntries: Int = Int.MAX_VALUE): InMemoryQueryStores<K, T> =
       InMemoryQueryStores(maxEntries)
@@ -151,8 +152,8 @@ interface QueryStore<T> {
     /**
      * A store from its parts, for a source of truth that merges a fetch instead of replacing it.
      *
-     * Each collection of [data] must start with what is stored then, as [QueryStore.data] says. So
-     * do not pass a copy that can lag the source, like one from `stateIn`.
+     * Each collection of [data] must start with what's stored then, as [QueryStore.data] says. So
+     * don't pass a copy that can lag the source, like one from `stateIn`.
      *
      * [write] serves [QueryStore.writeFetched] and [clear] serves [QueryStore.clearFetched]. Each
      * must check `keepsStored` and change the store in one update, as those describe.
@@ -183,7 +184,7 @@ interface QueryStore<T> {
   }
 }
 
-/** [QueryStore.write] of [value], fetched at [fetchedAt], or never fetched when that is null. */
+/** [QueryStore.write] of [value], fetched at [fetchedAt], or never fetched when that's null. */
 suspend fun <T> QueryStore<T>.write(value: T, fetchedAt: Instant?) {
   write(Fetched(value, fetchedAt))
 }
@@ -209,10 +210,12 @@ sealed class InMemoryQueryStore<T> : QueryStore<T> {
 
   /**
    * Changes the stored value in place, such as for an optimistic edit. [transform] may run more
-   * than once, as with [MutableStateFlow.update]. The change skips the query's ordering, so a fetch
-   * already in flight can replace it. Inside a [DataQuery.save] block it runs in the query's order,
-   * so an estimate stored there shows until the save's answer replaces it. In a store from
-   * [QueryStore.inMemoryByKey], a change that stores a value counts toward the cap, like a write.
+   * than once, as with [MutableStateFlow.update]. In a store from [QueryStore.inMemoryByKey], a
+   * change that stores a value counts toward the cap, like a write.
+   *
+   * The change skips the query's ordering, so a fetch already in flight can replace it. Inside a
+   * [DataQuery.save] block it runs in the query's order, so an estimate stored there shows until
+   * the save's answer replaces it.
    */
   abstract fun update(transform: (Fetched<T>?) -> Fetched<T>?)
 
@@ -255,13 +258,14 @@ private class SingleValueStore<T>(initial: Fetched<T>?) : InMemoryQueryStore<T>(
  * In-memory stores for many keys, from [QueryStore.inMemoryByKey]. Every key's value lives in one
  * map, and each store is a view of its key, so stores for one key always agree.
  *
- * [maxEntries] caps the keys that nobody collects. A key counts as collected while anything
- * collects its store's `data`, like a query with a collector or a direct reader. Such a key is
- * never dropped, so while more keys are collected than the cap allows, the store holds them all and
- * goes over it. When a write or a leaving collector puts the store over the cap, it drops keys
- * nobody collects until it is back under it, one never fetched first, then the key fetched longest
- * ago. The value and the count of collectors per key live in one state, so a write and a collector
- * that comes or goes never race.
+ * [maxEntries] caps how many keys hold a value. When a write or a leaving collector finds the store
+ * over the cap, it drops keys nobody collects until the store is back within it. Keys never fetched
+ * go first, then the key fetched longest ago.
+ *
+ * The store never drops a collected key or the key it just wrote, so it can go over the cap. A key
+ * counts as collected while anything collects its store's `data`, like a query with a collector or
+ * a direct reader. The value and the count of collectors per key live in one state, so a write and
+ * a collector that comes or goes never race.
  */
 class InMemoryQueryStores<K : Any, T> internal constructor(private val maxEntries: Int) :
   (K) -> InMemoryQueryStore<T> {
@@ -305,8 +309,9 @@ class InMemoryQueryStores<K : Any, T> internal constructor(private val maxEntrie
   }
 
   /**
-   * These values with keys nobody collects dropped, the one fetched longest ago or never first,
-   * until no more than [maxEntries] keys hold a value or only collected keys and [kept] are left.
+   * These values, with keys nobody collects dropped until no more than [maxEntries] keys hold a
+   * value or only collected keys and [kept] are left. Keys never fetched go first, then the key
+   * fetched longest ago.
    */
   private fun KeyedValues<K, T>.capped(kept: K?): KeyedValues<K, T> {
     if (values.size <= maxEntries) {

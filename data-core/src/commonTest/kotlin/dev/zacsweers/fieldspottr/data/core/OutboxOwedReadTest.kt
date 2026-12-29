@@ -111,7 +111,7 @@ class OutboxOwedReadTest {
   private suspend fun TestScope.olderRejectedNewerOwed(
     store: OptimisticQueryStore<Boolean, Flag>
   ): Pair<OutboxOperation, OutboxOperation> {
-    // The handle reads the owed rows, so it is ready
+    // The handle reads the owed rows, so it's ready
     runCurrent()
     val older = store.mutate(Flag(true))
     runCurrent()
@@ -327,7 +327,7 @@ class OutboxOwedReadTest {
       assertThat(saved.status).isEqualTo(OutboxStatus.Sent)
       assertThat(saved.committed).isFalse()
 
-      // The next owner commits the row and does not send it again
+      // The next owner commits the row and doesn't send it again
       val _ =
         DataScope.Factory(onFailure = failures, online = MutableStateFlow(true), clock = FROZEN)
           .create(backgroundScope, setOf(sender))
@@ -350,7 +350,7 @@ class OutboxOwedReadTest {
     val sender = gatedSender(gate, attempts)
     try {
       val outbox = dataScope(sender).outbox(Rows)
-      // The handle reads the owed rows, so it is ready
+      // The handle reads the owed rows, so it's ready
       runCurrent()
       val handle = outbox.enqueue("a", key = "k")
       runCurrent()
@@ -436,7 +436,7 @@ class OutboxOwedReadTest {
 
   /**
    * Drains one Queued row through a store whose [held] call waits in NonCancellable, as a store
-   * that does not check for cancellation does. The claim waits after its write. The owner stops
+   * that doesn't check for cancellation does. The claim waits after its write. The owner stops
    * while the call waits, and then the call returns. Returns the row's id and the ids the sender
    * was called with.
    */
@@ -548,7 +548,7 @@ class OutboxOwedReadTest {
       }
     try {
       val outbox = dataScope(sender).outbox(Rows, revert = revert)
-      // The handle reads the owed rows, so it is ready
+      // The handle reads the owed rows, so it's ready
       runCurrent()
       val handle = outbox.enqueue("a", key = "k")
       runCurrent()
@@ -611,7 +611,7 @@ class OutboxOwedReadTest {
     try {
       // One failed write leaves the first change owed, and the second waits behind it
       val store = flags(failingWrites = 1)
-      // The handle reads the owed rows, so it is ready
+      // The handle reads the owed rows, so it's ready
       runCurrent()
       val first = store.mutate(Flag(false))
       runCurrent()
@@ -731,7 +731,7 @@ class OutboxOwedReadTest {
           }
         }
       val outbox = dataScope(sender).outbox(Rows)
-      // The handle reads the owed rows, so it is ready
+      // The handle reads the owed rows, so it's ready
       runCurrent()
       val handle = outbox.enqueue("a", key = "k")
       runCurrent()
@@ -811,8 +811,8 @@ class OutboxOwedReadTest {
 
   /**
    * A sender over [textRows] that records each attempt in [attempts], then waits for [gate] where
-   * the owner's stop cannot cut the wait off, and then returns. So a send can return after its
-   * owner stopped.
+   * the owner's stop can't cut the wait off, and then returns. So a send can return after its owner
+   * stopped.
    */
   private fun gatedSender(gate: CompletableDeferred<Unit>, attempts: MutableList<EntryId>) =
     Rows.sender(store = textRows) { _, id ->
@@ -871,7 +871,7 @@ class OutboxOwedReadTest {
     /** Runs before the next read of one key's owed rows. */
     @Volatile var nextKeyRead: (suspend () -> Unit)? = null
 
-    /** Whether every read of one key's owed rows throws, until it is cleared. */
+    /** Whether every read of one key's owed rows throws, until it's cleared. */
     @Volatile var failKeyReads = false
 
     /** Runs before the next write that updates a row. */
@@ -904,7 +904,7 @@ class OutboxOwedReadTest {
       return rows.owed(key)
     }
 
-    /** Row [id] as stored now. Fails if it is gone. */
+    /** Row [id] as stored now. Fails if it's gone. */
     suspend fun row(id: EntryId): OutboxEntry<E> =
       checkNotNull(rows.entry(id).first()) { "${id.value} is gone" }
   }

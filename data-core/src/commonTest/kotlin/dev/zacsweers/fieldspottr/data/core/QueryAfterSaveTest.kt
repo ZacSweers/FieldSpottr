@@ -721,7 +721,7 @@ class QueryAfterSaveTest {
     assertThat(save.assertFailed<AfterSaveException>().cause)
       .isNotNull()
       .isInstanceOf<IllegalStateException>()
-    // The later save was not harmed, and its follow-up ran once the first had ended
+    // The later save wasn't harmed, and its follow-up ran once the first had ended
     checkNotNull(later).assertSucceeded()
     assertThat(query.stored()).isEqualTo("b")
   }

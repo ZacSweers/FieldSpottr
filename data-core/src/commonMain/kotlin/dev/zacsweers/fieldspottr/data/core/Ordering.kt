@@ -10,7 +10,7 @@ sealed interface Ordering {
   /**
    * One at a time per [key], while other keys run alongside. Use an entity's id, so its writes keep
    * their order and never wait on another entity's. [onPrevious] says what this command does to
-   * commands on the key that chose the same mode and have not finished.
+   * commands on the key that chose the same mode and haven't finished.
    */
   data class Keyed(val key: Any, val onPrevious: OnPrevious = OnPrevious.Wait) : Ordering
 
@@ -28,21 +28,21 @@ enum class OnPrevious {
    */
   Wait,
   /**
-   * Replaces the ones that have not started yet and waits for one that has, so only the newest
+   * Replaces the ones that haven't started yet and waits for one that has, so only the newest
    * queued command runs.
    */
   Supersede,
   /**
-   * Cancels them whether they are queued or running. Suits a refresh or a search, where only the
+   * Cancels them whether they're queued or running. Suits a refresh or a search, where only the
    * newest request matters.
    */
   Cancel,
 }
 
 /**
- * Delivery order within an outbox, or within one key of an optimistic store set. Independent lines
- * can be delivered in either order. Use them only for commuting changes. A request already sent to
- * a server cannot be cancelled reliably.
+ * Delivery order within an outbox, or within one key of an optimistic store set. The outbox can
+ * deliver independent lines in either order, so use them only for changes that give the same result
+ * both ways. A request already sent to a server can't be cancelled reliably.
  */
 sealed interface OutboxOrdering {
   /** Queue in call order on the default line. Required for replacement replies. */
@@ -52,9 +52,11 @@ sealed interface OutboxOrdering {
   data class Keyed(val key: String) : OutboxOrdering
 
   /**
-   * Once stored, discard the previous waiting superseding entry on [key]. A send in progress
-   * finishes first. Supersession is tracked in memory, so entries from a previous process may send.
-   * Use it for absolute values, like setting a flag. A superseded increment is lost.
+   * Once this entry is stored, discard the previous waiting superseding entry on [key]. A send in
+   * progress finishes first. The outbox tracks supersession in memory, so entries from a previous
+   * process may send.
+   *
+   * Use it for absolute values, like setting a flag, since a superseded increment is lost.
    */
   data class Supersede(val key: String) : OutboxOrdering
 

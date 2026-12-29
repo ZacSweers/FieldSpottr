@@ -5,15 +5,15 @@ package dev.zacsweers.fieldspottr.data.core
 import kotlin.time.Instant
 
 /**
- * Hears the commands of one [ActionRunner], which takes it when it is built.
+ * Hears the commands of one [ActionRunner], which takes it when it's built.
  *
  * Callbacks run on the thread where the event happens, which can be the caller's thread or any
  * thread of the scope that runs the work. So a listener must be safe to call from any thread, must
  * return fast and must never block. Events from two threads can arrive in either order.
  *
- * A callback that throws does not stop the runner, query or outbox it listens to. The exception
- * goes to the `CoroutineExceptionHandler` of the scope that runs the work, or else to the
- * platform's uncaught exception handler.
+ * A callback that throws doesn't stop the runner, query or outbox it listens to. The exception goes
+ * to the `CoroutineExceptionHandler` of the scope that runs the work, or else to the platform's
+ * uncaught exception handler.
  */
 interface ActionListener {
   /**
@@ -35,12 +35,15 @@ interface ActionListener {
 }
 
 /**
- * Hears one [DataQuery], which takes it when it is built. Its callbacks follow the rules in
- * [ActionListener]. A query runs its checks, fetches, invalidations and saves one at a time as
- * commands, and reports each one as [ActionListener] describes. The command of a save with an
- * `afterSave` ends after that has run, so the next command can start before it ends. A fetch
- * reports between the start and the end of its command. A forced fetch that a newer one replaced
- * ends `Cancelled` in [commandEnd], while its handle follows the newer fetch.
+ * Hears one [DataQuery], which takes it when it's built. Its callbacks follow the rules in
+ * [ActionListener].
+ *
+ * A query runs its checks, fetches, invalidations and saves one at a time as commands, and reports
+ * each one as [ActionListener] describes. The command of a save with an `afterSave` ends after that
+ * block has run, so the next command can start before it ends.
+ *
+ * A fetch reports between the start and the end of its command. A forced fetch that a newer one
+ * replaced ends `Cancelled` in [commandEnd], while its handle follows the newer fetch.
  */
 interface QueryListener : ActionListener {
   /**
@@ -53,17 +56,18 @@ interface QueryListener : ActionListener {
   fun fetchEnd(outcome: FetchOutcome) {}
 
   /**
-   * A failed fetch that the query started on its own opened a hold-off. The query starts no fetch
-   * on its own before [until]. A null [until] means the retry policy declined the failure, so the
-   * hold-off lasts until a requested fetch or a save succeeds.
+   * A fetch that the query started on its own failed, and a hold-off began. The query starts no
+   * other fetch on its own before [until]. A null [until] means the retry policy declined the
+   * failure, so the hold-off lasts until a requested fetch or a save succeeds.
    */
   fun holdOffStart(until: Instant?) {}
 
   /** How a fetch ended. */
   enum class FetchOutcome {
     /**
-     * The fetch wrote its value to the store, also one marked stale after a newer `invalidate()`
-     * call. A store that holds a newer value keeps it, as [QueryStore.writeFetched] describes.
+     * The fetch wrote its value to the store. That includes a value marked stale after a newer
+     * `invalidate()` call. A store that holds a newer value keeps it, as [QueryStore.writeFetched]
+     * describes.
      */
     Stored,
 
@@ -90,10 +94,12 @@ interface QueryListener : ActionListener {
 }
 
 /**
- * Hears one outbox. Entries on one key send one at a time. An entry stored before this data scope
- * was created reports no [entryQueued]. An entry that [OptimisticQueryStore.clear] drops before its
- * commit reports no [entryCommitted], and its [sendEnd] tells only how the send ended. Its
- * callbacks follow the rules in [ActionListener].
+ * Hears one outbox. Its callbacks follow the rules in [ActionListener], and entries on one key send
+ * one at a time.
+ *
+ * Some entries skip a callback. An entry stored before this data scope was created reports no
+ * [entryQueued]. An entry that [OptimisticQueryStore.clear] drops before its commit reports no
+ * [entryCommitted], and its [sendEnd] tells only how the send ended.
  */
 interface OutboxListener {
   /**

@@ -11,7 +11,7 @@ import kotlin.time.Instant
  * A staleness rule that an owner adds on top of a query's freshness, like the one
  * [KeyedDataQueries.invalidateAll] sets for every key. The query tells it when each fetch starts
  * and when one writes, so the rule can tell fetches made after the mark from those made before it.
- * The query asks it only about values that have a fetch time and are not invalidated, since the
+ * The query asks it only about values that have a fetch time and aren't invalidated, since the
  * others are stale anyway.
  *
  * The query also tells it when a stale mark of the store fails, like after a save whose answer was

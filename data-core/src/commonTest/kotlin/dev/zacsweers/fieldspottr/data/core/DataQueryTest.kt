@@ -137,7 +137,7 @@ class DataQueryTest {
 
     backgroundScope.launch { query.dataAutoFetch.collect {} }
     query.dataAutoFetch.first { it?.value == 1 }
-    // Lets the collector see the value. A value cleared before it does is conflated away.
+    // Lets the collector see the value. The flow conflates away a value cleared before that.
     testScheduler.runCurrent()
     stored.value = null
     // Waits on the store itself, so only the running collector can have started the fetch
@@ -764,7 +764,7 @@ class DataQueryTest {
     finishWrite.complete(Unit)
     testScheduler.runCurrent()
 
-    // The emptied store is checked once the write in flight is done, and fetches again
+    // The watcher checks the emptied store once the write in flight is done, and fetches again
     assertThat(counting.callCount).isEqualTo(2)
     assertThat(state.value?.value).isEqualTo(2)
   }
@@ -1056,7 +1056,7 @@ class DataQueryTest {
     query.invalidate().awaitFailed<IllegalStateException>()
     data.actionFailures.take()
     failMarks = false
-    // Another writer stores a value after the failed mark. It is old enough that a check fetches.
+    // Another writer stores a value after the failed mark. It's old enough that a check fetches.
     val answer = Fetched(5, START - 90.minutes)
     backing.write(answer)
 
@@ -1230,7 +1230,7 @@ class DataQueryTest {
 
     backgroundScope.launch { query.dataAutoFetch.collect {} }
     testScheduler.runCurrent()
-    // Offline does not skip the fetch, so a first load fails fast
+    // Offline doesn't skip the fetch, so a first load fails fast
     assertThat(fetch.callCount).isEqualTo(1)
     assertThat(query.status.value).isInstanceOf<FetchStatus.Failed>()
 
@@ -1777,7 +1777,7 @@ class DataQueryTest {
     assertThat(data.fetchFailures.take()).containsExactly(offline)
     assertThat(query.status.value).isEqualTo(FetchStatus.Failed(offline))
     assertThat(data.actionFailures.take().single()).isInstanceOf<NotImplementedError>()
-    // No hold-off was recorded, so the next collector fetches at once
+    // The query recorded no hold-off, so the next collector fetches at once
     assertThat(collectOnce(query)).isEqualTo(2)
   }
 

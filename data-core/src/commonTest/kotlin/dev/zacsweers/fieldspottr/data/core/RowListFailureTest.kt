@@ -33,7 +33,7 @@ import kotlinx.coroutines.test.runTest
 
 /**
  * A query over a store whose data has emitted no value yet, like an optimistic store whose outbox
- * cannot list its rows. An unforced check waits for that value. A forced request does not.
+ * can't list its rows. An unforced check waits for that value. A forced request doesn't.
  */
 class RowListFailureTest {
   private val stores = RowListFailureOutboxStores()

@@ -28,19 +28,19 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 
-/** How many keys still hold a query. For tests, which cannot see eviction any other way. */
+/** How many keys still hold a query. For tests, which can't see eviction any other way. */
 internal val KeyedDataQueries<*, *>.keysHeld: Int
   get() = (this as RealKeyedDataQueries<*, *>).keysHeld
 
-/** How many keys have a hold-off record. For tests, which cannot see the records any other way. */
+/** How many keys have a hold-off record. For tests, which can't see the records any other way. */
 internal val KeyedDataQueries<*, *>.holdOffsHeld: Int
   get() = (this as RealKeyedDataQueries<*, *>).holdOffsHeld
 
-/** How many keys the newest invalidateAll() remembers. For tests, which cannot see the set. */
+/** How many keys the newest invalidateAll() remembers. For tests, which can't see the set. */
 internal val KeyedDataQueries<*, *>.keysRemembered: Int
   get() = (this as RealKeyedDataQueries<*, *>).keysRemembered
 
-/** How many keys owe a stale mark that failed. For tests, which cannot see the set. */
+/** How many keys owe a stale mark that failed. For tests, which can't see the set. */
 internal val KeyedDataQueries<*, *>.keysOwingMarks: Int
   get() = (this as RealKeyedDataQueries<*, *>).keysOwingMarks
 
@@ -206,11 +206,12 @@ internal class RealKeyedDataQueries<K : Any, T>(
   /**
    * [key]'s view of [allInvalidated]. Until a fetch that started after the newest call writes, the
    * key's data counts as stale when it was fetched at or before the call's time, or when that time
-   * is ahead of the clock, since a clock set back cannot order the two. A fetch that started after
-   * the call and writes a value that this time rule still reads as stale, which only a clock set
-   * back or a tie can cause, is remembered. From then on the key's data is judged by freshness
-   * alone. So the set remembers no keys while the clock moves forward. Before the first call,
-   * fetches take no tickets and nothing is tracked.
+   * is ahead of the clock, since a clock set back can't order the two. Before the first call,
+   * fetches take no tickets and the set tracks nothing.
+   *
+   * A fetch that started after the call can write a value that this time rule still reads as stale,
+   * which only a clock set back or a tie can cause. The set then remembers the key, and from then
+   * on freshness alone judges its data. So the set remembers no keys while the clock moves forward.
    *
    * The set remembers at most [MAX_REMEMBERED_KEYS] keys. When a new one would pass that cap, it
    * forgets the key remembered longest ago, and the time rule applies to that key again. So its
@@ -293,12 +294,13 @@ internal class RealKeyedDataQueries<K : Any, T>(
   }
 
   /**
-   * [key]'s hold-off record in [holdOffs]. A cleared record leaves the map, and every read or write
-   * drops the records of all keys that are expired, so keys that fail and are never fetched again
-   * do not stay for the life of the process. Only [key]'s own record is also dropped when a clock
-   * set back makes it spent. A record that another key stored while a slow policy ran must survive
-   * the sweep. Declined records are never spent, so [HoldOffs] keeps at most
-   * [MAX_DECLINED_HOLD_OFFS] of them.
+   * [key]'s hold-off record in [holdOffs]. A cleared record leaves the map. Every read or write
+   * also drops the expired records of all keys, so keys that fail and are never fetched again don't
+   * stay for the life of the process.
+   *
+   * Only [key]'s own record also goes when a clock set back makes it spent. A record that another
+   * key stored while a slow policy ran must survive the sweep. Declined records are never spent, so
+   * [HoldOffs] keeps at most [MAX_DECLINED_HOLD_OFFS] of them.
    */
   private inner class KeyHoldOff(private val key: K) : FetchHoldOff() {
     override fun load(now: Instant): HoldOff? {
@@ -321,10 +323,12 @@ internal class RealKeyedDataQueries<K : Any, T>(
 
 /**
  * A keyed set's hold-off records. [windows] holds the records with a window, which time prunes.
- * [declined] holds the records whose policy declined, oldest decline first. Time never prunes
- * those, so a new one past [MAX_DECLINED_HOLD_OFFS] drops the one declined longest ago. That key's
- * next check fetches on its own once more, and a failure it then declines records it again. A key
- * is in at most one of the two maps.
+ * [declined] holds the records whose policy declined, oldest decline first. A key is in at most one
+ * of the two maps.
+ *
+ * Time never prunes the declined records, so a new one past [MAX_DECLINED_HOLD_OFFS] drops the one
+ * declined longest ago. That key's next check fetches on its own once more, and a failure it then
+ * declines records it again.
  */
 private class HoldOffs<K>(
   val windows: PersistentMap<K, HoldOff> = persistentHashMapOf(),
@@ -403,7 +407,7 @@ private class KeyEntry<T>(
   build: (QueryHolds) -> RealDataQuery<T>,
   private val onDropped: (KeyEntry<T>) -> Unit,
 ) : QueryHolds {
-  // The creator owns the first hold. Once the count reaches zero the entry cannot be revived.
+  // The creator owns the first hold. Once the count reaches zero the entry can't be revived.
   private val holds = AtomicInt(1)
   val query = build(this)
 

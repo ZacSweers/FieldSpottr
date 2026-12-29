@@ -32,9 +32,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * The rules every [OutboxStore] keeps, so an outbox behaves the same over any of them. A store
- * implementation runs these by subclassing this in a test source set, like a store over its own
- * table or file.
+ * The rules every [OutboxStore] keeps, so an outbox behaves the same over any of them. To check a
+ * store of your own, like one over a table or a file, subclass this in a test source set.
  *
  * A store that outlives the process also overrides [reopen], so the contract checks that every row
  * reads the same after a restart.
@@ -75,7 +74,7 @@ abstract class OutboxStoreContract {
   protected abstract suspend fun TestScope.clearAll(store: OutboxStore<String>)
 
   /**
-   * Stores a Queued row on [key] in [store] whose payload the store cannot decode, like one written
+   * Stores a Queued row on [key] in [store] whose payload the store can't decode, like one written
    * before its payload class changed, and returns its id. Null for a store that keeps payloads as
    * objects, which skips the checks for such rows.
    */
@@ -417,7 +416,7 @@ abstract class OutboxStoreContract {
       assertTrue(store.update(row.copy(status = OutboxStatus.Sent), OutboxStatus.Queued))
     }
 
-    // Oldest first, and the queued d is not owed
+    // Oldest first, and the queued d isn't owed
     assertEquals(listOf("a", "c"), store.owed("k").map { it.payload })
     assertEquals(listOf("b"), store.owed("j").map { it.payload })
     assertEquals(emptyList(), store.owed("none"))

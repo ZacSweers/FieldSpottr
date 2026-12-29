@@ -81,7 +81,7 @@ class ActionRunnerTest {
       release.complete(Unit)
       assertThat(first.await()).isEqualTo(OperationState.Cancelled)
       assertThat(second.await()).isEqualTo(OperationState.Succeeded)
-      // Cancellation is not a failure, so the failure handler hears nothing
+      // Cancellation isn't a failure, so the failure handler hears nothing
       data.actionFailures.assertNone()
     }
 

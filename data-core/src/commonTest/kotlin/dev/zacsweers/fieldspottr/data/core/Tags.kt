@@ -21,7 +21,7 @@ internal fun addOnce(current: List<String>?, add: Add): List<String> {
 }
 
 /**
- * Appends the tag, which is not idempotent, so a change a view applied twice shows. A store reports
+ * Appends the tag, which isn't idempotent, so a change a view applied twice shows. A store reports
  * such an apply once per set, which the tests that use it expect.
  */
 internal fun append(current: List<String>?, add: Add): List<String> = current.orEmpty() + add.tag

@@ -41,7 +41,7 @@ class QueryGroupThreadsTest {
     runRounds(waitForFetches = Duration.ZERO)
   }
 
-  /** Requests take up to a few milliseconds, so some land within the wait and some do not. */
+  /** Requests take up to a few milliseconds, so some land within the wait and some don't. */
   @Test
   fun `random work of a group whose writes wait for fetches never counts a change twice`() {
     runRounds(waitForFetches = 1.milliseconds)

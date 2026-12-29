@@ -115,7 +115,7 @@ class DataStoreOutboxStoreTest : OutboxStoreContract() {
   }
 
   // DataStore allows one active instance per file. It lets go of the file once its scope has
-  // finished, which a cancel alone does not wait for.
+  // finished, which a cancel alone doesn't wait for.
   override suspend fun TestScope.reopen(store: OutboxStore<String>): OutboxStore<String> {
     dataStoreJob.cancelAndJoin()
     return openStore()
@@ -318,7 +318,7 @@ class OutboxStoresClearAllTest {
     }
 }
 
-/** [UndecodableRows], which both durable stores use to hand on rows that do not decode. */
+/** [UndecodableRows], which both durable stores use to hand on rows that don't decode. */
 class UndecodableRowsTest {
   @Test
   fun `a listener that throws still hears every waiting row`() {

@@ -18,9 +18,9 @@ import kotlinx.coroutines.flow.flow
  *
  * [holdNextRead] holds the next collection of [data] that starts, and only that one, until
  * [release]. [HeldRead.BeforeSubscribe] holds it before it collects [delegate], so a store that
- * counts its collectors does not count it yet. [HeldRead.AfterFirstValue] holds it after it read
- * its first value from [delegate] and before it emits that value, so it delivers a value that may
- * be old by then.
+ * counts its collectors doesn't count it yet. [HeldRead.AfterFirstValue] holds it after it read its
+ * first value from [delegate] and before it emits that value, so it delivers a value that may be
+ * old by then.
  */
 @OptIn(ExperimentalAtomicApi::class)
 class HeldStoreReadQueryStore<T>(val delegate: QueryStore<T>) : QueryStore<T> by delegate {

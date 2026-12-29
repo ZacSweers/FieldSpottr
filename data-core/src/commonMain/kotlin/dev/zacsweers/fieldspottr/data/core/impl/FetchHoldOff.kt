@@ -12,10 +12,12 @@ import kotlin.time.Instant
 /**
  * How many fetches the query started on its own failed in a row, the [window] the last one opened,
  * when the next fetch may start, and whether the last failure happened while offline. [keep] is the
- * policy's longest wait, as [HoldOffWindow.keep] describes. A [declined] record is one whose policy
- * declined the last failure. It holds off until a success clears it, so its [window], [keep] and
- * [until] mean nothing. [cause] is what the last failure it counted threw, for a query built while
- * the record still holds off, which has no status of its own to show yet.
+ * policy's longest wait, as [HoldOffWindow.keep] describes. [cause] is what the last failure it
+ * counted threw, for a query built while the record still holds off, which has no status of its own
+ * to show yet.
+ *
+ * A [declined] record is one whose policy declined the last failure. It holds off until a success
+ * clears it, so its [window], [keep] and [until] mean nothing.
  */
 internal class HoldOff(
   val failures: Int,
@@ -27,11 +29,13 @@ internal class HoldOff(
   val declined: Boolean = false,
 ) {
   /**
-   * Whether this record no longer matters at [now]. That is so once its window ended more than
-   * [keep] ago, so a failure after that starts the count again at 1. It is also so when [until]
-   * lies further ahead of [now] than the window itself, which only a clock set back can cause, so
-   * the record never holds longer than its window. A keyed set so keeps records only for keys that
-   * failed within about one window plus [keep]. A [declined] record is never spent.
+   * Whether this record no longer matters at [now]. That's so once its window ended more than
+   * [keep] ago, and a failure after that starts the count again at 1. It's also so when [until]
+   * lies further ahead of [now] than the window itself, which only a clock set back can cause. That
+   * way the record never holds longer than its window.
+   *
+   * A keyed set thus keeps records only for keys that failed within about one window plus [keep]. A
+   * [declined] record is never spent.
    */
   fun isSpent(now: Instant): Boolean = !declined && (now - until > keep || until - now > window)
 }
@@ -44,18 +48,21 @@ internal class HoldOff(
 internal class HoldOffWindow(val length: Duration, val keep: Duration)
 
 /**
- * When a query's fetches that it starts on its own may run again after they failed. Each failure in
+ * When the fetches that a query starts on its own may run again after they failed. Each failure in
  * a row opens the window [holdOffWindow] gives for it, and a success clears it. Nothing retries
- * when the window ends. The next collector or reconnect does. When the policy declines a failure,
- * the record holds off until a success clears it. A spent record, as [HoldOff.isSpent] describes,
- * counts as cleared, and subclasses drop such records when they read or write.
+ * when the window ends. The next collector or reconnect does.
  *
- * A query writes it only from commands on its own key, so one call at a time. It also reads it once
- * when it is built, for its first status, which a keyed set's records allow from any thread.
- * Subclasses decide where the record lives, like a keyed set's map that outlives each key's query.
+ * When the policy declines a failure, the record holds off until a success clears it. A spent
+ * record, as [HoldOff.isSpent] describes, counts as cleared, and subclasses drop such records when
+ * they read or write.
+ *
+ * A query writes the record only from commands on its own key, so one call at a time. It also reads
+ * the record once when it's built, for its first status, which a keyed set's records allow from any
+ * thread. Subclasses decide where the record lives, like a keyed set's map that outlives each key's
+ * query.
  */
 internal abstract class FetchHoldOff {
-  /** The record that is not spent at [now], or null. */
+  /** The record that isn't spent at [now], or null. */
   protected abstract fun load(now: Instant): HoldOff?
 
   /** Replaces the record with [next], or clears it when null. */
@@ -76,10 +83,10 @@ internal abstract class FetchHoldOff {
     load(now)?.let { it.declined && it.holds(now, online) } == true
 
   /**
-   * What the last failure the record counted threw, while the record still makes a fetch the query
-   * starts on its own wait at [now], as [holdsOff] decides. Null once nothing holds off, since the
+   * The last failure the record counted, while the record still holds back the fetches the query
+   * starts on its own at [now], as [holdsOff] decides. Null once nothing holds them back, since the
    * next check fetches then and shows its own outcome. It loads the record once, so the decision
-   * and the cause come from one record, also when another key's eviction drops it in a keyed set.
+   * and the cause come from one record, even when another key's eviction drops it in a keyed set.
    */
   fun heldFailure(now: Instant, online: Boolean): Throwable? =
     load(now)?.takeIf { it.holds(now, online) }?.cause
@@ -95,11 +102,12 @@ internal abstract class FetchHoldOff {
   }
 
   /**
-   * Records a failure at [now] that threw [cause], made while [offline] or not. [window] gives the
-   * hold-off for the count of failures in a row, this one included, or null when the policy
-   * declines it. The count goes on from a declined record, which only a failure made offline or a
-   * dropped keyed record lets a fetch the query starts on its own reach. When [window] throws,
-   * nothing is recorded. Returns the record it stored.
+   * Records a failure at [now] that threw [cause], made while [offline] or not, and returns the
+   * record it stored. [window] gives the hold-off for the count of failures in a row, this one
+   * included, or null when the policy declines it. When [window] throws, this records nothing.
+   *
+   * The count goes on from a declined record. Only a failure made offline or a dropped keyed record
+   * lets a fetch the query starts on its own reach one.
    */
   fun failed(
     now: Instant,
@@ -127,7 +135,7 @@ internal abstract class FetchHoldOff {
   }
 
   companion object {
-    /** A record of its own, for a query that is not part of a keyed set. */
+    /** A record of its own, for a query that isn't part of a keyed set. */
     fun inMemory(): FetchHoldOff = InMemoryHoldOff()
   }
 }
@@ -138,12 +146,14 @@ internal abstract class FetchHoldOff {
  * negative wait counts as zero, which holds off nothing. The record keeps counting for the bound,
  * or for [UNBOUNDED_HOLD_OFF] when the policy sets none.
  *
- * An [Exception] from the policy is reported to [onFailure]. The fetch then holds off for a window
- * that ends, so a bug in a policy never stops a query's own fetches for good. When
- * [RetryPolicy.delayAfter] throws, the window is the bound, or [UNBOUNDED_HOLD_OFF] when the policy
- * sets none. When [RetryPolicy.maxDelay] throws, the bound is unknown, so both the length and the
- * time the record keeps counting are [UNBOUNDED_HOLD_OFF]. Any other throw, like the
- * `NotImplementedError` of `TODO()`, passes through to the caller.
+ * An [Exception] from the policy goes to [onFailure]. The fetch then holds off for a window that
+ * ends, so a bug in a policy never stops a query's own fetches for good:
+ * - When [RetryPolicy.delayAfter] throws, the window is the bound, or [UNBOUNDED_HOLD_OFF] when the
+ *   policy sets none.
+ * - When [RetryPolicy.maxDelay] throws, the bound is unknown, so both the length and the time the
+ *   record keeps counting are [UNBOUNDED_HOLD_OFF].
+ *
+ * Any other throw, like the `NotImplementedError` of `TODO()`, passes through to the caller.
  */
 internal fun RetryPolicy.holdOffWindow(
   failures: Int,

@@ -31,9 +31,9 @@ class TestSend<E> : suspend (E, EntryId) -> Unit {
   private val gates = AtomicReference(persistentMapOf<E, CompletableDeferred<Unit>>())
 
   /**
-   * What an attempt throws, given its payload and its attempt number for that payload, starting at
-   * 1. Null sends it. A transient error makes the outbox back off and retry, and a
-   *    [PermanentFailure] fails the row and reverts it.
+   * What an attempt throws, given its payload and its attempt number for that payload. The number
+   * counts from 1. Null sends the payload. A transient error makes the outbox back off and retry,
+   * and a [PermanentFailure] fails the row and reverts it.
    */
   @Volatile var failure: (payload: E, attempt: Int) -> Throwable? = { _, _ -> null }
 

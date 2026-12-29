@@ -10,10 +10,10 @@ import kotlinx.coroutines.flow.map
 
 /**
  * Queries addressed by key, from [DataScope.keyed]. Nothing here hands out the [DataQuery] itself,
- * so a dropped query is never kept alive by a stale reference while a new one serves the same key.
+ * so a stale reference never keeps a dropped query alive while a new one serves the same key.
  *
- * A read by key returns a new flow on each call, so hold it in a value, or `remember` it by key in
- * a composable, where the instance matters.
+ * A read by key returns a new flow on each call. Where the instance matters, hold it in a value, or
+ * `remember` it by key in a composable.
  */
 @SubclassOptInRequired(DelicateDataLayerApi::class)
 interface KeyedDataQueries<K : Any, T> {
@@ -80,7 +80,8 @@ interface KeyedDataQueries<K : Any, T> {
   @IgnorableReturnValue fun requestFetch(key: K, force: Boolean): Operation
 
   /**
-   * [requestFetch] for every key. The handle settles once every request has, failed if any failed.
+   * [requestFetch] for every key. The handle settles once every request has, and fails if any
+   * failed.
    */
   @IgnorableReturnValue
   fun requestFetch(keys: Collection<K>, force: Boolean): Operation =
@@ -95,7 +96,7 @@ interface KeyedDataQueries<K : Any, T> {
   /**
    * [DataQuery.save] on [key]'s query, which stays built until the save settles. [admission]
    * applies among [key]'s saves, so a reject key on one key never rejects another key's save.
-   * `maxFetches` does not limit saves. Each key's `afterSave` calls run in their own order, so two
+   * `maxFetches` doesn't limit saves. Each key's `afterSave` calls run in their own order, so two
    * keys never wait for each other.
    */
   @IgnorableReturnValue
@@ -112,23 +113,25 @@ interface KeyedDataQueries<K : Any, T> {
     Operation.all(keys.distinct().map { invalidate(it) })
 
   /**
-   * Marks the data of every key stale without fetching, including keys this set cannot list. Keys
-   * in use now, with a collector or with work queued or running, are invalidated through their
-   * queries, as [invalidate] does. For every other key, this set records the time of the call, and
-   * a value fetched at or before that time counts as stale. A fetch in flight now has an earlier
-   * fetch time, so its result counts as stale too. So does the answer of a change that an
-   * optimistic store set has not committed yet, when that set is the store given to
-   * [DataScope.keyed].
+   * Marks the data of every key stale without fetching, including keys this set can't list.
    *
-   * The record lives in memory for the rest of the process. The owner of a store that outlives the
-   * process, and needs those keys stale after a restart, also marks its own rows, like by setting
-   * their invalidated flag. The handle settles once the keys in use are marked.
+   * For keys in use now, with a collector or with work queued or running, the set invalidates their
+   * queries, as [invalidate] does. For every other key, it records the time of the call, and a
+   * value fetched at or before that time counts as stale.
+   *
+   * A fetch in flight now has an earlier fetch time, so its result counts as stale too. So does the
+   * answer of a change that an optimistic store set hasn't committed yet, when that set is the
+   * store given to [DataScope.keyed].
+   *
+   * The set keeps that time in memory for the rest of the process. If your store outlives the
+   * process and those keys must be stale after a restart, mark the rows in the store too, for
+   * example by setting their invalidated flag. The handle settles once the keys in use are marked.
    */
   @IgnorableReturnValue fun invalidateAll(): Operation
 
   /**
    * [requestFetch] for every key in use now, with a collector or with work queued or running. The
-   * handle settles once every request has, failed if any failed.
+   * handle settles once every request has, and fails if any failed.
    */
   @IgnorableReturnValue fun requestFetchAll(force: Boolean): Operation
 }
@@ -170,7 +173,7 @@ fun <K : Any, T> KeyedDataQueries<K, T>.invalidateAndRefresh(key: K): Operation 
   return refresh(key)
 }
 
-/** [refresh] for every key. The handle settles once every request has, failed if any failed. */
+/** [refresh] for every key. The handle settles once every request has, and fails if any failed. */
 @IgnorableReturnValue
 fun <K : Any, T> KeyedDataQueries<K, T>.refresh(keys: Collection<K>): Operation =
   requestFetch(keys, force = true)

@@ -38,7 +38,7 @@ class TestFailures : (Throwable) -> Unit {
     }
   }
 
-  /** Fails the test unless exactly one failure was recorded and it is a [T]. Returns it. */
+  /** Fails the test unless exactly one failure was recorded and it's a [T]. Returns it. */
   @IgnorableReturnValue
   inline fun <reified T : Throwable> assertSingle(): T {
     val current = all

@@ -32,9 +32,9 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 
 /**
- * Reject keys on [ActionRunner.run] and [ActionRunner.runCancellable]: a call is rejected while a
- * command accepted under an equal key has not settled, and a rejection changes nothing for the
- * commands already accepted.
+ * Reject keys on [ActionRunner.run] and [ActionRunner.runCancellable]. The runner rejects a call
+ * while a command it accepted under an equal key hasn't settled, and a rejection changes nothing
+ * for the commands it already accepted.
  */
 class CommandAdmissionTest {
 
@@ -81,7 +81,7 @@ class CommandAdmissionTest {
       ran += "queued"
     }
     actions.run(admission = Admission.Reject("export")) { ran += "export" }
-    // The two commands ahead have not settled, and neither rejects this one
+    // The two commands ahead haven't settled, and neither rejects this one
     val first = actions.run(admission = Admission.RejectIfBusy) { ran += "first" }
     val second = actions.run(admission = Admission.RejectIfBusy) { ran += "second" }
 
@@ -226,7 +226,7 @@ class CommandAdmissionTest {
     try {
       running.cancel()
       testScheduler.runCurrent()
-      // Its block still unwinds, so its work is not over
+      // Its block still unwinds, so its work isn't over
       actions
         .run(admission = Admission.Reject("export")) { ran += "too early" }
         .assertFailed<CommandRejectedException>()
@@ -252,7 +252,7 @@ class CommandAdmissionTest {
     testScheduler.runCurrent()
 
     val replaced = actions.run(saving, admission = Admission.Reject("save")) { ran += "replaced" }
-    // No reject key, so it is accepted and replaces the queued save
+    // No reject key, so the runner accepts it and it replaces the queued save
     actions.run(saving) { ran += "newest" }
     testScheduler.runCurrent()
     replaced.assertCancelled()
@@ -485,7 +485,7 @@ class CommandAdmissionTest {
     var count = 0
   }
 
-  /** A key that counts how often it is compared with another key. */
+  /** A key that counts how often it's compared with another key. */
   private class CountedKey(val id: Int, val counter: EqualsCounter) {
     override fun hashCode(): Int = id
 

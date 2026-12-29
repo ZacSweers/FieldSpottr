@@ -75,8 +75,8 @@ internal class RealActionRunner(
   private val slots = AtomicReference(persistentHashMapOf<Slot, Entry>())
 
   /**
-   * How many ordering keys and reject keys still hold a command. For tests, which cannot see the
-   * map any other way.
+   * How many ordering keys and reject keys still hold a command. For tests, which can't see the map
+   * any other way.
    */
   internal val keysHeld: Int
     get() = slots.load().size
@@ -93,7 +93,7 @@ internal class RealActionRunner(
 
   /**
    * Completes once every command submitted on [ordering]'s key before this call gave up its key, or
-   * null when none is left. It is [Entry.released] of the key's newest command, which gives up its
+   * null when none is left. It's [Entry.released] of the key's newest command, which gives up its
    * key last. Only a command cancelled while queued gives it up before the ones ahead of it, and a
    * query group's writes, the one use, have no handle that can cancel them.
    */
@@ -175,13 +175,13 @@ internal class RealActionRunner(
    * Returns the handle of an unsettled command on [ordering]'s key that [joins] accepts, walking
    * back from the newest over the ones [passes] accepts. Otherwise runs [block] as a new command
    * tagged [tag]. One compare-and-set on the key's newest command decides, so a later command, like
-   * a query's invalidation, lines up behind every handle returned before it. The handle cannot
+   * a query's invalidation, lines up behind every handle returned before it. The handle can't
    * cancel the command, so a handle that other callers may join, like a query's fetch, is safe to
    * share.
    *
    * A new [OnPrevious.Cancel] command walks past only the commands of other modes that [passes]
    * accepts when it looks for the ones it replaces or cancels. So it never cancels the work that a
-   * queued command it cannot pass waits for, like the fetch whose value a queued save reads.
+   * queued command it can't pass waits for, like the fetch whose value a queued save reads.
    */
   internal fun runOrJoin(
     ordering: Ordering,
@@ -208,11 +208,11 @@ internal class RealActionRunner(
   /**
    * The entry [runOrJoin] describes: the command it joined, or a new one it started. Only a new
    * entry built with [cancellable] true has a [Entry.cancellableHandle]. A new entry replaces or
-   * cancels what is ahead of it as [claimPredecessors] describes, past the commands of other modes
+   * cancels what's ahead of it as [claimPredecessors] describes, past the commands of other modes
    * that [cancelsPast] accepts.
    *
-   * Returns null when [rejectKey] rejects the call: a command accepted under an equal key has not
-   * settled. The join is tried first, since a joined call adds no command. One compare-and-set
+   * Returns null when [rejectKey] rejects the call: a command accepted under an equal key hasn't
+   * settled. This tries the join first, since a joined call adds no command. One compare-and-set
    * takes the reject key and links the entry, so of two calls with one reject key at most one is
    * accepted, and a rejected call never changes the map.
    */
@@ -267,7 +267,7 @@ internal class RealActionRunner(
     if (events != null) {
       val handle = started.handle
       events { commandQueued(handle) }
-      // Registered after the queue report, so the end comes after it also for a command that
+      // Registered after the queue report, so the end comes after it even for a command that
       // another thread already replaced. An entry dropped above reports nothing.
       started.settled.invokeOnCompletion {
         val state = started.state.value as OperationState.Terminal
@@ -298,7 +298,7 @@ internal class RealActionRunner(
   }
 
   /**
-   * Starts [entry] once it is linked on [key] and holds [reject], or at once when it has neither.
+   * Starts [entry] once it's linked on [key] and holds [reject], or at once when it has neither.
    */
   private fun startLinked(
     entry: Entry,
@@ -334,15 +334,17 @@ internal class RealActionRunner(
 
   /**
    * Runs each time a command on [key] gives up its key. While the key's newest entry has given it
-   * up, this replaces it with the nearest entry behind it that has not, or removes the key when no
-   * such entry is left. A newest command can give it up first when it is cancelled while queued.
-   * The key then stays held while an older command still runs, and the next command waits for it.
+   * up, this replaces it with the nearest entry behind it that hasn't, or removes the key when no
+   * such entry is left. A newest command can give it up first when it's cancelled while queued. The
+   * key then stays held while an older command still runs, and the next command waits for it.
    *
-   * Any command that gives up the key may do this work for it, so the result does not depend on the
-   * order the handlers run in. An entry chosen here may give up the key before the compare-and-set
-   * lands. Its own call then ran too early to see it as the newest. So the loop reads the key again
-   * after each write, and ends only on a newest entry that holds the key or no entry. No entry that
-   * gave up the key then stays reachable from [slots] as a key's newest.
+   * Any command that gives up the key may do this work for it, so the result doesn't depend on the
+   * order the handlers run in.
+   *
+   * An entry chosen here may give up the key before the compare-and-set lands, and its own call
+   * then ran too early to see it as the newest. So the loop reads the key again after each write,
+   * and ends only on a newest entry that holds the key or no entry. No entry that gave up the key
+   * then stays reachable from [slots] as a key's newest.
    */
   private fun releaseTail(key: ChainKey) {
     while (true) {
@@ -368,7 +370,7 @@ internal class RealActionRunner(
   }
 
   /**
-   * The nearest entry behind [newest] that has not given up its key, or null when every entry ahead
+   * The nearest entry behind [newest] that hasn't given up its key, or null when every entry ahead
    * of it has. An entry that settled without starting keeps its link, so the walk passes it. An
    * entry that started cleared its link. It only started once everything ahead of it gave up the
    * key, so the walk may end there.
@@ -381,7 +383,7 @@ internal class RealActionRunner(
     return cursor
   }
 
-  /** An entry whose job waits to be started, so nothing runs until it is linked on its key. */
+  /** An entry whose job waits to be started, so nothing runs until it's linked on its key. */
   private fun newEntry(
     ordering: Ordering,
     tag: Any?,
@@ -440,10 +442,10 @@ internal class RealActionRunner(
       // requireNotWaitingOnItself reads the key, and await() skips that check once settled.
       entry.job = null
       entry.chainKey = null
-      // Runs the callbacks waiting on the settlement first, like the reject key cleanup and, for
-      // a command that holds its key until it settles, the key cleanup. A command that could give
-      // its key up and did not, like a save that failed, gives it up after them. So the next
-      // command on the key starts after those callbacks ran, as it does behind any other command.
+      // Runs the callbacks waiting on the settlement first, like the reject key cleanup and, for a
+      // command that holds its key until it settles, the key cleanup. A command that could give its
+      // key up and didn't, like a save that failed, gives it up after them. So the next command on
+      // the key starts after those callbacks ran, as it does behind any other command.
       entry.settled.complete()
       entry.released.complete()
       entry.detachHandle()
@@ -453,10 +455,10 @@ internal class RealActionRunner(
 
   /**
    * Replaces what [entry] replaces as soon as it joins its key, so a queued block it replaces never
-   * starts, even one dispatched before it. Every entry links to the one ahead before it is
+   * starts, even one dispatched before it. Every entry links to the one ahead before it's
    * published, so this walk reaches each one it replaces before the newer command's submit returns.
    * A Cancel command walks past the queued commands of other modes that [cancelsPast] accepts, and
-   * stops at the first one it does not.
+   * stops at the first one it doesn't.
    */
   private fun claimPredecessors(entry: Entry, cancelsPast: (Entry) -> Boolean) {
     val mode = entry.mode
@@ -528,9 +530,9 @@ internal class RealActionRunner(
  * from something the block called, like a timeout, is a failure like any other.
  *
  * When the block throws, this rethrows the same instance, since `coroutineScope` would rethrow a
- * copy when stack trace recovery is on. Its children are cancelled and waited for first. A child
- * whose cleanup throws something else adds it as suppressed, so the block's exception is the one
- * reported.
+ * copy when stack trace recovery is on. It first cancels the block's children and waits for them. A
+ * child whose cleanup throws something else adds it as suppressed, so the block's exception is the
+ * one reported.
  */
 internal suspend fun runScoped(block: suspend () -> Unit): Boolean {
   var thrown: Throwable? = null
@@ -591,10 +593,11 @@ internal class Entry(
   // Completes after job does, cancelled or not, so waiting on it outlives the job reference
   val settled = Job()
   // Completes once the command no longer holds its key, which the commands behind it on the key
-  // wait for. It is [settled] itself, except for a command built to give its key up before it
-  // ends, like a save with a follow-up, which completes it then. That command's handle, reject
-  // key and listener events still end when it settles. When it ends with the key, like a save
-  // that failed, this completes right after [settled].
+  // wait for. It's [settled] itself, except for a command built to give its key up before it ends,
+  // like a save with a follow-up, which completes it then.
+  //
+  // That command's handle, reject key and listener events still end when it settles. If it ends
+  // while it still holds the key, like a save that failed, this completes right after [settled].
   val released =
     if (releasable) {
       Job()
@@ -622,11 +625,12 @@ internal class Entry(
     get() = runnerHandle as? CancellableRunnerOperation
 
   /**
-   * Cancels this command for [CancellableOperation.cancel]. A queued command is claimed as
+   * Cancels this command for [CancellableOperation.cancel]. It claims a queued command as
    * superseded, so its block never starts even when its turn comes at the same moment, and the
-   * commands behind it walk past it as they do past any superseded one. A running command has its
-   * job cancelled, so it settles once its block has unwound. A settled command has no job left, so
-   * nothing happens.
+   * commands behind it walk past it as they do past any superseded one.
+   *
+   * For a running command, it cancels the job, so the command settles once its block has unwound. A
+   * settled command has no job left, so nothing happens.
    */
   fun cancel() {
     if (claim.compareAndSet(Claim.Undecided, Claim.Superseded)) {
@@ -675,7 +679,7 @@ internal class Entry(
  */
 @OptIn(DelicateDataLayerApi::class)
 private open class RunnerOperation(entry: Entry) : Operation {
-  // The command's own state, which a handle that follows a replacement does not show
+  // The command's own state, which a handle that follows a replacement doesn't show
   protected val own: StateFlow<OperationState> = entry.state.asStateFlow()
   override val state: StateFlow<OperationState>
     get() = own
@@ -707,7 +711,7 @@ internal interface FollowsReplacement
 
 /**
  * The handle of a command tagged [FollowsReplacement]. When a newer command replaces or cancels
- * this one, the handle shows that command's state and settles as it does, also when that command
+ * this one, the handle shows that command's state and settles as it does, even when that command
  * settled first. A command that ends cancelled with no replacement settles the handle `Cancelled`.
  */
 @OptIn(DelicateDataLayerApi::class)
@@ -728,7 +732,7 @@ private class FollowingRunnerOperation(entry: Entry) : RunnerOperation(entry) {
     return next
   }
 
-  // Walks the chain of replaced commands without recursion, so a long chain cannot overflow the
+  // Walks the chain of replaced commands without recursion, so a long chain can't overflow the
   // stack
   private fun currentState(): OperationState {
     var link: Operation = this
@@ -791,11 +795,15 @@ private class Holding(val entry: Entry) : AbstractCoroutineContextElement(Holdin
  * Fails at once when a command waits on its own handle, or on a command that can only run after it
  * on the same key, since such a wait never ends. It also fails when both commands belong to one
  * query group, since a group's work waits for its writes and store calls, which can wait for the
- * caller in turn. A command that gave up its key, like a save in its follow-up, may await both. It
- * fails only for a later command on the key that gives it up too, and a command on the key fails
- * when it awaits one that gave it up and has not settled. Other waits across keys or runners pass,
- * since only a full wait-for graph could tell which of those never end. [Operation.all] awaits each
- * part in a child coroutine that keeps the caller's [Holding], so each part runs this check too.
+ * caller in turn.
+ *
+ * A command that gave up its key, like a save in its follow-up, may await both. For such a command
+ * this fails only on a later command on the key that gives it up too. A command that holds the key
+ * fails when it awaits one that gave it up and hasn't settled.
+ *
+ * Other waits across keys or runners pass, since only a full wait-for graph could tell which of
+ * those never end. [Operation.all] awaits each part in a child coroutine that keeps the caller's
+ * [Holding], so each part runs this check too.
  */
 @OptIn(ExperimentalAtomicApi::class)
 private suspend fun requireNotWaitingOnItself(entry: Entry) {
@@ -827,7 +835,7 @@ private suspend fun requireNotWaitingOnItself(entry: Entry) {
     "A command awaited a command queued behind it on the same key, which would never finish. " +
       "Await it after the command returns, or do not await it."
   }
-  // And the only started command on that key that has not settled gave the key up
+  // And the only started command on that key that hasn't settled gave the key up
   check(!sameKey || claim != Claim.Started) {
     "A command awaited a save of its query whose follow-up has not ended, which may wait for " +
       "this command in turn. Await it after the command returns, or do not await it."
@@ -854,7 +862,7 @@ internal fun Operation.Companion.of(source: StateFlow<OperationState>): Operatio
   }
 
 /**
- * Runs [handler] once this handle's command has finished, also when it was cancelled before it
+ * Runs [handler] once this handle's command has finished, even when it was cancelled before it
  * started. [handler] must be quick and must not throw. Only handles from [ActionRunner] know when
  * their command finishes. Any other handle must have settled already, like the failed handle of a
  * rejected call, and then [handler] runs at once.

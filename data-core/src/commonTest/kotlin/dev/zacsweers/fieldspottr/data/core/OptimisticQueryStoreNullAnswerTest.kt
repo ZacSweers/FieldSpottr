@@ -122,7 +122,7 @@ class OptimisticQueryStoreNullAnswerTest {
   }
 
   /**
-   * A store whose writes and clears wait on [gate] while it is set, and throw while [failWrites] is
+   * A store whose writes and clears wait on [gate] while it's set, and throw while [failWrites] is
    * set, before they reach [delegate].
    */
   private class HeldStore<T>(val delegate: InMemoryQueryStore<T>) : QueryStore<T> {

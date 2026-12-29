@@ -323,8 +323,8 @@ class QueryStateTest {
       runCurrent()
 
       // Each collector read the store once more after the fetch wrote. The fetch made no read to
-      // share, which it makes only for collectors of stateAutoFetch, so no copy of the value was
-      // kept.
+      // share, which it makes only for collectors of stateAutoFetch, so the query kept no copy of
+      // the value.
       assertThat(store.dataCollections).isEqualTo(6)
       collectors.forEach { it.cancelAndJoin() }
 
@@ -456,7 +456,7 @@ class QueryStateTest {
   }
 
   /**
-   * Refreshes [query] a minute after [START], over a stored 0 that is fresh, and checks that its
+   * Refreshes [query] a minute after [START], over a stored 0 that's fresh, and checks that its
    * `state` shows exactly the old value idle, then fetching, then the new value idle.
    */
   private suspend fun TestScope.assertRefreshSequence(query: DataQuery<Int>) {

@@ -20,10 +20,9 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 
 /**
- * The rules every [QueryStore] keeps, so a query behaves the same over any of them. A store
- * implementation runs these by subclassing this in a test source set, like a store over its own
- * file or table. The fetch times have millisecond precision, so a store that keeps epoch
- * milliseconds passes.
+ * The rules every [QueryStore] keeps, so a query behaves the same over any of them. To check a
+ * store of your own, like one over a file or a table, subclass this in a test source set. The fetch
+ * times have millisecond precision, so a store that keeps epoch milliseconds passes.
  *
  * A store that outlives the process also overrides [reopen], so the contract checks that the
  * invalidated flag survives a restart.

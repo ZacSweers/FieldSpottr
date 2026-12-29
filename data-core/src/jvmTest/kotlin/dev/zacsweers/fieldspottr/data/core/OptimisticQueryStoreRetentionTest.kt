@@ -187,7 +187,7 @@ class OptimisticQueryStoreRetentionTest {
 }
 
 /**
- * The set's current state, which every view reads. It is private to the set, so a test reads it by
+ * The set's current state, which every view reads. It's private to the set, so a test reads it by
  * reflection to tell what the state itself keeps from what the outbox keeps.
  */
 private fun OptimisticQueryStores<*, *, *>.stateValue(): Any {
@@ -206,7 +206,7 @@ private val UnknownPosts =
     UnencodablePost,
   )
 
-/** A reply serializer whose encoding always throws, like a value the format cannot hold. */
+/** A reply serializer whose encoding always throws, like a value the format can't hold. */
 private object UnencodablePost : KSerializer<OptimisticQueryStoreRetentionTest.Post> {
   override val descriptor = PrimitiveSerialDescriptor("UnencodablePost", PrimitiveKind.STRING)
 

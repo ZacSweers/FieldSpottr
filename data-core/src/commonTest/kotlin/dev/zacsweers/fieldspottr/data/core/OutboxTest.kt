@@ -102,7 +102,7 @@ class OutboxTest {
   }
 
   @Test
-  fun `custom retry policy honors retryable predicate`() {
+  fun `custom retry policy follows its retryable predicate`() {
     val policy = RetryPolicy(retryable = { it !is IllegalArgumentException }) { 1.seconds }
     assertThat(policy.delayAfter(1, IllegalStateException())).isEqualTo(1.seconds)
     assertThat(policy.delayAfter(1, IllegalArgumentException())).isNull()
@@ -131,7 +131,7 @@ class OutboxTest {
 
   /**
    * A data scope whose outbox [Rows] keeps its rows in [rows] and sends them with [send] by
-   * [retry], or by the factory's policy when that is null.
+   * [retry], or by the factory's policy when that's null.
    */
   private fun TestScope.dataOver(
     rows: OutboxStore<String>,
@@ -847,7 +847,7 @@ class OutboxTest {
     testScheduler.runCurrent()
     assertThat(undone).isEqualTo(1)
 
-    // A fresh owner sees the row as failed and reverted, and a discard does not undo it twice
+    // A fresh owner sees the row as failed and reverted, and a discard doesn't undo it twice
     val fresh =
       scopes
         .create(backgroundScope, setOf(Rows.sender(store = rows, send = send)))
@@ -1353,7 +1353,7 @@ class OutboxTest {
     testScheduler.runCurrent()
     data.actionFailures.assertSingle<IllegalStateException>()
 
-    // No virtual time passes, so the watcher's pause has not ended
+    // No virtual time passes, so the watcher's pause hasn't ended
     outbox.enqueue("b", key = "new")
     testScheduler.runCurrent()
     assertThat(send.sent).containsExactly("b")
@@ -1571,8 +1571,9 @@ class OutboxTest {
   }
 
   /**
-   * A failure text longer than an entry keeps, with an emoji across the cut. The emoji goes whole,
-   * and a handle attached later still gets the exception, which the outbox matches by that text.
+   * A failure text longer than an entry keeps, with an emoji across the cut. The cut drops the
+   * whole emoji, and a handle attached later still gets the exception, which the outbox matches by
+   * that text.
    */
   @Test
   fun `a long failure text is cut and a later handle still carries the exception`() = runTest {
@@ -1606,12 +1607,12 @@ class OutboxTest {
   @Test
   fun `a policy can wait as long as the failure asks`() = runTest {
     send.failure = { _, attempt -> RateLimited(2.minutes).takeIf { attempt == 1 } }
-    val honoring =
+    val policy =
       object : RetryPolicy {
         override fun delayAfter(attempt: Int, failure: Throwable) =
           (failure as? RateLimited)?.retryAfter ?: 1.seconds
       }
-    val outbox = outbox(retry = honoring)
+    val outbox = outbox(retry = policy)
 
     val handle = outbox.enqueue("a")
     val waiting = outbox.entries.first { it.singleOrNull()?.retryAt != null }.single()
@@ -1794,7 +1795,7 @@ class OutboxTest {
       returnRead.complete(Unit)
       runCurrent()
 
-      // The stale read does not move the handle back
+      // The stale read doesn't move the handle back
       b.assertCancelled()
       a.assertQueued()
       assertThat(outbox.rowsFollowed).isEqualTo(1)
@@ -2196,7 +2197,7 @@ class OutboxTest {
     finishRequeue.complete(Unit)
     runCurrent()
 
-    // The retry's copy of the row, read before the second attempt, did not replace its count
+    // The retry's copy of the row, read before the second attempt, didn't replace its count
     assertThat(rows.entry(a).first()?.attempts).isEqualTo(send.attempts("a"))
   }
 
@@ -2233,7 +2234,7 @@ class OutboxTest {
         }
       }
     val outbox = dataOver(slow, clock = clock).outbox(Rows, revert = send::revert)
-    // The drain read the backing-off row as the head and has not started its timer
+    // The drain read the backing-off row as the head and hasn't started its timer
     lookupReached.await()
 
     val discarded = outbox.discard(head)
@@ -2260,7 +2261,7 @@ class OutboxTest {
       val online = MutableStateFlow(true)
       val claimReached = CompletableDeferred<Unit>()
       val finishClaim = CompletableDeferred<Unit>()
-      // Holds the claim after the drain read the head, and drops the network once it is written
+      // Holds the claim after the drain read the head, and drops the network once it's written
       val slowClaim =
         object : OutboxStore<String> by rows {
           override suspend fun update(entry: OutboxEntry<String>, expected: OutboxStatus): Boolean {
@@ -2283,7 +2284,7 @@ class OutboxTest {
       finishClaim.complete(Unit)
       runCurrent()
 
-      // The requeue keeps the deadline the retry cleared
+      // The requeue leaves the deadline cleared, as the retry did
       val row = checkNotNull(rows.entry(id).first())
       assertThat(row.status).isEqualTo(OutboxStatus.Queued)
       assertThat(row.retryAt).isNull()

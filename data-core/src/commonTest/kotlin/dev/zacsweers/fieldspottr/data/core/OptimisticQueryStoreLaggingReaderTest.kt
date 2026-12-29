@@ -134,9 +134,7 @@ class OptimisticQueryStoreLaggingReaderTest {
     }
   }
 
-  /**
-   * Each read subscribes to the rows after a second, so a new one does not hold the key at once.
-   */
+  /** Each read subscribes to the rows after a second, so a new one doesn't hold the key at once. */
   @Test
   fun `a key stays in a capped base store while a view reads it again`() = runTest {
     val rows = QueryStore.inMemoryByKey<String, List<String>>(maxEntries = 1)
@@ -175,7 +173,7 @@ class OptimisticQueryStoreLaggingReaderTest {
       .isInstanceOf<TimeoutCancellationException>()
   }
 
-  /** On threads, a read that is stopped can be about to deliver a value. Here each one is. */
+  /** On threads, a view can stop a read that's about to deliver a value. Here each one is. */
   @Test
   fun `a view keeps its row when an older read delivers a value while it stops`() = runTest {
     val rows = QueryStore.inMemory(Fetched(listOf("a"), START))

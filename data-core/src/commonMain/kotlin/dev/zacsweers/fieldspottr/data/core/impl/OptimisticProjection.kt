@@ -14,7 +14,7 @@ internal class OptimisticProjection<K, T, M>(
 ) {
   /**
    * The truth of [read] with every sent change it may lack put back, oldest first, as [sentPlan]
-   * plans it. A change whose [apply] throws is left out.
+   * plans it. It leaves out a change whose [apply] throws.
    */
   fun withSent(read: TruthRead<T>, sent: List<CommittedMutation<K, T, M>>): Fetched<T>? =
     project(sentPlan(read, sent, ArrayList()))
@@ -25,11 +25,12 @@ internal class OptimisticProjection<K, T, M>(
    *
    * The truth holds a sent change when that change's commit or a later one wrote it, since each
    * commit carries the earlier changes, or when it was fetched after the send. Comparing values
-   * tells that only until another writer edits the row, and from a change's landing on,
-   * [CommittedMutation.landedIn] does. Any other sent change is missing: the truth came from a
-   * fetch that read the server too early, or from before a commit's write. A missing server answer
-   * holds everything sent before it, so the newest one replaces the truth, and only the changes
-   * after it are applied again.
+   * tells that only until another writer edits the row. From a change's landing on,
+   * [CommittedMutation.landedIn] tells it.
+   *
+   * Any other sent change is missing: the truth came from a fetch that read the server too early,
+   * or from before a commit's write. A missing server answer holds everything sent before it, so
+   * the newest one replaces the truth, and only the changes after it apply again.
    */
   private fun sentPlan(
     read: TruthRead<T>,
@@ -60,16 +61,18 @@ internal class OptimisticProjection<K, T, M>(
   }
 
   /**
-   * The plan of a key's view of [read] with its [slice]: records first, then the list's rows in
-   * queue order, then the changes the set knows that the list does not show yet, in the order the
-   * set learned of them. Each change applies at most once, and whether it applies follows the table
-   * in the KDoc of [RealOptimisticQueryStores].
+   * The plan of a key's view of [read] with its [slice]. Records come first, then the list's rows
+   * in queue order. The changes the set knows that the list doesn't show yet come last, in the
+   * order the set learned of them. Each change applies at most once, and the table in the KDoc of
+   * [RealOptimisticQueryStores] says whether it applies.
    *
    * A listed row applies in its queue position whatever the set knows of it, so a retry or a
-   * discard that teaches the set a change never moves it past a newer row. A known change missing
-   * from the list goes last. Its insert has not returned or the list lags, and a line's inserts run
-   * in order, so its row comes after every row of its line the list shows. A row of another line
-   * can apply in either order, which is why changes on different lines must commute.
+   * discard that teaches the set a change never moves it past a newer row.
+   *
+   * A known change missing from the list goes last. Its insert hasn't returned or the list lags,
+   * and a line's inserts run in order, so its row comes after every row of its line the list shows.
+   * A row of another line can apply in either order, which is why changes on different lines must
+   * commute.
    */
   fun plan(read: TruthRead<T>, slice: KeySlice<K, T, M>?): Plan<T, M> {
     if (slice == null) {

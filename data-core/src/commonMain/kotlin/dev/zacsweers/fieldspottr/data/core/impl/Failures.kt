@@ -9,7 +9,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Runs [block] and, if it throws or is cancelled, runs [rollback] before rethrowing. Use it around
- * an optimistic write so the local change is undone whenever the command does not complete.
+ * an optimistic write so the local change is undone whenever the command doesn't complete.
  */
 internal suspend fun <T> rollbackOnFailure(
   rollback: suspend () -> Unit,
@@ -18,7 +18,7 @@ internal suspend fun <T> rollbackOnFailure(
   try {
     val result = block()
     // A block that ran NonCancellable can return normally after the scope was cancelled. The
-    // command does not complete then either, so the change is undone.
+    // command doesn't complete then either, so this undoes the change.
     currentCoroutineContext().ensureActive()
     return result
   } catch (t: Throwable) {

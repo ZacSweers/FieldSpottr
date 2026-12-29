@@ -12,9 +12,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.serialization.KSerializer
 
 /**
- * In-memory outbox stores whose row lists fail on demand, like a database that cannot read its
- * rows. While [failRowLists] is true, each row list throws: a new read throws before its first
- * list, and a read that already runs throws as soon as the flag is set. Every other call works.
+ * In-memory outbox stores whose row lists fail on demand, like a database that can't read its rows.
+ * While [failRowLists] is true, each row list throws: a new read throws before its first list, and
+ * a read that already runs throws as soon as the flag is set. Every other call works.
  */
 class RowListFailureOutboxStores : OutboxStores {
   /** The stores without the failures, to read what is stored now. */

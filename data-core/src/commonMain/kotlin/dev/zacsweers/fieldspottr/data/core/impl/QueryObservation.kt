@@ -109,7 +109,7 @@ internal fun <T> observeQuery(
 private fun ShownValue<*>.matches(other: ShownValue<*>?): Boolean =
   other != null && unconfirmed == other.unconfirmed && sameFetched(fetched, other.fetched)
 
-/** Whether both values were fetched, and the fetch of [other] did not begin after this one's. */
+/** Whether both values were fetched, and the fetch of [other] didn't begin after this one's. */
 private fun ShownValue<*>?.isAsNewAs(other: ShownValue<*>?): Boolean {
   val time = this?.fetched?.fetchedAt
   val otherTime = other?.fetched?.fetchedAt
@@ -138,8 +138,9 @@ private fun <T> CoroutineScope.subscribe(
 /**
  * What every collector of a query's state reads beside the store. [revision] counts the completed
  * writes, and only a completed write moves it. [snapshot] is what the store showed right after that
- * write, read while the query had a watcher. A new status or the last observer leaving clears it. A
- * collector that sees a new [revision] reads the store again unless [snapshot] matches its value.
+ * write, read while the query had a watcher. A new status or the last observer leaving clears it.
+ *
+ * A collector that sees a new [revision] reads the store again unless [snapshot] matches its value.
  * Until then it shows [snapshot], or its own value if it saw this write and that value comes from
  * no older fetch.
  */
@@ -177,16 +178,16 @@ internal class QueryWrite<T>(
   private val fetchedAt = checkNotNull(answer.fetchedAt)
   // Durable stores can round timestamps to whole milliseconds.
   private val writtenAt = fetchedAt.toEpochMilliseconds()
-  /** The [QueryProgress.revision] that this write completed as, or 0 when it did not complete. */
+  /** The [QueryProgress.revision] that this write completed as, or 0 when it didn't complete. */
   @Volatile var revision: Long = 0
   private val checked = AtomicBoolean(false)
   // Whether the record that the store's last check found has the answer's own millisecond
   private val tied = AtomicBoolean(false)
 
   /**
-   * A stored record newer than the answer and not dated ahead of the clock stays, unless it is
-   * invalidated and the answer is not. An equal time is this answer's own or as new, so it is
-   * replaced. An outdated answer is stale itself, so it also keeps a newer invalidated value.
+   * A stored record newer than the answer and not dated ahead of the clock stays, unless it's
+   * invalidated and the answer isn't. An equal time is this answer's own or as new, so the answer
+   * replaces it. An outdated answer is stale itself, so it also keeps a newer invalidated value.
    *
    * It also notes whether the stored record has the answer's own millisecond, for [isVisible].
    */
@@ -201,17 +202,20 @@ internal class QueryWrite<T>(
 
   /**
    * Whether [next], read after [previous], shows this write's answer, so a collector shows `Idle`
-   * with it. A record older than the answer is from before the write. Against a known [previous], a
-   * record that appeared, went away or changed its fetch time counts as shown, since it holds
-   * nothing older than the answer. An equal time and value is a change of the flag alone. A flag
-   * that was set is a late invalidation, which does not count. Only a write clears the flag, so
-   * that record goes to the last check like every other one. There the record must carry the
-   * answer's time and flag, and its value until the store has checked the write, which may round
-   * the value or overlay pending mutations.
+   * with it. A record older than the answer is from before the write.
+   *
+   * Against a known [previous], a record that appeared, went away or changed its fetch time counts
+   * as shown, since it holds nothing older than the answer. If the time and value are equal, only
+   * the flag changed. A flag that was set is a late invalidation, which doesn't count. Only a write
+   * clears the flag, so a record with a cleared flag goes to the last check like every other one.
+   *
+   * In that check the record must carry the answer's time and flag. It must also carry the answer's
+   * value until the store has checked the write, which may round the value or overlay pending
+   * mutations.
    *
    * With no [previous], a late read of the record that the write replaces looks like the answer
-   * when both have one millisecond. So when the store's check found such a record, the record must
-   * carry the answer's value there.
+   * when both have the same millisecond. So when the store's check found such a record, the record
+   * must carry the answer's value in the last check.
    */
   fun isVisible(previous: ShownValue<T>?, next: ShownValue<T>): Boolean {
     val record = next.fetched
@@ -229,8 +233,8 @@ internal class QueryWrite<T>(
         return true
       }
       // A delayed invalidation can have the same timestamp as the answer, so a flag that was set
-      // does not count. Only a write clears the flag, so a flag that was cleared goes on to the
-      // last check.
+      // doesn't count. Only a write clears the flag, so a flag that was cleared goes on to the last
+      // check.
       if (record.value == before.value && (record.invalidated || !before.invalidated)) {
         return false
       }

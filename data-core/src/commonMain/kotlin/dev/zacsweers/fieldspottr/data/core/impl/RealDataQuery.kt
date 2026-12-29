@@ -97,14 +97,15 @@ internal class RealDataQuery<T>(
   /**
    * Caps the fetches in flight across the queries that share it, or null for no cap. A fetch takes
    * a permit before it records its start ticket and fetch time, so those follow the wait. It frees
-   * the permit once, right before its store write, or on any other exit. In a [group] it keeps the
-   * permit while a write makes it ask again, since a page that waits for this one's data could
-   * otherwise take it, and both would wait for good. Saves take none.
+   * the permit once, right before its store write, or on any other exit. Saves take none.
+   *
+   * In a [group], a fetch keeps the permit while a write makes it ask again. A page that waits for
+   * this one's data could otherwise take it, and both would wait for good.
    */
   private val permits: Semaphore? = null,
   /**
    * The query group that orders this query's fetches with its writes, or null. In a group, each
-   * fetch and save runs through it, and its runner's commands cannot await other work of the group.
+   * fetch and save runs through it, and its runner's commands can't await other work of the group.
    */
   private val group: RealQueryGroup? = null,
 ) : DataQuery<T> {
@@ -177,8 +178,8 @@ internal class RealDataQuery<T>(
   }
 
   /**
-   * The store's values, each with whether it shows changes the server has not confirmed. Only a
-   * store that is an [OptimisticView] knows that, and every other store's values are confirmed.
+   * The store's values, each with whether it shows changes the server hasn't confirmed. Only a
+   * store that's an [OptimisticView] knows that, and every other store's values are confirmed.
    */
   private fun shownValues(): Flow<ShownValue<T>> =
     optimistic?.shown ?: store.data.map { ShownValue(it, unconfirmed = false) }
@@ -260,9 +261,9 @@ internal class RealDataQuery<T>(
    * finds the store empty, recheck only if that check succeeded and left it empty. With no initial
    * check, compare the watcher's first value to [seen].
    *
-   * A store whose data fails is reported to [onFailure] and collected again after a pause that
-   * doubles from [STORE_RETRY_FIRST] up to [STORE_RETRY_MAX]. Reset that pause only once collection
-   * survives that long. A store that fails after each emission still needs to back off.
+   * When a store's data fails, the watcher reports it to [onFailure] and collects again after a
+   * pause that doubles from [STORE_RETRY_FIRST] up to [STORE_RETRY_MAX]. Reset that pause only once
+   * collection survives that long. A store that fails after each emission still needs to back off.
    *
    * Pass the block directly to `launch` so it can release [check] and its failure after the first
    * read.
@@ -317,7 +318,7 @@ internal class RealDataQuery<T>(
    *
    * The watcher starts to collect [online] some time after the first observer queued its check, and
    * that check can run and fail offline in between. So the first value counts as a reconnect when
-   * it is online and [startedOnline], how that observer saw the network, is false. Changes of
+   * it's online and [startedOnline], how that observer saw the network, is false. Changes of
    * [online] that come and go before a collector sees them are lost, as with any state flow.
    */
   private suspend fun watchNetwork(startedOnline: Boolean) {
@@ -352,8 +353,8 @@ internal class RealDataQuery<T>(
     }
 
   /**
-   * Joins a forced fetch that has not settled, even behind checks queued after it. Else takes over
-   * a started check that has not written yet, as [DataQuery] describes. Else fetches now.
+   * Joins a forced fetch that hasn't settled, even behind checks queued after it. Else takes over a
+   * started check that hasn't written yet, as [DataQuery] describes. Else fetches now.
    *
    * The search walks past queued invalidations too. A takeover across one marks the stored value
    * before its forced fetch, as [markPassed] describes. That fetch starts after the invalidate()
@@ -363,8 +364,10 @@ internal class RealDataQuery<T>(
    *
    * A forced request that joins nothing replaces or cancels an older forced fetch only across the
    * checks and invalidations queued between them. So a fetch that a queued save waits for keeps
-   * running, and the save reads its value. It replaces one only after a newer invalidate() call or
-   * a write of its [group], since it joins any other, so the older fetch's handle follows it.
+   * running, and the save reads its value.
+   *
+   * It replaces an older one only after a newer invalidate() call or a write of its [group], since
+   * it joins any other. The older fetch's handle then follows the new one.
    */
   private fun fetchNow(): Operation {
     submissions.update { it + 1 }
@@ -393,7 +396,7 @@ internal class RealDataQuery<T>(
 
   /**
    * Whether a request made now may share the outcome of [entry], a [Request], as far as the [group]
-   * goes. One that has not started yet waits for every write called before now, so it can always be
+   * goes. One that hasn't started yet waits for every write called before now, so it can always be
    * shared. A started one may have asked the server before a write, as [RealQueryGroup.canShare]
    * tells.
    */
@@ -403,9 +406,11 @@ internal class RealDataQuery<T>(
   /**
    * Runs a command's [block] and never leaves [status] on `Fetching`, however it exits, its own
    * cancellation included. Most exits already set `Idle` or `Failed`. This covers the rest, like a
-   * takeover that its owner's cancellation reached before the check could set its outcome. No other
-   * command on this query's key runs until this one has settled, and the block's child coroutines
-   * have finished by the time it returns or throws, so nothing else writes [status] meanwhile.
+   * takeover that its owner's cancellation reached before the check could set its outcome.
+   *
+   * No other command on this query's key runs until this one has settled, and the block's child
+   * coroutines have finished by the time it returns or throws, so nothing else writes [status]
+   * meanwhile.
    */
   private suspend fun settlingStatus(block: suspend () -> Unit) {
     try {
@@ -418,7 +423,7 @@ internal class RealDataQuery<T>(
   }
 
   /**
-   * Joins the newest command on this query's key when it is a forced fetch or a check that
+   * Joins the newest command on this query's key when it's a forced fetch or a check that
    * [Check.servesRequest], and [canShare] allows it. Else checks the stored time and fetches if
    * stale.
    */
@@ -428,7 +433,7 @@ internal class RealDataQuery<T>(
     }
 
   /**
-   * A collector's check. Single flight: joins the forced fetch or check that is the newest command
+   * A collector's check. Single flight: joins the forced fetch or check that's the newest command
    * on this query's key when [canShare] allows it, else checks the stored time and fetches if stale
    * and not held off.
    */
@@ -451,7 +456,7 @@ internal class RealDataQuery<T>(
   }
 
   /**
-   * Checks the stored time once the work already queued is done. It joins only a check that has not
+   * Checks the stored time once the work already queued is done. It joins only a check that hasn't
    * started, which reads the store later anyway, and never work that may have read it already.
    */
   private fun recheck(): Operation =
@@ -529,11 +534,13 @@ internal class RealDataQuery<T>(
   }
 
   /**
-   * Runs a fetch or save callback [request] in a scope of its own, so a coroutine it starts that
-   * fails throws here while the owner still runs, in place of cancelling the command. What
-   * [request] throws itself is rethrown as the same instance, which `coroutineScope` could copy. A
-   * child whose cleanup throws something else adds it as suppressed, as a command's child does. A
-   * [request] that cancels its own scope cancels the command, which settles `Cancelled` without a
+   * Runs a fetch or save callback [request] in a scope of its own. That way, when a coroutine it
+   * starts fails while the owner still runs, the failure throws here in place of cancelling the
+   * command. This rethrows what [request] throws itself as the same instance, which
+   * `coroutineScope` could copy. A child whose cleanup throws something else adds it as suppressed,
+   * as a command's child does.
+   *
+   * A [request] that cancels its own scope cancels the command, which settles `Cancelled` without a
    * report, as a command that cancels itself does. A cancellation from something [request] called,
    * like a timeout, is a failure.
    */
@@ -636,8 +643,9 @@ internal class RealDataQuery<T>(
    * follow-ups run one at a time in the order of their store writes. Then it gives up the key, so
    * later fetches and saves never wait for a follow-up. It goes on once the save ahead has settled.
    *
-   * A failure is wrapped in [AfterSaveException] and goes to [onFailure] without [report], since
-   * the save itself succeeded. A follow-up that cancels itself cancels the command.
+   * When the follow-up fails, this wraps the failure in [AfterSaveException]. It goes to
+   * [onFailure] without [report], since the save itself succeeded. A follow-up that cancels itself
+   * cancels the command.
    */
   private suspend fun runAfterSave(afterSave: suspend () -> Unit) {
     val command = currentCommand()
@@ -692,14 +700,18 @@ internal class RealDataQuery<T>(
   }
 
   /**
-   * Marks the stored value for the invalidate() calls a takeover passed. Their marks are queued
-   * behind the check it took over, so they wait for the check's forced fetch. This marks the value
-   * at the takeover instead, so it shows stale until that fetch writes, as it does when a forced
-   * request waits behind an invalidate() on an idle query. It marks only for an invalidate() call
-   * made before the takeover whose queued mark has not run and that no later fetch has written
-   * past. A call after the takeover keeps its own turn, so a takeover that cut a store read never
-   * waits on that read again, and a value another writer stored after a mark stays as it is. The
-   * queued marks keep their turn. A mark that fails here is reported, and the fetch still runs.
+   * Marks the stored value for the invalidate() calls a takeover passed. Their marks queue behind
+   * the check it took over, so they wait for the check's forced fetch. This marks the value at the
+   * takeover instead, so it shows stale until that fetch writes, as it does when a forced request
+   * waits behind an invalidate() on an idle query.
+   *
+   * It marks only for an invalidate() call made before the takeover whose queued mark hasn't run
+   * and that no later fetch has written past. A call after the takeover keeps its own turn. So a
+   * takeover that cut a store read never waits on that read again, and a value another writer
+   * stored after a mark stays as it is.
+   *
+   * The queued marks keep their turn. If the mark fails here, this reports it and the fetch still
+   * runs.
    */
   private suspend fun markPassed(check: Check) {
     val newest = check.passedInvalidation
@@ -714,7 +726,7 @@ internal class RealDataQuery<T>(
    * [needsFetch] for [check], or true as soon as a forced request takes [check] over. A store whose
    * data has emitted no value, like an optimistic store before its first row list, keeps the read
    * waiting. So a takeover cancels the read, and [runCheck] then runs the forced fetch. The read
-   * runs in a child coroutine, so it starts at once and a value that is already there wins.
+   * runs in a child coroutine, so it starts at once and a value that's already there wins.
    */
   private suspend fun needsFetchUnlessReplaced(check: Check): Boolean = coroutineScope {
     val read = async(start = CoroutineStart.UNDISPATCHED) { needsFetch(check.kind) }
@@ -741,12 +753,15 @@ internal class RealDataQuery<T>(
 
   /**
    * An unforced fetch that a forced request can replace while it runs. The fetch runs in a child
-   * coroutine, so the check can wake on a takeover even while the fetch ignores cancellation. On a
-   * takeover the check shows the forced status at once, cancels the child, runs [markPassed], waits
-   * for the child to finish, and then runs a forced fetch. The child cannot write once replaced, as
-   * [fetchOnce] describes, so the mark need not wait for it. The check and its child never write
-   * [status] at once: the child writes its outcome only after it commits, and the check writes
-   * again only after a takeover, which stops the child from committing.
+   * coroutine, so the check can wake on a takeover even while the fetch ignores cancellation.
+   *
+   * On a takeover the check shows the forced status at once, cancels the child, runs [markPassed],
+   * waits for the child to finish, and then runs a forced fetch. The child can't write once
+   * replaced, as [fetchOnce] describes, so the mark need not wait for it.
+   *
+   * The check and its child never write [status] at the same time. The child writes its outcome
+   * only after it commits, and the check writes again only after a takeover, which stops the child
+   * from committing.
    */
   private suspend fun fetchReplaceable(check: Check) {
     check.fetching = true
@@ -839,8 +854,8 @@ internal class RealDataQuery<T>(
    * fetches record a retry delay. Every success clears it.
    *
    * A fetch that started before the newest invalidate() call writes its value with the invalidated
-   * flag set, as [DataQuery.invalidate] promises. The flag is decided just before the write, so a
-   * call after that leaves the mark to the invalidation's own turn, which is next on this key.
+   * flag set, as [DataQuery.invalidate] promises. The fetch decides the flag just before the write,
+   * so a call after that leaves the mark to the invalidation's own turn, which is next on this key.
    *
    * In a [group], [request] notes the generation each run was sent in, and the group runs the
    * request again while writes overlap it, as [RealQueryGroup.fetch] describes. The listener hears
@@ -916,9 +931,8 @@ internal class RealDataQuery<T>(
             }
           events?.invoke { holdOffStart(record.until.takeUnless { record.declined }) }
         } catch (policyError: Throwable) {
-          // holdOffWindow reports an Exception itself, so only an Error, like TODO()'s, gets
-          // here.
-          // The fetch's own failure is reported first, as DataQuery.stateAutoFetch describes.
+          // holdOffWindow reports an Exception itself, so only an Error, like TODO()'s, gets here.
+          // The fetch's own failure is still reported, as RetryPolicy describes.
           onFetchFailure(t)
           throw policyError
         }
@@ -1039,17 +1053,18 @@ internal class RealDataQuery<T>(
 
     /**
      * Whether an explicit unforced request may share this check's outcome. A check that may still
-     * hold off cannot, and a reconnect check holds off after a declined failure.
+     * hold off can't, and a reconnect check holds off after a declined failure.
      */
     val servesRequest: Boolean
       get() = kind == CheckKind.Requested || fetching || isReplaced
 
     /**
-     * Whether a forced request may share this check's outcome. An open check is taken over with a
-     * ticket from [nextTicket], so its forced fetch starts after every invalidation requested so
-     * far, and after every write of a group. A check taken over earlier is joined only when that
-     * takeover came after the invalidation with ticket [lastInvalidation], and [canShare] allows
-     * it. A committed check is never joined.
+     * Whether a forced request may share this check's outcome. The request takes over an open check
+     * with a ticket from [nextTicket], so the check's forced fetch starts after every invalidation
+     * requested so far, and after every write of a group.
+     *
+     * It joins a check taken over earlier only when that takeover came after the invalidation with
+     * ticket [lastInvalidation], and [canShare] allows it. It never joins a committed check.
      */
     fun joinForced(
       lastInvalidation: Int,
@@ -1096,7 +1111,7 @@ internal class RealDataQuery<T>(
 
 /**
  * Holds that keep a query's owner alive while the query still needs it. The owner is whatever
- * created the query and may drop it once it is unused, such as the per-key entry inside a keyed
+ * created the query and may drop it once it's unused, such as the per-key entry inside a keyed
  * query. A hold can be taken only while the owner is already held, so a hold never revives an owner
  * that was dropped.
  */

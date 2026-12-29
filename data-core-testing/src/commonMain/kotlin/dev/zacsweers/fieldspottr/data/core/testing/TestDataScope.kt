@@ -25,8 +25,8 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.serializer
 
 /**
- * A [DataScope.Factory] for tests, built by [testDataScopeFactory], for code that builds its own
- * data scope over a scope its owner hands it. Every data scope it creates shares its clock, its
+ * A [DataScope.Factory] for tests, built by [testDataScopeFactory]. Use it for code that builds its
+ * own data scope over a scope its owner hands it. Every data scope it creates shares its clock, its
  * network state, its failure lists and its outbox rows, like the scopes of one graph's factory.
  */
 @OptIn(DelicateDataLayerApi::class)
@@ -38,7 +38,10 @@ internal constructor(
   private val dispatcher: CoroutineDispatcher?,
   /** The clock every query and outbox from this factory reads. */
   val clock: TestClock,
-  /** Whether outboxes from this factory drain. Set it to false to hold rows in their store. */
+  /**
+   * The network state every query and outbox from this factory reads. Set it to false to hold rows
+   * in their store and to have failed fetches count as offline.
+   */
   val online: MutableStateFlow<Boolean>,
   /** What fetches threw. */
   val fetchFailures: TestFailures,
@@ -79,7 +82,7 @@ internal constructor(
   inline fun <reified E> outboxStore(name: String): OutboxStore<E> =
     outboxStore(name, serializer<E>())
 
-  /** Fails the test if any fetch or command failed. */
+  /** Fails the test if [fetchFailures] or [actionFailures] holds a failure. */
   fun assertNoFailures() {
     fetchFailures.assertNone()
     actionFailures.assertNone()
@@ -99,7 +102,10 @@ internal constructor(private val delegate: DataScope, val factory: TestDataScope
   val clock: TestClock
     get() = factory.clock
 
-  /** Whether outboxes here drain. Set it to false to hold rows in their store. */
+  /**
+   * The network state every query and outbox here reads, as [TestDataScopeFactory.online]
+   * describes.
+   */
   val online: MutableStateFlow<Boolean>
     get() = factory.online
 
@@ -121,7 +127,7 @@ internal constructor(private val delegate: DataScope, val factory: TestDataScope
   /** The rows of the outbox called [name], the same rows that outbox reads and writes. */
   inline fun <reified E> outboxStore(name: String): OutboxStore<E> = factory.outboxStore(name)
 
-  /** Fails the test if any fetch or command failed. */
+  /** Fails the test if [fetchFailures] or [actionFailures] holds a failure. */
   fun assertNoFailures() {
     factory.assertNoFailures()
   }
@@ -131,16 +137,17 @@ internal constructor(private val delegate: DataScope, val factory: TestDataScope
  * A [TestDataScopeFactory] on this test's scheduler, starting [online].
  *
  * By default each scope keeps its own dispatcher, so its work runs when the test body suspends or
- * calls `runCurrent()`, and a test awaits a handle, like with `awaitSucceeded()`, before it
- * asserts. That holds for work that finishes on a real dispatcher, like database or file calls on
+ * calls `runCurrent()`. Await a handle, like with `awaitSucceeded()`, before you assert. That also
+ * works for work that finishes on a real dispatcher, like database or file calls on
  * `Dispatchers.IO` or an HTTP client engine, and for tests that step through interleavings.
  *
- * With [eager], work runs as soon as it is started. A fetch, command or outbox send that does not
+ * With [eager], work runs as soon as it's started. A fetch, command or outbox send that doesn't
  * suspend has settled by the time the call returns, so the test can assert right after it. Work
- * started from inside another coroutine, like a collector, runs once that coroutine suspends. Use
- * it only when every fake stays on the test scheduler, since eager dispatch resumes work on the
- * thread that finished it, so work that finishes on a real dispatcher runs beside the test body.
- * Eager dispatch can also hide an ordering bug.
+ * started from inside another coroutine, like a collector, runs once that coroutine suspends.
+ *
+ * Use [eager] only when every fake stays on the test scheduler. Eager dispatch resumes work on the
+ * thread that finished it, so work that finishes on a real dispatcher runs beside the test body. It
+ * can also hide an ordering bug.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 fun TestScope.testDataScopeFactory(

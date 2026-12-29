@@ -71,7 +71,7 @@ internal class RealQueryGroup(
   /**
    * Stands for the time since the newest write or save started. Each run of a fetch since then has
    * a child job, which completes when the run ends. Changes only under [lock]. Volatile only for
-   * [canShare], which cannot wait for the lock.
+   * [canShare], which can't wait for the lock.
    */
   @Volatile private var generation: Job = Job()
 
@@ -100,8 +100,8 @@ internal class RealQueryGroup(
 
   /**
    * Runs a write or a save alone, after [awaitRequests]. [block] returns false when it cancelled
-   * itself. When it fails or cancels itself, the server may still hold the change, so every query
-   * of the group is marked stale. A save that cancels itself cancels its coroutine, so it marks
+   * itself. When it fails or cancels itself, the server may still hold the change, so this marks
+   * every query of the group stale. A save that cancels itself cancels its coroutine, so it marks
    * nothing, as [DataQuery.save] promises. Neither does work that its owner stopped.
    */
   suspend fun change(block: suspend () -> Boolean): Boolean {
@@ -123,7 +123,7 @@ internal class RealQueryGroup(
 
   /**
    * Gives the requests in flight up to [waitForFetches] to store their answers. It reads them once,
-   * so requests sent later cannot hold a save back. The read takes [lock], so it comes after a save
+   * so requests sent later can't hold a save back. The read takes [lock], so it comes after a save
    * that runs now. The wait goes without it, since each request needs it to store its answer.
    */
   private suspend fun awaitRequests() {
@@ -175,13 +175,13 @@ internal class RealQueryGroup(
    * pending, and [other]'s newest run to have begun after every write so far, or not yet.
    */
   fun canShare(other: GroupRequest): Boolean =
-    // The order matters. A run that has not begun once no write is pending will begin after all of
+    // The order matters. A run that hasn't begun once no write is pending will begin after all of
     // them.
     pendingWrites() == null && other.sentIn.let { it == null || it === generation }
 
   /**
-   * Marks every query of the group stale. A function that throws, like one whose rebuilt query has
-   * a store function that throws, is reported, and the others still run.
+   * Marks every query of the group stale. When a function throws, like one whose rebuilt query has
+   * a store function that throws, the group reports it and still runs the others.
    */
   private fun invalidateQueries() {
     for (invalidate in invalidations.load()) {

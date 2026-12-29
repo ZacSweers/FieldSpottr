@@ -49,14 +49,17 @@ fun <T> DataStore<Fetched<T>?>.asQueryStore(): QueryStore<T> =
   )
 
 /**
- * A DataStore file that holds one fetched value, for [asQueryStore] or [QueryStore.inFile]. The
- * value is written as JSON through [json] beside its fetch time and invalidated flag, so the data
- * stays fresh, or stale, across restarts. A file that holds only the value, from before the store
- * kept fetch times, reads as never fetched and stays as it is until the next write. An unreadable
- * file reads as empty, so the next collect fetches. DataStore allows one active instance per file,
- * so build it once per process, and does its file I/O in [scope], so give it a dispatcher that
- * suits blocking I/O, like the app scope plus an I/O dispatcher. Cancelling [scope] releases the
- * file.
+ * A DataStore file that holds one fetched value, for [asQueryStore] or [QueryStore.inFile]. It
+ * writes the value as JSON through [json], beside its fetch time and invalidated flag, so the data
+ * stays fresh, or stale, across restarts.
+ *
+ * A file that holds only the value, from before the store kept fetch times, reads as never fetched
+ * and stays as it is until the next write. An unreadable file reads as empty, so the next collect
+ * fetches.
+ *
+ * DataStore allows one active instance per file, so build it once per process. It does its file I/O
+ * in [scope], so give [scope] a dispatcher that suits blocking I/O, like the app scope plus an I/O
+ * dispatcher. Cancelling [scope] releases the file.
  */
 fun <T> fetchedDataStore(
   scope: CoroutineScope,
@@ -74,7 +77,7 @@ fun <T> fetchedDataStore(
 /**
  * A [QueryStore] in a file of its own, from [fetchedDataStore]. One file holds one value, so it
  * suits a single query, like a forecast or the user's settings, and a graph-scoped repository
- * builds it once by construction.
+ * already builds it once.
  */
 fun <T> QueryStore.Companion.inFile(
   scope: CoroutineScope,
@@ -103,7 +106,8 @@ private class FetchedRecord<T>(val fetchedAt: Long?, val value: T, val invalidat
  * Reads and writes a [FetchedRecord] as JSON. A blank file, which a cleared store leaves behind,
  * reads as nothing stored. A file that holds only the value reads as `Fetched(value, null)`, so the
  * next freshness check fetches and its write replaces the file with a record. A value whose JSON
- * also decodes as a record, like an object with its own `value` field, reads as that record.
+ * also decodes as a record, like an object with `fetchedAt` and `value` fields of its own, reads as
+ * that record.
  */
 private class FetchedSerializer<T>(
   private val serializer: KSerializer<T>,

@@ -301,8 +301,8 @@ class OutboxStoresTest {
   }
 
   /**
-   * [delegate] where the parent of [directory] cannot be read once [failing] is set. Okio on JVM
-   * and Android then reports [directory] as missing, and its metadata is null.
+   * [delegate] where the parent of [directory] can't be read once [failing] is set. Okio on JVM and
+   * Android then reports [directory] as missing, and its metadata is null.
    */
   private class InaccessibleParentFileSystem(delegate: FileSystem, private val directory: Path) :
     ForwardingFileSystem(delegate) {
@@ -372,8 +372,8 @@ class OutboxStoresTest {
   }
 
   /**
-   * [delegate] with [directory] that exists and cannot be listed, like one the app lost permission
-   * to read. [listOrNull] returns null for it, as Okio does for any directory it cannot list.
+   * [delegate] with [directory] that exists and can't be listed, like one the app lost permission
+   * to read. [listOrNull] returns null for it, as Okio does for any directory it can't list.
    */
   private class UnlistableFileSystem(delegate: FileSystem, private val directory: Path) :
     ForwardingFileSystem(delegate) {

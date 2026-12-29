@@ -7,10 +7,12 @@ import dev.zacsweers.fieldspottr.data.core.OperationState
 import kotlin.test.assertIs
 import kotlin.test.fail
 
-// The await functions wait for a handle to settle, then check how it ended, which a test needs
-// unless its data scope is eager. The assert functions read a handle's state as it is now, for an
-// eager data scope, where work that does not suspend has settled by the time its call returns, and
-// for checking a handle that is still queued or running.
+// The await functions wait for a handle to settle, then check how it ended. A test needs them
+// unless its data scope is eager.
+//
+// The assert functions read a handle's state as it is now. Use them to check a handle that's still
+// queued or running, or with an eager data scope, where work that doesn't suspend has settled by
+// the time its call returns.
 
 /** Fails the test unless this handle is still Queued. */
 fun Operation.assertQueued() {

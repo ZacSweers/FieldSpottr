@@ -20,7 +20,7 @@ import kotlinx.coroutines.Job
 
 /**
  * How long a record or a known change that left Pending stays when nothing proves it can go, like a
- * key that is never fetched again or a row the shared list never showed. The record exists for a
+ * key that's never fetched again or a row the shared list never showed. The record exists for a
  * fetch that started before the send and lands after it, and both exist for a list that lags the
  * store. A fetch or a list running this late is far past any network timeout.
  */
@@ -41,11 +41,14 @@ internal enum class MutationStatus(val shows: Boolean) {
  * What the set knows of one change. [settled] is the state it last learned, or null when only
  * provisional marks hold the entry and the list decides once they go. [marks] are the provisional
  * marks of [RealOptimisticQueryStores.retry] and [RealOptimisticQueryStores.discard] calls still
- * running, newest last. Each call removes only its own mark. [payload]'s key names the slice that
- * holds the entry, [shown] says the list has shown its row, and [since], when it left Pending,
- * starts its expiry. It keeps no handle, since the outbox and the watcher in
- * [RealOptimisticQueryStores.mutate] follow the row. A slice compares entries by identity, so the
- * set replaces an entry only when what it knows of the change changes.
+ * running, newest last. Each call removes only its own mark.
+ *
+ * [payload]'s key names the slice that holds the entry, [shown] says the list has shown its row,
+ * and [since], when it left Pending, starts its expiry.
+ *
+ * The entry keeps no handle, since the outbox and the watcher in [RealOptimisticQueryStores.mutate]
+ * follow the row. A slice compares entries by identity, so the set replaces an entry only when what
+ * it knows of the change changes.
  */
 internal class KnownMutation<K, M>(
   val settled: MutationStatus?,
@@ -178,7 +181,7 @@ internal class OptimisticState<K, T, M>(
 
   /**
    * The slices with [slice] as [key]'s, or without one for [key] when [slice] is empty. A slice
-   * that is [KeySlice.sameAs] the current one keeps the current instance.
+   * that's [KeySlice.sameAs] the current one keeps the current instance.
    */
   private fun slicesWith(key: K, slice: KeySlice<K, T, M>): PersistentMap<K, KeySlice<K, T, M>> {
     val old = slices[key]
@@ -233,7 +236,7 @@ internal class OptimisticState<K, T, M>(
 
   /**
    * This state with each of [key]'s records replaced by what [transform] returns for it, or removed
-   * when that is null. Other keys' records and slices stay.
+   * when that's null. Other keys' records and slices stay.
    */
   fun updatingRecords(
     key: K,
@@ -356,7 +359,7 @@ internal class OptimisticState<K, T, M>(
       entry.copy(
         settled = settled,
         // Each settle restarts the expiry, also into the same kind, so the lazy check and a
-        // HandedOff timer count from the same moment. An outcome that Dropped ignores does not.
+        // HandedOff timer count from the same moment. An outcome that Dropped ignores doesn't.
         since =
           if (entry.settled == MutationStatus.Dropped && kind != MutationStatus.Dropped) {
             entry.since
@@ -428,7 +431,7 @@ internal class OptimisticState<K, T, M>(
     return next.copy(reported = next.trimmedReports(listOf(change)))
   }
 
-  /** [reported] without [changes] that no form holds anymore and the list does not show. */
+  /** [reported] without [changes] that no form holds anymore and the list doesn't show. */
   private fun trimmedReports(changes: Collection<EntryId>): PersistentMap<EntryId, Boolean> {
     var result = reported
     for (change in changes) {
@@ -522,10 +525,10 @@ internal class OptimisticState<K, T, M>(
   }
 
   /**
-   * This state after a truth for [key] fetched at [fetchedAt]: [key]'s records it confirms are
-   * marked, and records expired at [now] go. So do known changes that expired. [settledRows] holds
-   * the changes whose rows a store read found settled while no subscription ran, which counts as
-   * passed.
+   * This state after a truth for [key] fetched at [fetchedAt]. It marks the records of [key] that
+   * the truth confirms, and drops the records and known changes that expired at [now].
+   * [settledRows] holds the changes whose rows a store read found settled while no subscription
+   * ran, which counts as passed.
    */
   fun confirming(
     key: K,
@@ -574,16 +577,17 @@ internal class OptimisticState<K, T, M>(
  * applied again. [folded] is the value the newest overlapping fetch was written as.
  *
  * [landing] is set once the row is known to hold the change. From then on the row is right as it
- * is, also when another writer edits or removes it, as [landedIn] describes.
+ * is, even when another writer edits or removes it, as [landedIn] describes.
  *
  * Records stay small. Only the newest record on a key keeps its value and its fold, and a record of
- * a server answer keeps its answer while it is the newest answer, since a slow fetch gets it back.
- * The rest keep only the change and its send time, as [withoutValue] and [marked] decide.
+ * a server answer keeps its answer while it's the newest answer, since a slow fetch gets it back.
+ * The rest keep only the change and its send time, as [withoutValue] and [marked] decide. A record
+ * goes when it expires.
  *
  * [shown] says the list showed the row, [passed] that the list has moved past it, and [confirmed]
  * that a fetch from after the send landed, which marks a server answer on record stale.
- * [answerUnknown] says the server's answer could not be decoded, so a truth with this change folded
- * in is an estimate. A record goes when it expires.
+ * [answerUnknown] says the outbox couldn't decode the server's answer, so a truth with this change
+ * folded in is an estimate.
  */
 internal class CommittedMutation<K, T, M>(
   val change: EntryId,
@@ -626,9 +630,9 @@ internal class CommittedMutation<K, T, M>(
     )
 
   /**
-   * This record with its list and fetch marks set. Once it is passed and confirmed, it drops its
+   * This record with its list and fetch marks set. Once it's passed and confirmed, it drops its
    * folds and, unless it keeps a server answer, its own value, as [withoutValue] says. Only a late
-   * reader would need them. Once it is confirmed, its server answer is marked stale.
+   * reader would need them. Once it's confirmed, its server answer is marked stale.
    */
   fun marked(
     shown: Boolean = this.shown,
@@ -643,9 +647,9 @@ internal class CommittedMutation<K, T, M>(
       } else {
         copy(shown = shown, passed = passed, confirmed = confirmed)
       }
-    // The value that confirmed this record is newer than a server answer it keeps. So the answer
-    // is only a fallback from here on, and counts as stale wherever it is put back, like by a
-    // clear through the store.
+    // The value that confirmed this record is newer than a server answer it keeps. So the answer is
+    // only a fallback from here on, and counts as stale wherever it's put back, like by a clear
+    // through the store.
     return if (confirmed && !this.confirmed) {
       next.invalidated()
     } else {
@@ -659,7 +663,7 @@ internal class CommittedMutation<K, T, M>(
 
   /**
    * Whether [stored] already holds this change: its commit wrote it, or the newest fetch folded it
-   * in. A record that gave up its value cannot tell, and a newer record answers in its place. A
+   * in. A record that gave up its value can't tell, and a newer record answers in its place. A
    * record of an unknown answer never had a value, and only a fold tells that a truth holds it. A
    * stored null is a value, so it never matches nothing stored.
    */
@@ -687,7 +691,7 @@ internal class CommittedMutation<K, T, M>(
 
   /**
    * Whether this change landed in the row that [read] gave, so the row is right as it is. An edit
-   * keeps the row's fetch time, and a row that is gone or never fetched comes from no fetch. A row
+   * keeps the row's fetch time, and a row that's gone or never fetched comes from no fetch. A row
    * with another fetch time comes from another writer's fetch, which can lack the change.
    */
   fun landedIn(read: TruthRead<T>): Boolean =
@@ -710,10 +714,11 @@ internal class CommittedMutation<K, T, M>(
 
   /**
    * This record without its copies of the value, once a newer commit on its key is in the store or
-   * the record is passed and confirmed. It always drops its folds. A replaced record keeps its
-   * answer, since that is the change a view puts back, until [newerAnswer] says the newer commit is
-   * a server answer too. A fetch that lacks the older answer lacks the newer one as well, and a
-   * view puts the newer one back in its place.
+   * the record is passed and confirmed. It always drops its folds.
+   *
+   * A replaced record keeps its answer, since that's the change a view puts back, until
+   * [newerAnswer] says the newer commit is a server answer too. A fetch that lacks the older answer
+   * lacks the newer one as well, and a view puts the newer one back in its place.
    */
   fun withoutValue(newerAnswer: Boolean): CommittedMutation<K, T, M> {
     val keepsAnswer = !hasValue || (replaced && !newerAnswer)

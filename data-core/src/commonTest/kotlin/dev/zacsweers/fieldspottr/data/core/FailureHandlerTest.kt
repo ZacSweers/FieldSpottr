@@ -177,7 +177,7 @@ class FailureHandlerTest {
     var afterwards: OperationState? = null
     // kotlinx-coroutines-test collects an exception that reaches the platform's uncaught exception
     // handler while a test runs, and runTest throws it once the body finishes. Catching it here
-    // shows that it reached that handler and was not lost.
+    // shows that it reached that handler and wasn't lost.
     val uncaught =
       assertFailsWith<IllegalStateException> {
         runTest {
