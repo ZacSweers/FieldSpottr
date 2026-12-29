@@ -83,8 +83,8 @@ internal const val RACE_ROUNDS = 1_000
 internal class RaceScope(
   /**
    * Runs on the race's dispatcher, with a supervisor job. The race cancels it after the property
-   * ran. Keep all of a race's work on this dispatcher. The race neither waits for work that moved
-   * to another one nor hears its failures.
+   * ran. Keep all of a race's work on this dispatcher. The race doesn't wait for work that moved to
+   * another one, so it can end before that work fails.
    */
   val scope: CoroutineScope,
   /** Moves one millisecond ahead on each read, so no two reads tie and a schedule replays. */
