@@ -29,8 +29,8 @@ import kotlinx.coroutines.test.runTest
  * it, a save reaches the server after the writes called before it, pending work never waits for
  * nothing, and at the end every count is right and the group is free.
  *
- * In most worlds a query has one refresh in flight at a time. Two worlds set [GroupConfig.shares],
- * so a second refresh shares the request in flight or replaces it.
+ * In most worlds a query has one refresh in flight at a time. Three worlds set
+ * [GroupConfig.shares], so a second refresh shares the request in flight or replaces it.
  */
 class QueryGroupSchedulesTest {
   @Test
