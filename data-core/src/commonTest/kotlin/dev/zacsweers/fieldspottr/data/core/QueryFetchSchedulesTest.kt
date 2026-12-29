@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.fieldspottr.data.core
 
+import assertk.assertThat
+import assertk.assertions.isEqualTo
 import dev.zacsweers.fieldspottr.data.core.testing.QueryConfig
 import dev.zacsweers.fieldspottr.data.core.testing.QueryWorld
 import dev.zacsweers.fieldspottr.data.core.testing.ScheduleExplorer
@@ -28,6 +30,9 @@ import kotlinx.coroutines.test.runTest
  *
  * Two worlds have a collector on `stateAutoFetch`, so the first check is the collector's own. An
  * `invalidate()` call alone starts no fetch for a collector, so those worlds make the same checks.
+ *
+ * The last tests run the schedules of `QueryFetchRegressions.lean`, one for each design the query
+ * dropped, and check what the query shows after each.
  *
  * Every world runs twice: on the test dispatcher, where resumed work waits for the step to end, and
  * on an eager one, where it runs inside the call that resumed it.
@@ -240,6 +245,122 @@ class QueryFetchSchedulesTest {
       )
     }
 
+  // The schedules of QueryFetchRegressions.lean, each with what the query shows after it
+
+  @Test
+  fun `a takeover across a queued invalidation marks the stored value`() = runTest {
+    witness(TAKEOVER_WHILE_READING, "request", "invalidate", "force", shows = "0|0!|F|rp.ip.fp=0|1")
+  }
+
+  @Test
+  fun `a replaced forced fetch follows its replacement`() = runTest {
+    witness(
+      FORCED_AROUND_AN_INVALIDATION,
+      "force",
+      "invalidate",
+      "force",
+      shows = "0|-|F|fp.is.fp|2",
+    )
+    witness(
+      FORCED_AROUND_AN_INVALIDATION,
+      "force",
+      "invalidate",
+      "force",
+      "read",
+      "answer",
+      shows = "0|0|i|fs.is.fs|2",
+    )
+  }
+
+  @Test
+  fun `a fetch that an invalidation overlapped stores its value marked`() = runTest {
+    witness(
+      REQUEST_SAVE_INVALIDATION,
+      "request",
+      "read",
+      "save",
+      "invalidate",
+      "answer",
+      shows = "0|0!|i|rs.sp.ip|1",
+    )
+  }
+
+  @Test
+  fun `a forced request after an invalidation starts a fetch of its own`() = runTest {
+    witness(
+      FORCED_AROUND_AN_INVALIDATION,
+      "force",
+      "read",
+      "invalidate",
+      "force",
+      shows = "0|-|F|fp.is.fp|2",
+    )
+  }
+
+  @Test
+  fun `a forced request stops at a queued save`() = runTest {
+    witness(FORCED_AROUND_A_SAVE, "force", "save", "force", shows = "0|-|F|fp.sp.fp|1")
+  }
+
+  @Test
+  fun `a follow-up that waits when its owner stops never starts`() = runTest {
+    witness(
+      FOLLOW_UPS_AND_A_STOP,
+      "saveFollowed",
+      "write",
+      "saveFollowed",
+      "write",
+      "stop",
+      shows = "2|2|i|ac.ac|0",
+    )
+  }
+
+  @Test
+  fun `an invalidation behind a newer fetch skips its mark`() = runTest {
+    witness(
+      STALE_WITH_AN_INVALIDATION,
+      "request",
+      "invalidate",
+      "force",
+      "read",
+      "answer",
+      shows = "0|0|i|rs.is.fs=0|2",
+    )
+  }
+
+  @Test
+  fun `a request after an invalidation gets a check of its own`() = runTest {
+    witness(
+      REQUESTS_AROUND_AN_INVALIDATION,
+      "request",
+      "read",
+      "invalidate",
+      "request",
+      "answer",
+      shows = "0|0!|u|rs.is.rp|2",
+    )
+  }
+
+  /**
+   * Runs one schedule on both dispatchers, with the world's checks after every step, and checks
+   * what [QueryWorld.observe] shows after it.
+   */
+  private fun TestScope.witness(config: QueryConfig, vararg steps: String, shows: String) {
+    for (world in listOf(config, config.eagerly())) {
+      val run = explorer(world).start()
+      try {
+        for (step in steps) {
+          run.take(step)
+          run.world.checkStep()
+        }
+        assertThat(run.world.observe(), "after ${steps.toList()}, eager=${world.eager}")
+          .isEqualTo(shows)
+      } finally {
+        run.close()
+      }
+    }
+  }
+
   private fun TestScope.explore(config: QueryConfig, vararg covers: String) {
     for (world in listOf(config, config.eagerly())) {
       val exploration = explorer(world, COVERS.filterKeys { it in covers }).explore()
@@ -267,6 +388,24 @@ class QueryFetchSchedulesTest {
     }
 
   private companion object {
+    // The worlds of QueryFetchRegressions.lean, under the names they have there
+    val TAKEOVER_WHILE_READING =
+      QueryConfig(
+        start = StartRow.Fresh,
+        requests = 1,
+        forces = 1,
+        invalidates = 1,
+        holdsReads = true,
+      )
+    val FORCED_AROUND_AN_INVALIDATION =
+      QueryConfig(forces = 2, invalidates = 1, changes = 1, fails = 1)
+    val REQUEST_SAVE_INVALIDATION = QueryConfig(requests = 1, invalidates = 1, saves = 1)
+    val FORCED_AROUND_A_SAVE = QueryConfig(forces = 2, saves = 1)
+    val FOLLOW_UPS_AND_A_STOP = QueryConfig(followed = 2, stops = 1)
+    val STALE_WITH_AN_INVALIDATION =
+      QueryConfig(start = StartRow.Stale, requests = 1, forces = 2, invalidates = 1)
+    val REQUESTS_AROUND_AN_INVALIDATION = QueryConfig(requests = 2, invalidates = 1, fails = 1)
+
     val COVERS: Map<String, (QueryWorld) -> Boolean> =
       mapOf(
         "a request joined a check" to { it.requestJoined },
