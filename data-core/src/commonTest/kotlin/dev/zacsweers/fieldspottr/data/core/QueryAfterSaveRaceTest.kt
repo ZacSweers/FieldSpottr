@@ -86,7 +86,12 @@ class QueryAfterSaveRaceTest {
       // The fetch and the later save throw one instance, so the query can't tell whose failure it
       // reports from the failure alone
       val offline = IllegalStateException("offline")
-      val query = data.query(QueryStore.inMemory<String>(), Freshness.NeverStale) { throw offline }
+      val fetched = CompletableDeferred<Unit>()
+      val query =
+        data.query(QueryStore.inMemory<String>(), Freshness.NeverStale) {
+          fetched.complete(Unit)
+          throw offline
+        }
       val thrown = IllegalStateException("The follow-up failed")
       val release = CompletableDeferred<Unit>()
 
@@ -94,6 +99,9 @@ class QueryAfterSaveRaceTest {
         val saved =
           query.save(
             afterSave = {
+              // Later work never waits for a follow-up, so the refresh gets to its fetch. If it did
+              // wait, neither would end, and the property would find the handles unsettled.
+              fetched.await()
               release.await()
               throw thrown
             }
@@ -102,7 +110,7 @@ class QueryAfterSaveRaceTest {
           }
         listOf(saved, query.refresh(), query.save { throw offline })
       }
-      // The follow-up can fail at any point of the later work
+      // The follow-up can fail at any point from the fetch on
       val _ = actor { release.complete(Unit) }
 
       after {
