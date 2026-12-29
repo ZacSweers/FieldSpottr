@@ -99,6 +99,10 @@ internal class RunnerSpec(
   val awaits: Int? = null,
 ) {
   init {
+    // The short form has nothing between two numbers, so 12 would read back as 1 and 2
+    val numbers =
+      listOfNotNull(key, joinKey, rejectKey, tag, after, cancels, awaits) + joins + passes
+    require(numbers.all { it in 0..9 }) { "A call's numbers have one digit" }
     require(tag != null || (joins.isEmpty() && passes.isEmpty() && !follows)) {
       "Only a runOrJoin call joins by tag, passes commands or follows its replacement"
     }

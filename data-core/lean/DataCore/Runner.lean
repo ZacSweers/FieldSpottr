@@ -147,11 +147,19 @@ A cancelled command ends inside the cancel on an inline dispatcher, and only aft
 queued one. So a call right after its caller's cancel never has the cancelled command's reject key,
 which may be free or still held. And no command called in between is on the cancelled command's key,
 since its turn may come before the call or after it.
+
+`Spec.text` writes every number of a call as one digit with nothing between two of them, so each is
+below 10. `c ≤ 10` keeps the number of the call before one made in a settlement there too.
 -/
 def Bounds.wellFormed (b : Bounds) : Bool :=
   b.stops ≤ 1 &&
     (indexed b.commands 0).all fun (c, spec) =>
       let joinsNothing := spec.joinKey.isNone && spec.joins.isEmpty
+      -- `filterMap id` keeps the values of the options that have one
+      let numbers :=
+        [spec.key, spec.joinKey, spec.rejectKey, spec.tag, spec.cancels].filterMap id ++
+          spec.joins ++ spec.passes
+      numbers.all (· < 10) &&
       (if spec.tag.isSome then
         spec.joinKey.isNone && spec.rejectKey.isNone && !spec.cancellable && !spec.releasable
       else
@@ -160,7 +168,7 @@ def Bounds.wellFormed (b : Bounds) : Bool :=
           (spec.key.isSome && spec.rejectKey.isNone && !spec.cancellable && !spec.releasable)) &&
         (!spec.releasable || (spec.mode == .wait && !spec.cancellable)) &&
         (!spec.inSettlement ||
-          (c > 0 && joinsNothing &&
+          (c > 0 && c ≤ 10 && joinsNothing &&
             match b.commands[c - 1]? with
             | some before => before.tag.isNone && before.joinKey.isNone
             | none => false)) &&
