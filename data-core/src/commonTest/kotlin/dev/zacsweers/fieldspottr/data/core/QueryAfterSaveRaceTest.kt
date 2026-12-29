@@ -74,12 +74,12 @@ class QueryAfterSaveRaceTest {
   @Test
   fun `a follow-up and a later save that fail together are each reported once as actions`() =
     raceTest {
-      val fetchFailures = TestFailures()
-      val actionFailures = TestFailures()
+      // Each failure with the handler that heard it, in one log so their order shows too
+      val heard = RaceLog<Pair<String, Throwable>>()
       val data =
         DataScope.Factory(
-            onFailure = actionFailures,
-            onFetchFailure = fetchFailures,
+            onFailure = { heard.add(ACTION to it) },
+            onFetchFailure = { heard.add(FETCH to it) },
             clock = clock,
           )
           .create(scope)
@@ -116,13 +116,18 @@ class QueryAfterSaveRaceTest {
         assertThat(followUp.cause).isNotNull().isEqualTo(thrown)
         assertThat(fetch).isEqualTo(offline)
         assertThat(save).isEqualTo(offline)
-        assertThat(fetchFailures.all).containsExactly(offline)
-        assertThat(actionFailures.all).containsExactlyInAnyOrder(followUp, offline)
+        // The later save starts only once the refresh reported its failure and gave up its place.
+        // So the order tells the two apart, though they threw one instance.
+        assertThat(heard.all.filter { it.second === offline })
+          .containsExactly(FETCH to offline, ACTION to offline)
+        assertThat(heard.all.filter { it.second !== offline }).containsExactly(ACTION to followUp)
       }
     }
 
   private companion object {
     const val FAILING = "failing"
     const val HEALTHY = "healthy"
+    const val ACTION = "action handler"
+    const val FETCH = "fetch handler"
   }
 }
