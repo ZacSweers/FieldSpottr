@@ -16,14 +16,11 @@ class MaxFetchesRaceTest {
     val failures = TestFailures()
     val data = DataScope.Factory(onFailure = failures, clock = clock).create(scope)
     val fetch = TestKeyedFetch<String, String> { it }
-    val values =
-      data.keyed(
-        QueryStore.inMemoryByKey(),
-        Freshness.NeverStale,
-        maxFetches = 1,
-        fetch = fetch,
-      )
+    val stores = QueryStore.inMemoryByKey<String, String>()
+    val values = data.keyed(stores, Freshness.NeverStale, maxFetches = 1, fetch = fetch)
     fetch.hold()
+    // The checker can't find this command's key once an actor's release lets the command settle, so
+    // the key stays behind. No later command runs on this query, so that changes nothing here.
     val running = values.refresh("running")
     idle()
 
@@ -42,6 +39,10 @@ class MaxFetchesRaceTest {
       idle()
       listOf(running, check.result, refresh.result, next).forEach {
         assertThat(it.state.value).isEqualTo(OperationState.Succeeded)
+      }
+      // Each one fetched, since a request that gave up its turn would leave its key empty
+      listOf("running", "waiting", "next").forEach {
+        assertThat(stores(it).data.value?.value).isEqualTo(it)
       }
       assertThat(fetch.maxRunning).isEqualTo(1)
       failures.assertNone()
