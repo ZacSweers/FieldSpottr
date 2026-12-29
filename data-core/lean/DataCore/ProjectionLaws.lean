@@ -22,8 +22,11 @@ Two laws follow from the promises.
 
 The laws are checked by search, not proved. `searchLaw` tries every input in a `Bound` and reports
 any input that keeps the promises and breaks the law. `lake exe check-models` runs it. It also runs
-each law once per promise with that promise left out, and expects a counterexample each time. A
-promise that could be left out would be dead text.
+each law again with one promise left out, and expects a counterexample each time, since a promise
+that could be left out would be dead text. Two promises can't be tested that way. Every input the
+search builds keeps "ids in order", which only fixes how the model names changes. For the second
+law, "answers carry earlier sends" follows from "answered sets commit in send order"
+(`sendOrder_carriesEarlierSends`), so leaving it out changes nothing there.
 
 What this does not show: that the store keeps the promises. `commit` and `land` in
 `RealOptimisticQueryStores.kt` build the records, and no model of them exists here.
@@ -141,6 +144,47 @@ def answeredSetsCommitInSendOrder (sent : List Record) : Bool :=
   !sent.any Record.isAnswer ||
     allWithLater (fun record later => later.all fun next => decide (record.sentAt ≤ next.sentAt))
       sent
+
+/-- Records whose send times never go down have no record that was sent before an earlier one. -/
+theorem sendOrder_carries (sent : List Record)
+    (ordered :
+      allWithLater (fun record later => later.all fun next => decide (record.sentAt ≤ next.sentAt))
+        sent = true) :
+    answersCarryEarlierSends sent = true := by
+  unfold answersCarryEarlierSends
+  induction sent with
+  | nil => rfl
+  | cons record rest ih =>
+    simp only [allWithLater, Bool.and_eq_true] at ordered ⊢
+    refine ⟨?_, ih ordered.2⟩
+    simp only [Bool.or_eq_true, List.all_eq_true, Bool.not_eq_true', decide_eq_true_eq,
+      decide_eq_false_iff_not] at ordered ⊢
+    refine Or.inr fun next member => Or.inl ?_
+    exact Nat.not_lt.mpr (ordered.1 next member)
+
+/-- Records with no server answer among them keep "answers carry earlier sends". -/
+theorem noAnswers_carries (sent : List Record) (none : sent.any Record.isAnswer = false) :
+    answersCarryEarlierSends sent = true := by
+  unfold answersCarryEarlierSends
+  induction sent with
+  | nil => rfl
+  | cons record rest ih =>
+    simp only [List.any_cons, Bool.or_eq_false_iff] at none
+    simp only [allWithLater, Bool.and_eq_true]
+    exact ⟨by simp [none.1], ih none.2⟩
+
+/--
+"Answered sets commit in send order" gives "answers carry earlier sends" for any list of records,
+so the second law can't lose the latter on its own.
+-/
+theorem sendOrder_carriesEarlierSends (sent : List Record)
+    (kept : answeredSetsCommitInSendOrder sent = true) : answersCarryEarlierSends sent = true := by
+  unfold answeredSetsCommitInSendOrder at kept
+  cases answers : sent.any Record.isAnswer with
+  | false => exact noAnswers_carries sent answers
+  | true =>
+    simp only [answers, Bool.not_true, Bool.false_or] at kept
+    exact sendOrder_carries sent kept
 
 /--
 One statement about an input that a law assumes. `usesRead` is false when the promise looks only
@@ -478,7 +522,9 @@ def orderFinding : Finding :=
 /-- Every finding about the projection's laws. -/
 def lawFindings : List Finding :=
   checkLaw "nothing is lost" lostPromises (lostPromises.drop 1) nothingLost ++
-    checkLaw "nothing applies twice" (lostPromises ++ twicePromises) twicePromises eachOnce ++
+    checkLaw "nothing applies twice" (lostPromises ++ twicePromises)
+        ((lostPromises.drop 1).filter (·.name != "answers carry earlier sends") ++ twicePromises)
+        eachOnce ++
     [orderFinding]
 
 end DataCore.Projection
