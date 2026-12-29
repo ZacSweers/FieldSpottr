@@ -6,22 +6,28 @@ import java.io.File
 import java.io.RandomAccessFile
 
 /**
- * Runs [check], which is one Lincheck run, and fails if Lincheck's log shows that the run proves
- * less than a pass claims.
+ * Runs [block], which is one Lincheck run, and fails if Lincheck's log shows that the run proves
+ * less than its result claims.
  *
  * Lincheck 4.0 can lose track of a coroutine's calls. It then logs an `[ERROR]` line, goes on, and
  * can still report a pass. A pass after such an error proves nothing, and the log is the only place
  * that tells of it. The build points Lincheck's log at a file with the `lincheck.logFile` system
- * property, and this reads what the run added to it.
+ * property, and this reads what the run added to it. The build deletes an earlier run's file before
+ * the tests start, so the file holds this JVM's lines only.
  *
  * Lincheck also runs a class it can't rewrite as it is, and logs a warning. It tries no thread
- * switch inside such a class, so a race over that class's code passes unchecked. Lincheck rewrites
- * a class once for the whole test JVM, so this fails on that warning from any earlier run too.
+ * switch inside such a class, so a race over that class's code passes unchecked. Lincheck keeps its
+ * rewritten classes between runs, and nothing here can tell which later runs a failed class
+ * reaches. So this fails on that warning from any earlier run in the JVM too.
+ *
+ * The log is read when [block] throws as well, and a problem found there is thrown in place of what
+ * [block] threw. A test that expects its Lincheck run to fail would otherwise take the failure of a
+ * run that went wrong for the one it expects.
  *
  * The class check reads warnings, which Lincheck logs by default. A `lincheck.logLevel` of ERROR or
  * OFF hides them and fails the run.
  */
-internal fun failOnLincheckError(check: () -> Unit) {
+internal fun failOnLincheckError(block: () -> Unit) {
   val path =
     checkNotNull(System.getProperty(LOG_FILE_PROPERTY)) {
       "Run Lincheck tests through Gradle, which sets the $LOG_FILE_PROPERTY system property"
@@ -33,9 +39,24 @@ internal fun failOnLincheckError(check: () -> Unit) {
   val log = File(path)
   // Lincheck creates the file when it first logs, so it can be missing here
   val before = log.length()
-  check()
-  // Lincheck empties the file when it first logs. A shorter file is all new, like a stale log that
-  // the build couldn't delete.
+  val thrown = runCatching(block).exceptionOrNull()
+  val problem = problemIn(log, before)
+  if (problem != null) {
+    val failure = AssertionError(problem)
+    thrown?.let(failure::addSuppressed)
+    throw failure
+  }
+  if (thrown != null) {
+    throw thrown
+  }
+}
+
+/** What [log] says went wrong in the run that began when the file was [before] bytes long. */
+private fun problemIn(log: File, before: Long): String? {
+  if (!log.exists()) {
+    return null
+  }
+  // A file that got shorter was started over, so all of it is new
   val from =
     if (log.length() < before) {
       0
@@ -43,35 +64,23 @@ internal fun failOnLincheckError(check: () -> Unit) {
       before
     }
   val added =
-    if (log.length() > from) {
-      RandomAccessFile(log, "r").use { file ->
-        file.seek(from)
-        ByteArray((file.length() - from).toInt()).also(file::readFully).decodeToString()
-      }
-    } else {
-      ""
+    RandomAccessFile(log, "r").use { file ->
+      file.seek(from)
+      ByteArray((file.length() - from).toInt()).also(file::readFully).decodeToString()
     }
-  added
-    .lineSequence()
-    .firstOrNull { it.startsWith(ERROR_TAG) }
-    ?.let { line ->
-      throw AssertionError(
-        "Lincheck logged an internal error, so this run proves nothing: $line (see $log)"
-      )
-    }
-  if (log.exists()) {
-    log.useLines { lines ->
-      lines
-        .firstOrNull { line -> UNCHECKED_CLASS.any { it in line } }
-        ?.let { line ->
-          throw AssertionError(
-            "Lincheck couldn't rewrite a class, so it checks no thread switch inside it: $line. " +
-              "The first test that fails with this message loaded the class. Run that race with " +
-              "modelChecked = false (see $log)"
-          )
-        }
-    }
+  val error = added.lineSequence().firstOrNull { it.startsWith(ERROR_TAG) }
+  if (error != null) {
+    return "Lincheck logged an internal error, so this run proves nothing: $error (see $log)"
   }
+  val unchecked = log.useLines { lines ->
+    lines.firstOrNull { line -> UNCHECKED_CLASS.any { it in line } }
+  }
+  if (unchecked != null) {
+    return "Lincheck couldn't rewrite a class, so it checks no thread switch inside it: " +
+      "$unchecked. The first test that fails with this message loaded the class. Run that race " +
+      "with modelChecked = false (see $log)"
+  }
+  return null
 }
 
 private const val LOG_FILE_PROPERTY = "lincheck.logFile"
