@@ -26,7 +26,7 @@ engine's rest points and each event has one outcome.
 What the model leaves out:
 
 * What only threads or a half-run dispatcher can produce, like a call made while a resumed
-  coroutine still waits to run. The Kotlin schedule test has two worlds on a dispatcher it steps
+  coroutine still waits to run. The Kotlin schedule test has worlds on a dispatcher it steps
   itself for that, and the race tests cover threads.
 * The check that fails a command which awaits its own handle or one behind it. The Kotlin
   schedule test has a world for it.
