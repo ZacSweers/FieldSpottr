@@ -414,9 +414,66 @@ def checkLaw (name : String) (promises needed : List Promise)
         line := s!"{name} without \"{promise.name}\": {counterexample}" }
   return findings.toList
 
+/-! ## The order of a plan
+
+`plan` promises an order in its KDoc: records first, then the list's rows in queue order, then the
+changes the set knows that the list doesn't show, and each change at most once. The first two
+theorems hold for every input, and Lean accepts `rfl` as their proof since both sides compute to
+the same term. The rest is checked on the generated cases of `ProjectionCases.lean`.
+-/
+
+/-- Without a slice, the plan is the truth as it is. -/
+theorem plan_withoutSlice (rule : LandingRule) (read : TruthRead) :
+    plan rule read none = { start := read.truth, changes := [] } :=
+  rfl
+
+/-- A plan with no changes projects to its start. -/
+theorem project_withoutChanges (start : Option Fetched) :
+    project { start := start, changes := [] } = start :=
+  rfl
+
+/-- Whether a list of numbers never goes down. -/
+def ascending : List Nat → Bool
+  | first :: second :: rest => decide (first ≤ second) && ascending (second :: rest)
+  | _ => true
+
+/--
+Whether the plan of a case applies each change at most once, puts records before rows before
+unlisted known changes, and keeps the rows it applies in queue order.
+-/
+def planInOrder (c : Case) : Bool :=
+  match c.slice with
+  | none => true
+  | some slice =>
+    let changes := (plan .exact c.read c.slice).changes.map (·.change)
+    let recorded := slice.committed.map (·.change)
+    let listed := (slice.rows.map (·.id)).filter (!recorded.contains ·)
+    let group (change : ChangeId) : Nat :=
+      if recorded.contains change then
+        0
+      else if listed.contains change then
+        1
+      else
+        2
+    changes.eraseDups.length == changes.length &&
+      ascending (changes.map group) &&
+      changes.filter listed.contains == listed.filter changes.contains
+
+/-- Whether every generated case with distinct ids has its plan in order. -/
+def orderFinding : Finding :=
+  let cases := allCases
+  let broken := cases.filter (!planInOrder ·)
+  let first :=
+    match broken with
+    | c :: _ => s!" first: {c.name} {encodeInput c}"
+    | [] => ""
+  { ok := broken.isEmpty && !cases.isEmpty
+    line := s!"plan order: {cases.length} cases, {broken.length} out of order{first}" }
+
 /-- Every finding about the projection's laws. -/
 def lawFindings : List Finding :=
   checkLaw "nothing is lost" lostPromises (lostPromises.drop 1) nothingLost ++
-    checkLaw "nothing applies twice" (lostPromises ++ twicePromises) twicePromises eachOnce
+    checkLaw "nothing applies twice" (lostPromises ++ twicePromises) twicePromises eachOnce ++
+    [orderFinding]
 
 end DataCore.Projection
