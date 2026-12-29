@@ -106,7 +106,11 @@ internal class RunnerSpec(
       "A runOrJoin call has no admission, no cancel and keeps its key"
     }
     require(!cancellable || joinKey == null) { "runCancellable joins nothing" }
+    require(!cancellable || !releasable) { "A runCancellable call keeps its key" }
     require(joinKey == null || rejectKey == null) { "A call has one admission" }
+    require(joinKey == null || (key != null && !releasable)) {
+      "A call with a join key has an ordering key and keeps it"
+    }
     // A Cancel command reaches a running one that gave up its key only while the command behind
     // that one hasn't started. No engine command is built that way, so the worlds leave it out.
     require(!releasable || mode == OnPrevious.Wait) { "A command that gives up its key waits" }
@@ -241,6 +245,7 @@ internal class RunnerConfig(
   ) : this(commands.split(",").map { RunnerSpec.parse(it) }, fails, cancels, stops, dispatch)
 
   init {
+    require(stops in 0..1) { "The owner stops at most once" }
     commands.forEachIndexed { index, spec ->
       require(spec.after == null || spec.after == index - 1) {
         "Command $index can only follow the settlement of command ${index - 1}"
@@ -248,8 +253,10 @@ internal class RunnerConfig(
       require(spec.after == null || dispatch != Dispatch.Stepped) {
         "A stepped world has no caller that watches a handle"
       }
-      require(spec.cancels == null || commands[spec.cancels].cancellable) {
-        "Command $index cancels one that has no cancel"
+      require(
+        spec.cancels == null || (spec.cancels < index && commands[spec.cancels].cancellable)
+      ) {
+        "Command $index can only cancel an earlier command that has a cancel"
       }
       // An inline dispatcher ends the cancelled command inside the cancel, and a queued one only
       // after the call. So whether its reject key is free, and whether a command behind it has had

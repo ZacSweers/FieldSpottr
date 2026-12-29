@@ -138,9 +138,10 @@ structure Bounds where
 /--
 Whether a world's calls are ones the model covers. `RunnerSpec` and `RunnerConfig` refuse the
 same calls. A tagged call takes no admission, cancel or release, and only a tagged call joins by
-tag, passes commands or follows. Only a Wait command gives up its key. A call made inside a
-settlement, or right after a cancel of the caller's own, never joins, since what it could join
-depends on the dispatcher. The call before one made in a settlement has a handle of its own.
+tag, passes commands or follows. A call with a join key has an ordering key. Only a Wait command
+gives up its key, and one with a join key or a cancel never does. A call made inside a settlement,
+or right after a cancel of the caller's own, never joins, since what it could join depends on the
+dispatcher. The call before one made in a settlement has a handle of its own.
 
 A cancelled command ends inside the cancel on an inline dispatcher, and only after the call on a
 queued one. So a call right after its caller's cancel never has the cancelled command's reject key,
@@ -155,8 +156,9 @@ def Bounds.wellFormed (b : Bounds) : Bool :=
         spec.joinKey.isNone && spec.rejectKey.isNone && !spec.cancellable && !spec.releasable
       else
         spec.joins.isEmpty && spec.passes.isEmpty && !spec.follows) &&
-        (spec.joinKey.isNone || spec.rejectKey.isNone) &&
-        (!spec.releasable || spec.mode == .wait) &&
+        (spec.joinKey.isNone ||
+          (spec.key.isSome && spec.rejectKey.isNone && !spec.cancellable && !spec.releasable)) &&
+        (!spec.releasable || (spec.mode == .wait && !spec.cancellable)) &&
         (!spec.inSettlement ||
           (c > 0 && joinsNothing &&
             match b.commands[c - 1]? with
