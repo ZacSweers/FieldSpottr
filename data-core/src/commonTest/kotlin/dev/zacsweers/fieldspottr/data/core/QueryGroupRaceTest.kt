@@ -172,7 +172,9 @@ class QueryGroupRaceTest {
     after {
       assertThat(refresh.result.state.value).isEqualTo(OperationState.Succeeded)
       assertThat(save.result.state.value).isEqualTo(OperationState.Succeeded)
-      assertThat(rows.data.value?.value).isEqualTo(server.load())
+      // The save's block ran once, so both counts are 1 and not merely equal
+      assertThat(server.load()).isEqualTo(1)
+      assertThat(rows.data.value?.value).isEqualTo(1)
       assertThat(counts.status.value).isEqualTo(Idle)
       failures.assertNone()
     }
