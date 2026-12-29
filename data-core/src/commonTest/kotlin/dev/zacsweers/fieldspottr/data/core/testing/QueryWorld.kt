@@ -185,10 +185,17 @@ internal class QueryWorld(
       }
     )
   private val gated = GatedReadStore(rows, holding = config.holdsReads)
+
+  /** The command that started last. The query runs one at a time, so a fetch belongs to it. */
+  private var running: Operation? = null
   private var fetchStarts = 0
   private var fetchEnds = 0
   private val listener =
     object : QueryListener {
+      override fun commandStart(operation: Operation) {
+        running = operation
+      }
+
       override fun fetchStart(forced: Boolean) {
         fetchStarts++
       }
@@ -277,6 +284,7 @@ internal class QueryWorld(
   var tookOver = false
     private set
 
+  /** A forced call's own fetch was cancelled for a later forced call. */
   var replacedAForcedFetch = false
     private set
 
@@ -286,6 +294,7 @@ internal class QueryWorld(
   var markSkipped = false
     private set
 
+  /** An unforced request got the handle of an earlier request's check. */
   var requestJoined = false
     private set
 
@@ -347,7 +356,13 @@ internal class QueryWorld(
   }
 
   /** One call of the server: a fetch's request, or the server's part of a save's write. */
-  class ServerCall(val index: Int, val isSave: Boolean, val startEpoch: Int) {
+  class ServerCall(
+    val index: Int,
+    val isSave: Boolean,
+    val startEpoch: Int,
+    /** The handle of the command that made this call. */
+    val command: Operation?,
+  ) {
     val read = Gate()
     val answer = Gate()
     var fails = false
@@ -362,7 +377,7 @@ internal class QueryWorld(
   }
 
   private suspend fun fetch(): Answered {
-    val call = ServerCall(serverCalls.size, isSave = false, startEpoch = epoch)
+    val call = ServerCall(serverCalls.size, isSave = false, startEpoch = epoch, command = running)
     serverCalls += call
     try {
       if (!gatesOpen) {
@@ -425,10 +440,10 @@ internal class QueryWorld(
       }
     call.shares = calls.firstOrNull { it.handle === call.handle }?.index ?: call.index
     if (call.shares != call.index) {
-      val shared = calls[call.shares]
+      val sharedCheck = calls[call.shares].kind == Kind.Request
       when {
-        kind == Kind.Request -> requestJoined = true
-        shared.kind == Kind.Request -> {
+        kind == Kind.Request -> requestJoined = requestJoined || sharedCheck
+        sharedCheck -> {
           tookOver = true
           if (checkWasReading) {
             takenOverWhileReading = true
@@ -440,13 +455,16 @@ internal class QueryWorld(
     calls += call
   }
 
+  /** The call whose own command has [handle]. A call that shares it comes later. */
+  private fun makerOf(handle: Operation?): Call? = calls.firstOrNull { it.handle === handle }
+
   private val Call.isSave: Boolean
     get() = kind == Kind.Save || kind == Kind.Followed
 
   /** A save's write: it changes the server and returns the server's new count. */
   private suspend fun write(call: Call): Answered {
     call.writeStarted = true
-    val request = ServerCall(serverCalls.size, isSave = true, startEpoch = epoch)
+    val request = ServerCall(serverCalls.size, isSave = true, startEpoch = epoch, command = running)
     serverCalls += request
     try {
       if (!gatesOpen) {
@@ -670,7 +688,8 @@ internal class QueryWorld(
     assertThat(shielded.none { it.cancelled }, "a forced request cancelled across a queued save")
       .isTrue()
     shielded.clear()
-    if (serverCalls.any { !it.isSave && it.cancelled } && !stopped) {
+    // While the owner runs, only a newer forced request cancels a forced call's own fetch
+    if (!stopped && serverCalls.any { it.cancelled && makerOf(it.command)?.kind == Kind.Force }) {
       replacedAForcedFetch = true
     }
 
