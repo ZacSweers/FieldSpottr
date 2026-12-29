@@ -20,8 +20,8 @@ import kotlinx.coroutines.test.runTest
  * a query can rest in and where each step leads. This test takes every step from every state on the
  * real query, through the steps of [QueryWorld], as [ModelGraph.follow] describes. After each step
  * the query must show what the model shows: the server's count, the stored count and whether it's
- * marked stale, the status, each call's handle and which calls share one, how many times the query
- * called its fetch, and the same steps on offer.
+ * marked stale, the status, whether a save is in progress, each call's handle and which calls share
+ * one, how many times the query called its fetch, and the same steps on offer.
  *
  * Each world runs on two dispatchers, and the model has one answer for both. On the test dispatcher
  * a resumed coroutine waits for the step to end. On the eager one it runs inside the call that

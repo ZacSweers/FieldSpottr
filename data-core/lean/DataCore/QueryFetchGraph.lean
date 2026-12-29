@@ -167,7 +167,7 @@ def fetchFile : Except String String := do
   let mut total := 0
   for world in worlds do
     let graph ← graphOf {} world.bounds
-    let (worldLines, count, _) := worldLines world.name world.header graph observe
+    let (worldLines, count, _) := worldLines world.name world.header graph (observe world.bounds)
     lines := lines ++ worldLines
     total := total + count
     counts := (counts.zip covers).map fun (soFar, (_, check)) => soFar + graph.count check
@@ -185,7 +185,7 @@ def worldFinding (world : World) : Finding :=
   match graphOf {} world.bounds with
   | .error reason => { ok := false, line := s!"query, {world.name}: {reason}" }
   | .ok graph =>
-    let (_, count) := classify graph observe
+    let (_, count) := classify graph (observe world.bounds)
     let wrong := graph.count fun s => !restful {} world.bounds s
     let rests := graph.count fun s => (enabled {} world.bounds s).isEmpty
     { ok := graph.sound && wrong == 0 && rests > 0

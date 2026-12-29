@@ -282,7 +282,7 @@ class QueryFetchSchedulesTest {
       "save",
       "invalidate",
       "answer",
-      shows = "0|0!|i|rs.sp.ip|1",
+      shows = "0|0!|i+|rs.sp.ip|1",
     )
   }
 
@@ -300,7 +300,7 @@ class QueryFetchSchedulesTest {
 
   @Test
   fun `a forced request stops at a queued save`() = runTest {
-    witness(FORCED_AROUND_A_SAVE, "force", "save", "force", shows = "0|-|F|fp.sp.fp|1")
+    witness(FORCED_AROUND_A_SAVE, "force", "save", "force", shows = "0|-|F+|fp.sp.fp|1")
   }
 
   @Test

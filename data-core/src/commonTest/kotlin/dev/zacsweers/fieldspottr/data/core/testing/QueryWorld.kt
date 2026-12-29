@@ -193,9 +193,21 @@ internal class QueryWorld(
     data.query(store, Freshness.staleAfter(1.hours), listener = listener, fetch = ::fetch)
   private val steps = queryActions(config)
 
+  /**
+   * Whether a collector last saw the query saving. A world that holds store reads has no such
+   * collector, since its read would park too.
+   */
+  private var saving = false
+
   init {
-    if (config.collects) {
-      val _ = scope.launch { query.stateAutoFetch.collect {} }
+    if (config.collects || !config.holdsReads) {
+      val states =
+        if (config.collects) {
+          query.stateAutoFetch
+        } else {
+          query.state
+        }
+      val _ = scope.launch { states.collect { saving = it.isSaving } }
     }
   }
 
@@ -534,9 +546,10 @@ internal class QueryWorld(
   /**
    * What a test and the Lean model can both see, in parts separated by `|`: the server's count, the
    * stored count (`-` for nothing, with `!` when marked stale), the status (`i` idle, `u` an
-   * unforced fetch, `F` a forced one, `x` failed), one entry per call, and how many times the query
-   * called its fetch. A call's entry is its kind, then `p` for pending, `s` for succeeded, `f` for
-   * failed or `c` for cancelled, then `=n` when it got the handle of call `n`.
+   * unforced fetch, `F` a forced one, `x` failed) with `+` while [saving], one entry per call, and
+   * how many times the query called its fetch. A call's entry is its kind, then `p` for pending,
+   * `s` for succeeded, `f` for failed or `c` for cancelled, then `=n` when it got the handle of
+   * call `n`.
    */
   fun observe(): String = buildString {
     append(server.count).append('|')
@@ -562,6 +575,9 @@ internal class QueryWorld(
         is FetchStatus.Failed -> 'x'
       }
     )
+    if (saving) {
+      append('+')
+    }
     append('|')
     calls.forEachIndexed { index, call ->
       if (index > 0) {
@@ -734,10 +750,10 @@ internal class QueryWorld(
     assertThat(query.status.value is FetchStatus.Fetching, "the query still fetches").isFalse()
     gated.holding = false
     gatesOpen = true
-    var saving: Boolean? = null
-    val _ = scope.launch { saving = query.state.first().isSaving }
+    var savingAtEnd: Boolean? = null
+    val _ = scope.launch { savingAtEnd = query.state.first().isSaving }
     test.runCurrent()
-    assertThat(saving, "the query still shows a save").isEqualTo(false)
+    assertThat(savingAtEnd, "the query still shows a save").isEqualTo(false)
     if (stopped) {
       return
     }

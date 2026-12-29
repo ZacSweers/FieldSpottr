@@ -745,10 +745,11 @@ def Kind.letter : Kind → String
 
 /--
 The text `QueryWorld.observe` builds from the engine, in parts separated by `|`: the server's
-count, the stored count (`-` for nothing, with `!` when marked), the status, one entry per call,
-and how many times the query called its fetch.
+count, the stored count (`-` for nothing, with `!` when marked), the status (with `+` while a save
+is in progress), one entry per call, and how many times the query called its fetch. A world that
+holds store reads has no `+`, since the collector that tells the test about saves reads the store.
 -/
-def observe (s : State) : String :=
+def observe (b : Bounds) (s : State) : String :=
   let stored :=
     match s.store with
     | none => "-"
@@ -759,12 +760,13 @@ def observe (s : State) : String :=
     | .fetching false => "u"
     | .fetching true => "F"
     | .failed => "x"
+  let saving := if s.saves > 0 && !b.holdsReads then "+" else ""
   let entries := (indexed s.slots 0).map fun (c, slot) =>
     slot.kind.letter ++ handleLetter s c ++
       match slot.phase with
       | .shared target => s!"={target}"
       | _ => ""
-  s!"{s.server}|{stored}|{status}|{".".intercalate entries}|{s.fetches}"
+  s!"{s.server}|{stored}|{status}{saving}|{".".intercalate entries}|{s.fetches}"
 
 /-! ## What must hold -/
 
