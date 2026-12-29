@@ -147,10 +147,6 @@ class QueryGroupSchedulesTest {
     assertThat(world.enabled()).containsExactly("read0")
   }
 
-  /**
-   * Query 1's request waits for query 0, whose refresh waits for the write, which waits for query
-   * 1's request. Only the limit on the write's wait ends that.
-   */
   @Test
   fun `a second refresh shares a request only when no write is pending`() = runTest {
     explore(
@@ -189,6 +185,10 @@ class QueryGroupSchedulesTest {
     assertThat(world.observe()).isEqualTo("0.0 q0=0.0/1/ss/ w=")
   }
 
+  /**
+   * Query 1's request waits for query 0, whose refresh waits for the write, which waits for query
+   * 1's request. Only the limit on the write's wait ends that.
+   */
   @Test
   fun `a write stops waiting for a request that waits behind it`() = runTest {
     val config = GroupConfig(queries = 2, waits = true, needs = true)

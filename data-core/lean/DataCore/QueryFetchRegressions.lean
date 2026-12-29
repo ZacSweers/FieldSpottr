@@ -7,7 +7,9 @@ import DataCore.QueryFetchGraph
 
 Every theorem here names one schedule and says what the model does with it. `by decide` makes
 Lean's kernel run the model on that schedule, so a claim that stops being true fails the build.
-Each dropped design comes with a theorem about the engine's design on the same schedule.
+Each dropped design comes with a theorem about the engine's design on the same schedule. One
+schedule, `forcedAfterAnInvalidation`, can't run to its end there. The engine's design doesn't
+offer its last event, so that theorem stops before it and checks that it isn't on offer.
 
 The first two designs and the one about follow-ups were bugs the query had. The others are designs
 its KDoc rules out.
@@ -121,7 +123,7 @@ theorem forcedRequest_doesNotShareAcrossAnInvalidation :
     leads {} forcedAroundAnInvalidation [.force, .read, .invalidate, .force]
       (fun s =>
         (s.slotOf 2).phase != .shared 0 && (s.slotOf 0).follows == some 2 && s.fetches == 2 &&
-          s.sound) = true := by
+          (fire {} forcedAroundAnInvalidation s .answer).isNone && s.sound) = true := by
   decide
 
 /-! ## A forced request across a queued save -/

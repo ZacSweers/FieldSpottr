@@ -22,11 +22,12 @@ import kotlinx.coroutines.test.runTest
  * answers", and the explorer runs every order of them. After each step, and once a schedule ends,
  * the world checks what [DataQuery] promises, in terms a caller can see. A request that succeeds
  * leaves a value read no earlier than the newest `invalidate()` call before it, and never settles
- * before a save called before it. A value from before an `invalidate()` call is stored already
- * marked stale, and shows as stale while a fetch from after that call runs. A mark never lands on a
- * value newer than every `invalidate()` call. A forced request never cancels a fetch that a queued
- * save waits for. Follow-ups run one at a time in the order of their saves' writes, and nothing
- * else waits for one. At the end every handle has settled and the query is idle.
+ * before the write of a save called before it has ended. A value from before an `invalidate()` call
+ * is stored already marked stale, and shows as stale while a fetch from after that call runs. A
+ * mark never lands on a value newer than every `invalidate()` call. A forced request never cancels
+ * a fetch that a queued save waits for. Follow-ups run one at a time in the order of their saves'
+ * writes, and nothing else waits for one. At the end every handle has settled and the query is
+ * idle.
  *
  * Two worlds have a collector on `stateAutoFetch`, so the first check is the collector's own. An
  * `invalidate()` call alone starts no fetch for a collector, so those worlds make the same checks.
