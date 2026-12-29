@@ -771,6 +771,8 @@ internal class QueryWorld(
     if (stopped) {
       return
     }
+    assertThat(followed.map { it.index }, "the saves whose follow-up started")
+      .isEqualTo(written.map { it.index })
     // Every invalidate() call had its turn, so an unmarked value was read after the newest one
     val stored = rows.data.value
     if (stored != null && !stored.invalidated) {
