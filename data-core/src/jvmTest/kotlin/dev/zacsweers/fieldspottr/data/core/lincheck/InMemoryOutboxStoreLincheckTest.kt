@@ -13,9 +13,9 @@ import kotlinx.coroutines.runBlocking
 import org.jetbrains.lincheck.datastructures.Operation
 
 /**
- * Checks each write and read of an in-memory outbox store against [OutboxStoreModel] in every
- * thread order. The outbox's claim rests on this: of two claims of one queued row, exactly one
- * returns true.
+ * Checks each write and read of an in-memory outbox store against [OutboxStoreModel] in any thread
+ * order. The outbox's claim rests on this: of two claims of one queued row, exactly one returns
+ * true.
  *
  * The store starts with a row in flight, id 1, and a queued row behind it on the same key, id 2. So
  * the threads race over stored rows from their first call, and a send that ends leaves an owed row.
@@ -214,12 +214,10 @@ class OutboxStoreModel {
   }
 
   /** [key]'s rows with one of [statuses], in the words of the test's reads. */
-  private fun describe(key: Int, vararg statuses: OutboxStatus): List<String> =
-    rows
-      .filterValues { it.key == key && it.status in statuses }
-      .map { (id, row) ->
-        "id$id key$key ${row.status}"
-      }
+  private fun describe(key: Int, vararg statuses: OutboxStatus): List<String> {
+    val matching = rows.filterValues { it.key == key && it.status in statuses }
+    return matching.map { (id, row) -> "id$id key$key ${row.status}" }
+  }
 
   private data class ModelRow(val key: Int, val status: OutboxStatus)
 }
