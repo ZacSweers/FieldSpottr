@@ -152,6 +152,37 @@ class ActionRunnerSchedulesTest {
   }
 
   @Test
+  fun `a call after a stop still finds a block in its cleanup`() = runTest {
+    explore(
+      RunnerConfig("0wj1u,0wj1,0wj1", stops = 1),
+      "a call joined a block in its cleanup after the owner stopped",
+    )
+    explore(
+      RunnerConfig("0wr0u,1wr0,nwr0", stops = 1),
+      "a call was rejected after the owner stopped",
+    )
+    explore(
+      RunnerConfig("0ct1fu,0ct1+1f,0ct1f", stops = 1),
+      "a call joined a block in its cleanup after the owner stopped",
+      "a call was made after the owner stopped",
+    )
+  }
+
+  @Test
+  fun `a command that gave up its key is left alone by the ones behind it`() = runTest {
+    explore(
+      RunnerConfig("0we,0s,0s"),
+      "a newer command replaced a waiting one",
+      "a command started beside one that gave up its key",
+    )
+    explore(
+      RunnerConfig("0we,0c,0c"),
+      "a newer command replaced a waiting one",
+      "a command was cancelled beside one that gave up its key",
+    )
+  }
+
+  @Test
   fun `a tagged call joins only past the commands it passes`() = runTest {
     explore(
       RunnerConfig("0wt2,0ct1+1^2f,0wt2,0ct1+1^2f,0w,0ct1+1^2f"),
@@ -188,8 +219,8 @@ class ActionRunnerSchedulesTest {
     )
   }
 
-  // The next two worlds run on a dispatcher that the world steps itself, so a schedule can make a
-  // call while a resumed coroutine still waits to run.
+  // The next three worlds run on a dispatcher that the world steps itself, so a schedule can make
+  // a call while a resumed coroutine still waits to run.
 
   @Test
   fun `a replaced command never starts even when its resume was queued first`() = runTest {
@@ -201,6 +232,14 @@ class ActionRunnerSchedulesTest {
     exploreStepped(
       RunnerConfig("0w,0s,0wx,0s", cancels = 1),
       "a command was replaced past one whose cancel waited to run",
+    )
+  }
+
+  @Test
+  fun `a following handle ends the same whenever its command's cancel runs`() = runTest {
+    exploreStepped(
+      RunnerConfig("0w,0ct1f,0ct1f,0ct1f"),
+      "a replaced command was passed again before its cancel ran",
     )
   }
 
@@ -396,6 +435,30 @@ class ActionRunnerSchedulesTest {
         "a block was in its cleanup after the owner stopped" to
           { world ->
             world.stopped && world.commands.any { it.cleanup.waiting }
+          },
+        "a call joined a block in its cleanup after the owner stopped" to
+          { world ->
+            world.stopped &&
+              world.commands.any { call ->
+                call.joined?.let { world.commands[it].cleanup.waiting } == true
+              }
+          },
+        "a call was rejected after the owner stopped" to
+          { world ->
+            world.stopped && world.commands.any { it.rejected }
+          },
+        "a command was cancelled beside one that gave up its key" to
+          { world ->
+            world.commands.any { it.released && !it.settled } &&
+              world.commands.any { it.started && it.cancelSent && it.replacedBy != null }
+          },
+        "a replaced command was passed again before its cancel ran" to
+          { world ->
+            world.commands.any { replaced ->
+              replaced.replaced &&
+                !replaced.settled &&
+                world.commands.drop(replaced.index + 1).count { it.accepted } >= 2
+            }
           },
         "a call joined past a command it passes" to
           { world ->
