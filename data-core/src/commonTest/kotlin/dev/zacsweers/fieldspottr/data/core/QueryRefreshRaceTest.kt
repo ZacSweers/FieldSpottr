@@ -91,6 +91,9 @@ class QueryRefreshRaceTest {
     }
 
     after {
+      idle()
+      // A takeover doesn't wait for the check's own fetch, which is still held here
+      assertThat(forcedFetches.load()).isEqualTo(1)
       fetch.release()
       idle()
       listOf(checking.getCompleted(), first.result, second.result).forEach {
