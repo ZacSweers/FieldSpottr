@@ -4,6 +4,7 @@ package dev.zacsweers.fieldspottr.data.core
 
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isTrue
 import dev.zacsweers.fieldspottr.data.core.impl.RealActionRunner
 import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
 import dev.zacsweers.fieldspottr.data.core.testing.raceTest
@@ -22,10 +23,7 @@ class CommandAdmissionRaceTest {
 
     after {
       val handles = callers.map { it.result }
-      val rejected = handles.count {
-        (it.state.value as? OperationState.Failed)?.cause is CommandRejectedException
-      }
-      assertThat(rejected).isEqualTo(1)
+      assertThat(handles.count { it.isRejected }).isEqualTo(1)
 
       val _ = release.complete(Unit)
       idle()
@@ -34,4 +32,41 @@ class CommandAdmissionRaceTest {
       failures.assertNone()
     }
   }
+
+  @Test
+  fun `a reject key taken as its holder settles never has two holders`() = raceTest {
+    val failures = TestFailures()
+    val actions = RealActionRunner(scope, onFailure = failures)
+    val admission = Admission.Reject("sync")
+    val releaseFirst = CompletableDeferred<Unit>()
+    val releaseSecond = CompletableDeferred<Unit>()
+    // Each command has an ordering key of its own, so only the reject key stands between them
+    val first = actions.run(Ordering.Keyed("a"), admission) { releaseFirst.await() }
+    idle()
+
+    val _ = actor { releaseFirst.complete(Unit) }
+    val second = actor { actions.run(Ordering.Keyed("b"), admission) { releaseSecond.await() } }
+
+    after {
+      assertThat(first.state.value).isEqualTo(OperationState.Succeeded)
+      val third = actions.run(Ordering.Keyed("c"), admission) {}
+      idle()
+      if (second.result.isRejected) {
+        // The first holder settled and nothing took the key since
+        assertThat(third.state.value).isEqualTo(OperationState.Succeeded)
+      } else {
+        // The second took the key once the first settled, and the first's cleanup left it there
+        assertThat(second.result.state.value).isEqualTo(OperationState.Running)
+        assertThat(third.isRejected).isTrue()
+      }
+
+      val _ = releaseSecond.complete(Unit)
+      idle()
+      assertThat(actions.keysHeld).isEqualTo(0)
+      failures.assertNone()
+    }
+  }
+
+  private val Operation.isRejected: Boolean
+    get() = (state.value as? OperationState.Failed)?.cause is CommandRejectedException
 }
