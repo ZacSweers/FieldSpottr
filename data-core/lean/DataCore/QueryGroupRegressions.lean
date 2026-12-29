@@ -7,7 +7,9 @@ import DataCore.QueryGroup
 
 Every theorem here names one schedule and says what the model does with it. `by decide` makes
 Lean's kernel run the model on that schedule, so a claim that stops being true fails the build.
-Each broken design comes with a second theorem that runs the engine's design over the same events.
+Each broken design comes with a theorem about the engine's design in the same spot. Where the
+engine's design allows the whole schedule, that theorem runs the same events. Where it refuses one
+of them, the theorem stops before that event and names the events on offer instead.
 
 A theorem covers its one schedule. `groupFindings` in `QueryGroupGraph.lean` searches every
 schedule of a small world for the same faults.
@@ -74,6 +76,12 @@ same completion again.
 theorem neitherRule_countsTwice :
     always { checksGeneration := false, storesUnderLock := false } {}
       [.refresh 0, .write, .commit, .read 0, .answer 0, .store 0, .edit] countsTwice = true := by
+  decide
+
+/-- In the engine's design the answer waits for the lock, so the write's row edit goes first. -/
+theorem bothRules_holdTheAnswer :
+    always {} {} [.refresh 0, .write, .commit, .read 0, .answer 0] (offers {} {} [.edit]) =
+      true := by
   decide
 
 /-! ## A fetch behind the writes called before it -/
