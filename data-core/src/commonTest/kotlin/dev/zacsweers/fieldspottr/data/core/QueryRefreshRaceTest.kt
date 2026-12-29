@@ -3,8 +3,10 @@
 package dev.zacsweers.fieldspottr.data.core
 
 import assertk.assertThat
+import assertk.assertions.containsExactly
 import assertk.assertions.isEqualTo
 import dev.zacsweers.fieldspottr.data.core.FetchStatus.Idle
+import dev.zacsweers.fieldspottr.data.core.testing.RecordingQueryStore
 import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
 import dev.zacsweers.fieldspottr.data.core.testing.TestFetch
 import dev.zacsweers.fieldspottr.data.core.testing.raceTest
@@ -113,28 +115,43 @@ class QueryRefreshRaceTest {
     raceTest(modelChecked = false) {
       val failures = TestFailures()
       val data = DataScope.Factory(onFailure = failures, clock = clock).create(scope)
-      val store = QueryStore.inMemory(Fetched(CACHED, clock.now()))
+      val backing = QueryStore.inMemory(Fetched(CACHED, clock.now()))
+      val store = RecordingQueryStore(backing)
       val server = AtomicReference(OLD)
+      val requested = CompletableDeferred<Unit>()
       val query =
         data.query(store, Freshness.NeverStale) {
           val answer = server.load()
-          // Gives the other refresh room to replace this fetch before it returns
-          yield()
+          if (answer == OLD) {
+            // Still running when the newer refresh is requested, so that one always replaces it
+            requested.await()
+          }
           answer
         }
       idle()
 
-      val replaced = actor { query.refresh() }
+      val shownAtSettle = AtomicReference<String?>(null)
+      val replaced = actor {
+        val handle = query.refresh()
+        val _ = handle.state.first { it is OperationState.Terminal }
+        shownAtSettle.store(store.data.first()?.value)
+        handle
+      }
       val newer = actor {
         server.store(NEW)
-        query.invalidateAndRefresh()
+        val handle = query.invalidateAndRefresh()
+        val _ = requested.complete(Unit)
+        handle
       }
 
       after {
         assertThat(replaced.result.state.value).isEqualTo(OperationState.Succeeded)
         assertThat(newer.result.state.value).isEqualTo(OperationState.Succeeded)
-        assertThat(store.data.value?.value).isEqualTo(NEW)
-        assertThat(store.data.value?.invalidated).isEqualTo(false)
+        // A replaced fetch never writes, and its handle settles only with the fetch it follows
+        assertThat(store.writes.map { it.value }.distinct()).containsExactly(NEW)
+        assertThat(shownAtSettle.load()).isEqualTo(NEW)
+        assertThat(backing.data.value?.value).isEqualTo(NEW)
+        assertThat(backing.data.value?.invalidated).isEqualTo(false)
         assertThat(query.status.value).isEqualTo(Idle)
         failures.assertNone()
       }
