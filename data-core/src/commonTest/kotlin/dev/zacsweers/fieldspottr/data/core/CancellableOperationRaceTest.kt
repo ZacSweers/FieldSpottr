@@ -4,13 +4,18 @@ package dev.zacsweers.fieldspottr.data.core
 
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
+import assertk.assertions.isTrue
 import dev.zacsweers.fieldspottr.data.core.impl.RealActionRunner
 import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
 import dev.zacsweers.fieldspottr.data.core.testing.raceTest
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.test.Test
 import kotlinx.coroutines.CompletableDeferred
 
 /** A queued command cancelled while its key changes, in every order of the threads involved. */
+@OptIn(ExperimentalAtomicApi::class)
 class CancellableOperationRaceTest {
   @Test
   fun `a queued command cancelled as another joins its key keeps the key in order`() = raceTest {
@@ -45,6 +50,40 @@ class CancellableOperationRaceTest {
       val _ = releaseJoined.complete(Unit)
       idle()
       assertThat(joined.state.value).isEqualTo(OperationState.Succeeded)
+      assertThat(next.state.value).isEqualTo(OperationState.Succeeded)
+      assertThat(actions.keysHeld).isEqualTo(0)
+      failures.assertNone()
+    }
+  }
+
+  @Test
+  fun `a command cancelled as its turn comes settles Cancelled unless it ran`() = raceTest {
+    val failures = TestFailures()
+    val actions = RealActionRunner(scope, onFailure = failures)
+    val ordering = Ordering.Keyed("k")
+    val release = CompletableDeferred<Unit>()
+    val running = actions.run(ordering) { release.await() }
+    // Started before the others join the key, so they queue behind it
+    idle()
+    val ran = AtomicBoolean(false)
+    val target = actions.runCancellable(ordering) { ran.store(true) }
+    val next = actions.run(ordering) {}
+
+    // The running command ends, which starts the target on that thread, as the cancel lands
+    val _ = actor { release.complete(Unit) }
+    val _ = actor { target.cancel() }
+
+    after {
+      idle()
+      assertThat(running.state.value).isEqualTo(OperationState.Succeeded)
+      if (ran.load()) {
+        // The cancel came after the start, in time to cancel the run or too late for it
+        assertThat(target.state.value is OperationState.Terminal).isTrue()
+        assertThat(target.state.value is OperationState.Failed).isFalse()
+      } else {
+        assertThat(target.state.value).isEqualTo(OperationState.Cancelled)
+      }
+      // Either way the key moved on to the command behind it
       assertThat(next.state.value).isEqualTo(OperationState.Succeeded)
       assertThat(actions.keysHeld).isEqualTo(0)
       failures.assertNone()
