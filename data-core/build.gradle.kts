@@ -43,3 +43,13 @@ kotlin {
     jvmTest { dependencies { implementation(libs.lincheck) } }
   }
 }
+
+tasks.named<Test>("jvmTest") {
+  // Lincheck logs an internal error and goes on, and a pass after one proves nothing. It writes its
+  // log to this file so the tests can read it back and fail. The path is relative to the project,
+  // and one file serves the task because it runs its tests in one JVM.
+  val lincheckLog = "build/lincheck/lincheck.log"
+  systemProperty("lincheck.logFile", lincheckLog)
+  val staleLog = layout.projectDirectory.file(lincheckLog).asFile
+  doFirst { staleLog.delete() }
+}

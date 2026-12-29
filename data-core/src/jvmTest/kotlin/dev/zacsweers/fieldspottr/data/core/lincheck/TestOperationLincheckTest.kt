@@ -4,7 +4,6 @@ package dev.zacsweers.fieldspottr.data.core.lincheck
 
 import dev.zacsweers.fieldspottr.data.core.testing.TestOperation
 import kotlin.test.Test
-import org.jetbrains.lincheck.Lincheck
 import org.jetbrains.lincheck.datastructures.Operation
 
 /**
@@ -27,6 +26,6 @@ class TestOperationLincheckTest {
 
   @Test
   fun `every move of a test operation is one step`() {
-    Lincheck.runConcurrentTest(structureSettings(), this::class)
+    checkStructure(this::class)
   }
 }
