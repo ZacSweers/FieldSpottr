@@ -18,7 +18,8 @@ def files : List (String × Except String String) :=
   [ ("projection.txt", Projection.projectionFile),
     ("query_group.txt", QueryGroup.groupFile),
     ("outbox_lines.txt", OutboxLines.linesFile),
-    ("runner.txt", Runner.runnerFile) ]
+    ("runner.txt", Runner.runnerFile),
+    ("query_fetch.txt", QueryFetch.fetchFile) ]
 
 /--
 `IO` marks a function that reads or writes the outside world, like a file. The returned number is
