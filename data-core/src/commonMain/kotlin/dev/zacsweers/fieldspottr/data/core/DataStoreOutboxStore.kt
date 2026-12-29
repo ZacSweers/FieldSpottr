@@ -100,7 +100,7 @@ private object OutboxLogSerializer : OkioSerializer<OutboxLog> {
  * per outbox per process. A graph-scoped repository already does this.
  *
  * DataStore does its file I/O in [scope], so give [scope] a dispatcher that suits blocking I/O,
- * like the app scope plus an I/O dispatcher. Cancelling [scope] releases the file.
+ * like the app scope plus an IO dispatcher. Cancelling [scope] releases the file.
  *
  * When a file doesn't parse as a log at all, like one cut short by a full disk, an empty log
  * replaces it. Its rows are lost then, so their changes never send and their reverts never run, but
@@ -123,7 +123,7 @@ internal fun outboxDataStore(
  * an outbox of a few dozen rows.
  *
  * DataStore does its file I/O in [scope], so give [scope] a dispatcher that suits blocking I/O,
- * like the app scope plus an I/O dispatcher. Cancelling [scope] releases the files.
+ * like the app scope plus an IO dispatcher. Cancelling [scope] releases the files.
  *
  * A name becomes one file name in [directory], with any character but letters, digits, `-`, `_` and
  * `.` written as `%XX`, so no name reaches outside it. Names that differ only in case would share

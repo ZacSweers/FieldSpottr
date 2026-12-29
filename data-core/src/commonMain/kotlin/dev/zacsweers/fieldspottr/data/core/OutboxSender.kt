@@ -23,8 +23,8 @@ sealed interface Delivery<out T> {
  * Build one with [OutboxKey.Plain.sender] for acknowledgements, [OutboxKey.Replying.sender] for a
  * full replacement, or [OutboxKey.Replying.deliveringSender] when the server supports both.
  *
- * In the send, move blocking work to an I/O dispatcher. Throw [PermanentFailure] to end delivery
- * for an unrecoverable rejection.
+ * In the send, move blocking work to an IO dispatcher. Throw [PermanentFailure] to end delivery for
+ * an unrecoverable rejection.
  */
 class OutboxSender<E>
 internal constructor(

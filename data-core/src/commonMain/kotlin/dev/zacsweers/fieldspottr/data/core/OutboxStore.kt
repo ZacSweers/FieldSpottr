@@ -138,7 +138,7 @@ data class OutboxEntry<out E>(
  * store over a shared resource, like a database, must handle that.
  *
  * Calls run on the outbox scope's dispatcher, usually `Dispatchers.Default`, so they must not block
- * it. If your store blocks, move that work to an I/O dispatcher, as [QueryStore] describes.
+ * it. If your store blocks, move that work to an IO dispatcher, as [QueryStore] describes.
  */
 interface OutboxStore<E> {
   /**

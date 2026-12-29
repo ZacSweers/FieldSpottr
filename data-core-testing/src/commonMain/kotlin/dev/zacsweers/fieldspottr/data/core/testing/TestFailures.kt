@@ -12,7 +12,7 @@ import kotlinx.collections.immutable.persistentListOf
 /**
  * Records the failures a failure handler receives, for a test to assert on. Pass it where a handler
  * goes, like `onFailure = failures`. It records from any thread, since stores and fetches can fail
- * on an I/O dispatcher.
+ * on an IO dispatcher.
  */
 @OptIn(ExperimentalAtomicApi::class)
 class TestFailures : (Throwable) -> Unit {

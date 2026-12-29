@@ -33,7 +33,7 @@ import kotlinx.coroutines.CoroutineScope
  *
  * Commands run on the dispatcher of the runner's scope, like `launch`, so build the runner on a
  * `Dispatchers.Default` scope. A Main scope, like Android's process lifecycle scope, would run
- * every command on the main thread. Inside a command, move blocking work to an I/O dispatcher with
+ * every command on the main thread. Inside a command, move blocking work to an IO dispatcher with
  * `withContext`, as [QueryStore] describes.
  */
 @SubclassOptInRequired(DelicateDataLayerApi::class)

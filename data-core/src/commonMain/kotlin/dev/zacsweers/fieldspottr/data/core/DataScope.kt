@@ -87,7 +87,7 @@ interface DataScope {
   /**
    * A query over [store] that fills it with [fetch]. Its work runs on this scope's dispatcher,
    * usually `Dispatchers.Default`, which suits decoding a response. If your fetch blocks a thread,
-   * move that part to an I/O dispatcher with `withContext`.
+   * move that part to an IO dispatcher with `withContext`.
    *
    * @param retry sets how long the fetches the query starts on its own hold off after failures, as
    *   [DataQuery.stateAutoFetch] describes. Null uses the factory's `fetchRetry` policy.

@@ -54,7 +54,7 @@ internal constructor(
     @IoDispatcher io: CoroutineDispatcher,
   ) : this(
     data,
-    // The truth's file, kept open for the app's life and read and written on the I/O dispatcher
+    // The truth's file, kept open for the app's life and read and written on the IO dispatcher
     QueryStore.inFile<Set<String>>(
       scope = data.scope + io,
       path = { appDirs.userData / "favorites.json" },
