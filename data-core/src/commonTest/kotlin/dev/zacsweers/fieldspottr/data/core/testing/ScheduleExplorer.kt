@@ -145,9 +145,12 @@ internal class ScheduleExplorer<W>(
       val run = Run()
       try {
         note(run.world, reached)
+        // An earlier run checked every step of these but the last, which is new. Checking them all
+        // again keeps a check that remembers what it saw in step with the steps.
         for (name in pending.removeLast()) {
           run.take(name)
           taken += name
+          afterStep(run.world)
           note(run.world, reached)
         }
         while (true) {
