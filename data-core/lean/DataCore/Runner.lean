@@ -179,6 +179,7 @@ def Bounds.wellFormed (b : Bounds) : Bool :=
             | some target =>
               target.cancellable &&
                 (spec.rejectKey.isNone || spec.rejectKey != target.rejectKey) &&
+                -- `take` and `drop` leave the calls after `t` and before `c`
                 (target.key.isNone ||
                   ((b.commands.take c).drop (t + 1)).all fun between => between.key != target.key)
             | none => false
