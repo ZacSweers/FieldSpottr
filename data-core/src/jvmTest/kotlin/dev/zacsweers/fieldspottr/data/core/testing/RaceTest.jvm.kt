@@ -1,0 +1,120 @@
+// Copyright (C) 2026 Zac Sweers
+// SPDX-License-Identifier: Apache-2.0
+package dev.zacsweers.fieldspottr.data.core.testing
+
+import dev.zacsweers.fieldspottr.data.core.lincheck.failOnLincheckError
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.CoroutineContext
+import kotlin.reflect.KFunction1
+import kotlinx.coroutines.Runnable
+import org.jetbrains.lincheck.Lincheck
+import org.jetbrains.lincheck.LincheckSettings
+import org.jetbrains.lincheck.datastructures.Operation
+import org.jetbrains.lincheck.datastructures.Validate
+
+/**
+ * Searches the race's thread schedules with Lincheck's model checker, [RACE_SCHEDULES] of them. A
+ * failure prints the schedule that led to it.
+ *
+ * It first runs the race once with the actors one after another. A property that fails there is
+ * wrong in the simplest order, and a plain stack trace says so sooner than a schedule does.
+ */
+internal actual fun raceTest(modelChecked: Boolean, scenario: RaceScope.() -> Unit) {
+  if (!modelChecked) {
+    raceRounds(scenario = scenario)
+    return
+  }
+  val inOrder = Race(InlineRaceDispatcher, idler = {}, gate = null, scenario)
+  val actors = inOrder.actorCount
+  require(actors in 1..RaceHarness.ACTORS.size) {
+    "A model-checked race has 1 to ${RaceHarness.ACTORS.size} actors, but this one has $actors"
+  }
+  repeat(actors) { inOrder.start(it) }
+  inOrder.finish()
+
+  RaceHarness.scenario = scenario
+  try {
+    failOnLincheckError {
+      Lincheck.runConcurrentTest(
+        LincheckSettings {
+          modelChecking()
+          scenarioGeneration {
+            // One fixed scenario: every actor on its own thread
+            randomScenarios = 0
+            minimizeFailedScenario = false
+            invocationsPerScenario = RACE_SCHEDULES
+            addCustomScenario {
+              parallel {
+                RaceHarness.ACTORS.take(actors).forEach { step -> thread { actor(step) } }
+              }
+            }
+          }
+        },
+        RaceHarness::class,
+      )
+    }
+  } finally {
+    RaceHarness.scenario = null
+  }
+}
+
+/**
+ * How many schedules of each race the model checker runs. Lincheck tries every schedule with one
+ * thread switch before any with two, and a small runner race has several hundred of the first kind,
+ * so a count much below the default can miss a bug that needs a single switch.
+ *
+ * The `fs.race.schedules` system property sets it, which the build takes from
+ * `-Pfs_race_schedules`.
+ */
+internal val RACE_SCHEDULES: Int = Integer.getInteger("fs.race.schedules", 1_000)
+
+/**
+ * What Lincheck runs for a race. It makes one instance per schedule, which builds the scenario
+ * afresh, calls each actor's operation on a thread of its own, and then the validation.
+ *
+ * Lincheck follows a coroutine only on the threads it runs operations on. So each operation starts
+ * its actor on [InlineRaceDispatcher], which keeps every coroutine of the race on those threads.
+ * Lincheck's lambda form with a thread pool loses track of suspended calls in 4.0.
+ */
+internal class RaceHarness {
+  private val race =
+    Race(InlineRaceDispatcher, idler = {}, gate = null, checkNotNull(scenario) { "No race is set" })
+  private val started = AtomicInteger(0)
+
+  @Operation fun first() = start(0)
+
+  @Operation fun second() = start(1)
+
+  @Operation fun third() = start(2)
+
+  @Operation fun fourth() = start(3)
+
+  private fun start(index: Int) {
+    val _ = started.incrementAndGet()
+    race.start(index)
+  }
+
+  /** Runs the race's property once every operation has returned. */
+  @Validate
+  fun property() {
+    if (started.get() == race.actorCount) {
+      race.finish()
+    }
+  }
+
+  companion object {
+    /** The scenario of the race that [raceTest] is checking. Lincheck needs a no-arg class. */
+    @Volatile var scenario: (RaceScope.() -> Unit)? = null
+
+    val ACTORS: List<KFunction1<RaceHarness, Unit>> =
+      listOf(RaceHarness::first, RaceHarness::second, RaceHarness::third, RaceHarness::fourth)
+  }
+}
+
+/**
+ * Runs every task on the thread that dispatches it, before `dispatch` returns. A model-checked race
+ * has nothing queued, so it's always idle once its threads return.
+ */
+internal object InlineRaceDispatcher : RaceDispatcher() {
+  override fun dispatch(context: CoroutineContext, block: Runnable) = block.run()
+}

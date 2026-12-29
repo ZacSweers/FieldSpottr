@@ -52,4 +52,9 @@ tasks.named<Test>("jvmTest") {
   systemProperty("lincheck.logFile", lincheckLog)
   val staleLog = layout.projectDirectory.file(lincheckLog).asFile
   doFirst { staleLog.delete() }
+
+  // -Pfs_race_schedules=<n> makes the model checker try more schedules of each race
+  providers.gradleProperty("fs_race_schedules").orNull?.let {
+    systemProperty("fs.race.schedules", it)
+  }
 }
