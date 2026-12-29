@@ -59,8 +59,8 @@ class QuerySaveRaceTest {
         val stored = store.data.value
         assertThat(stored).isNotNull()
         if (stored?.value != NEW) {
-          // The save got its answer before the server changed, whether it wrote before the mark or
-          // after
+          // The save got its answer before the server changed. Its write comes before the mark that
+          // the call queues behind it, whether it lands before the call or after.
           assertThat(stored?.value).isEqualTo(OLD)
           assertThat(stored?.invalidated).isNotNull().isTrue()
         }
