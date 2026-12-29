@@ -69,13 +69,16 @@ internal actual fun raceTest(modelChecked: Boolean, scenario: RaceScope.() -> Un
 
 /**
  * How many schedules of each race the model checker runs. Lincheck tries every schedule with one
- * thread switch before any with two, and a small runner race has several hundred of the first kind,
- * so a count much below the default can miss a bug that needs a single switch.
+ * thread switch before any with two. A seeded bug that needs a single switch in a small runner race
+ * showed up near schedule 470, so a count much below the default can miss a bug of that kind.
  *
  * The `fs.race.schedules` system property sets it, which the build takes from
- * `-Pfs_race_schedules`.
+ * `-Pfs_race_schedules`. A value that isn't a whole number above 0 fails the run.
  */
-internal val RACE_SCHEDULES: Int = Integer.getInteger("fs.race.schedules", 1_000)
+internal val RACE_SCHEDULES: Int =
+  (System.getProperty("fs.race.schedules")?.toInt() ?: 1_000).also {
+    require(it > 0) { "fs.race.schedules must be above 0, but it's $it" }
+  }
 
 /**
  * What Lincheck runs for a race. It makes one instance per schedule, which builds the scenario
