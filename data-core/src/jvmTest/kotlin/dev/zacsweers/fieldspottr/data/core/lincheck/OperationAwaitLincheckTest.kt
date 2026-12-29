@@ -7,6 +7,7 @@ import dev.zacsweers.fieldspottr.data.core.impl.RealActionRunner
 import dev.zacsweers.fieldspottr.data.core.testing.InlineRaceDispatcher
 import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
 import kotlin.coroutines.resume
+import kotlin.reflect.jvm.javaMethod
 import kotlin.test.Test
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CompletableDeferred
@@ -14,15 +15,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.jetbrains.lincheck.datastructures.Operation
+import org.jetbrains.lincheck.datastructures.Validate
+import org.jetbrains.lincheck.scenario.Actor
 
 /**
  * Checks a running command's handle against [CommandModel] while callers wait on it, cancel it and
  * let its block return, in every thread order.
  *
- * Lincheck also cancels a waiting `await()` call in some schedules, and the model's waiter just
- * leaves. Lincheck cancels the call's continuation and never resumes it, so this covers what the
- * cancellation itself does to the command and the other callers. Code that runs as a cancelled
- * caller unwinds is covered by the race tests, which cancel a real coroutine.
+ * In some scenarios Lincheck cancels a waiting `await()` call, and the model's waiter just leaves.
+ * Lincheck cancels the call's continuation and never resumes it, so this covers what the
+ * cancellation itself does to the command and the other callers. `AwaitCancelledCallerTest` covers
+ * what a caller gets when its coroutine was cancelled before the call.
  */
 class OperationAwaitLincheckTest {
   private val failures = TestFailures()
@@ -45,14 +48,64 @@ class OperationAwaitLincheckTest {
 
   @Operation fun cancel() = handle.cancel()
 
+  /**
+   * The command only ever succeeds or is cancelled, and neither may be reported as a failure.
+   * Lincheck calls this on each instance it built, after that instance's threads ended.
+   */
+  @Validate fun nothingFailed() = failures.assertNone()
+
   @Test
   fun `every waiter on a command gets the outcome it settled with`() {
     checkStructure(this::class) {
       sequentialSpecification = CommandModel::class.java
-      // Three operations make few distinct scenarios, and each schedule runs a whole command
-      randomScenarios = 10
+      // Hand-written scenarios only. A random one can settle the command before a caller waits, and
+      // three operations make few others.
+      randomScenarios = 0
+      val settles = listOf(OperationAwaitLincheckTest::release, OperationAwaitLincheckTest::cancel)
+      settles.forEach { settle ->
+        // One waiter
+        addCustomScenario {
+          parallel {
+            thread { actor(OperationAwaitLincheckTest::await) }
+            thread { actor(settle) }
+          }
+        }
+        // Two waiters
+        addCustomScenario {
+          parallel {
+            thread { actor(OperationAwaitLincheckTest::await) }
+            thread { actor(OperationAwaitLincheckTest::await) }
+            thread { actor(settle) }
+          }
+        }
+        // A waiter that Lincheck cancels and one that stays
+        addCustomScenario {
+          parallel {
+            thread { add(CANCELLED_AWAIT) }
+            thread { actor(OperationAwaitLincheckTest::await) }
+            thread { actor(settle) }
+          }
+        }
+      }
+      // Both settles at once, with a waiter
+      addCustomScenario {
+        parallel {
+          thread { actor(OperationAwaitLincheckTest::await) }
+          thread { actor(OperationAwaitLincheckTest::release) }
+          thread { actor(OperationAwaitLincheckTest::cancel) }
+        }
+      }
     }
-    failures.assertNone()
+  }
+
+  private companion object {
+    /** An `await()` that Lincheck cancels once it suspends, which `actor()` has no option for. */
+    val CANCELLED_AWAIT =
+      Actor(
+        method = checkNotNull(OperationAwaitLincheckTest::await.javaMethod),
+        arguments = emptyList(),
+        cancelOnSuspension = true,
+      )
   }
 }
 
