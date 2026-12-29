@@ -89,7 +89,8 @@ def valuesCarryEarlier (sent : List Record) : Bool :=
 A server answer on record holds every change that was sent before it and committed after it. The
 server had those changes when it answered. The engine goes further and never has such a pair: a
 set whose sender can answer takes one serial line only (`replies` in `RealOptimisticQueryStores`),
-so its changes commit in the order they were sent.
+so its changes commit in the order they were sent. The send times follow that order as long as the
+clock doesn't go back between two sends.
 -/
 def answersCarryEarlierSends (sent : List Record) : Bool :=
   allWithLater
@@ -137,8 +138,11 @@ def answersLackLaterSends (sent : List Record) : Bool :=
     sent
 
 /--
-When a record is a server answer, the records commit in the order their sends finished. The engine
-keeps this with the one serial line of a set whose sender can answer.
+When a record is a server answer, the send times never go down in commit order. A set whose
+sender can answer takes one serial line, so its sends finish in commit order. Each send reads the
+clock when it finishes (`clock.now()` in `RealOutbox`), so the engine keeps this promise as long as
+the clock doesn't go back between two sends. A clock that is set back breaks it, and the laws say
+nothing about that input.
 -/
 def answeredSetsCommitInSendOrder (sent : List Record) : Bool :=
   !sent.any Record.isAnswer ||
