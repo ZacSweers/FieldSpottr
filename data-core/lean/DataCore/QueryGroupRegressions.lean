@@ -21,10 +21,7 @@ def missesCompletion (s : State) : Bool :=
 
 /-- Whether some stored count is above the server's, so it holds a completion twice. -/
 def countsTwice (s : State) : Bool :=
-  s.queries.any fun query =>
-    match query.row with
-    | some row => decide (row.count > s.server.count)
-    | none => false
+  s.queries.any fun query => decide (query.row.count > s.server.count)
 
 /-- Whether a state offers exactly these events. -/
 def offers (d : Design) (b : Bounds) (events : List Event) (s : State) : Bool :=

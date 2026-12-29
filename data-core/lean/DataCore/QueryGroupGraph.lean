@@ -35,9 +35,7 @@ def observe (s : State) : String :=
   let queries :=
     (indexed s.queries 0).map fun (index, query) =>
       let row :=
-        match query.row with
-        | some row => s!"{row.count}.{row.version}" ++ (if row.stale then "!" else "")
-        | none => "-"
+        s!"{query.row.count}.{query.row.version}" ++ (if query.row.stale then "!" else "")
       s!" q{index}={row}/{query.runs}/{letters query.refreshed query.refreshes}/" ++
         letters query.saved query.saves
   let writes :=
@@ -126,10 +124,10 @@ def covers : List (String × (State → Bool)) :=
         match query.phase with
         | .saveAwaitsRuns _ => true
         | _ => false),
-    ("a row is marked stale", fun s => s.queries.any fun query => (query.row.map (·.stale)).getD false),
+    ("a row is marked stale", fun s => s.queries.any (·.row.stale)),
     ("a failed write left a row fresh",
       fun s => s.writes.any (!·.ok) && !s.pending &&
-        s.queries.any fun query => !(query.row.map (·.stale)).getD true) ]
+        s.queries.any (!·.row.stale)) ]
 
 /--
 The file that `QueryGroupModelTest` replays. A `world` line starts a graph. A `state` line gives a
@@ -201,7 +199,7 @@ def variants : List Variant :=
       bounds := {}
       fault := "a completion counted twice"
       found := fun _ _ graph => graph.states.any fun s =>
-        s.queries.any fun query => (query.row.map fun row => decide (row.count > s.server.count)).getD false },
+        s.queries.any fun query => decide (query.row.count > s.server.count) },
     { name := "a fetch that doesn't wait for the writes called before it"
       design := { fetchWaitsForWrites := false }
       bounds := { writes := 2 }

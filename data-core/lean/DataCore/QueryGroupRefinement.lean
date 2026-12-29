@@ -52,15 +52,12 @@ def requestOf (s : State) : Option Core.Request :=
 def project (s : State) : Option Core.Group :=
   match lockOf s, s.queries[0]? with
   | some lock, some query =>
-    match query.row with
-    | some row =>
-      some
-        { server := s.server.count
-          stored := row.count
-          generation := s.generation
-          lock := lock
-          request := requestOf s }
-    | none => none
+    some
+      { server := s.server.count
+        stored := query.row.count
+        generation := s.generation
+        lock := lock
+        request := requestOf s }
   | _, _ => none
 
 def coreSteps : List (String × Core.Step) :=

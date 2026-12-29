@@ -189,7 +189,7 @@ def Phase.sentIn? : Phase → Option Nat
   | _ => none
 
 structure Query where
-  row : Option Row := some { count := 0, version := 0, stale := false }
+  row : Row := { count := 0, version := 0, stale := false }
   line : List Command := []
   phase : Phase := .idle
   /-- How many requests the query has sent. -/
@@ -360,11 +360,7 @@ def queryStep (d : Design) (s : State) (index : Nat) : Option State :=
           (s.setQuery index fun query =>
             { query with
               line := rest
-              row :=
-                if query.lastWrite < ticket then
-                  query.row.map fun row => { row with stale := true }
-                else
-                  query.row })
+              row := if query.lastWrite < ticket then { query.row with stale := true } else query.row })
     | .fetchWaitsWrites upTo =>
       if s.settledBefore upTo then
         some ((s.setPhase index .fetchWantsSend).enqueue (.query index))
@@ -491,7 +487,7 @@ def events (b : Bounds) : List Event :=
 def addCompletion (keep : Nat → Bool) (queries : List Query) : List Query :=
   (indexed queries 0).map fun (index, query) =>
     if keep index then
-      { query with row := query.row.map fun row => { row with count := row.count + 1 } }
+      { query with row := { query.row with count := query.row.count + 1 } }
     else
       query
 
@@ -505,7 +501,7 @@ def invalidate (query : Query) : Query :=
 /-- A store call ends: the row holds the answer, and the command leaves its query's line. -/
 def stored (started : Nat) (answer : Server) (stale : Bool) (query : Query) : Query :=
   { query with
-    row := some { count := answer.count, version := answer.version, stale := stale }
+    row := { count := answer.count, version := answer.version, stale := stale }
     lastWrite := max query.lastWrite started
     line := query.line.tail
     phase := .idle }
@@ -682,10 +678,7 @@ reached the server before a write called ahead of it.
 -/
 def State.sound (s : State) : Bool :=
   !s.earlyRequest && !s.earlySave &&
-    s.queries.all fun query =>
-      match query.row with
-      | some row => decide (row.count ≤ s.server.count)
-      | none => true
+    s.queries.all fun query => decide (query.row.count ≤ s.server.count)
 
 /-- Whether work is pending and no event lets it go on, so it has hung. -/
 def stuck (d : Design) (b : Bounds) (s : State) : Bool :=
@@ -698,10 +691,7 @@ or is marked stale. A stale mark needs a failed write.
 def State.rightAtRest (s : State) : Bool :=
   s.holder.isNone && s.waiters.isEmpty &&
     s.queries.all fun query =>
-      match query.row with
-      | some row =>
-        if row.stale then s.writes.any (!·.ok) else row.count == s.server.count
-      | none => false
+      if query.row.stale then s.writes.any (!·.ok) else query.row.count == s.server.count
 
 /-- What must hold in a state at rest between events. -/
 def restful (d : Design) (b : Bounds) (s : State) : Bool :=
