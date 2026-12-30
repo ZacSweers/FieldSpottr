@@ -423,6 +423,64 @@ class OutboxBacklogTest {
     assertThat(heard).containsExactly(Ready, Ready)
   }
 
+  /**
+   * The call for a backoff threw, and then that outbox emptied while another one hasn't read its
+   * rows. No known row waits then, so the factory has nothing to tell the scheduler.
+   */
+  @Test
+  fun `a scheduler call that threw is not made again once no known row waits`() = runTest {
+    val failing = IllegalStateException("WorkManager not initialized")
+    var throwNext = true
+    val heard = mutableListOf<OutboxBacklog.Waiting>()
+    val throwsOnce =
+      object : OutboxScheduler {
+        override fun rowsWaiting(backlog: OutboxBacklog.Waiting) {
+          heard += backlog
+          if (throwNext) {
+            throwNext = false
+            throw failing
+          }
+        }
+      }
+    val failures = mutableListOf<Throwable>()
+    val factory =
+      DataScope.Factory(
+        onFailure = { failures += it },
+        scheduler = throwsOnce,
+        clock = testClock(START),
+      ) as RealDataScopeFactory
+    val report = factory.track(backgroundScope)
+    // Another outbox, which hasn't read its rows
+    val _ = factory.track(backgroundScope)
+
+    report(BacklogReport(BackingOff(START + 5.minutes), writes = 0))
+    report(BacklogReport(Empty, writes = 1))
+
+    assertThat(heard).containsExactly(BackingOff(START + 5.minutes))
+    assertThat(failures).containsExactly(failing)
+  }
+
+  /**
+   * An outbox's rows are sent, which ends a drain, and then a new row waits, all while another
+   * outbox hasn't read its rows. The scheduler hears of the new row.
+   */
+  @Test
+  fun `a scheduler hears of new rows after an outbox emptied while another has not read its heads`() =
+    runTest {
+      val factory =
+        DataScope.Factory(onFailure = { throw it }, scheduler = scheduler, clock = testClock(START))
+          as RealDataScopeFactory
+      val report = factory.track(backgroundScope)
+      // Another outbox, which hasn't read its rows
+      val _ = factory.track(backgroundScope)
+
+      report(BacklogReport(Ready, writes = 1))
+      report(BacklogReport(Empty, writes = 1))
+      report(BacklogReport(Ready, writes = 2))
+
+      assertThat(scheduler.calls).containsExactly(Ready, Ready)
+    }
+
   @Test
   fun `a known deadline reaches the scheduler while another outbox has not read its heads`() =
     runTest {

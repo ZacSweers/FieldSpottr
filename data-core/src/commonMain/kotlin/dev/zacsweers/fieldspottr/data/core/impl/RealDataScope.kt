@@ -247,8 +247,8 @@ private class ReportedBacklogs(
   val combined: OutboxBacklog? = OutboxBacklog.Empty,
   /**
    * What the scheduler should know. That's [combined], and while it's unknown, the earliest backoff
-   * the other outboxes reported, so a known deadline still gets its platform job. When there's
-   * neither, it stays what it was.
+   * the other outboxes reported, so a known deadline still gets its platform job. With neither, no
+   * known row waits, so it's Empty, and a row that waits later counts as a change.
    */
   val known: OutboxBacklog = OutboxBacklog.Empty,
   /** Counts the changes of [known]. */
@@ -274,7 +274,7 @@ private class ReportedBacklogs(
     val nextKnown =
       nextCombined
         ?: states.filterIsInstance<OutboxBacklog.BackingOff>().minByOrNull { it.until }
-        ?: known
+        ?: OutboxBacklog.Empty
     val nextChanges =
       if (nextKnown == known) {
         changes
