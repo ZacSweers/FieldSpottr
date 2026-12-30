@@ -142,7 +142,8 @@ internal fun commitActions(config: CommitConfig): List<ScheduleAction<OutboxComm
  *     (`DataScope.optimisticStore`)
  * 53. A new owner's store shows the stored changes again and commits the ones the server took.
  *     (`OptimisticQueryStore`, README "Delivery milestones")
- * 54. A commit of a change that another owner made marks the base stale. (`OptimisticQueryStore`)
+ * 54. A commit of a change that another owner made marks the base stale, and no later commit clears
+ *     the mark. (`OptimisticQueryStore`, `Fetched.invalidated`)
  *
  * Rule 44 is the one this world is for: a commit that fails sends no second request and runs again
  * after a backoff, and a later change's commit waits behind it.
@@ -288,6 +289,9 @@ internal class OutboxCommitWorld(
 
   /** Whether a store committed a change that an earlier owner made. */
   private var staleDue = false
+
+  /** The sent changes that `retry` was called on, which rule 51 says aren't sent again. */
+  private val retried = BooleanArray(count)
 
   private val followed = ArrayList<Followed>()
   private val operations = ArrayList<OutboxOperation>()
@@ -568,6 +572,7 @@ internal class OutboxCommitWorld(
       }
     }
     seen += "a change whose commit failed was retried"
+    retried[entry] = true
     val operation = store().retry(operations[entry].id)
     followed += Followed("retry$entry", entry, operation, Expect.Succeeded, 51)
   }
@@ -629,7 +634,9 @@ internal class OutboxCommitWorld(
     // The server
     for (entry in 0 until count) {
       val onceRule =
-        if (commitRule[entry] == 44) {
+        if (retried[entry]) {
+          51
+        } else if (commitRule[entry] == 44) {
           44
         } else {
           31
@@ -654,6 +661,15 @@ internal class OutboxCommitWorld(
       "change ${waiting.firstOrNull()} can send and nothing sends"
     }
 
+    // The commits the listener heard, oldest first
+    val heard = listeners.of("outbox ${Changes.name}")
+    val committed = ArrayList<Int>()
+    for (event in heard) {
+      if (event.startsWith("committed ")) {
+        committed += operations.indexOfFirst { it.id.value == event.removePrefix("committed ") }
+      }
+    }
+
     // The base, which is the caller's own store
     val stored = base.delegate.data.value
     val held = stored?.value.orEmpty()
@@ -665,8 +681,16 @@ internal class OutboxCommitWorld(
     }
     for (entry in 0 until count) {
       when (commit[entry]) {
-        Commit.Done ->
-          rule(commitRule[entry], entry in held) { "the base $held lacks the sent change $entry" }
+        Commit.Done -> {
+          // A commit the listener heard ran, so rule 49 says the base holds its change
+          val baseRule =
+            if (entry in committed) {
+              49
+            } else {
+              commitRule[entry]
+            }
+          rule(baseRule, entry in held) { "the base $held lacks the sent change $entry" }
+        }
         Commit.Held ->
           rule(44, entry !in held) {
             "the base $held holds change $entry in the instant its commit failed"
@@ -756,13 +780,6 @@ internal class OutboxCommitWorld(
     }
 
     // Listener
-    val heard = listeners.of("outbox ${Changes.name}")
-    val committed = ArrayList<Int>()
-    for (event in heard) {
-      if (event.startsWith("committed ")) {
-        committed += operations.indexOfFirst { it.id.value == event.removePrefix("committed ") }
-      }
-    }
     for (entry in 0 until operations.size) {
       val commits = committed.count { it == entry }
       when (commit[entry]) {
