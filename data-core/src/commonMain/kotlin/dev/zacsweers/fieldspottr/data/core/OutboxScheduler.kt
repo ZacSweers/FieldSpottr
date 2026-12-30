@@ -45,12 +45,17 @@ sealed interface OutboxBacklog {
  * The factory never tells the scheduler that the backlog is empty. It knows only the running
  * outboxes, and entries can still wait under a name that no created data scope has a sender for
  * yet. Cancelling the drain would strand them. A drain that finds nothing is cheap, so let it run.
+ *
+ * An outbox also reports [OutboxBacklog.Ready] after each call that writes an entry, before it
+ * reads what's left to send. So a Ready call can come when nothing is left, like after
+ * [Outbox.discard] of the last waiting entry.
  */
 fun interface OutboxScheduler {
   /**
-   * Called when at least one entry waits. [OutboxBacklog.Ready] means some entry can send now or is
-   * sending. [OutboxBacklog.BackingOff] means every waiting entry is backing off, and a drain
-   * before the deadline finds nothing to send.
+   * Called when at least one entry waits, and after a call that wrote an entry, as
+   * [OutboxScheduler] explains. [OutboxBacklog.Ready] means some entry can send now or is sending,
+   * or that a call just wrote one. [OutboxBacklog.BackingOff] means every waiting entry is backing
+   * off, and a drain before the deadline finds nothing to send.
    */
   fun rowsWaiting(backlog: OutboxBacklog.Waiting)
 
