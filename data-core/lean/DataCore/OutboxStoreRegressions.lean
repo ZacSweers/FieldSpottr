@@ -61,6 +61,22 @@ theorem attach_commitsBeforeAStop :
       (fun s => (s.slotOf 0).commit == .done && s.owner == .off) = true := by
   decide
 
+/-- Two entries, two stops, a commit that fails, and a handle that may attach during a send. -/
+def failedCommitMidSendBounds : Bounds :=
+  { entries := 2, lostCommits := 1, stops := 2, attachesMidSend := true }
+
+/--
+Entry 0's commit failed under one owner. The next owner's handle attaches while entry 1 is with the
+server. Settled late, the handle finishes entry 0's commit once that request ends, as it does for
+an entry that was never committed.
+-/
+theorem lateSettle_finishesAFailedCommit :
+    leads { settlesAtAttach := false } failedCommitMidSendBounds
+      [.enqueue 0, .stop, .start, .accept 0, .attachUncommitted, .tick, .enqueue 1, .stop, .start,
+        .attach, .accept 1]
+      (fun s => (s.slotOf 0).commit == .done && (s.slotOf 1).commit == .done) = true := by
+  decide
+
 /-! ## A send that a stop cuts off -/
 
 /-- One entry and one stop. -/

@@ -85,38 +85,19 @@ def covers : List (String × (Bounds → State → Bool)) :=
     ("a stored deadline passed while no owner ran", fun _ s =>
       s.owner == .off && anyEntry s fun entry slot =>
         slot.stage == .queued && slot.wait.isSome && !s.waits entry),
-    ("a new owner sits out the rest of a stored backoff", fun b s =>
-      s.owner != .off && s.owners > 1 && anyEntry s fun entry slot =>
-        s.waits entry &&
-          match slot.wait with
-          | some time => decide (time < s.now + b.delay)
-          | none => false),
     ("an entry was sent with no handle attached and waits for one", fun _ s =>
       s.owner != .attached && anyEntry s fun _ slot => slot.commit == .owed),
     ("an entry failed for good with no handle attached and its revert waits", fun _ s =>
       anyEntry s fun _ slot => slot.revertOwed),
-    ("a handle is attached after an entry failed without one and its revert has run", fun _ s =>
-      s.owner == .attached && anyEntry s fun _ slot =>
-        slot.stage == .failed && slot.reverted == 1 && slot.handles.head? == some .cancelled),
     ("a later owner's handle committed an entry of an earlier owner", fun _ s =>
       s.owner == .attached && anyEntry s fun _ slot =>
         slot.commit == .done && slot.handles.head? == some .cancelled),
     ("a commit failed as a handle attached", fun _ s =>
       s.owner == .attached && anyEntry s fun _ slot => slot.commit == .held),
-    ("an entry was sent while a commit before it waited", fun _ s =>
-      (s.slots.filter fun slot => slot.commit == .held || slot.commit == .unknown).length > 1),
     ("time passed after a commit failed", fun _ s =>
       anyEntry s fun _ slot => slot.commit == .unknown),
-    ("an owner stopped in the instant a commit failed", fun _ s =>
-      s.owner == .off && s.lostCommits > 0 && anyEntry s fun _ slot => slot.commit == .owed),
-    ("a failed entry was retried under a later owner", fun _ s =>
-      s.owners > 1 && anyEntry s fun _ slot =>
-        slot.stage.pending && slot.applied == 2 && slot.handles.head? == some .cancelled),
     ("a retried entry failed again and was reverted again", fun _ s =>
       anyEntry s fun _ slot => slot.stage == .failed && slot.reverted == 2),
-    ("a waiting entry was discarded under a later owner", fun _ s =>
-      s.owners > 1 && anyEntry s fun _ slot =>
-        slot.stage == .discarded && slot.handles == [.cancelled, .succeeded, .succeeded]),
     ("operation(id) follows an entry that isn't sent yet", fun _ s =>
       anyEntry s fun _ slot =>
         slot.stage.pending && slot.handles == [.cancelled, .succeeded, .pending] &&
@@ -130,12 +111,61 @@ def covers : List (String × (Bounds → State → Bool)) :=
         slot.stage.pending && slot.handles.head? == some .pending) ]
 
 /--
+Steps the file must contain, by name: the state before, the event, and the state after. A case that
+is about what happened, like a stop in the instant a commit failed, is named here and not in
+`covers`, since a state alone can have another history.
+-/
+def stepCovers : List (String × (Bounds → State → Event → State → Bool)) :=
+  [ ("a new owner starts partway through a stored backoff", fun b s event _ =>
+      event == .start && anyEntry s fun entry slot =>
+        s.waits entry &&
+          match slot.wait with
+          | some time => decide (time < s.now + b.delay)
+          | none => false),
+    ("a handle attaches after an entry failed without one and runs its revert", fun _ s event next =>
+      event == .attach && anyEntry s fun entry slot =>
+        slot.revertOwed && (next.slotOf entry).reverted == slot.reverted + 1),
+    ("a handle attaches with two reverts owed", fun _ s event _ =>
+      event == .attach && (s.slots.filter (·.revertOwed)).length > 1),
+    ("a handle attaches with a revert and a commit owed", fun _ s event _ =>
+      event == .attach && s.slots.any (·.revertOwed) && s.slots.any (·.commit == .owed)),
+    ("an entry was sent while a commit before it waited", fun _ s event next =>
+      match event with
+      | .accept entry =>
+        s.owner == .attached &&
+          (s.slots.any fun slot => slot.commit == .held || slot.commit == .unknown) &&
+          ((next.slotOf entry).commit == .held || (next.slotOf entry).commit == .unknown)
+      | _ => false),
+    ("an owner stopped in the instant a commit failed", fun _ s event _ =>
+      event == .stop && s.slots.any (·.commit == .held)),
+    ("a failed entry was retried under a later owner", fun _ s event _ =>
+      match event with
+      | .retry _ => decide (s.owners > 1)
+      | _ => false),
+    ("a waiting entry was discarded under a later owner", fun _ s event _ =>
+      match event with
+      | .discard entry => decide (s.owners > 1) && (s.slotOf entry).stage == .queued
+      | _ => false) ]
+
+/-- How many steps of a world's graph pass `check`. -/
+def stepCount (b : Bounds) (graph : Graph State) (check : State → Event → State → Bool) : Nat :=
+  graph.states.foldl
+    (fun total s =>
+      total +
+        ((events b).filter fun event =>
+          match fire {} b s event with
+          | some next => check s event next
+          | none => false).length)
+    0
+
+/--
 The file that `OutboxStoreModelTest` replays, in the form `Search.lean` describes. Each event has
 one outcome here, so every state is one the engine must reach.
 -/
 def storeFile : Except String String := do
   let mut lines : Array String := #[]
   let mut counts : List Nat := covers.map fun _ => 0
+  let mut stepCounts : List Nat := stepCovers.map fun _ => 0
   let mut total := 0
   for world in worlds do
     let graph ← graphOf {} world.bounds
@@ -144,7 +174,10 @@ def storeFile : Except String String := do
     total := total + count
     counts :=
       (counts.zip covers).map fun (soFar, (_, check)) => soFar + graph.count (check world.bounds)
-  for (name, found) in (covers.map (·.1)).zip counts do
+    stepCounts :=
+      (stepCounts.zip stepCovers).map fun (soFar, (_, check)) =>
+        soFar + stepCount world.bounds graph (check world.bounds)
+  for (name, found) in (covers.map (·.1)).zip counts ++ (stepCovers.map (·.1)).zip stepCounts do
     if found == 0 then
       throw s!"no world reaches: {name}"
     lines := lines.push s!"cover || {name} || {found}"

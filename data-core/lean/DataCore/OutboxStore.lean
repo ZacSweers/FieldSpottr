@@ -25,9 +25,22 @@ Where the docs are silent the model shows a `?` or has no event:
   sends again, and it can't fail for now or be discarded meanwhile.
 * A commit that failed runs again after a backoff whose length the docs don't give. Once time has
   moved, the entry's row and its commit report have no known value until a handle attaches again.
-* `operation(id)` for a sent or discarded entry has no known outcome.
+* `operation(id)` for a sent or discarded entry has no known outcome. Its handle still settles,
+  which the Kotlin world checks once no step is left.
 * A retry delay the store failed to write has no event. The docs give its entry a time it can't
   send before and none it must send by.
+
+The model doesn't say that a failed commit ever runs again under the same owner. The docs give its
+backoff no length, so no event stands for "the commit has run again by now", and a state with such
+a commit still unknown counts as at rest. The Kotlin world checks an hour later, with a bound of
+its own that the owner hasn't confirmed.
+
+Two outcomes ask for more than a public sentence says, and each waits for the owner's word:
+
+* With a handle attached and nothing failing, an entry is committed in the step in which the
+  server takes it. The README says only that a sent entry "can still wait for its local commit".
+* A commit that failed hasn't run again in the same instant. The `Outbox` KDoc says it "retries
+  locally with backoff" and gives the backoff no least length.
 
 What the model leaves out: the failure handlers, the listener's send reports and the scheduler,
 which the Kotlin world checks by itself, a store that fails the write of a sent or failed status,
@@ -259,7 +272,10 @@ def Slot.settleOwed (slot : Slot) : Slot :=
 
 /-- `settleOwed` for the entries that still wait for a handle, as the engine runs it late. -/
 def Slot.settleLate (slot : Slot) : Slot :=
-  if slot.revertOwed || slot.commit == .owed then slot.settleOwed else slot
+  if slot.revertOwed || slot.commit == .owed || slot.commit == .unknown then
+    slot.settleOwed
+  else
+    slot
 
 /--
 Under the design that settles late, a request that ends while a handle is attached settles what

@@ -8,6 +8,7 @@ import dev.zacsweers.fieldspottr.data.core.OutboxEntry
 import dev.zacsweers.fieldspottr.data.core.OutboxStatus
 import dev.zacsweers.fieldspottr.data.core.OutboxStore
 import dev.zacsweers.fieldspottr.data.core.OutboxStores
+import kotlin.time.Instant
 import kotlinx.serialization.KSerializer
 
 /**
@@ -51,6 +52,9 @@ internal enum class StoreWrite {
 /** What a [FailingOutboxStores] throws in place of [write]. */
 internal class StoreFailure(val write: StoreWrite) : Exception("the store couldn't write: $write")
 
+/** One [OutboxStore.update] that the store took: the row as written. */
+internal class StoreUpdate(val id: EntryId, val status: OutboxStatus, val retryAt: Instant?)
+
 /**
  * In-memory outbox stores whose next write of a chosen kind throws and writes nothing. Every other
  * call works, and each [failNext] fails one write.
@@ -65,6 +69,9 @@ internal class FailingOutboxStores : OutboxStores {
 
   /** Every failure thrown so far, oldest first. */
   val thrown = ArrayList<StoreFailure>()
+
+  /** Every update the store took and wrote, oldest first. The caller owns this store. */
+  val updates = ArrayList<StoreUpdate>()
 
   /** Makes the next [write] throw. */
   fun failNext(write: StoreWrite) {
@@ -92,7 +99,11 @@ internal class FailingOutboxStores : OutboxStores {
         if (write != null) {
           failIfArmed(write)
         }
-        return rows.update(entry, expected)
+        val written = rows.update(entry, expected)
+        if (written) {
+          updates += StoreUpdate(entry.id, entry.status, entry.retryAt)
+        }
+        return written
       }
     }
   }

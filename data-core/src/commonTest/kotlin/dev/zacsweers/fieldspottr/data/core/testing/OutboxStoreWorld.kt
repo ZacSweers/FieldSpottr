@@ -122,7 +122,8 @@ internal fun storeActions(config: StoreConfig): List<ScheduleAction<OutboxStoreW
  * 31. The server takes an entry once at most. The docs name a failed status write and a crash as
  *     the causes of a second delivery, and this world has neither. (`Outbox`, README "Delivery")
  * 32. If the write of a retry delay fails, the entry still waits: no send starts before the
- *     deadline while the owner lives. (`Outbox`)
+ *     deadline while the owner lives. The outbox writes the delay again before the entry sends, so
+ *     the caller's store has taken a write of it by then. (`Outbox`)
  * 33. When the owner stops, every unsettled handle settles Cancelled, a settled handle keeps its
  *     outcome, stored entries stay, and no revert runs. (`Outbox`, `OutboxOperation`)
  * 34. A send the stop cut off reports `sendEnd` with `Cancelled`. (`OutboxListener.SendOutcome`)
@@ -137,9 +138,12 @@ internal fun storeActions(config: StoreConfig): List<ScheduleAction<OutboxStoreW
  * 39. An entry that fails for good with no handle attached reaches the sender's failure handler
  *     once, and its revert runs once when a handle attaches. An entry sent with no handle attached
  *     stays stored and uncommitted, and is committed when a handle attaches, with no `apply` and no
- *     second request. (`Outbox`, `OutboxEntry.isOwed`, `OutboxEntry.committed`)
+ *     second request. The handle settles the entries that waited for it oldest first. (`Outbox`,
+ *     `OutboxEntry.isOwed`, `OutboxEntry.committed`)
  * 40. `operation(id)` on a later owner follows a stored entry to its outcome. It settles Cancelled
- *     for an id that was never stored, and fails for an entry that failed. (`Outbox.operation`,
+ *     for an id that was never stored, and fails for an entry that failed. For an entry that failed
+ *     under the same owner its failure carries the send's exception. For one that failed under an
+ *     earlier owner it carries the stored text and not the exception. (`Outbox.operation`,
  *     `Outbox`)
  * 41. On a later owner, `retry` of a failed entry applies the change again, resets its attempts and
  *     sends it. `discard` removes a failed entry with no second revert. (`Outbox.retry`,
@@ -150,6 +154,9 @@ internal fun storeActions(config: StoreConfig): List<ScheduleAction<OutboxStoreW
  *     (`DataScope.Factory.backlog`, `OutboxBacklog`)
  * 46. With a handle attached, a sent entry is committed: `entryCommitted` reports it once and the
  *     store no longer lists it. (`OutboxListener.entryCommitted`, `OutboxEntry.isDone`)
+ * 55. A store's error reaches a failure handler, and never the factory's while the sender and the
+ *     handle have their own. The sender's handler hears a retry delay that couldn't be written,
+ *     since the drain makes that write. (`DataScope.Factory`, `OutboxKey.Plain.sender`)
  *
  * Numbers 42 and 43 are a reject key and a superseding entry after a restart. The docs word each
  * two ways, so they wait for the owner's answer and have no check.
@@ -174,11 +181,30 @@ internal fun storeActions(config: StoreConfig): List<ScheduleAction<OutboxStoreW
  *   be committed, until the schedule ends or a handle attaches again. The only commit a plain
  *   outbox can fail is the store's write that marks an owed entry committed when a handle attaches,
  *   so that's the one this world fails. An optimistic store's own commit isn't in this world.
- * - No rule says which failure handler hears a store's error, apart from rule 28. Store errors
- *   count for no handler's check.
+ * - The docs don't say whether the sender's or the handle's failure handler hears the store's error
+ *   when a commit can't be written as a handle attaches. Rule 55 takes either.
  * - `operation(id)` for a sent or discarded entry has no expected outcome, since the docs let the
- *   store prune such an entry at any time.
- * - The sender's failure handler has a lower and an upper bound, as in [OutboxRetryWorld].
+ *   store prune such an entry at any time. Its handle still settles, which rule 18 checks once no
+ *   step is left.
+ * - The docs don't say whether the sender's failure handler hears a failure that will retry, or the
+ *   second failure of a retried entry. It may hear each of those once or not at all. It hears the
+ *   failure that ends an entry for the first time once, and nothing that no send threw.
+ * - `Outbox.retry` lets an entry "the drain has already picked to send next" go ahead of a retried
+ *   older one. A caller can't see what the drain picked. The world allows it for the next send of
+ *   the first entry in line when an owner runs, nothing is in flight and that entry sits out no
+ *   wait, and for no other send.
+ *
+ * Four checks ask for more than a public sentence says. Each waits for the owner's word:
+ * - With a handle attached and nothing failing, the commit is done within the step in which the
+ *   server takes the entry: `entryCommitted` reported it and the store no longer lists it (rule
+ *   46). The README says only that a sent entry "can still wait for its local commit".
+ * - A commit that failed doesn't run again in the same instant (rule 44). The `Outbox` KDoc says it
+ *   "retries locally with backoff" and gives the backoff no least length.
+ * - A commit that failed has run again an hour later, when a schedule ends (rule 44). The docs give
+ *   the backoff no greatest length either, so an hour is this world's own bound.
+ * - The sender's failure handler hears a retry delay that couldn't be written (rule 55).
+ *   `OutboxKey.Plain.sender` says its handler "hears the drain's failures", and this world takes
+ *   that write to be the drain's.
  *
  * The world never fails the write that marks an entry sent or failed. What follows either is an
  * open question for the owner.
@@ -321,6 +347,12 @@ internal class OutboxStoreWorld(
     /** Failed, with a cause the docs don't name. */
     data object Failed : Expect
 
+    /**
+     * Failed under an earlier owner, so the failure carries the stored [text] and not [original],
+     * the exception the send threw.
+     */
+    class FailedWithText(val text: String?, val original: Throwable?) : Expect
+
     /** The docs don't say. */
     data object Unknown : Expect
   }
@@ -406,12 +438,43 @@ internal class OutboxStoreWorld(
   private val followed = ArrayList<Followed>()
   private val operations = ArrayList<OutboxOperation>()
 
-  /** The least and the most calls the sender's failure handler may have had for failed sends. */
-  private var heardAtLeast = 0
-  private var heardAtMost = 0
+  /**
+   * One failed send, and how often the sender's failure handler may hear of it: once for the
+   * failure that ends an entry for the first time, and once or not at all where the docs are
+   * silent.
+   */
+  private class SendFailure(
+    val entry: Int,
+    val cause: Throwable,
+    val least: Int,
+    val rules: List<Int>,
+  )
 
-  /** Whether an entry failed for good with no handle attached, which is rule 39's case. */
-  private var failedUnattached = false
+  /** Every send that failed, oldest first. */
+  private val sendFailures = ArrayList<SendFailure>()
+
+  /** The exception that failed each entry for good last, and the owner it failed under. */
+  private val failedWith = arrayOfNulls<Throwable>(count)
+  private val failedUnder = IntArray(count)
+
+  /**
+   * Where [FailingOutboxStores.updates] stood when each entry's retry delay couldn't be written.
+   */
+  private val waitLostAt = IntArray(count)
+
+  /** One revert call: its entry, and how many events the listener had heard before it. */
+  private class Reverted(val entry: Int, val heardBefore: Int)
+
+  /** Every revert call, oldest first. */
+  private val revertLog = ArrayList<Reverted>()
+
+  /**
+   * The entries that waited for the handle that attached in this step, oldest first, with where
+   * [revertLog] and the listener's events stood before it. Null in every other step.
+   */
+  private var settledAtAttach: List<Int>? = null
+  private var revertsBeforeAttach = 0
+  private var heardBeforeAttach = 0
 
   private var fails = 0
   private var rejects = 0
@@ -459,7 +522,11 @@ internal class OutboxStoreWorld(
               throw failure
             }
           },
-          revert = { payload, _ -> reverted[indexOf(payload)]++ },
+          revert = { payload, _ ->
+            val entry = indexOf(payload)
+            reverted[entry]++
+            revertLog += Reverted(entry, listeners.of("outbox ${Faults.name}").size)
+          },
           onFailure = { handleHeard += it },
         )
     outbox = handle
@@ -506,6 +573,13 @@ internal class OutboxStoreWorld(
     }
     if (waitLost[entry]) {
       seen += "an entry sent again after a retry delay that couldn't be written"
+      val rewritten =
+        stores.updates.drop(waitLostAt[entry]).any { it.id == id && it.retryAt != null }
+      if (!rewritten) {
+        broken +=
+          "rule 32: entry $entry sent again and the store never took the retry delay that " +
+            "couldn't be written"
+      }
     }
     if (cutOff[entry]) {
       seen += "an entry that a stop cut off sent again"
@@ -660,7 +734,7 @@ internal class OutboxStoreWorld(
       waitUntil[entry] = now() + config.delay
       waitRule[entry] = 1
       sendEnded(entry, attempt, "RetryScheduled")
-      heardAtMost++
+      sendFailures += SendFailure(entry, failure, least = 0, rules = listOf(7))
       seen += "a send failed and its entry waited"
     }
     gates[entry]?.open()
@@ -674,14 +748,16 @@ internal class OutboxStoreWorld(
     fails++
     lostWaits++
     stores.failNext(StoreWrite.Wait)
-    answers[entry] = NetworkFailure(entry, requests[entry])
+    val failure = NetworkFailure(entry, requests[entry])
+    answers[entry] = failure
     val attempt = failures[entry] + 1
     failures[entry] = attempt
     waitUntil[entry] = now() + config.delay
     waitRule[entry] = 32
     waitLost[entry] = true
+    waitLostAt[entry] = stores.updates.size
     sendEnded(entry, attempt, "RetryScheduled")
-    heardAtMost++
+    sendFailures += SendFailure(entry, failure, least = 0, rules = listOf(7))
     gates[entry]?.open()
   }
 
@@ -702,12 +778,22 @@ internal class OutboxStoreWorld(
   /** Rules 7 and 39: [entry] fails for good, and a handle reverts it now or when one attaches. */
   private fun failed(entry: Int, failure: Throwable) {
     sendEnded(entry, failures[entry], "Failed")
-    if (failedBefore[entry]) {
-      seen += "a retried entry failed again"
-    } else {
-      heardAtLeast++
-    }
-    heardAtMost++
+    val least =
+      if (failedBefore[entry]) {
+        seen += "a retried entry failed again"
+        0
+      } else {
+        1
+      }
+    val heardRules =
+      if (attached) {
+        listOf(7)
+      } else {
+        listOf(7, 39)
+      }
+    sendFailures += SendFailure(entry, failure, least, heardRules)
+    failedWith[entry] = failure
+    failedUnder[entry] = owners
     stage[entry] = Stage.Failed
     if (attached) {
       revertsDue[entry]++
@@ -720,7 +806,6 @@ internal class OutboxStoreWorld(
       settle(entry, Expect.FailedWith(failure), 7)
     } else {
       revertOwed[entry] = true
-      failedUnattached = true
       seen += "an entry failed with no handle attached"
     }
     failedBefore[entry] = true
@@ -806,8 +891,10 @@ internal class OutboxStoreWorld(
         seen += "the owner stopped during a wait"
       }
       if (commit[entry] == Commit.Unknown) {
-        seen += "the owner stopped with a failed commit still owed"
+        seen += "the owner stopped after a failed commit may have run again"
       }
+      // The drain that may have picked this entry is gone
+      mayPass[entry].clear()
       if (commit[entry] == Commit.Held) {
         // No time has passed since the commit failed, so it can't have run again
         commit[entry] = Commit.Owed
@@ -886,6 +973,16 @@ internal class OutboxStoreWorld(
 
   /** The owner's repository attaches its handle. Rules 38 and 39. */
   fun attach() {
+    val waited = (0 until count).filter { revertOwed[it] || commit[it] == Commit.Owed }
+    settledAtAttach = waited
+    revertsBeforeAttach = revertLog.size
+    heardBeforeAttach = listeners.of("outbox ${Faults.name}").size
+    if (waited.count { revertOwed[it] } > 1) {
+      seen += "a handle attached with two reverts owed"
+    }
+    if (waited.any { revertOwed[it] } && waited.any { commit[it] == Commit.Owed }) {
+      seen += "a handle attached with a revert and a commit owed"
+    }
     for (entry in 0 until count) {
       applyRule[entry] = 38
       if (revertOwed[entry]) {
@@ -930,11 +1027,14 @@ internal class OutboxStoreWorld(
         13
       }
     moved = 21
-    // Rule 21: the drain may already have picked a later entry that could send
-    for (later in entry + 1 until count) {
-      if (stage[later] == Stage.Pending && !waits(later)) {
-        mayPass[later] += entry
-      }
+    // Rule 21: the drain may already have picked the first entry in line, if it could send. It
+    // can't have picked one while a request is with the server or no owner runs.
+    val first = (0 until count).firstOrNull { it != entry && stage[it] == Stage.Pending }
+    if (
+      first != null && first > entry && running && (0 until count).none(::inFlight) && !waits(first)
+    ) {
+      mayPass[first] += entry
+      seen += "a retry found a later entry that the drain may have picked"
     }
     val operation = handle().retry(operations[entry].id)
     followed += Followed("retry$entry", entry, operation, Expect.Unsettled, 12)
@@ -995,7 +1095,14 @@ internal class OutboxStoreWorld(
         }
         Stage.Failed -> {
           seen += "a handle reattached to a failed entry"
-          Expect.Failed
+          val original = failedWith[entry]
+          if (failedUnder[entry] == owners && original != null) {
+            seen += "a handle reattached to an entry that failed under the same owner"
+            Expect.FailedWith(original)
+          } else {
+            val status = rowOf(entry)?.status as? OutboxStatus.Failed
+            Expect.FailedWithText(status?.cause, original)
+          }
         }
         Stage.Dropped -> {
           seen += "a handle reattached to an id that was never stored"
@@ -1258,16 +1365,39 @@ internal class OutboxStoreWorld(
     // Failure handlers
     val strays = factoryHeard.all.filterNot(::fromStore)
     rule(26, strays.isEmpty()) { "the factory's failure handler heard $strays" }
-    val sendFailures = senderHeard.filterNot(::fromStore)
-    val senderRules =
-      if (failedUnattached) {
-        listOf(7, 39)
-      } else {
-        listOf(7)
+    val fromSends = senderHeard.filterNot(::fromStore)
+    for (failure in sendFailures) {
+      val times = fromSends.count { heard -> causes(heard).any { it === failure.cause } }
+      rules(failure.rules, times in failure.least..1) {
+        "the sender's failure handler heard $times times of ${failure.cause}, which failed " +
+          "entry ${failure.entry}, and should ${failure.least} to 1 times"
       }
-    rules(senderRules, sendFailures.size in heardAtLeast..heardAtMost) {
-      "the sender's failure handler heard ${sendFailures.size} failed sends, and should " +
-        "$heardAtLeast to $heardAtMost: $sendFailures"
+    }
+    val unsent = fromSends.filter { heard ->
+      sendFailures.none { failure -> causes(heard).any { it === failure.cause } }
+    }
+    rule(7, unsent.isEmpty()) { "the sender's failure handler heard $unsent, which no send threw" }
+
+    // Store errors
+    val misrouted = factoryHeard.all.filter(::fromStore)
+    rule(55, misrouted.isEmpty()) {
+      "the factory's failure handler heard $misrouted, and the sender and the handle have " +
+        "handlers of their own"
+    }
+    for (thrown in stores.thrown) {
+      val bySender = senderHeard.count { thrown in causes(it) }
+      val byHandle = handleHeard.count { thrown in causes(it) }
+      when (thrown.write) {
+        StoreWrite.Wait ->
+          rule(55, bySender > 0) {
+            "the sender's failure handler never heard of the retry delay that couldn't be written"
+          }
+        StoreWrite.Commit ->
+          rule(55, bySender + byHandle > 0) {
+            "no failure handler heard of the commit that couldn't be written"
+          }
+        else -> {}
+      }
     }
     val applyErrors = handleHeard.filter { heard -> causes(heard).any { it is ApplyFailure } }
     val insertErrors = handleHeard.filter { heard ->
@@ -1306,6 +1436,8 @@ internal class OutboxStoreWorld(
           orderRules
         }
       rules(passed, older.isEmpty()) { "entry $entry sent ahead of $older" }
+      // Rule 21 lets the one send the drain had picked go first, and no later send
+      mayPass[entry].clear()
     }
     startsChecked = started.size
     val pending = (0 until count).filter { stage[it] == Stage.Pending }
@@ -1413,6 +1545,26 @@ internal class OutboxStoreWorld(
           rule(handle.rule, state is OperationState.Failed) {
             "$name is $state, and should have failed"
           }
+        is Expect.FailedWithText -> {
+          val text = expect.text
+          val chain =
+            if (state is OperationState.Failed) {
+              causes(state.cause).toList()
+            } else {
+              emptyList()
+            }
+          rule(
+            handle.rule,
+            state is OperationState.Failed &&
+              text != null &&
+              chain.any { it.message?.contains(text) == true },
+          ) {
+            "$name is $state, and should have failed with the stored text '$text'"
+          }
+          rule(handle.rule, chain.none { it === expect.original }) {
+            "$name carries ${expect.original}, which an earlier owner's send threw"
+          }
+        }
         Expect.Unknown -> {}
       }
     }
@@ -1496,6 +1648,37 @@ internal class OutboxStoreWorld(
           rule(46, commits == 0) { "the listener heard a commit of the unsent entry $entry" }
       }
     }
+    // Rule 39: a handle settles what waited for it oldest first, a revert or a commit alike. A
+    // revert has no event of its own, so its place is the number of events heard before it.
+    val waited = settledAtAttach
+    settledAtAttach = null
+    if (waited != null) {
+      val places = ArrayList<Pair<Int, List<Int>>>()
+      for (entry in waited) {
+        val id = operations[entry].id.value
+        val revert =
+          revertLog.withIndex().drop(revertsBeforeAttach).firstOrNull { it.value.entry == entry }
+        val commit =
+          heard.withIndex().drop(heardBeforeAttach).firstOrNull { it.value == "committed $id" }
+        if (revert != null) {
+          places += entry to listOf(revert.value.heardBefore, 0, revert.index)
+        } else if (commit != null) {
+          places += entry to listOf(commit.index, 1, 0)
+        }
+      }
+      // An entry with no place wasn't settled, which the counts above report
+      if (places.size == waited.size) {
+        val inOrder =
+          places.zipWithNext().all { (earlier, later) ->
+            val differ = earlier.second.zip(later.second).firstOrNull { it.first != it.second }
+            differ != null && differ.first < differ.second
+          }
+        rule(39, inOrder) {
+          "the handle settled the entries $waited that waited for it in another order: " +
+            "reverts ${revertLog.drop(revertsBeforeAttach).map { it.entry }}, commits $committed"
+        }
+      }
+    }
     // Rules 39 and 44: commits run in the order of the sends. The docs give two orders for an entry
     // that was sent after a newer one, so only pairs both orders agree on count.
     for ((position, later) in accepted.withIndex()) {
@@ -1538,7 +1721,8 @@ internal class OutboxStoreWorld(
    * Rule 44: a commit that failed has run again by then.
    */
   fun checkEnd() {
-    // A failed commit runs again after a backoff the docs don't give. An hour is far past any.
+    // A failed commit runs again after a backoff the docs don't give. The hour is this world's own
+    // bound, as the class KDoc tells.
     test.advanceTimeBy(1.hours)
     test.runCurrent()
     for (entry in 0 until count) {
@@ -1562,11 +1746,10 @@ internal class OutboxStoreWorld(
         "the server took the ${stage[entry]} entry $entry ${delivered[entry]} times"
       }
     }
+    // Also a handle whose outcome the docs leave open: it has one by now
     for (handle in followed) {
-      if (handle.expect != Expect.Unknown) {
-        rule(18, handle.handle.state.value is OperationState.Terminal) {
-          "${handle.name} never settled"
-        }
+      rule(18, handle.handle.state.value is OperationState.Terminal) {
+        "${handle.name} never settled"
       }
     }
     val before = state()

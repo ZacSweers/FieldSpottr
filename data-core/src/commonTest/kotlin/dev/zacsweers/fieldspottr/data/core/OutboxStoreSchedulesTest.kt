@@ -99,6 +99,8 @@ class OutboxStoreSchedulesTest {
         StoreConfig(entries = 3, fails = 1, rejects = 2, stops = 1),
         "an entry failed with no handle attached",
         "a handle attached with a revert owed",
+        "a handle attached with two reverts owed",
+        "a handle attached with a revert and a commit owed",
       )
     }
 
@@ -138,6 +140,7 @@ class OutboxStoreSchedulesTest {
         StoreConfig(entries = 2, rejects = 1, lostInserts = 1, stops = 1, reattaches = 2),
         "a handle reattached to an entry that wasn't sent yet",
         "a handle reattached to a failed entry",
+        "a handle reattached to an entry that failed under the same owner",
         "a handle reattached to an id that was never stored",
       )
     }
@@ -148,7 +151,7 @@ class OutboxStoreSchedulesTest {
       explore(
         StoreConfig(entries = 1, lostCommits = 1, stops = 2),
         "the owner stopped in the instant a commit failed",
-        "the owner stopped with a failed commit still owed",
+        "the owner stopped after a failed commit may have run again",
         "a handle attached after a commit had failed",
       )
     }

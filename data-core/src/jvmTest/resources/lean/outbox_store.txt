@@ -1876,20 +1876,22 @@ cover || an entry that a stop cut off is with the server again || 221
 cover || an entry sends with no handle attached || 127
 cover || a stored backoff runs while no owner does || 18
 cover || a stored deadline passed while no owner ran || 10
-cover || a new owner sits out the rest of a stored backoff || 24
 cover || an entry was sent with no handle attached and waits for one || 169
 cover || an entry failed for good with no handle attached and its revert waits || 67
-cover || a handle is attached after an entry failed without one and its revert has run || 148
 cover || a later owner's handle committed an entry of an earlier owner || 347
 cover || a commit failed as a handle attached || 17
-cover || an entry was sent while a commit before it waited || 18
 cover || time passed after a commit failed || 28
-cover || an owner stopped in the instant a commit failed || 5
-cover || a failed entry was retried under a later owner || 33
 cover || a retried entry failed again and was reverted again || 40
-cover || a waiting entry was discarded under a later owner || 57
 cover || operation(id) follows an entry that isn't sent yet || 19
 cover || operation(id) for an id that was never stored is cancelled || 42
 cover || operation(id) has no known outcome for a sent or discarded entry || 102
 cover || a later owner took a new entry || 191
+cover || a new owner starts partway through a stored backoff || 8
+cover || a handle attaches after an entry failed without one and runs its revert || 56
+cover || a handle attaches with two reverts owed || 3
+cover || a handle attaches with a revert and a commit owed || 22
+cover || an entry was sent while a commit before it waited || 6
+cover || an owner stopped in the instant a commit failed || 5
+cover || a failed entry was retried under a later owner || 82
+cover || a waiting entry was discarded under a later owner || 33
 total || 1863
