@@ -264,7 +264,10 @@ internal class OutboxRetryWorld(
     val entry: Int,
     val handle: Operation,
     var expect: Expect,
-  )
+  ) {
+    /** The rule by which the handle keeps its failure: 7, or 12 once its entry was retried. */
+    var failedRule = 7
+  }
 
   private val stage = Array(count) { Stage.NotCalled }
 
@@ -721,6 +724,12 @@ internal class OutboxRetryWorld(
       appliesDue[entry]++
       countRule[entry] = 12
       moved = 21
+      // Rule 12: the handles that failed with the entry stay failed
+      for (handle in followed) {
+        if (handle.entry == entry && handle.expect is Expect.FailedWith) {
+          handle.failedRule = 12
+        }
+      }
       // Rule 21: the drain may already have picked a later entry that could send
       for (later in line) {
         if (later > entry && stage[later] == Stage.Pending && !waits(later)) {
@@ -1117,7 +1126,7 @@ internal class OutboxRetryWorld(
           rule(goneRule[handle.entry], state == OperationState.Cancelled) { "$name is $state" }
         is Expect.FailedWith ->
           rule(
-            7,
+            handle.failedRule,
             state is OperationState.Failed && causes(state.cause).any { it === expect.cause },
           ) {
             "$name is $state, and should have failed with ${expect.cause}"
