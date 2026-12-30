@@ -133,7 +133,8 @@ internal class NetworkFailure(entry: Int, request: Int) :
  *     one of them. (`Outbox.retry`)
  * 22. `Outbox.entries` holds the entries that are neither sent nor discarded, oldest first.
  *     (`Outbox.entries`)
- * 23. An entry that waits after a failed send carries that failure's text. (`OutboxEntry`)
+ * 23. An entry whose last send failed for now carries that failure's text until its next send
+ *     starts. (`OutboxEntry.lastError`)
  * 24. `entryQueued` reports each stored entry once, and `entryDiscarded` each discarded one once.
  *     (`OutboxListener`)
  * 25. The scheduler hears each backlog with an entry waiting. (`OutboxScheduler`)
@@ -150,12 +151,18 @@ internal class NetworkFailure(entry: Int, request: Int) :
  * failure handlers, the listener and the backlog. No check reads the engine's own state, and the
  * world never takes a deadline or an attempt count from the engine.
  *
+ * A step that breaks several rules reports every one of them. Each report names the rule that asks
+ * for what the world found missing, like rule 15 for a revert a discard owes and rule 13 for one a
+ * retried entry owes. Where two rules ask for the same thing, the report names both.
+ *
  * Where the docs are silent the world checks nothing. An entry that a newer one superseded has no
  * expected revert count. A handle from before a `retry` that ended a wait has no expected outcome.
  * A send in flight can't fail for now while a newer superseding entry waits behind it, since the
  * docs don't say which of the two goes next. The sender's failure handler has a lower and an upper
  * bound, since the docs don't say whether it hears a failure that will retry or a second failure of
- * a retried entry.
+ * a retried entry. After a send that failed offline the world checks only that each send still
+ * reports one start and one end with the same number. The owner hasn't confirmed the outcome and
+ * the attempt number that `OutboxListener` documents for such a send.
  *
  * Two rules failed on the engine in one case each. The world leaves that case out until the owner
  * decides which side changes, and checks the rule everywhere else:
@@ -209,7 +216,10 @@ internal class OutboxRetryWorld(
   private val senderHeard = ArrayList<Throwable>()
   private val handleHeard = ArrayList<Throwable>()
 
-  /** What a send did that no later state shows, like starting during a wait. */
+  /**
+   * Every rule the current step broke, each with what the world saw. A send adds to it too, for
+   * what no later state shows, like starting during a wait.
+   */
   private val broken = ArrayList<String>()
 
   private var rows: List<OutboxEntry<String>> = emptyList()
@@ -275,6 +285,12 @@ internal class OutboxRetryWorld(
   /** The entries with a send that failed while the network was down. */
   private val failedOffline = BooleanArray(count)
 
+  /** The entries whose wait saw the network drop. Rule 10 says such a wait goes on. */
+  private val droppedInWait = BooleanArray(count)
+
+  /** Each entry's last failed send since its last send started, for rule 23. */
+  private val lastFailure = arrayOfNulls<Throwable>(count)
+
   /** The send events each entry must have reported, or null once the docs stop saying. */
   private val sendsDue = Array<ArrayList<String>?>(count) { ArrayList() }
 
@@ -286,6 +302,24 @@ internal class OutboxRetryWorld(
 
   /** The rule that last set each entry's failed sends and its wait: 1, 11, 12 or 14. */
   private val countRule = IntArray(count) { 1 }
+
+  /** The rule that set each entry's deadline: 4 when the policy's cap cut the wait, else 1. */
+  private val waitRule = IntArray(count) { 1 }
+
+  /** The rule by which each failed entry failed: 5 for the attempt limit, 6 for a rejection. */
+  private val failRule = IntArray(count) { 6 }
+
+  /** The rule behind each entry's last revert: 7, 13 for a retried entry, 15 for a discard. */
+  private val revertRule = IntArray(count) { 7 }
+
+  /**
+   * The rule by which each entry is still stored: 22, or the rule that left it alone. That's 15
+   * after a refused discard and 17 once a superseding entry arrived behind it.
+   */
+  private val keptRule = IntArray(count) { 22 }
+
+  /** The rule by which each discarded entry went: 15 for a discard, 17 for a superseding entry. */
+  private val goneRule = IntArray(count) { 15 }
 
   /** The rule by which the last step lets a line's first entry send. */
   private var moved = 3
@@ -361,9 +395,18 @@ internal class OutboxRetryWorld(
     }
     val until = waitUntil[entry]
     if (until != null && now() < until) {
-      broken += "rule 2: entry $entry sent ${until - now()} before its wait ended"
+      // Rule 10 asks for the same when the network dropped during this wait
+      val label =
+        if (droppedInWait[entry]) {
+          "rules 2, 10"
+        } else {
+          "rule 2"
+        }
+      broken += "$label: entry $entry sent ${until - now()} before its wait ended"
     }
     waitUntil[entry] = null
+    droppedInWait[entry] = false
+    lastFailure[entry] = null
     sendsDue[entry]?.add("send #${failures[entry] + 1}")
     if (failedOffline[entry]) {
       seen += "an entry sent again after a failure made offline"
@@ -428,13 +471,21 @@ internal class OutboxRetryWorld(
       stage[entry] = Stage.Pending
       appliesDue[entry]++
       lifeDue[entry] += "queued"
-      moved = 3
+      // Rule 8 lets it send when only failed entries are ahead of it on its line
+      val ahead = onLine(spec.line).filter { it < entry }
+      moved =
+        if (ahead.any { stage[it] == Stage.Failed } && ahead.none { stage[it] == Stage.Pending }) {
+          8
+        } else {
+          3
+        }
       if (spec.supersedes) {
         // Rule 17: the waiting superseding entry before this one is discarded. One in flight
         // finishes first, and a failed one isn't waiting.
         val flying = onLine(spec.line).lastOrNull { it < entry && inFlight(it) }
         if (flying != null) {
           passedOver[flying] = true
+          keptRule[flying] = 17
           seen += "a superseding entry arrived behind one in flight"
         }
         val before = dropsOnEnqueue(entry)
@@ -444,13 +495,18 @@ internal class OutboxRetryWorld(
           }
           stage[before] = Stage.Discarded
           superseded[before] = true
+          goneRule[before] = 17
           waitUntil[before] = null
           lifeDue[before] += "discarded"
           settle(before, Expect.Cancelled)
           moved = 17
           seen += "an entry was superseded"
         }
-        if (onLine(spec.line).any { it < entry && stage[it] == Stage.Failed }) {
+        val failedAhead = onLine(spec.line).filter { it < entry && stage[it] == Stage.Failed }
+        if (failedAhead.isNotEmpty()) {
+          for (failed in failedAhead) {
+            keptRule[failed] = 17
+          }
           seen += "a superseding entry arrived behind a failed one"
         }
       }
@@ -481,6 +537,7 @@ internal class OutboxRetryWorld(
   /** The server takes [entry]. */
   fun accept(entry: Int) {
     stage[entry] = Stage.Sent
+    keptRule[entry] = 22
     sendsDue[entry]?.add("sent #${failures[entry] + 1} Accepted")
     settle(entry, Expect.Succeeded)
     moved = 3
@@ -514,17 +571,27 @@ internal class OutboxRetryWorld(
   fun fail(entry: Int) {
     val failure = NetworkFailure(entry, requests[entry])
     answers[entry] = failure
+    lastFailure[entry] = failure
+    keptRule[entry] = 22
     if (online) {
       fails++
       val attempt = failures[entry] + 1
       failures[entry] = attempt
       if (attempt >= config.maxAttempts) {
         // Rule 5: the policy allows no further send
+        failRule[entry] = 5
         failed(entry, failure)
         seen += "an entry ran out of attempts"
       } else {
         // Rules 1 and 4: it waits as long as the policy says, up to the policy's cap
         waitUntil[entry] = now() + minOf(config.delay, config.maxDelay)
+        waitRule[entry] =
+          if (config.maxDelay < config.delay) {
+            4
+          } else {
+            1
+          }
+        droppedInWait[entry] = false
         countRule[entry] = 1
         sendsDue[entry]?.add("sent #$attempt RetryScheduled")
         heardAtMost++
@@ -558,6 +625,8 @@ internal class OutboxRetryWorld(
     val failure = PermanentFailure("the server rejected entry $entry")
     answers[entry] = failure
     failures[entry]++
+    keptRule[entry] = 22
+    failRule[entry] = 6
     failed(entry, failure)
     seen += "the server rejected an entry"
     gates[entry]?.open()
@@ -567,8 +636,10 @@ internal class OutboxRetryWorld(
   private fun failed(entry: Int, failure: Throwable) {
     sendsDue[entry]?.add("sent #${failures[entry]} Failed")
     if (failedBefore[entry]) {
+      revertRule[entry] = 13
       seen += "a retried entry failed again"
     } else {
+      revertRule[entry] = 7
       heardAtLeast++
       failedBefore[entry] = true
     }
@@ -609,6 +680,11 @@ internal class OutboxRetryWorld(
     if ((0 until count).any(::waits)) {
       seen += "the network dropped during a wait"
     }
+    for (entry in 0 until count) {
+      if (waits(entry)) {
+        droppedInWait[entry] = true
+      }
+    }
     if ((0 until count).any(::inFlight)) {
       seen += "the network dropped during a send"
     }
@@ -640,6 +716,8 @@ internal class OutboxRetryWorld(
       retriesOfFailed++
       stage[entry] = Stage.Pending
       failures[entry] = 0
+      lastFailure[entry] = null
+      keptRule[entry] = 22
       appliesDue[entry]++
       countRule[entry] = 12
       moved = 21
@@ -683,9 +761,12 @@ internal class OutboxRetryWorld(
     if (refused) {
       discardsInFlight++
       discardRefused = true
+      keptRule[entry] = 15
       seen += "a discard of an entry in flight was refused"
     } else {
       discards++
+      revertRule[entry] = 15
+      goneRule[entry] = 15
       if (stage[entry] == Stage.Pending) {
         revertsDue[entry]++
         seen +=
@@ -806,8 +887,115 @@ internal class OutboxRetryWorld(
     it.payload == payloadOf(entry)
   }
 
+  /** Notes that rule [number] doesn't hold. [report] then fails the step with every such note. */
   private fun rule(number: Int, holds: Boolean, message: () -> String) {
-    check(holds) { "rule $number: ${message()}\n${observe()}" }
+    rules(listOf(number), holds, message)
+  }
+
+  /** Notes that the rules [numbers], which ask for the same thing here, don't hold. */
+  private fun rules(numbers: List<Int>, holds: Boolean, message: () -> String) {
+    if (!holds) {
+      val label =
+        if (numbers.size == 1) {
+          "rule"
+        } else {
+          "rules"
+        }
+      broken += "$label ${numbers.joinToString(", ")}: ${message()}"
+    }
+  }
+
+  /** Fails with every rule the step broke, in the order the checks ran. */
+  private fun report() {
+    if (broken.isNotEmpty()) {
+      val text = broken.joinToString("\n")
+      broken.clear()
+      error("$text\n${observe()}")
+    }
+  }
+
+  /** The rules that say [entry], which isn't pending, gets no further send. */
+  private fun sendsNoMoreRules(entry: Int): List<Int> =
+    when (stage[entry]) {
+      // Rule 16 holds the key, and rule 26 says the call stores nothing
+      Stage.TurnedAway -> listOf(16, 26)
+      Stage.Discarded -> listOf(goneRule[entry])
+      Stage.Failed -> listOf(failRule[entry])
+      else -> listOf(18)
+    }
+
+  /** The rules that say [entry], which is neither pending nor failed, isn't listed. */
+  private fun unlistedRules(entry: Int): List<Int> =
+    when (stage[entry]) {
+      Stage.TurnedAway -> listOf(16, 26)
+      Stage.Discarded -> listOf(goneRule[entry], 22)
+      else -> listOf(22)
+    }
+
+  /** The rule by which a handle of [entry] hasn't settled: the one that left it alone, or 1. */
+  private fun unsettledRule(entry: Int): Int =
+    if (keptRule[entry] != 22) {
+      keptRule[entry]
+    } else {
+      1
+    }
+
+  /** Rules 1, 4, 11, 12, 14 and 23 for [row], the row of [entry], which is stored and not done. */
+  private fun checkPendingRow(entry: Int, row: OutboxEntry<String>) {
+    val sending = inFlight(entry)
+    val status =
+      if (sending) {
+        OutboxStatus.Sending
+      } else {
+        OutboxStatus.Queued
+      }
+    rule(countRule[entry], row.status == status) {
+      "entry $entry is ${row.status}, and should be $status"
+    }
+    rule(countRule[entry], row.attempts == failures[entry]) {
+      "entry $entry counts ${row.attempts} failed sends, and should ${failures[entry]}"
+    }
+    // The docs don't say what `retryAt` holds during a send, or once its time has passed
+    val until = waitUntil[entry]
+    if (!sending && until == null) {
+      rule(countRule[entry], row.retryAt == null) {
+        "entry $entry waits until ${row.retryAt}, and should have no wait"
+      }
+    }
+    if (!sending && until != null && until > now()) {
+      rule(waitRule[entry], row.retryAt == until) {
+        "entry $entry waits until ${row.retryAt}, and should until $until"
+      }
+    }
+    // The docs don't say what the text holds during a send
+    val failure = lastFailure[entry]
+    if (!sending && failure != null) {
+      val text = row.lastError
+      rule(23, text != null && failure.message.orEmpty() in text) {
+        "entry $entry carries the failure text $text after $failure"
+      }
+    }
+  }
+
+  /**
+   * Whether [sends] is one `send #n` and then one `sent #n` with the same number for each send. The
+   * last start stands alone only while a send is [inFlight].
+   */
+  private fun paired(sends: List<String>, inFlight: Boolean): Boolean {
+    if ((sends.size % 2 == 1) != inFlight) {
+      return false
+    }
+    for (index in sends.indices step 2) {
+      val start = sends[index]
+      if (!start.startsWith("send #")) {
+        return false
+      }
+      val end = sends.getOrNull(index + 1)
+      if (end != null && !end.startsWith("sent ${start.removePrefix("send ")} ")) {
+        return false
+      }
+    }
+    return true
   }
 
   private fun causes(failure: Throwable): Sequence<Throwable> =
@@ -827,14 +1015,13 @@ internal class OutboxRetryWorld(
 
   /** The checks that hold after every step. */
   fun checkStep() {
-    check(broken.isEmpty()) { "${broken.first()}\n${observe()}" }
     val strays = factory.actionFailures.all + factory.fetchFailures.all
     rule(26, strays.isEmpty()) { "the factory's failure handler heard $strays" }
 
     // Sends: one at a time per line, in line order, and whenever a line's first entry can go
     for (entry in 0 until count) {
       rule(18, delivered[entry] <= 1) { "the server took entry $entry ${delivered[entry]} times" }
-      rule(18, !inFlight(entry) || stage[entry] == Stage.Pending) {
+      rules(sendsNoMoreRules(entry), !inFlight(entry) || stage[entry] == Stage.Pending) {
         "entry $entry sends though it's ${stage[entry]}"
       }
       val id = operations.getOrNull(entry)?.id
@@ -845,7 +1032,19 @@ internal class OutboxRetryWorld(
         onLine(lineOf(entry)).filter {
           it < entry && stage[it] == Stage.Pending && it !in mayPass[entry]
         }
-      rule(3, older.isEmpty()) { "entry $entry sent ahead of $older on its line" }
+      // Rule 21 for a retried entry it passed, rule 3 for one that hasn't failed for good
+      val passed =
+        older
+          .map {
+            if (failedBefore[it]) {
+              21
+            } else {
+              3
+            }
+          }
+          .distinct()
+          .sorted()
+      rules(passed, older.isEmpty()) { "entry $entry sent ahead of $older on its line" }
     }
     startsChecked = started.size
     for (line in lines) {
@@ -865,42 +1064,28 @@ internal class OutboxRetryWorld(
       val row = rowOf(entry)
       when (stage[entry]) {
         Stage.Pending -> {
-          rule(22, row != null) { "entry $entry isn't listed though it hasn't been sent" }
-          checkNotNull(row)
-          val sending = inFlight(entry)
-          val status =
-            if (sending) {
-              OutboxStatus.Sending
-            } else {
-              OutboxStatus.Queued
-            }
-          rule(1, row.status == status) { "entry $entry is ${row.status}, and should be $status" }
-          rule(countRule[entry], row.attempts == failures[entry]) {
-            "entry $entry counts ${row.attempts} failed sends, and should ${failures[entry]}"
+          rule(keptRule[entry], row != null) {
+            "entry $entry isn't listed though it hasn't been sent"
           }
-          // The docs don't say what `retryAt` holds during a send, or once its time has passed
-          val until = waitUntil[entry]
-          if (!sending && until == null) {
-            rule(countRule[entry], row.retryAt == null) {
-              "entry $entry waits until ${row.retryAt}, and should have no wait"
-            }
-          }
-          if (!sending && until != null && until > now()) {
-            rule(1, row.retryAt == until) {
-              "entry $entry waits until ${row.retryAt}, and should until $until"
-            }
-            rule(23, row.lastError != null) { "entry $entry waits with no failure text" }
+          if (row != null) {
+            checkPendingRow(entry, row)
           }
         }
         Stage.Failed -> {
-          rule(22, row != null) { "the failed entry $entry isn't listed" }
-          checkNotNull(row)
-          rule(6, row.status is OutboxStatus.Failed) { "entry $entry is ${row.status}" }
-          rule(5, row.attempts == failures[entry]) {
-            "the failed entry $entry counts ${row.attempts} failed sends after ${failures[entry]}"
+          rule(keptRule[entry], row != null) { "the failed entry $entry isn't listed" }
+          if (row != null) {
+            rule(failRule[entry], row.status is OutboxStatus.Failed) {
+              "entry $entry is ${row.status}"
+            }
+            rule(failRule[entry], row.attempts == failures[entry]) {
+              "the failed entry $entry counts ${row.attempts} failed sends after ${failures[entry]}"
+            }
           }
         }
-        else -> rule(22, row == null) { "entry $entry is listed though it's ${stage[entry]}" }
+        else ->
+          rules(unlistedRules(entry), row == null) {
+            "entry $entry is listed though it's ${stage[entry]}"
+          }
       }
       val applyRule =
         if (failedBefore[entry]) {
@@ -912,7 +1097,7 @@ internal class OutboxRetryWorld(
         "entry $entry was applied ${applied[entry]} times, and should ${appliesDue[entry]} times"
       }
       if (!superseded[entry]) {
-        rule(7, reverted[entry] == revertsDue[entry]) {
+        rule(revertRule[entry], reverted[entry] == revertsDue[entry]) {
           "entry $entry was reverted ${reverted[entry]} times, and should ${revertsDue[entry]} times"
         }
       }
@@ -923,9 +1108,13 @@ internal class OutboxRetryWorld(
       val state = handle.handle.state.value
       val name = handle.name
       when (val expect = handle.expect) {
-        Expect.Unsettled -> rule(1, state !is OperationState.Terminal) { "$name settled $state" }
+        Expect.Unsettled ->
+          rule(unsettledRule(handle.entry), state !is OperationState.Terminal) {
+            "$name settled $state"
+          }
         Expect.Succeeded -> rule(18, state == OperationState.Succeeded) { "$name is $state" }
-        Expect.Cancelled -> rule(15, state == OperationState.Cancelled) { "$name is $state" }
+        Expect.Cancelled ->
+          rule(goneRule[handle.entry], state == OperationState.Cancelled) { "$name is $state" }
         is Expect.FailedWith ->
           rule(
             7,
@@ -943,8 +1132,11 @@ internal class OutboxRetryWorld(
     }
 
     // Failure handlers
-    rule(7, senderHeard.size in heardAtLeast..heardAtMost) {
-      "the sender's failure handler heard ${senderHeard.size} failures, and should " +
+    val turnedAway = senderHeard.filterIsInstance<CommandRejectedException>()
+    rule(26, turnedAway.isEmpty()) { "the sender's failure handler heard $turnedAway" }
+    val failuresHeard = senderHeard.size - turnedAway.size
+    rule(7, failuresHeard in heardAtLeast..heardAtMost) {
+      "the sender's failure handler heard $failuresHeard failures, and should " +
         "$heardAtLeast to $heardAtMost: $senderHeard"
     }
     if (!discardRefused) {
@@ -981,6 +1173,11 @@ internal class OutboxRetryWorld(
         rule(20, sends == sendsOwed) {
           "the listener heard $sends of entry $entry, and should $sendsOwed"
         }
+      } else {
+        rule(20, paired(sends, inFlight(entry))) {
+          "the listener heard $sends of entry $entry, and each send should report one start " +
+            "and one end with the same number"
+        }
       }
     }
 
@@ -1000,6 +1197,7 @@ internal class OutboxRetryWorld(
     ) {
       seen += "one line sent while another waited"
     }
+    report()
   }
 
   /** The checks once no step is left. Rule 18. */
@@ -1031,6 +1229,7 @@ internal class OutboxRetryWorld(
     rule(18, state() == before && enabled().isEmpty()) {
       "an hour changed a finished schedule from $before to ${state()} ${enabled()}"
     }
+    report()
   }
 
   companion object {
