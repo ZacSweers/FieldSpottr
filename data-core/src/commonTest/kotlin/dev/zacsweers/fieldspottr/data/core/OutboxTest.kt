@@ -2524,6 +2524,91 @@ class OutboxTest {
   }
 
   @Test
+  fun `a reconnect right after a failed send read the network down still sends the row`() =
+    runTest {
+      val rows = inMemoryOutboxStore<String>()
+      val id = rows.insertNew("k", "a")
+      // The watcher hears of the row once and of no later change, so only the drain can send again
+      val silent =
+        object : OutboxStore<String> by rows {
+          override fun heads(): Flow<List<OutboxEntry<String>>> = flow {
+            emit(rows.heads().first())
+            awaitCancellation()
+          }
+        }
+      val online = DropOnce(MutableStateFlow(true))
+      // The read that follows the failure sees the network down, and every later one sees it up
+      send.failure = { _, attempt ->
+        if (attempt == 1) {
+          online.drop = true
+          IllegalStateException("Connection lost")
+        } else {
+          null
+        }
+      }
+      val clock = testClock(START)
+      val listeners = RecordingEventListeners()
+      val _ =
+        DataScope.Factory(
+            onFailure = TestFailures(),
+            online = online,
+            clock = clock,
+            retry = RetryPolicy { 10.seconds },
+            listeners = listeners,
+          )
+          .create(backgroundScope, setOf(Rows.sender(store = silent, send = send)))
+      // No time passes, and no collector sees the network change
+      runCurrent()
+
+      assertThat(send.sent).containsExactly("a")
+      // The number repeats, so the engine took the failure as offline
+      assertThat(listeners.of("outbox rows").filter { it.startsWith("send ") })
+        .containsExactly("send ${id.value} #1", "send ${id.value} #1")
+      assertThat(clock.now()).isEqualTo(START)
+    }
+
+  @Test
+  fun `a send that fails offline and whose write back fails sends again on reconnect`() = runTest {
+    val rows = inMemoryOutboxStore<String>()
+    val online = MutableStateFlow(true)
+    var failRequeue = true
+    val flaky =
+      object : OutboxStore<String> by rows {
+        override suspend fun update(entry: OutboxEntry<String>, expected: OutboxStatus): Boolean {
+          if (failRequeue && entry.status == OutboxStatus.Queued) {
+            failRequeue = false
+            throw IllegalStateException("Disk full")
+          }
+          return rows.update(entry, expected)
+        }
+      }
+    send.failure = { _, attempt ->
+      if (attempt == 1) {
+        online.value = false
+        IllegalStateException("Connection lost")
+      } else {
+        null
+      }
+    }
+    val handle = outboxOver(flaky, online).enqueue("a")
+    runCurrent()
+    check(!failRequeue) { "setup: the write back to Queued never ran" }
+
+    // Past the drain's pause after the store failure
+    advanceTimeBy(1.minutes)
+    val waiting = rows.entries().first().single()
+    assertThat(waiting.status).isEqualTo(OutboxStatus.Queued)
+    assertThat(waiting.attempts).isEqualTo(0)
+    assertThat(waiting.retryAt).isNull()
+    assertThat(send.attempts("a")).isEqualTo(1)
+
+    online.value = true
+    runCurrent()
+    handle.assertSucceeded()
+    assertThat(send.attempts("a")).isEqualTo(2)
+  }
+
+  @Test
   fun `a retry that read the row before a failed send keeps the newer attempt count`() = runTest {
     send.failure = { _, _ -> IllegalStateException("Busy") }
     val rows = inMemoryOutboxStore<String>()

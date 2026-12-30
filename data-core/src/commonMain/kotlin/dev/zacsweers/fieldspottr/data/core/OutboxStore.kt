@@ -71,7 +71,10 @@ data class OutboxEntry<out E>(
   val key: String,
   val payload: E,
   val status: OutboxStatus,
-  /** Failed sends so far, the last one included when the entry has failed. */
+  /**
+   * Failed sends so far, the last one included when the entry has failed. A send that failed while
+   * the device was offline doesn't count, unless it threw [PermanentFailure].
+   */
   val attempts: Int = 0,
   /** The text of the last transient failure, cut like [OutboxStatus.Failed.cause]. */
   val lastError: String? = null,
