@@ -117,7 +117,10 @@ interface Mutations<M> {
 
   /**
    * Stored queued, sending and failed changes, oldest first. A mutation can appear in the visible
-   * value before insertion and disappear from this list before local commit.
+   * value before insertion. Once the server takes a change, it stays listed as sending while the
+   * store's first try at its local commit runs, and leaves the list when that try returns or
+   * throws. So it can leave before a local commit that failed, or one that waits behind an older
+   * change's commit.
    */
   val pending: Flow<List<PendingMutation<M>>>
 

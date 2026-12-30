@@ -38,6 +38,7 @@ import kotlin.time.Instant
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 import kotlinx.collections.immutable.PersistentMap
+import kotlinx.collections.immutable.PersistentSet
 import kotlinx.collections.immutable.persistentHashMapOf
 import kotlinx.collections.immutable.persistentHashSetOf
 import kotlinx.collections.immutable.persistentMapOf
@@ -262,12 +263,12 @@ internal class RealOutbox<E>(
   // The handle, once one attached. Set once.
   private val attached = AtomicReference<Attached<E>?>(null)
   // Keys that may hold rows owed to the handle, as OutboxEntry.isOwed defines them. Only a key's
-  // own drain lane writes owed rows on it, and settleKey clears the mark once they all settle.
+  // own drain lane writes owed rows on it, and a settle clears the mark once they all settle.
   private val owedKeys = AtomicReference(persistentHashSetOf<String>())
   // Keys whose drain stopped because the network was down, until drainWhenBackOnline drains them
   private val offlineKeys = MutableStateFlow(persistentHashSetOf<String>())
-  // Counts the commands that wrote a row. The watcher reads the heads again after each, and every
-  // backlog report carries a count, as BacklogReport explains.
+  // Counts the commands that wrote a row and the backoffs that ended offline. The watcher reads the
+  // heads again after each, and every backlog report carries a count, as BacklogReport explains.
   private val rowWrites = MutableStateFlow(0)
   // Wake-up timers for keys in backoff. The deadline itself is the row's retryAt. A timer that
   // fired stays until a drain claims its row, so a claim that throws doesn't start the wait again.
@@ -279,10 +280,12 @@ internal class RealOutbox<E>(
   private val owedPauses = AtomicReference(persistentMapOf<String, Duration>())
   // Keys with a commit retry due, so each key has at most one
   private val retryDue = AtomicReference(persistentHashSetOf<String>())
-  // The newest row on each key that was enqueued with OutboxOrdering.Supersede, until a row with
-  // another ordering joins the key or a drain finds no head on it. Only the key's enqueue lane puts
-  // a row here. It lives in memory, so no row stored before a restart is superseded.
-  private val superseding = AtomicReference(persistentHashMapOf<String, EntryId>())
+  // The rows on each key that were enqueued with OutboxOrdering.Supersede and may still wait, until
+  // a row with another ordering joins the key. A row leaves once it's sent, discarded or gone. One
+  // that's sending or failed stays, since a failed send or a retry makes it wait again. Only the
+  // key's enqueue lane puts a row here. It lives in memory, so no row stored before a restart is
+  // superseded.
+  private val superseding = AtomicReference(persistentHashMapOf<String, PersistentSet<EntryId>>())
   // The row of each key whose send failed and whose write of its wait threw, as that write stores
   // it. The key's next drain writes it before it sends.
   private val unwritten = AtomicReference(persistentMapOf<String, OutboxEntry<E>>())
@@ -430,8 +433,9 @@ internal class RealOutbox<E>(
    * which is already guarded, hears the handle's failures. A second handle throws, since the engine
    * would never run its apply, revert or commit.
    *
-   * It then reads the owed rows through [readOwed]. Until that read is done, a drain records a sent
-   * row as owed and settles it at once, so a live commit never overtakes an older owed row.
+   * It then reads the owed rows through [readOwed], which settles them. Until that read is done, a
+   * drain records a sent row as owed and settles it at once, so a live commit never overtakes an
+   * older owed row.
    */
   fun attach(owner: RowOwner<E>, onFailure: (Throwable) -> Unit): AttachedOutbox<E> {
     val handle = Attached(owner, onFailure)
@@ -446,9 +450,10 @@ internal class RealOutbox<E>(
 
   /**
    * Reads the rows owed to [handle] once, like rows sent in an earlier process that no handle
-   * committed. It marks their keys before it marks [handle] ready for live commits, then drains the
-   * keys, which settles the rows in send order per key. Each drain reads only its own key's owed
-   * rows. When the read fails, this reports it and tries again after a pause.
+   * committed. It marks their keys before it marks [handle] ready for live commits, then settles
+   * each key through [settleKey], which reads only its own key's owed rows. A send in flight holds
+   * its key's drain, so the settles start here and don't wait for it. Each key drains too, which
+   * sends what waits on it. When the read fails, this reports it and tries again after a pause.
    */
   private suspend fun readOwed(handle: Attached<E>) {
     var pause = STORE_RETRY_FIRST
@@ -464,6 +469,7 @@ internal class RealOutbox<E>(
       val keys = rows.mapTo(LinkedHashSet()) { it.key }
       owedKeys.update { current -> keys.fold(current) { all, key -> all.adding(key) } }
       handle.ready = true
+      keys.forEach { key -> scope.launch { settleKey(key) } }
       keys.forEach(::drain)
       return
     }
@@ -484,8 +490,8 @@ internal class RealOutbox<E>(
    * whose insert hasn't returned. The command then reads the rows once and records a rejection
    * while an unsettled row holds the key, which covers a stored row and a restart.
    *
-   * With [OutboxOrdering.Supersede], once the row is in, the command discards the row before it on
-   * its key through [discardRow] when [superseding] holds that row.
+   * With [OutboxOrdering.Supersede], once the row is in, the command discards the rows before it on
+   * its key that [superseding] holds, through [discardRow].
    */
   fun enqueue(
     id: EntryId,
@@ -519,18 +525,21 @@ internal class RealOutbox<E>(
         rowWritten()
         attempt.started()
       }
-      // This key's enqueues run in order on this lane, so the map holds the key's newest
-      // superseding row. The earlier one is discarded on its own lane, and nothing waits for it.
+      // This key's enqueues run in order on this lane, so the map holds the superseding rows
+      // before this one. Each is discarded on its own lane, and nothing waits for it.
       val supersedes = ordering is OutboxOrdering.Supersede
       val earlier =
         if (supersedes) {
-          superseding.fetchAndUpdate { it.putting(rowKey, id) }[rowKey]
+          val before = superseding.fetchAndUpdate { all ->
+            all.putting(rowKey, (all[rowKey] ?: persistentHashSetOf()).adding(id))
+          }
+          before[rowKey]
         } else {
           superseding.update { it.removing(rowKey) }
           null
         }
-      if (earlier != null) {
-        actions.run(Ordering.Keyed(Row(earlier))) { discardRow(earlier, superseded = true) }
+      earlier?.forEach { older ->
+        actions.run(Ordering.Keyed(Row(older))) { discardRow(older, supersededOn = rowKey) }
       }
       // Without waiting for the watcher, which may be pausing after a store failure
       drain(rowKey)
@@ -662,20 +671,24 @@ internal class RealOutbox<E>(
   }
 
   // Its caller doesn't own the command, so the handle can't cancel it
-  fun discard(id: EntryId): Operation =
-    actions.run(Ordering.Keyed(Row(id))) { discardRow(id, superseded = false) }
+  fun discard(id: EntryId): Operation = actions.run(Ordering.Keyed(Row(id))) { discardRow(id) }
 
   /**
    * Discards row [id] and reverts its change, unless that already happened. It runs on the row's
    * lane. A row that's gone or no longer pending throws.
    *
-   * With [superseded], a newer row on the key replaced this one. Then this discards only a Queued
-   * row, and leaves a row that's gone or no longer waits as it is. [RowOwner.discarded] hears of
-   * every row whose discard landed.
+   * With [supersededOn], a newer row on that row key replaced this one. Then this discards only a
+   * Queued row, and leaves a row that's gone or no longer waits as it is. [RowOwner.discarded]
+   * hears of every row whose discard landed.
    */
-  private suspend fun discardRow(id: EntryId, superseded: Boolean) {
+  private suspend fun discardRow(id: EntryId, supersededOn: String? = null) {
     val row = store.entry(id).first()
+    val superseded = supersededOn != null
     if (superseded && row?.status != OutboxStatus.Queued) {
+      // A row that's sending or failed may wait again, and a newer row then supersedes it
+      if (row == null || row.status.isSettled) {
+        stopSuperseding(supersededOn, id)
+      }
       return
     }
     checkNotNull(row) { "$id is gone" }
@@ -692,6 +705,7 @@ internal class RealOutbox<E>(
         return@withContext
       }
       check(discarded) { "$id is no longer pending" }
+      stopSuperseding(row.key, id)
       events?.invoke { entryDiscarded(id) }
       attached.load()?.owner?.discarded(id, row.payload)
       operations.forget(id)
@@ -710,6 +724,18 @@ internal class RealOutbox<E>(
   }
 
   fun operation(id: EntryId): Operation = operations.operation(id)
+
+  /** Drops row [id] from [key]'s [superseding] rows once it can't wait again. */
+  private fun stopSuperseding(key: String, id: EntryId) {
+    superseding.update { all ->
+      val left = all[key]?.removing(id) ?: return@update all
+      if (left.isEmpty()) {
+        all.removing(key)
+      } else {
+        all.putting(key, left)
+      }
+    }
+  }
 
   /**
    * One drainer per key, through [sendQueued]. Repeated calls coalesce. When a drain throws, like
@@ -786,7 +812,6 @@ internal class RealOutbox<E>(
         offlineKeys.update { it.adding(key) }
         break
       }
-      val seen = superseding.load()[key]
       val head = store.head(key)
       if (head == null) {
         // Nothing waits on the key, so a timer left for a row that was discarded or sent
@@ -794,16 +819,6 @@ internal class RealOutbox<E>(
         waking.load()[key]?.let { timer ->
           timer.job.cancel()
           dropTimer(key, timer)
-        }
-        // A row put in the map before the head read was inserted before that read, so it no longer
-        // waits. A row put after the read may still wait, so the key goes only while it maps to
-        // the row seen before the read.
-        superseding.update {
-          if (it[key] == seen) {
-            it.removing(key)
-          } else {
-            it
-          }
         }
         break
       }
@@ -994,6 +1009,7 @@ internal class RealOutbox<E>(
                   committed = true,
                   sentAt = sentAt,
                   reply = null,
+                  retryAt = null,
                 ),
               )
             handle.owner.committed(head.id)
@@ -1016,6 +1032,7 @@ internal class RealOutbox<E>(
         committed = false,
         sentAt = owedAt,
         reply = encoded.getOrElse { UNKNOWN_REPLY },
+        retryAt = null,
       )
     if (writeSent(head, owed)) {
       if (handle != null) {
@@ -1068,6 +1085,7 @@ internal class RealOutbox<E>(
       val written = store.update(sent, expected = OutboxStatus.Sending)
       if (written) {
         operations.settleFollowers(head.id, OperationState.Succeeded)
+        stopSuperseding(head.key, head.id)
       }
       written
     }
@@ -1086,11 +1104,19 @@ internal class RealOutbox<E>(
    *
    * The order makes sure no owed row is missed. The caller wrote the row, and this marks the key
    * and then reads the handle. [attach] sets the handle and then reads the store. So either this
-   * sees the handle and settles the row, or the attach's read finds the row and drains its key.
+   * sees the handle and settles the row, or the attach's read finds the row and settles its key.
+   *
+   * With a handle, the key is marked again inside the settle step. A settle that read the key's
+   * rows before the caller's write may clear the mark after it, and the row would stay owed with no
+   * mark.
    */
   private suspend fun owe(key: String) {
     owedKeys.update { it.adding(key) }
-    settleKey(key)
+    val handle = attached.load() ?: return
+    onLane(Settle(key)) {
+      owedKeys.update { it.adding(key) }
+      settleMarked(handle, key)
+    }
   }
 
   /**
@@ -1119,12 +1145,25 @@ internal class RealOutbox<E>(
    * Settles [key]'s rows owed to the handle in the order [inSendOrder] gives, reading only [key]'s
    * owed rows. It skips a key whose commit retry is due, for the reason [settleLater] gives.
    *
-   * It runs on [key]'s drain lane, so no two settles of a key overlap, and no row on [key] becomes
-   * owed while it runs. When a store call or commit throws, this reports it, stops the key there
-   * and leaves it marked, so later rows wait until [settleLater] drains the key again.
+   * [key]'s drain calls this, and so does a handle as it attaches, while a send may hold the drain.
+   * So each settle runs as a step on the key's own lane through [onLane], and no two settles of a
+   * key overlap. The checks here answer without a step for a key that owes nothing.
    */
   private suspend fun settleKey(key: String) {
     val handle = attached.load() ?: return
+    if (key !in owedKeys.load() || key in retryDue.load()) {
+      return
+    }
+    onLane(Settle(key)) { settleMarked(handle, key) }
+  }
+
+  /**
+   * The settle step of [settleKey] and [owe], which checks [key]'s mark again, since a step before
+   * this one may have settled the key. When a store call or commit throws, this reports it, stops
+   * the key there and leaves it marked, so later rows wait until [settleLater] drains the key
+   * again.
+   */
+  private suspend fun settleMarked(handle: Attached<E>, key: String) {
     if (key !in owedKeys.load() || key in retryDue.load()) {
       return
     }
@@ -1240,10 +1279,12 @@ internal class RealOutbox<E>(
         operations.remember(head.id, status, outcome)
         val failed =
           store.update(
+            // The claim ended the row's wait, so the deadline read before it goes too
             head.copy(
               status = status,
               attempts = attempts,
               reverted = head.reverted || handle != null,
+              retryAt = null,
             ),
             expected = OutboxStatus.Sending,
           )
@@ -1293,23 +1334,26 @@ internal class RealOutbox<E>(
     }
 
   /**
-   * Runs [block] as a step on row [id]'s key, where [retry] and [discard] run. It returns what
-   * [block] returned, or rethrows what it threw.
+   * Runs [block] as a step on row [id]'s key, where [retry] and [discard] run, as [onLane] does.
+   */
+  private suspend fun <R> onRow(id: EntryId, block: suspend () -> R): R = onLane(Row(id), block)
+
+  /**
+   * Runs [block] as a step on [lane], a key of [actions], behind the steps already on it. It
+   * returns what [block] returned, or rethrows what it threw.
    *
    * The step runs in the owner's scope. The owner's stop cancels a step that hasn't started, and
    * this then throws a CancellationException, even to a caller that waits in NonCancellable. That
    * exception also takes the place of a throw from [block] while the owner stops. A step that must
    * finish once it starts takes NonCancellable inside [block].
    */
-  private suspend fun <R> onRow(id: EntryId, block: suspend () -> R): R {
+  private suspend fun <R> onLane(lane: Any, block: suspend () -> R): R {
     val result = CompletableDeferred<Result<R>>()
     val command =
-      actions.run(Ordering.Keyed(Row(id))) {
-        result.complete(runCatchingCancellable { block() })
-      }
-    // A command cancelled before it ran, like when the owner stops, left the row as it was
+      actions.run(Ordering.Keyed(lane)) { result.complete(runCatchingCancellable { block() }) }
+    // A command cancelled before it ran, like when the owner stops, left its rows as they were
     command.invokeOnSettled {
-      result.complete(Result.failure(CancellationException("The owner stopped before row $id")))
+      result.complete(Result.failure(CancellationException("The owner stopped before $lane")))
     }
     return result.await().getOrThrow()
   }
@@ -1361,6 +1405,11 @@ internal class RealOutbox<E>(
       // Cancelled by retry(), by discard(), by a drain that found it stale, or by a drain once it
       // claimed the row. Each of those drains itself.
       if (cause == null) {
+        // Offline, the drain claims nothing, so no head changes and the watcher would report
+        // nothing. The row's wait is over, so the watcher reads the heads again and reports it.
+        if (!online.value) {
+          rowWrites.update { it + 1 }
+        }
         drain(key)
       } else {
         dropTimer(key, timer)
@@ -1429,6 +1478,9 @@ internal class RealOutbox<E>(
   private data class Drain(val key: String)
 
   private data class Row(val id: EntryId)
+
+  /** The lane a key's owed rows settle on. */
+  private data class Settle(val key: String)
 
   /**
    * A backoff timer: the head row it waits for, that row's deadline [retryAt], and [wakeAt], when

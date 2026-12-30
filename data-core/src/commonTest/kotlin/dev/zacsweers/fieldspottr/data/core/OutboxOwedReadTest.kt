@@ -264,18 +264,19 @@ class OutboxOwedReadTest {
 
       val attached = CompletableDeferred<Unit>()
       textRows.nextAllRead = { attached.complete(Unit) }
-      val _ = data.outbox(Rows)
-      // The handle reads the owed rows and is ready
-      runCurrent()
-      assertThat(attached.isCompleted).isTrue()
       val entered = CompletableDeferred<Unit>()
       textRows.nextKeyRead = {
         entered.complete(Unit)
         settling.await()
       }
+      val _ = data.outbox(Rows)
+      // The handle reads the owed rows and is ready. It settles y1 beside y2's send, and its read
+      // of the key's owed rows waits.
+      runCurrent()
+      assertThat(attached.isCompleted).isTrue()
+      assertThat(entered.isCompleted).isTrue()
       send.release("y2")
       runCurrent()
-      assertThat(entered.isCompleted).isTrue()
       assertThat(send.sent).containsExactly("y1", "y2")
 
       ownerJob.cancel()

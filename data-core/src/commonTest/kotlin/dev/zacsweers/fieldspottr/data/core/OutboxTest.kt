@@ -972,6 +972,102 @@ class OutboxTest {
       assertThat(send.reverted).isEmpty()
     }
 
+  /**
+   * The first owner stops while a's send is in flight. The next owner's sender sends a with no
+   * handle attached, so a waits for a handle's commit, and then starts b's send. A handle that
+   * attaches during that send commits a without waiting for it. b commits after a once the server
+   * takes it, and each commits once.
+   */
+  @Test
+  fun `a handle that attaches during a send commits an entry sent before it`() = runTest {
+    val listeners = RecordingEventListeners()
+    val scopes = testDataScopeFactory(listeners = listeners)
+    val owner =
+      CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext.job))
+    val first = scopes.create(owner, setOf(Notes.sender(send = send))).outbox(Notes)
+    send.hold("a")
+    val a = first.enqueue("a")
+    val b = first.enqueue("b")
+    b.stored.awaitSucceeded()
+    runCurrent()
+    owner.cancel()
+    runCurrent()
+
+    val later = scopes.create(backgroundScope, setOf(Notes.sender(send = send)))
+    send.hold("b")
+    send.release("a")
+    runCurrent()
+    val rows = scopes.outboxStore<String>("notes")
+    assertThat(rows.owed().map { it.id }, "owed before a handle attaches").containsExactly(a.id)
+
+    val _ = later.outbox(Notes)
+    runCurrent()
+    assertThat(rows.owed(), "owed once a handle attached").isEmpty()
+
+    send.release("b")
+    runCurrent()
+    assertThat(listeners.of("outbox notes").filter { it.startsWith("committed") })
+      .containsExactly("committed ${a.id.value}", "committed ${b.id.value}")
+    assertThat(send.sent).containsExactly("a", "b")
+    scopes.assertNoFailures()
+  }
+
+  /**
+   * Like the test above, but the server rejects a for good with no handle attached, so a waits for
+   * a handle's revert. A handle that attaches during b's send reverts a without waiting for it.
+   */
+  @Test
+  fun `a handle that attaches during a send reverts an entry that failed before it`() = runTest {
+    val scopes = testDataScopeFactory()
+    val owner =
+      CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext.job))
+    val first = scopes.create(owner, setOf(Notes.sender(send = send))).outbox(Notes)
+    send.hold("a")
+    first.enqueue("a")
+    first.enqueue("b").stored.awaitSucceeded()
+    runCurrent()
+    owner.cancel()
+    runCurrent()
+
+    send.failure = { payload, _ ->
+      if (payload == "a") {
+        PermanentFailure("Rejected a")
+      } else {
+        null
+      }
+    }
+    val later = scopes.create(backgroundScope, setOf(Notes.sender(send = send)))
+    send.hold("b")
+    send.release("a")
+    runCurrent()
+    assertThat(send.reverted, "reverts before a handle attaches").isEmpty()
+
+    val _ = later.outbox(Notes, revert = send::revert)
+    runCurrent()
+    assertThat(send.reverted, "reverts once a handle attached").containsExactly("a")
+
+    send.release("b")
+    runCurrent()
+    assertThat(send.sent).containsExactly("b")
+  }
+
+  /**
+   * a fails for now and backs off, then fails for good once its wait ends. A failed entry no longer
+   * backs off, so it lists no retry time.
+   */
+  @Test
+  fun `an entry that fails for good after a backoff lists no retry time`() = runTest {
+    send.failTransiently(times = 2)
+    val outbox = outbox(retry = RetryPolicy(maxAttempts = 2) { 1.seconds })
+
+    outbox.enqueue("a").awaitFailed<PermanentFailure>()
+    runCurrent()
+
+    val failed = outbox.entries.first().single()
+    assertThat(failed.status).isInstanceOf<OutboxStatus.Failed>()
+    assertThat(failed.retryAt).isNull()
+  }
+
   @Test
   fun `a line that drained keeps no superseding entry`() = runTest {
     val outbox = outbox()

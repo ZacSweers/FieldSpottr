@@ -293,7 +293,9 @@ interface DataScope {
    *
    *   If [apply] throws, the store skips that change. It reports the failure once for as long as it
    *   remembers the change. A failure during commit also marks the base stale for the next fetch.
-   *   The operation still succeeds because the server accepted the change.
+   *   The operation still succeeds because the server accepted the change. It succeeds once the
+   *   store's first try at the commit has returned or thrown, or at once when that commit waits
+   *   behind an older change's.
    *
    * @param onFailure receives errors from [apply], local commits, reply decoding and store
    *   operations. Defaults to the factory handler. The sender reports delivery failures separately.
