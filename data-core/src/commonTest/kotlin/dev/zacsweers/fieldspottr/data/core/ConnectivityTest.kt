@@ -9,17 +9,22 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
+import dev.zacsweers.fieldspottr.data.core.testing.TestDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
 import dev.zacsweers.fieldspottr.data.core.testing.TestFetch
 import dev.zacsweers.fieldspottr.data.core.testing.TestSend
+import dev.zacsweers.fieldspottr.data.core.testing.assertCancelled
+import dev.zacsweers.fieldspottr.data.core.testing.assertFailed
 import dev.zacsweers.fieldspottr.data.core.testing.assertQueued
 import dev.zacsweers.fieldspottr.data.core.testing.assertSucceeded
 import dev.zacsweers.fieldspottr.data.core.testing.awaitSucceeded
+import dev.zacsweers.fieldspottr.data.core.testing.discardDirectly
 import dev.zacsweers.fieldspottr.data.core.testing.insertNew
 import dev.zacsweers.fieldspottr.data.core.testing.testClock
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.testDataScopeFactory
 import kotlin.test.Test
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -59,6 +64,32 @@ class ConnectivityTest {
   /** Collects [query]'s `stateAutoFetch` for one value, then runs the work that started. */
   private suspend fun TestScope.collectOnce(query: DataQuery<Int>) {
     query.stateAutoFetch.first()
+    runCurrent()
+  }
+
+  /** The sender of [Changes] with [send], whose policy waits ten seconds after each failure. */
+  private fun tenSecondSender(maxAttempts: Int = Int.MAX_VALUE) =
+    Changes.sender(retry = RetryPolicy(maxAttempts) { 10.seconds }, send = send)
+
+  /**
+   * Drops the network while the send of [payload] runs, then fails that send with [failure]. Later
+   * sends succeed.
+   */
+  private fun TestScope.dropDuringSend(
+    data: TestDataScope,
+    payload: String,
+    failure: Throwable = IllegalStateException("Connection lost"),
+  ) {
+    send.hold(payload)
+    runCurrent()
+    val dropped = send.attempts(payload)
+    check(dropped > 0) { "setup: $payload is not sending" }
+    data.online.value = false
+    runCurrent()
+    send.failure = { sending, attempt ->
+      failure.takeIf { sending == payload && attempt == dropped }
+    }
+    send.release(payload)
     runCurrent()
   }
 
@@ -331,6 +362,204 @@ class ConnectivityTest {
     assertThat(send.attempts("a")).isEqualTo(2)
     handle.assertSucceeded()
   }
+
+  @Test
+  fun `a send that fails offline spends no attempt and sends again on reconnect`() = runTest {
+    val data = testDataScope(clock = testClock(START), senders = setOf(tenSecondSender()))
+    val outbox = data.outbox(Changes)
+
+    val handle = outbox.enqueue("a")
+    dropDuringSend(data, "a")
+
+    val waiting = outbox.entries.first().single()
+    assertThat(waiting.status).isEqualTo(OutboxStatus.Queued)
+    assertThat(waiting.attempts).isEqualTo(0)
+    assertThat(waiting.retryAt).isNull()
+    // Nothing sends while the network is down, however long that lasts
+    advanceTimeBy(1.hours)
+    runCurrent()
+    assertThat(send.attempts("a")).isEqualTo(1)
+
+    // No time passes after the reconnect
+    data.online.value = true
+    runCurrent()
+    assertThat(send.attempts("a")).isEqualTo(2)
+    handle.assertSucceeded()
+    data.assertNoFailures()
+  }
+
+  @Test
+  fun `a send that fails offline keeps the count of its online failures`() = runTest {
+    send.failTransiently()
+    val data = testDataScope(clock = testClock(START), senders = setOf(tenSecondSender()))
+    val outbox = data.outbox(Changes)
+    val handle = outbox.enqueue("a")
+    runCurrent()
+    val backingOff = outbox.entries.first().single()
+    assertThat(backingOff.attempts).isEqualTo(1)
+    assertThat(backingOff.retryAt).isEqualTo(START + 10.seconds)
+
+    // The backoff ends, and the second send fails offline
+    advanceTimeBy(10.seconds)
+    dropDuringSend(data, "a")
+
+    assertThat(send.attempts("a")).isEqualTo(2)
+    val waiting = outbox.entries.first().single()
+    assertThat(waiting.status).isEqualTo(OutboxStatus.Queued)
+    assertThat(waiting.attempts).isEqualTo(1)
+    assertThat(waiting.retryAt).isNull()
+
+    data.online.value = true
+    runCurrent()
+    assertThat(send.attempts("a")).isEqualTo(3)
+    handle.assertSucceeded()
+  }
+
+  @Test
+  fun `only sends that fail online count toward the attempt limit`() = runTest {
+    // The attempt numbers the policy was asked about
+    val asked = mutableListOf<Int>()
+    val limited = RetryPolicy(maxAttempts = 2) { 10.seconds }
+    val policy =
+      object : RetryPolicy {
+        override fun delayAfter(attempt: Int, failure: Throwable): Duration? {
+          asked += attempt
+          return limited.delayAfter(attempt, failure)
+        }
+      }
+    val data =
+      testDataScope(
+        clock = testClock(START),
+        senders = setOf(Changes.sender(retry = policy, send = send)),
+      )
+    val outbox = data.outbox(Changes, revert = send::revert)
+    val handle = outbox.enqueue("a")
+
+    // More offline failures than the limit allows
+    repeat(3) {
+      data.online.value = true
+      dropDuringSend(data, "a")
+    }
+    assertThat(send.attempts("a")).isEqualTo(3)
+    assertThat(asked).isEmpty()
+    handle.assertQueued()
+
+    send.failure = { _, _ -> IllegalStateException("Server down") }
+    data.online.value = true
+    runCurrent()
+    assertThat(asked).containsExactly(1)
+    handle.assertQueued()
+
+    advanceTimeBy(10.seconds)
+    runCurrent()
+    assertThat(asked).containsExactly(1, 2)
+    assertThat(send.attempts("a")).isEqualTo(5)
+    handle.assertFailed<PermanentFailure>()
+    val failed = outbox.entries.first().single()
+    assertThat(failed.status).isInstanceOf<OutboxStatus.Failed>()
+    assertThat(failed.attempts).isEqualTo(2)
+    assertThat(send.reverted).containsExactly("a")
+  }
+
+  @Test
+  fun `a send rejected for good while offline fails its entry at once`() = runTest {
+    val data = testDataScope(clock = testClock(START), senders = setOf(tenSecondSender()))
+    val outbox = data.outbox(Changes, revert = send::revert)
+    val handle = outbox.enqueue("a")
+    val rejected = PermanentFailure("Rejected")
+
+    dropDuringSend(data, "a", rejected)
+
+    handle.assertFailed<PermanentFailure>()
+    val failed = outbox.entries.first().single()
+    assertThat(failed.status).isInstanceOf<OutboxStatus.Failed>()
+    assertThat(failed.attempts).isEqualTo(1)
+    assertThat(send.reverted).containsExactly("a")
+    assertThat(data.actionFailures.take()).containsExactly(rejected)
+
+    data.online.value = true
+    runCurrent()
+    assertThat(send.attempts("a")).isEqualTo(1)
+  }
+
+  @Test
+  fun `an entry whose send failed offline holds its line and sends first on reconnect`() = runTest {
+    val data = testDataScope(clock = testClock(START), senders = setOf(tenSecondSender()))
+    val outbox = data.outbox(Changes, revert = send::revert)
+    val first = outbox.enqueue("a")
+    val second = outbox.enqueue("b")
+
+    dropDuringSend(data, "a")
+
+    first.assertQueued()
+    second.assertQueued()
+    assertThat(send.attempts).containsExactly("a")
+    assertThat(send.reverted).isEmpty()
+
+    data.online.value = true
+    runCurrent()
+    assertThat(send.attempts).containsExactly("a", "a", "b")
+    first.assertSucceeded()
+    second.assertSucceeded()
+  }
+
+  @Test
+  fun `a send that fails offline keeps its error text and no failure handler hears it`() = runTest {
+    val data = testDataScope(clock = testClock(START), senders = setOf(tenSecondSender()))
+    val outbox = data.outbox(Changes)
+    outbox.enqueue("a")
+    val lost = IllegalStateException("Connection lost")
+
+    dropDuringSend(data, "a", lost)
+
+    assertThat(outbox.entries.first().single().lastError).isEqualTo(lost.toString())
+    data.assertNoFailures()
+  }
+
+  @Test
+  fun `an entry whose send failed offline sends once a new owner is online`() = runTest {
+    val factory = testDataScopeFactory(clock = testClock(START))
+    val owner =
+      CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext.job))
+    val before = factory.create(owner, setOf(tenSecondSender()))
+    val id = before.outbox(Changes).enqueue("a").id
+    dropDuringSend(before, "a")
+    owner.cancel()
+    runCurrent()
+
+    val after = factory.create(backgroundScope, setOf(tenSecondSender())).outbox(Changes)
+    val handle = after.operation(id)
+    runCurrent()
+    assertThat(send.attempts("a")).isEqualTo(1)
+    val stored = after.entries.first().single()
+    assertThat(stored.status).isEqualTo(OutboxStatus.Queued)
+    assertThat(stored.attempts).isEqualTo(0)
+    assertThat(stored.retryAt).isNull()
+
+    factory.online.value = true
+    runCurrent()
+    assertThat(send.attempts("a")).isEqualTo(2)
+    handle.assertSucceeded()
+  }
+
+  @Test
+  fun `an entry another writer discards during a send that fails offline stays discarded`() =
+    runTest {
+      val data = testDataScope(clock = testClock(START), senders = setOf(tenSecondSender()))
+      val handle = data.outbox(Changes).enqueue("a")
+      send.hold("a")
+      runCurrent()
+      val rows = data.outboxStore<String>(Changes.name)
+      rows.discardDirectly(handle.id)
+
+      dropDuringSend(data, "a")
+      data.online.value = true
+      runCurrent()
+
+      assertThat(rows.entry(handle.id).first()?.status).isEqualTo(OutboxStatus.Discarded)
+      assertThat(send.attempts("a")).isEqualTo(1)
+      handle.assertCancelled()
+    }
 
   // Collector lifecycle
 

@@ -137,6 +137,31 @@ class OutboxBacklogTest {
   }
 
   @Test
+  fun `a send that fails offline leaves the backlog ready`() = runTest {
+    send.failTransiently(times = 2)
+    val factory = factory()
+    val data =
+      factory.create(
+        backgroundScope,
+        setOf(Changes.sender(retry = RetryPolicy(maxAttempts = 3) { 1.minutes }, send = send)),
+      )
+    data.outbox(Changes).enqueue("a")
+    // The first send fails online, so the scheduler last heard of a backoff
+    factory.backlog.first { it == BackingOff(START + 1.minutes) }
+
+    send.hold("a")
+    advanceTimeBy(1.minutes)
+    runCurrent()
+    data.online.value = false
+    send.release("a")
+    runCurrent()
+
+    check(send.attempts("a") == 2) { "setup: the second send did not run" }
+    assertThat(factory.backlog.first()).isEqualTo(Ready)
+    assertThat(scheduler.calls).containsExactly(Ready, BackingOff(START + 1.minutes), Ready)
+  }
+
+  @Test
   fun `the backlog is ready if any outbox is and otherwise the earliest backoff`() = runTest {
     send.failTransiently()
     val factory = factory()

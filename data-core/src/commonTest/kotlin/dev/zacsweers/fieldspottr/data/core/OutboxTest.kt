@@ -60,6 +60,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -393,18 +394,379 @@ class OutboxTest {
   }
 
   @Test
-  fun `retry requeues a failed row without reverting again`() = runTest {
+  fun `retry of a reverted entry applies its change again and requeues it`() = runTest {
     send.failPermanently()
-    val outbox = outbox()
-    outbox.enqueue("a").await()
-    val id = outbox.entries.first().single().id
+    val applied = mutableListOf<Pair<String, EntryId>>()
+    val outbox = outbox(apply = { payload, id -> applied += payload to id })
+    val id = outbox.enqueueRejected("a")
+    assertThat(send.reverted).containsExactly("a")
+
+    // Offline, so the requeued entry waits where the test can read it
+    data.online.value = false
+    outbox.retry(id)
+    runCurrent()
+
+    assertThat(applied).containsExactly("a" to id, "a" to id)
+    val requeued = outbox.entries.first().single()
+    assertThat(requeued.status).isEqualTo(OutboxStatus.Queued)
+    assertThat(requeued.attempts).isEqualTo(0)
+    assertThat(requeued.reverted).isFalse()
+    assertThat(send.reverted).containsExactly("a")
+  }
+
+  @Test
+  fun `a retried entry that sends keeps its change applied`() = runTest {
+    send.failPermanently()
+    data = dataOver(inMemoryOutboxStore())
+    val log = mutableListOf<String>()
+    val outbox = data.loggedOutbox(log)
+    val id = outbox.enqueueRejected("a")
 
     send.succeed()
 
     assertThat(outbox.retry(id).await()).isEqualTo(OperationState.Succeeded)
+    runCurrent()
     assertThat(send.sent).containsExactly("a")
-    assertThat(send.reverted).containsExactly("a")
+    assertThat(log).containsExactly("apply a", "revert a", "apply a")
   }
+
+  @Test
+  fun `each rejection of a retried entry reverts the change its retry applied`() = runTest {
+    send.failPermanently()
+    val rows = inMemoryOutboxStore<String>()
+    data = dataOver(rows)
+    val log = mutableListOf<String>()
+    val outbox = data.loggedOutbox(log)
+    val id = outbox.enqueueRejected("a")
+
+    outbox.retry(id).awaitFailed<PermanentFailure>()
+    runCurrent()
+    assertThat(log).containsExactly("apply a", "revert a", "apply a", "revert a")
+    assertThat(rows.entry(id).first()?.reverted).isEqualTo(true)
+
+    // The last rejection already reverted the change, so the discard has nothing to undo
+    outbox.discard(id).awaitSucceeded()
+    assertThat(log).containsExactly("apply a", "revert a", "apply a", "revert a")
+  }
+
+  @Test
+  fun `discarding a retried entry that waits reverts the change its retry applied`() = runTest {
+    send.failPermanently()
+    data = dataOver(inMemoryOutboxStore())
+    val log = mutableListOf<String>()
+    val outbox = data.loggedOutbox(log)
+    val id = outbox.enqueueRejected("a")
+    data.online.value = false
+    val retried = outbox.retry(id)
+    runCurrent()
+    retried.assertQueued()
+
+    outbox.discard(id).awaitSucceeded()
+
+    retried.assertCancelled()
+    assertThat(log).containsExactly("apply a", "revert a", "apply a", "revert a")
+  }
+
+  @Test
+  fun `a retry that ends a backoff keeps the attempt count and applies nothing`() = runTest {
+    send.failTransiently()
+    val rows = inMemoryOutboxStore<String>()
+    data = dataOver(rows, retry = RetryPolicy { 5.minutes }, clock = testClock(START))
+    val log = mutableListOf<String>()
+    val outbox = data.loggedOutbox(log)
+    val id = outbox.enqueue("a").id
+    runCurrent()
+    data.online.value = false
+
+    outbox.retry(id)
+    runCurrent()
+
+    val waiting = checkNotNull(rows.entry(id).first())
+    assertThat(waiting.status).isEqualTo(OutboxStatus.Queued)
+    assertThat(waiting.retryAt).isNull()
+    assertThat(waiting.attempts).isEqualTo(1)
+    assertThat(log).containsExactly("apply a")
+  }
+
+  @Test
+  fun `a retry whose apply throws leaves the entry failed and reverted`() = runTest {
+    send.failPermanently()
+    val rows = inMemoryOutboxStore<String>()
+    data = dataOver(rows)
+    val log = mutableListOf<String>()
+    val own = TestFailures()
+    val outbox =
+      data.outbox(
+        Rows,
+        apply = { payload, _ ->
+          if (log.isNotEmpty()) {
+            error("apply failed")
+          }
+          log += "apply $payload"
+        },
+        revert = { payload, _ -> log += "revert $payload" },
+        onFailure = own,
+      )
+    val id = outbox.enqueueRejected("a")
+    val failed = rows.entry(id).first()
+
+    assertThat(outbox.retry(id).awaitFailed<IllegalStateException>().message)
+      .isEqualTo("apply failed")
+    runCurrent()
+
+    assertThat(own.take().map { it.message }).containsExactly("apply failed")
+    assertThat(rows.entry(id).first()).isEqualTo(failed)
+    assertThat(failed?.status).isNotNull().isInstanceOf<OutboxStatus.Failed>()
+    assertThat(failed?.reverted).isEqualTo(true)
+    // The change that never landed isn't undone
+    assertThat(log).containsExactly("apply a", "revert a")
+    assertThat(send.attempts).containsExactly("a")
+  }
+
+  @Test
+  fun `a retry whose requeue write fails reverts the change it applied`() = runTest {
+    send.failPermanently()
+    val stores = LaggingOutboxStores()
+    val rows = stores.open(Rows.name, Rows.serializer)
+    data = dataOver(rows)
+    val log = mutableListOf<String>()
+    val outbox = data.loggedOutbox(log)
+    val id = outbox.enqueueRejected("a")
+    val failed = rows.entry(id).first()
+
+    stores.failRequeues = true
+    outbox.retry(id).awaitFailed<IllegalStateException>()
+
+    assertThat(log).containsExactly("apply a", "revert a", "apply a", "revert a")
+    assertThat(rows.entry(id).first()).isEqualTo(failed)
+    assertThat(failed?.reverted).isEqualTo(true)
+
+    // The entry can still be retried once the store works
+    stores.failRequeues = false
+    send.succeed()
+    outbox.retry(id).awaitSucceeded()
+    assertThat(log).containsExactly("apply a", "revert a", "apply a", "revert a", "apply a")
+  }
+
+  @Test
+  fun `a retry whose entry another writer discards meanwhile reverts the change it applied`() =
+    runTest {
+      send.failPermanently()
+      val rows = inMemoryOutboxStore<String>()
+      data = dataOver(rows)
+      val log = mutableListOf<String>()
+      val outbox =
+        data.outbox(
+          Rows,
+          apply = { payload, id ->
+            // The retry read the row as failed and hasn't requeued it yet
+            if (log.isNotEmpty()) {
+              rows.discardDirectly(id)
+            }
+            log += "apply $payload"
+          },
+          revert = { payload, _ -> log += "revert $payload" },
+        )
+      val id = outbox.enqueueRejected("a")
+
+      outbox.retry(id).awaitCancelled()
+
+      assertThat(log).containsExactly("apply a", "revert a", "apply a", "revert a")
+      assertThat(send.attempts).containsExactly("a")
+    }
+
+  @Test
+  fun `a retry whose owner stops during its apply still requeues the entry`() = runTest {
+    send.failPermanently()
+    val rows = inMemoryOutboxStore<String>()
+    val scopes = testDataScopeFactory()
+    val owner =
+      CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext.job))
+    val applying = CompletableDeferred<Unit>()
+    val finishApply = CompletableDeferred<Unit>()
+    val log = mutableListOf<String>()
+    val outbox =
+      scopes
+        .create(owner, setOf(Rows.sender(store = rows, send = send)))
+        .outbox(
+          Rows,
+          apply = { payload, _ ->
+            if (log.isNotEmpty()) {
+              applying.complete(Unit)
+              finishApply.await()
+            }
+            log += "apply $payload"
+          },
+          revert = { payload, _ -> log += "revert $payload" },
+        )
+    val id = outbox.enqueueRejected("a")
+
+    outbox.retry(id)
+    applying.await()
+    owner.cancel()
+    finishApply.complete(Unit)
+    runCurrent()
+
+    val row = checkNotNull(rows.entry(id).first())
+    assertThat(row.status).isEqualTo(OutboxStatus.Queued)
+    assertThat(row.reverted).isFalse()
+    assertThat(log).containsExactly("apply a", "revert a", "apply a")
+  }
+
+  @Test
+  fun `a retry whose owner stops before its requeue write fails still reverts the change`() =
+    runTest {
+      send.failPermanently()
+      val rows = inMemoryOutboxStore<String>()
+      val requeuing = CompletableDeferred<Unit>()
+      val failRequeue = CompletableDeferred<Unit>()
+      val failingRequeue =
+        object : OutboxStore<String> by rows {
+          override suspend fun update(entry: OutboxEntry<String>, expected: OutboxStatus): Boolean {
+            if (expected is OutboxStatus.Failed) {
+              requeuing.complete(Unit)
+              failRequeue.await()
+              throw IllegalStateException("Disk full")
+            }
+            return rows.update(entry, expected)
+          }
+        }
+      val owner =
+        CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext.job))
+      val log = mutableListOf<String>()
+      val outbox =
+        testDataScopeFactory()
+          .create(owner, setOf(Rows.sender(store = failingRequeue, send = send)))
+          .loggedOutbox(log)
+      val id = outbox.enqueueRejected("a")
+
+      outbox.retry(id)
+      requeuing.await()
+      owner.cancel()
+      failRequeue.complete(Unit)
+      runCurrent()
+
+      val row = checkNotNull(rows.entry(id).first())
+      assertThat(row.status).isInstanceOf<OutboxStatus.Failed>()
+      assertThat(row.reverted).isTrue()
+      assertThat(log).containsExactly("apply a", "revert a", "apply a", "revert a")
+    }
+
+  /**
+   * A retry waits in its read of the sending row while the owner stops and the send fails. The
+   * drain then writes the failure itself and starts the revert, and the store answers the read
+   * before that revert ends without a check for cancellation.
+   */
+  @Test
+  fun `a retry never applies a change while its owner stops and the revert still runs`() = runTest {
+    send.hold("a")
+    send.failPermanently()
+    val rows = inMemoryOutboxStore<String>()
+    val reading = CompletableDeferred<Unit>()
+    val finishRead = CompletableDeferred<Unit>()
+    var holdNextRead = false
+    val slowRead =
+      object : OutboxStore<String> by rows {
+        override fun entry(id: EntryId): Flow<OutboxEntry<String>?> {
+          if (!holdNextRead) {
+            return rows.entry(id)
+          }
+          holdNextRead = false
+          // Unlike a flow builder, this doesn't check for cancellation before it emits
+          return object : Flow<OutboxEntry<String>?> {
+            override suspend fun collect(collector: FlowCollector<OutboxEntry<String>?>) {
+              val row =
+                withContext(NonCancellable) {
+                  reading.complete(Unit)
+                  finishRead.await()
+                  rows.entry(id).first()
+                }
+              collector.emit(row)
+            }
+          }
+        }
+      }
+    val sender =
+      Rows.sender(store = slowRead) { payload, id ->
+        withContext(NonCancellable) { send(payload, id) }
+      }
+    val owner =
+      CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext.job))
+    val reverting = CompletableDeferred<Unit>()
+    val finishRevert = CompletableDeferred<Unit>()
+    val log = mutableListOf<String>()
+    val outbox =
+      testDataScopeFactory()
+        .create(owner, setOf(sender))
+        .outbox(
+          Rows,
+          apply = { payload, _ -> log += "apply $payload" },
+          revert = { payload, _ ->
+            reverting.complete(Unit)
+            finishRevert.await()
+            log += "revert $payload"
+          },
+        )
+    val id = outbox.enqueue("a").id
+    runCurrent()
+
+    holdNextRead = true
+    outbox.retry(id)
+    reading.await()
+    send.release("a")
+    runCurrent()
+    owner.cancel()
+    reverting.await()
+    finishRead.complete(Unit)
+    runCurrent()
+    finishRevert.complete(Unit)
+    runCurrent()
+
+    val row = checkNotNull(rows.entry(id).first())
+    assertThat(row.status).isInstanceOf<OutboxStatus.Failed>()
+    assertThat(row.reverted).isTrue()
+    assertThat(log).containsExactly("apply a", "revert a")
+  }
+
+  @Test
+  fun `a retry after a restart applies the change through the new handle`() = runTest {
+    send.failPermanently()
+    val scopes = testDataScopeFactory()
+    val owner =
+      CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext.job))
+    val before = mutableListOf<String>()
+    val first = scopes.create(owner, setOf(Rows.sender(send = send))).loggedOutbox(before)
+    val id = first.enqueueRejected("a")
+    owner.cancel()
+    runCurrent()
+
+    val after = mutableListOf<String>()
+    val later = scopes.create(backgroundScope, setOf(Rows.sender(send = send))).loggedOutbox(after)
+    runCurrent()
+    // The entry was reverted before the restart, so attaching runs nothing
+    assertThat(after).isEmpty()
+    send.succeed()
+    later.retry(id).awaitSucceeded()
+
+    assertThat(before).containsExactly("apply a", "revert a")
+    assertThat(after).containsExactly("apply a")
+    assertThat(send.sent).containsExactly("a")
+  }
+
+  /** Enqueues [payload], waits until the server has rejected it, and returns its id. */
+  private suspend fun Outbox<String>.enqueueRejected(payload: String): EntryId {
+    val handle = enqueue(payload)
+    handle.awaitFailed<PermanentFailure>()
+    return handle.id
+  }
+
+  /** The handle on [Rows] in this scope. [log] gets each apply and revert, in order. */
+  private fun DataScope.loggedOutbox(log: MutableList<String>): Outbox<String> =
+    outbox(
+      Rows,
+      apply = { payload, _ -> log += "apply $payload" },
+      revert = { payload, _ -> log += "revert $payload" },
+    )
 
   @Test
   fun `an enqueue handle reports a retry that raced its insert`() = runTest {
@@ -2159,6 +2521,91 @@ class OutboxTest {
 
     assertThat(send.sent).containsExactly("a")
     failures.assertNone()
+  }
+
+  @Test
+  fun `a reconnect right after a failed send read the network down still sends the row`() =
+    runTest {
+      val rows = inMemoryOutboxStore<String>()
+      val id = rows.insertNew("k", "a")
+      // The watcher hears of the row once and of no later change, so only the drain can send again
+      val silent =
+        object : OutboxStore<String> by rows {
+          override fun heads(): Flow<List<OutboxEntry<String>>> = flow {
+            emit(rows.heads().first())
+            awaitCancellation()
+          }
+        }
+      val online = DropOnce(MutableStateFlow(true))
+      // The read that follows the failure sees the network down, and every later one sees it up
+      send.failure = { _, attempt ->
+        if (attempt == 1) {
+          online.drop = true
+          IllegalStateException("Connection lost")
+        } else {
+          null
+        }
+      }
+      val clock = testClock(START)
+      val listeners = RecordingEventListeners()
+      val _ =
+        DataScope.Factory(
+            onFailure = TestFailures(),
+            online = online,
+            clock = clock,
+            retry = RetryPolicy { 10.seconds },
+            listeners = listeners,
+          )
+          .create(backgroundScope, setOf(Rows.sender(store = silent, send = send)))
+      // No time passes, and no collector sees the network change
+      runCurrent()
+
+      assertThat(send.sent).containsExactly("a")
+      // The number repeats, so the engine took the failure as offline
+      assertThat(listeners.of("outbox rows").filter { it.startsWith("send ") })
+        .containsExactly("send ${id.value} #1", "send ${id.value} #1")
+      assertThat(clock.now()).isEqualTo(START)
+    }
+
+  @Test
+  fun `a send that fails offline and whose write back fails sends again on reconnect`() = runTest {
+    val rows = inMemoryOutboxStore<String>()
+    val online = MutableStateFlow(true)
+    var failRequeue = true
+    val flaky =
+      object : OutboxStore<String> by rows {
+        override suspend fun update(entry: OutboxEntry<String>, expected: OutboxStatus): Boolean {
+          if (failRequeue && entry.status == OutboxStatus.Queued) {
+            failRequeue = false
+            throw IllegalStateException("Disk full")
+          }
+          return rows.update(entry, expected)
+        }
+      }
+    send.failure = { _, attempt ->
+      if (attempt == 1) {
+        online.value = false
+        IllegalStateException("Connection lost")
+      } else {
+        null
+      }
+    }
+    val handle = outboxOver(flaky, online).enqueue("a")
+    runCurrent()
+    check(!failRequeue) { "setup: the write back to Queued never ran" }
+
+    // Past the drain's pause after the store failure
+    advanceTimeBy(1.minutes)
+    val waiting = rows.entries().first().single()
+    assertThat(waiting.status).isEqualTo(OutboxStatus.Queued)
+    assertThat(waiting.attempts).isEqualTo(0)
+    assertThat(waiting.retryAt).isNull()
+    assertThat(send.attempts("a")).isEqualTo(1)
+
+    online.value = true
+    runCurrent()
+    handle.assertSucceeded()
+    assertThat(send.attempts("a")).isEqualTo(2)
   }
 
   @Test

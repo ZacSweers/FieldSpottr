@@ -228,12 +228,14 @@ interface DataScope {
    * a missing sender or a mismatch in payload or reply type. Share the repository across screens so
    * they use the same handle.
    *
-   * @param apply runs before insertion. If it throws, the operation fails without inserting or
-   *   reverting, so make the local edit last. Once admitted, the apply and insert can finish after
-   *   the owner stops, so avoid waiting for other jobs in the scope.
-   * @param revert undoes the edit if insertion fails, the entry fails permanently or the user
-   *   discards it. It runs at most once per entry. A failure before attachment can trigger a revert
-   *   after restart, so rely only on the payload and ID.
+   * @param apply runs before insertion, and again when [Outbox.retry] requeues a failed entry whose
+   *   revert ran. If it throws, the operation fails without storing anything or reverting, so make
+   *   the local edit last. Once admitted, the apply and the write after it can finish after the
+   *   owner stops, so avoid waiting for other jobs in the scope.
+   * @param revert undoes the edit if insertion or a retry's requeue fails, the entry fails
+   *   permanently or the user discards it. It runs at most once for each time the change was
+   *   applied. A failure before attachment can trigger a revert after restart, so rely only on the
+   *   payload and ID.
    * @param onFailure receives errors from these callbacks and from enqueue, retry and discard.
    *   Defaults to the factory handler. The sender reports delivery failures separately.
    */
@@ -424,7 +426,8 @@ interface DataScope {
        * may succeed later, like after a timeout, and how long its entry waits first. When the
        * policy declines, or send throws [PermanentFailure], the entry fails at once. Its revert
        * runs, and the next entry on its key sends. The default retries every failure with no
-       * attempt limit.
+       * attempt limit. A send that fails offline skips the policy and sends again on reconnect,
+       * unless it threw [PermanentFailure].
        *
        * For every query built without a policy of its own, [fetchRetry] sets how long the fetches
        * the query starts on its own hold off after failures, as [DataQuery.stateAutoFetch]

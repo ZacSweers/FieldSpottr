@@ -6,6 +6,7 @@ import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEqualTo
 import dev.zacsweers.fieldspottr.data.core.testing.RecordingEventListeners
+import dev.zacsweers.fieldspottr.data.core.testing.TestDataScope
 import dev.zacsweers.fieldspottr.data.core.testing.TestSend
 import dev.zacsweers.fieldspottr.data.core.testing.awaitFailed
 import dev.zacsweers.fieldspottr.data.core.testing.awaitSucceeded
@@ -28,14 +29,16 @@ class OutboxListenerTest {
   private val listeners = RecordingEventListeners()
   private val send = TestSend<String>()
 
-  private fun TestScope.outbox(online: Boolean = true): Outbox<String> =
+  private fun TestScope.data(online: Boolean = true): TestDataScope =
     testDataScope(
-        online = online,
-        senders =
-          setOf(Changes.sender(retry = RetryPolicy(maxAttempts = 3) { 1.seconds }, send = send)),
-        listeners = listeners,
-      )
-      .outbox(Changes, revert = send::revert)
+      online = online,
+      senders =
+        setOf(Changes.sender(retry = RetryPolicy(maxAttempts = 3) { 1.seconds }, send = send)),
+      listeners = listeners,
+    )
+
+  private fun TestScope.outbox(online: Boolean = true): Outbox<String> =
+    data(online).outbox(Changes, revert = send::revert)
 
   private val heard: List<String>
     get() = listeners.of("outbox changes")
@@ -70,6 +73,29 @@ class OutboxListenerTest {
     assertThat(heard.drop(3))
       .containsExactly("send $id #2", "sent $id #2 Accepted", "committed $id")
   }
+
+  @Test
+  fun `a send that fails offline reports its retry and sends again under the same number`() =
+    runTest {
+      val data = data()
+      val outbox = data.outbox(Changes, revert = send::revert)
+      send.hold("a")
+      val a = outbox.enqueue("a", key = "k")
+      runCurrent()
+      data.online.value = false
+      send.failTransiently(times = 1)
+      send.release("a")
+      runCurrent()
+
+      val id = a.id.value
+      assertThat(heard).containsExactly("queued $id", "send $id #1", "sent $id #1 RetryScheduled")
+      data.online.value = true
+      a.awaitSucceeded()
+      runCurrent()
+
+      assertThat(heard.drop(3))
+        .containsExactly("send $id #1", "sent $id #1 Accepted", "committed $id")
+    }
 
   @Test
   fun `a rejected entry reports a failed send and a retry counts from one again`() = runTest {

@@ -74,12 +74,17 @@ import kotlinx.serialization.descriptors.SerialDescriptor
  */
 internal interface RowOwner<E> {
   /**
-   * Makes the optimistic change of a row about to be inserted. A throw inserts nothing. The owner's
-   * stop doesn't cut it off, so a change is never left half applied with no row to send or undo.
+   * Makes the optimistic change of a row about to be inserted, and again for a failed row whose
+   * change was reverted, when a retry is about to requeue it. A throw inserts or requeues nothing.
+   * The owner's stop doesn't cut it off, so a change is never left half applied with no row to send
+   * or undo.
    */
   suspend fun apply(payload: E, id: EntryId)
 
-  /** Undoes the optimistic change of a row that failed for good or was discarded. */
+  /**
+   * Undoes the optimistic change of a row that failed for good or was discarded, or whose insert or
+   * requeue failed. It runs once for each [apply] it undoes.
+   */
   suspend fun revert(payload: E, id: EntryId)
 
   /**
@@ -545,25 +550,14 @@ internal class RealOutbox<E>(
   /**
    * Requeues row [id] on its row key, so this handle follows only the new attempt, for the reason
    * [endAttempt] gives. It starts following after the lookup and the requeue, so a store that
-   * throws fails this handle with that exception.
+   * throws fails this handle with that exception. [requeue] applies a reverted change again.
    */
   fun retry(id: EntryId): Operation =
     operations.tracked(id, Ordering.Keyed(Row(id))) { attempt ->
       val row = store.entry(id).first()
       when (row?.status) {
         is OutboxStatus.Failed -> {
-          operations.forget(id)
-          // A row that changed or went since the read is left as it is
-          val _ =
-            store.update(
-              row.copy(
-                status = OutboxStatus.Queued,
-                attempts = 0,
-                lastError = null,
-                retryAt = null,
-              ),
-              expected = row.status,
-            )
+          requeue(row)
           rowWritten()
         }
         // Backing off: drop the deadline, then the timer. A row that left Queued since the read no
@@ -579,6 +573,47 @@ internal class RealOutbox<E>(
       attempt.started()
       row?.let { drain(it.key) }
     }
+
+  /**
+   * Requeues the Failed [row], and applies its change again first if it was reverted. The new
+   * attempt starts with the reverted mark cleared, so its own failure or discard reverts again. A
+   * row whose revert hasn't run still shows its change, so this doesn't apply it.
+   *
+   * If the row isn't requeued, this undoes what it applied, so the change matches the row. A row
+   * that changed or went since the read is left as it is.
+   *
+   * [retry] reads the row where the owner's stop cancels it. So this never starts beside a revert
+   * that [endAttempt] runs off the row's key after a stop.
+   */
+  private suspend fun requeue(row: OutboxEntry<E>) {
+    val reapplied =
+      if (row.reverted) {
+        checkNotNull(attached.load()) { "Outbox $name has no handle" }.owner
+      } else {
+        null
+      }
+    // The apply, the cleared mark and an undo are one step, as OutboxEntry.reverted requires
+    withContext(NonCancellable) {
+      reapplied?.apply(row.payload, row.id)
+      operations.forget(row.id)
+      val requeued =
+        rollbackOnFailure({ reapplied?.revert(row.payload, row.id) }) {
+          store.update(
+            row.copy(
+              status = OutboxStatus.Queued,
+              attempts = 0,
+              lastError = null,
+              reverted = false,
+              retryAt = null,
+            ),
+            expected = row.status,
+          )
+        }
+      if (!requeued) {
+        reapplied?.revert(row.payload, row.id)
+      }
+    }
+  }
 
   /**
    * Reports the backlog Ready after a command wrote a row, then has the watcher read the heads
@@ -795,10 +830,10 @@ internal class RealOutbox<E>(
         dropTimer(key, timer)
       }
       operations.showFollowers(head.id, OperationState.Running)
-      // The claim suspends too, so check the network once more. A send started offline would spend
-      // an attempt for nothing. A row that was Queued goes back to Queued with no deadline, and
-      // sends at once on reconnect. A row that was Sending already may have reached the server, so
-      // it stays Sending, out of discard's reach, and sends again on reconnect.
+      // The claim suspends too, so check the network once more. A send started offline would fail
+      // for nothing. A row that was Queued goes back to Queued with no deadline, and sends at once
+      // on reconnect. A row that was Sending already may have reached the server, so it stays
+      // Sending, out of discard's reach, and sends again on reconnect.
       if (!online.value) {
         if (!sending) {
           // A row that a clear discarded fails the status check, and the next pass reads the head
@@ -837,6 +872,21 @@ internal class RealOutbox<E>(
         latestOwed = owedAt
         continue
       }
+      // Read once, so one value decides the whole outcome. A failure made offline spends no attempt
+      // and starts no wait, so the policy isn't asked. The next pass reads the network again, so a
+      // reconnect since this read still sends the row.
+      if (failure !is PermanentFailure && !online.value) {
+        events?.invoke { sendEnd(head.id, attempts, SendOutcome.RetryScheduled) }
+        // The head may still hold the deadline of the backoff that ended before this send
+        val requeued =
+          head.copy(
+            status = OutboxStatus.Queued,
+            lastError = failure.errorText(),
+            retryAt = null,
+          )
+        writeWait(key, requeued)
+        continue
+      }
       val delay =
         if (failure is PermanentFailure) {
           null
@@ -864,10 +914,10 @@ internal class RealOutbox<E>(
   }
 
   /**
-   * Stores [waiting], a row on [key] that waits for its next attempt, over its Sending row through
-   * [endAttempt], and shows its handles Queued. A write that throws leaves the row Sending, which a
-   * drain sends at once. So [unwritten] keeps [waiting] until a drain of [key] has stored it, and
-   * the wait holds while this outbox lives.
+   * Stores [waiting], a row on [key] that waits for a backoff or the network, over its Sending row
+   * through [endAttempt], and shows its handles Queued. A write that throws leaves the row Sending,
+   * which a drain sends at once. So [unwritten] keeps [waiting] until a drain of [key] has stored
+   * it, and the wait holds while this outbox lives.
    */
   private suspend fun writeWait(key: String, waiting: OutboxEntry<E>) {
     try {

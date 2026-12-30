@@ -134,7 +134,8 @@ interface OutboxListener {
 
   /**
    * The sender sends [id]. [attempt] counts from 1 since the entry was enqueued, or since `retry`
-   * requeued it after it failed.
+   * requeued it after it failed. A send that failed offline spends no attempt, so the next send
+   * reports the same number.
    */
   fun sendStart(id: EntryId, attempt: Int) {}
 
@@ -155,7 +156,10 @@ interface OutboxListener {
     /** The server took the entry. [entryCommitted] follows once the handle commits it. */
     Accepted,
 
-    /** The send failed, and the entry sends again after a wait. */
+    /**
+     * The send failed, and the entry sends again after a wait, or on reconnect when the device was
+     * offline as the send failed.
+     */
     RetryScheduled,
 
     /** The entry failed for good. It stays failed until `retry` or `discard`. */
