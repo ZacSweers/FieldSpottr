@@ -6,84 +6,84 @@
       "areaName": "Baruch",
       "areaId": "baruch",
       "path": "availability/areas/baruch.json",
-      "hash": "8a598a1839b22fa57eb123236e27d3f31da4d6c7b0667ea0b4117aec7b2804a3",
+      "hash": "34a7ac0f799f278538b6a8fb300d5afaadb1719d613e4b0a08ee246fd11a48a0",
       "generatedAt": null
     },
     {
       "areaName": "Brooklyn Bridge Park",
       "areaId": "brooklyn-bridge-park",
       "path": "availability/areas/brooklyn-bridge-park.json",
-      "hash": "2b59b8436ddcf525d4ab2499d15c420af4030e6d45e02a4b46ccbb19ede5fd37",
+      "hash": "401856155018cc16f3fde6444d7b9efdb508ddb5a448eab19ca028ef6cdabc46",
       "generatedAt": null
     },
     {
       "areaName": "Bushwick Inlet Park",
       "areaId": "bushwick-inlet-park",
       "path": "availability/areas/bushwick-inlet-park.json",
-      "hash": "5114b687ff6256ca23a6a9f31f779cc9a953ee9b7451ca14c83fa3afb6379094",
+      "hash": "516ec60106436aa5f765542d7f9b998ed4c09f7fbe81d69571bee27b9965d180",
       "generatedAt": null
     },
     {
       "areaName": "Columbus Park",
       "areaId": "columbus-park",
       "path": "availability/areas/columbus-park.json",
-      "hash": "477ce1c46cf14aeafe16665067dda5f8b8783c0e9c5c82cbf9255f0e13dd4d20",
+      "hash": "5ca668ea1ac2ba56dc179b127b0882bed93d40c3f3b5bd60b931936dd70b51e4",
       "generatedAt": null
     },
     {
       "areaName": "Corlears Hook",
       "areaId": "corlears-hook",
       "path": "availability/areas/corlears-hook.json",
-      "hash": "de6c5daca0e3f9344f7db0aa8ad983b817181d02a8cfe0879a9c61bc55035fea",
+      "hash": "25b0c4ba4cb1e6bb9532e4b5c8205ca56a3014f458ab8067e1b91263f5e8a52c",
       "generatedAt": null
     },
     {
       "areaName": "ERP",
       "areaId": "erp",
       "path": "availability/areas/erp.json",
-      "hash": "59b3079e05327fa3b053ff8e68420a42ae8680437ef75ecfe21e4d74b3948972",
+      "hash": "38aaf0658be3d9d5fa9b27cdc2b0a2523958575490c8147cc41bfd41a0a2e818",
       "generatedAt": null
     },
     {
       "areaName": "McCarren",
       "areaId": "mccarren",
       "path": "availability/areas/mccarren.json",
-      "hash": "1c7d8213f324ed03a3a5bc21f4d1671fae1927f5226788c6d37cf5c54f5328b3",
+      "hash": "5bee606fe020a146a730ad0bc28ea56c3551d9eb2e2681d198c4f3ab4ac18555",
       "generatedAt": null
     },
     {
       "areaName": "Murphy Brothers Playground",
       "areaId": "murphy-brothers-playground",
       "path": "availability/areas/murphy-brothers-playground.json",
-      "hash": "88de4073430010f27d0bbe49731651b7eeb40c2babdadcbeb68105c4543ce9dd",
+      "hash": "f7d01c3e4135e83c39369c0f611c39cc5e1a010f39f1b1465d0ec4baa535907e",
       "generatedAt": null
     },
     {
       "areaName": "Peter's Field",
       "areaId": "peter-s-field",
       "path": "availability/areas/peter-s-field.json",
-      "hash": "26fc0849dfb308d933f0b48e1e9715017be7f2fa04ec2c59051863d252920c69",
+      "hash": "3fff121d972bc0d6e47e6c5e3351ddb25f58d03ab638ae48406112a8b71280ac",
       "generatedAt": null
     },
     {
       "areaName": "Pier 42",
       "areaId": "pier-42",
       "path": "availability/areas/pier-42.json",
-      "hash": "f09cf1897e9533d13bcf85e7c5ad654e4fabda0915f496bfa4a98bd864f16a18",
+      "hash": "81fa9b73f2fa36984b821bafb333e496f0dcd219e162cfbf7c0517c74e0b6215",
       "generatedAt": null
     },
     {
       "areaName": "Sara D. Roosevelt Park",
       "areaId": "sara-d-roosevelt-park",
       "path": "availability/areas/sara-d-roosevelt-park.json",
-      "hash": "e6c319023e82a17d8a3e31b92b3795cbd9353eb20b3286205ffd8cab1b2d063d",
+      "hash": "f3f64cdec92e34b270f97eb56716a3de897d538e82474d785dddc41a9c8b0ed8",
       "generatedAt": null
     },
     {
       "areaName": "St. Vartan Park",
       "areaId": "st-vartan-park",
       "path": "availability/areas/st-vartan-park.json",
-      "hash": "2640bb39a355ca8385167c678dd4db46058df2e70fd3c5a1c57d2e8eed3f118f",
+      "hash": "39b925eff11f05a3ab885f8535ecac5193d6dc220a5d3d1174c8ffd4dbeb343f",
       "generatedAt": null
     },
     {
