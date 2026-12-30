@@ -398,6 +398,9 @@ internal class OutboxStoreWorld(
   /** The rule by which the last step lets the first entry in line send. */
   private var moved = 3
 
+  /** The entries whose last requeue was a `retry` on a later owner, which rule 41 covers. */
+  private val retriedLater = BooleanArray(count)
+
   /** For each entry, the older retried entries that it may send ahead of. */
   private val mayPass = Array(count) { HashSet<Int>() }
   private val followed = ArrayList<Followed>()
@@ -784,8 +787,11 @@ internal class OutboxStoreWorld(
     for (handle in followed) {
       if (handle.expect == Expect.Unsettled) {
         handle.expect = Expect.Cancelled
-        handle.rule = 33
         seen += "a stop cancelled a handle"
+      }
+      // A stop cancels the unsettled handles only, so a settled one keeps its outcome
+      if (!handle.reattached) {
+        handle.rule = 33
       }
     }
     for (entry in 0 until count) {
@@ -834,7 +840,14 @@ internal class OutboxStoreWorld(
         }
       }
     }
-    moved = 35
+    val head = (0 until count).firstOrNull { stage[it] == Stage.Pending }
+    moved =
+      if (head != null && waitUntil[head] != null && !waits(head)) {
+        // Its stored deadline passed while no owner ran, so it sends at once
+        36
+      } else {
+        35
+      }
     startOwner()
   }
 
@@ -908,6 +921,7 @@ internal class OutboxStoreWorld(
     attemptsUnknown[entry] = false
     // A handle was attached when it failed, or attached since, so its revert has run
     appliesDue[entry]++
+    retriedLater[entry] = owners > 1
     applyRule[entry] =
       if (owners > 1) {
         seen += "a failed entry was retried on a later owner"
@@ -948,6 +962,7 @@ internal class OutboxStoreWorld(
       // A handle was attached when it failed, or attached since, so its revert has run
       seen += "a failed entry was discarded"
       if (owners > 1) {
+        revertRule[entry] = 41
         seen += "a failed entry was discarded on a later owner"
       }
     }
@@ -1175,9 +1190,14 @@ internal class OutboxStoreWorld(
       listOf(22)
     }
 
-  /** The rules behind a stored entry's failed sends: 1, and 33 once an owner has stopped. */
-  private fun countRules(): List<Int> =
-    if (stops > 0) {
+  /**
+   * The rules behind [entry]'s stored failed sends: 1, and 33 once an owner has stopped. Rule 41
+   * for an entry that a later owner's `retry` requeued and that hasn't failed since.
+   */
+  private fun countRules(entry: Int): List<Int> =
+    if (retriedLater[entry] && failures[entry] == 0) {
+      listOf(41)
+    } else if (stops > 0) {
       listOf(1, 33)
     } else {
       listOf(1)
@@ -1196,7 +1216,7 @@ internal class OutboxStoreWorld(
       rule(1, row.status == status) { "entry $entry is ${row.status}, and should be $status" }
     }
     if (!attemptsUnknown[entry]) {
-      rules(countRules(), row.attempts == failures[entry]) {
+      rules(countRules(entry), row.attempts == failures[entry]) {
         "entry $entry counts ${row.attempts} failed sends, and should ${failures[entry]}"
       }
     }
@@ -1439,6 +1459,7 @@ internal class OutboxStoreWorld(
       val sendRule =
         when {
           owed.lastOrNull()?.endsWith("Cancelled") == true -> 34
+          retriedLater[entry] -> 41
           owners > 1 -> 37
           else -> 20
         }
