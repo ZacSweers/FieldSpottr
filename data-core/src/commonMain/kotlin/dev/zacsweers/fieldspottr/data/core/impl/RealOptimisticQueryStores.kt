@@ -39,6 +39,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
@@ -63,6 +64,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * [OptimisticQueryStores] over one outbox, whose rows live in [rows]. Each key's store is a view:
@@ -287,10 +289,11 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
     }
 
     /**
-     * Settles the change Dropped, so no view shows it again however late the list is. The watcher
-     * in [mutate] then finds it settled and leaves it Dropped when its handle settles Cancelled.
+     * Settles the change Dropped, so no view shows it again however late the list is. The watchers
+     * in [mutate] and [discard] then find it settled and leave it Dropped when their handles settle
+     * Cancelled.
      */
-    override fun superseded(id: EntryId, payload: KeyedMutation<K, M>) {
+    override fun discarded(id: EntryId, payload: KeyedMutation<K, M>) {
       val now = clock.now()
       edit { it.dropping(id, payload, now) }
       mutatedHere.update { it.removing(id) }
@@ -550,10 +553,11 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
   ): Boolean = row.status is OutboxStatus.Unsettled && known[row.id]?.kind != MutationStatus.Dropped
 
   /**
-   * Puts a provisional Pending mark of this call on row [id]'s change, so views show it from now,
-   * then requeues the row. When the new attempt ends, the call's mark goes and the change settles
-   * by the outcome, in one update. If the requeue itself fails, like on a store error, only the
-   * mark goes, and the view falls back to the change's settled state, whatever happened meanwhile.
+   * Puts a provisional Pending mark of this call on row [id]'s change, then requeues the row. Views
+   * show the change from now on, or once every discard still running on it has failed. When the new
+   * attempt ends, the call's mark goes and the change settles by the outcome, in one update. If the
+   * requeue itself fails, like on a store error, only the mark goes, and the view falls back to the
+   * change's settled state, whatever happened meanwhile.
    */
   override fun retry(id: EntryId): Operation {
     val mark = MutationMark(MutationStatus.Pending)
@@ -576,8 +580,10 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
 
   /**
    * Puts a provisional Dropped mark of this call on row [id]'s change, so no view shows it from now
-   * however late the list is, then discards the row. Once the discard succeeds, the change settles
-   * Dropped. If it fails, as when the row already sends, only the call's mark goes.
+   * however late the list is, then discards the row. Once the discard's write lands, the change
+   * settles Dropped, even if the owner stops before the call's handle settles. If the discard
+   * fails, as when the row already sends, only the call's mark goes. A retry made meanwhile has a
+   * mark of its own, so the change then shows while that retry sends it.
    */
   override fun discard(id: EntryId): Operation {
     val mark = MutationMark(MutationStatus.Dropped)
@@ -887,17 +893,13 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
    * Cancelled through the row, and the outbox moves the key on.
    *
    * It adds each row to [discarded] once its write landed or it found the row done or gone, so a
-   * caller still knows which rows went when this throws part way.
+   * caller still knows which rows went when this throws part way. A write can land and then throw,
+   * like when the caller is cancelled while the store writes on another dispatcher. So when a row's
+   * write throws, the stored row decides, as [isGone] reads it. A read that throws needs no such
+   * check, since no write of this call landed before it. So a caller cancelled in a read that never
+   * returns ends at once.
    *
    * A row that a stopped owner left sending would send again under the next owner, so it goes too.
-   * A drain still sending it finds the row discarded, and its [commit] does nothing. The drainer
-   * can move a row meanwhile, so each compare-and-set retries until it wins or the row is settled.
-   * A row can't become Sent and committed meanwhile, since that waits for [commit], which needs the
-   * caller's lock.
-   *
-   * A Sent row that waits for its commit gets marked committed without one, so the old change never
-   * reaches the cleared truth. The same write drops the row's stored answer, since no commit reads
-   * it now.
    */
   private suspend fun discardPending(
     key: K,
@@ -909,22 +911,65 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
       if (row.payload.key != key) {
         continue
       }
-      var current: OutboxEntry<KeyedMutation<K, M>>? = row
-      while (current != null && !current.isDone) {
-        val dropped =
-          if (current.status == OutboxStatus.Sent) {
-            current.copy(committed = true, reply = null)
-          } else {
-            current.copy(status = OutboxStatus.Discarded, reverted = true)
-          }
-        if (rows.update(dropped, expected = current.status)) {
-          break
-        }
-        current = rows.entry(row.id).first()
-      }
-      discarded[row.id] = row
+      discardRow(row, discarded)
     }
   }
+
+  /**
+   * Writes [row] as discarded for [discardPending], and adds it to [discarded] as that describes. A
+   * drain still sending it finds the row discarded, and its [commit] does nothing. The drainer can
+   * move a row meanwhile, so each compare-and-set retries until it wins or the row is settled. A
+   * row can't become Sent and committed meanwhile, since that waits for [commit], which needs the
+   * caller's lock.
+   *
+   * A Sent row that waits for its commit gets marked committed without one, so the old change never
+   * reaches the cleared truth. The same write drops the row's stored answer, since no commit reads
+   * it now.
+   */
+  private suspend fun discardRow(
+    row: OutboxEntry<KeyedMutation<K, M>>,
+    discarded: MutableMap<EntryId, OutboxEntry<KeyedMutation<K, M>>>,
+  ) {
+    var current: OutboxEntry<KeyedMutation<K, M>>? = row
+    while (current != null && !current.isDone) {
+      val dropped =
+        if (current.status == OutboxStatus.Sent) {
+          current.copy(committed = true, reply = null)
+        } else {
+          current.copy(status = OutboxStatus.Discarded, reverted = true)
+        }
+      val written =
+        try {
+          rows.update(dropped, expected = current.status)
+        } catch (e: Throwable) {
+          if (isGone(row.id, e)) {
+            discarded[row.id] = row
+          }
+          throw e
+        }
+      if (written) {
+        break
+      }
+      current = rows.entry(row.id).first()
+    }
+    discarded[row.id] = row
+  }
+
+  /**
+   * Whether row [id] is done or gone in the store, after the write that discards it threw [cause].
+   * It reads the row even when the caller is cancelled, so a clear that stops during a write waits
+   * for this one read. A row whose write didn't land can still send, so its change must stay as it
+   * is. If this read throws too, it answers false and adds that failure to [cause]. The change then
+   * stays until its handle, the row list, its expiry or a second clear drops it.
+   */
+  private suspend fun isGone(id: EntryId, cause: Throwable): Boolean =
+    try {
+      val row = withContext(NonCancellable) { rows.entry(id).first() }
+      row == null || row.isDone
+    } catch (e: Throwable) {
+      cause.addSuppressed(e)
+      false
+    }
 
   /**
    * Reports that [apply] threw [e] for [change], once for as long as the set remembers it: until
@@ -1210,8 +1255,9 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
      * row, like after a logout deleted every row.
      *
      * When a row write fails or the caller is cancelled part way, each change whose row it already
-     * discarded settles Dropped before this throws. The key's records, the other changes and the
-     * truth stay as they are, and a second clear finishes the job.
+     * discarded settles Dropped before this throws. That includes a row whose write landed and then
+     * threw, so a clear that stops during a write reads that row once more. The key's records, the
+     * other changes and the truth stay as they are, and a second clear finishes the job.
      */
     override suspend fun clear() {
       // Before the wait, so the row write of each of these changes is in storing already, and a row

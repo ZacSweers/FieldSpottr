@@ -116,12 +116,34 @@ internal interface RowOwner<E> {
   fun committed(id: EntryId) {}
 
   /**
-   * The engine discarded row [id] because a newer entry on its line superseded it. It calls this
-   * once the write that discards the row landed, before the row's handles settle and before
-   * [revert] runs for it. A handle that hides a discarded change only when it discards the row
-   * itself hides this one here.
+   * The engine discarded row [id], for a discard call or because a newer entry on its line
+   * superseded it. It calls this once the write that discards the row landed, before [revert] runs
+   * for it. The handle hides the change here, since the discard's own handle settles Cancelled when
+   * the outbox's scope stops during the write.
    */
-  fun superseded(id: EntryId, payload: E) {}
+  fun discarded(id: EntryId, payload: E) {}
+}
+
+/**
+ * What one outbox still has to send, as its engine reports it to the factory. The watcher and the
+ * commands report from different threads, so [writes] says which of two reports is newer whatever
+ * order they come in.
+ */
+internal class BacklogReport(
+  /** The backlog, or null while the outbox hasn't read its rows yet. */
+  val state: OutboxBacklog?,
+  /**
+   * The count of row writes this report knows of. A list of heads carries the count it was read
+   * under. A command that wrote a row carries one more than the count it read after its write.
+   */
+  val writes: Int,
+) {
+  /**
+   * Whether this report takes the place of [last], the outbox's report so far. A list read before a
+   * command's write carries a lower count than the command, so it never does. A list with the
+   * command's count or a higher one was read after the write, so it does.
+   */
+  fun replaces(last: BacklogReport): Boolean = writes >= last.writes
 }
 
 /**
@@ -225,7 +247,7 @@ internal class RealOutbox<E>(
    */
   private val onFailure: (Throwable) -> Unit,
   /** Counts this outbox into the factory's backlog and returns where it reports its backlog. */
-  trackBacklog: () -> (OutboxBacklog) -> Unit,
+  trackBacklog: () -> (BacklogReport) -> Unit,
   /** Hears this outbox's entries and sends, or null for an outbox with no listener. */
   private val events: Events<OutboxListener>?,
 ) {
@@ -244,8 +266,8 @@ internal class RealOutbox<E>(
   private val owedKeys = AtomicReference(persistentHashSetOf<String>())
   // Keys whose drain stopped because the network was down, until drainWhenBackOnline drains them
   private val offlineKeys = MutableStateFlow(persistentHashSetOf<String>())
-  // Counts the commands that wrote a row. The watcher reads the heads again after each, and skips a
-  // list read under an older count.
+  // Counts the commands that wrote a row. The watcher reads the heads again after each, and every
+  // backlog report carries a count, as BacklogReport explains.
   private val rowWrites = MutableStateFlow(0)
   // Wake-up timers for keys in backoff. The deadline itself is the row's retryAt. A timer that
   // fired stays until a drain claims its row, so a claim that throws doesn't start the wait again.
@@ -327,14 +349,9 @@ internal class RealOutbox<E>(
           combine(online, reads) { up, read -> up to read }
             .collect { (up, read) ->
               val (writes, heads) = read
-              // A list read before a later command's write would report over that command's
-              // Ready. The list read after that write follows.
-              if (writes != rowWrites.value) {
-                return@collect
-              }
               pause = STORE_RETRY_FIRST
               // Offline too, so a platform can schedule a drain for when the network is back
-              onBacklog(backlogOf(heads))
+              onBacklog(BacklogReport(backlogOf(heads), writes))
               val current = heads.associate {
                 it.key to Head(it.id, it.status, it.retryAt, it.attempts)
               }
@@ -551,6 +568,9 @@ internal class RealOutbox<E>(
    * Requeues row [id] on its row key, so this handle follows only the new attempt, for the reason
    * [endAttempt] gives. It starts following after the lookup and the requeue, so a store that
    * throws fails this handle with that exception. [requeue] applies a reverted change again.
+   *
+   * A scope that stops while the write that ends a backoff runs still reports the row, so the
+   * scheduler hears of a row that waits for the next owner.
    */
   fun retry(id: EntryId): Operation =
     operations.tracked(id, Ordering.Keyed(Row(id))) { attempt ->
@@ -563,7 +583,14 @@ internal class RealOutbox<E>(
         // Backing off: drop the deadline, then the timer. A row that left Queued since the read no
         // longer waits for its deadline.
         OutboxStatus.Queued if row.retryAt != null -> {
-          val _ = store.update(row.copy(retryAt = null), expected = OutboxStatus.Queued)
+          try {
+            val _ = store.update(row.copy(retryAt = null), expected = OutboxStatus.Queued)
+          } catch (e: CancellationException) {
+            // The scope stopped during the write, which can throw this after it landed. The row
+            // then waits with no deadline for the next owner, so it's reported for the scheduler.
+            rowWritten()
+            throw e
+          }
           cancelTimer(row.key, id)
           rowWritten()
         }
@@ -618,14 +645,19 @@ internal class RealOutbox<E>(
   /**
    * Reports the backlog Ready after a command wrote a row, then has the watcher read the heads
    * again. The watcher's list can lag the write, so this way a waiter that subscribes once the
-   * write returned still sees work owed. A list read before the write reports nothing.
+   * write returned still sees work owed. A list read before the write never replaces this report,
+   * as [BacklogReport.replaces] explains.
    *
    * The new read is at least as new as the write, so its report replaces this one. That holds even
    * when the write changed no head, left nothing to send, or the watcher saw the row come and go
    * before the write returned.
+   *
+   * The count goes up only after the report, so a new read always follows this Ready. The other way
+   * around, the new read could report first, and this Ready would replace it and stay with nothing
+   * left to send.
    */
   private fun rowWritten() {
-    onBacklog(OutboxBacklog.Ready)
+    onBacklog(BacklogReport(OutboxBacklog.Ready, rowWrites.value + 1))
     rowWrites.update { it + 1 }
   }
 
@@ -638,8 +670,8 @@ internal class RealOutbox<E>(
    * lane. A row that's gone or no longer pending throws.
    *
    * With [superseded], a newer row on the key replaced this one. Then this discards only a Queued
-   * row, and leaves a row that's gone or no longer waits as it is. [RowOwner.superseded] hears of
-   * the row once its discard landed.
+   * row, and leaves a row that's gone or no longer waits as it is. [RowOwner.discarded] hears of
+   * every row whose discard landed.
    */
   private suspend fun discardRow(id: EntryId, superseded: Boolean) {
     val row = store.entry(id).first()
@@ -661,9 +693,7 @@ internal class RealOutbox<E>(
       }
       check(discarded) { "$id is no longer pending" }
       events?.invoke { entryDiscarded(id) }
-      if (superseded) {
-        attached.load()?.owner?.superseded(id, row.payload)
-      }
+      attached.load()?.owner?.discarded(id, row.payload)
       operations.forget(id)
       operations.settleFollowers(id, OperationState.Cancelled)
       // A head that was backing off takes its timer along, so the next row sends now. The key

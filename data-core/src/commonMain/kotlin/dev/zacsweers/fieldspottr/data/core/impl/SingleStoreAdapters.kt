@@ -123,7 +123,7 @@ internal fun <M> RowOwner<KeyedMutation<Unit, M>>.forChange(): RowOwner<M> {
 
     override fun committed(id: EntryId) = owner.committed(id)
 
-    override fun superseded(id: EntryId, payload: M) =
-      owner.superseded(id, KeyedMutation(Unit, payload))
+    override fun discarded(id: EntryId, payload: M) =
+      owner.discarded(id, KeyedMutation(Unit, payload))
   }
 }

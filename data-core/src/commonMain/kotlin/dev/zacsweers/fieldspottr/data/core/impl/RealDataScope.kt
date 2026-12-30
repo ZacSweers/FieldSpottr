@@ -33,6 +33,7 @@ import dev.zacsweers.fieldspottr.data.core.QueryStore
 import dev.zacsweers.fieldspottr.data.core.RetryPolicy
 import dev.zacsweers.fieldspottr.data.core.asCodec
 import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.update
@@ -40,6 +41,7 @@ import kotlin.coroutines.ContinuationInterceptor
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Instant
+import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentHashMapOf
 import kotlinx.collections.immutable.persistentHashSetOf
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -57,7 +59,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.sync.Semaphore
@@ -96,19 +100,18 @@ internal class RealDataScopeFactory(
   /** Builds the listener of each outbox. */
   val listeners: OutboxListener.Factory,
 ) : DataScope.Factory {
-  // The names of the running outbox senders. This and reported change by compare-and-set only, and
-  // nothing observes them, so they need no StateFlow.
+  // The names of the running outbox senders. It changes by compare-and-set only, and nothing
+  // observes it, so it needs no StateFlow.
   private val runningOutboxes = AtomicReference(persistentHashSetOf<String>())
-  // Each running outbox's last reported backlog, null until its first read
-  private val reported = AtomicReference(persistentHashMapOf<Any, OutboxBacklog?>())
-  // The combined backlog, null while a running outbox hasn't read its rows yet
-  private val combined = MutableStateFlow<OutboxBacklog?>(OutboxBacklog.Empty)
-  // The last combined result the scheduler took, so it hears each change once. A call that threw
-  // took nothing, so the next report makes it again.
-  private val told = AtomicReference<OutboxBacklog?>(null)
-  // One publisher at a time, so the scheduler hears changes in order. A report made while one
-  // publishes sets dirty, and the publisher then runs again.
-  private val publishing = AtomicBoolean(false)
+  // What the running outboxes reported. The backlog flow reads it directly, so a report shows there
+  // once the call that made it returns, whatever other outboxes and the scheduler do meanwhile.
+  private val reported = MutableStateFlow(ReportedBacklogs())
+  // ReportedBacklogs.changes at the last result the scheduler took, so it hears each change once. A
+  // call that threw took nothing, so the next report makes it again.
+  private val told = AtomicInt(0)
+  // One thread at a time tells the scheduler, so it hears changes in order. A report made meanwhile
+  // sets dirty, and that thread then looks again.
+  private val telling = AtomicBoolean(false)
   private val dirty = AtomicBoolean(false)
 
   // The outbox's timer follows a clock that can stop while the device sleeps. So a backoff whose
@@ -117,10 +120,12 @@ internal class RealDataScopeFactory(
   // no row changes and no report comes, like while offline.
   @OptIn(ExperimentalCoroutinesApi::class)
   override val backlog: Flow<OutboxBacklog> =
-    combined
+    reported
+      .map { it.combined }
+      .distinctUntilChanged()
       .filterNotNull()
-      .transformLatest { reported ->
-        val current = reported.asOf(clock.now())
+      .transformLatest { combined ->
+        val current = combined.asOf(clock.now())
         emit(current)
         if (current is OutboxBacklog.BackingOff) {
           awaitClock(clock, current.until)
@@ -149,85 +154,54 @@ internal class RealDataScopeFactory(
    * Counts a new outbox in [scope] as running, with its backlog unknown until it first reads its
    * rows, and stops counting it when the scope completes. Returns the callback the outbox reports
    * its backlog through. A scope without a job never completes, so its outbox stays counted.
+   *
+   * Once this or the callback returns, [backlog] shows the report or a newer one.
    */
-  fun track(scope: CoroutineScope): (OutboxBacklog) -> Unit {
+  fun track(scope: CoroutineScope): (BacklogReport) -> Unit {
     val token = Any()
-    report(token, null)
-    scope.coroutineContext[Job]?.invokeOnCompletion {
-      reported.update { it.removing(token) }
-      publish()
+    val report = { latest: BacklogReport ->
+      reported.update { it.with(token, latest) }
+      tellScheduler()
     }
-    return { state -> report(token, state) }
-  }
-
-  private fun report(token: Any, state: OutboxBacklog?) {
-    reported.update { it.putting(token, state) }
-    publish()
+    report(BacklogReport(state = null, writes = 0))
+    scope.coroutineContext[Job]?.invokeOnCompletion {
+      reported.update { it.without(token) }
+      tellScheduler()
+    }
+    return report
   }
 
   /**
-   * Combines the reports into [combined] and tells the scheduler when the result changed to rows
-   * that wait. It keeps an empty result but doesn't tell it, as [OutboxScheduler] explains.
+   * Tells the scheduler when the reports changed to rows that wait. An empty result counts as told
+   * without a call, as [OutboxScheduler] explains.
    *
-   * When the scheduler throws, [onFactoryFailure] hears of it, whichever data scope's report
-   * published. The throw holds up neither the drain that reported nor the next report. A call
-   * counts as made only once it returns, so the next report makes it again, even one with the same
-   * result.
+   * When the scheduler throws, [onFactoryFailure] hears of it, whichever data scope's report made
+   * the call. The throw holds up neither the drain that reported nor the next report. A call counts
+   * as made only once it returns, so the next report makes it again, even one with the same result.
    *
-   * While an outbox hasn't read its rows, the result stays unknown, and the scheduler hears the
-   * earliest backoff the other outboxes reported, so a known deadline still gets its platform job.
+   * The backlog can empty and fill again while the scheduler runs, and a drain that saw it empty
+   * may have ended. So this compares [ReportedBacklogs.changes], and the scheduler hears of the new
+   * rows even though its last call said the same.
    */
-  private fun publish() {
+  private fun tellScheduler() {
     dirty.store(true)
-    while (dirty.load() && publishing.compareAndSet(expectedValue = false, newValue = true)) {
+    while (dirty.load() && telling.compareAndSet(expectedValue = false, newValue = true)) {
       try {
         dirty.store(false)
-        val states = reported.load().values
-        val combinedNow = combinedOf(states)
-        combined.value = combinedNow
-        // A Ready report makes the result Ready, so an unknown result has only backoffs to tell
-        val next =
-          combinedNow
-            ?: states.filterIsInstance<OutboxBacklog.BackingOff>().minByOrNull { it.until }
-        if (next != null && next != told.load()) {
+        val current = reported.value
+        if (current.changes != told.load()) {
           runCatching {
-              when (next) {
+              when (val known = current.known) {
                 OutboxBacklog.Empty -> Unit
-                is OutboxBacklog.Waiting -> scheduler.rowsWaiting(next)
+                is OutboxBacklog.Waiting -> scheduler.rowsWaiting(known)
               }
-              told.store(next)
+              told.store(current.changes)
             }
             .onFailure(onFactoryFailure)
         }
       } finally {
-        publishing.store(false)
+        telling.store(false)
       }
-    }
-  }
-
-  /**
-   * Combines the running outboxes' backlogs: Ready if any outbox is ready, otherwise null if any
-   * outbox hasn't read its rows yet, otherwise BackingOff with the earliest deadline, otherwise
-   * Empty.
-   */
-  private fun combinedOf(states: Collection<OutboxBacklog?>): OutboxBacklog? {
-    var unknown = false
-    var earliest: Instant? = null
-    for (state in states) {
-      when (state) {
-        OutboxBacklog.Ready -> return OutboxBacklog.Ready
-        null -> unknown = true
-        is OutboxBacklog.BackingOff ->
-          if (earliest == null || state.until < earliest) {
-            earliest = state.until
-          }
-        OutboxBacklog.Empty -> Unit
-      }
-    }
-    return when {
-      unknown -> null
-      earliest != null -> OutboxBacklog.BackingOff(earliest)
-      else -> OutboxBacklog.Empty
     }
   }
 
@@ -259,6 +233,80 @@ internal class RealDataScopeFactory(
     return {
       onScopeEnd?.dispose()
       release()
+    }
+  }
+}
+
+/**
+ * The last report of each running outbox and what they add up to, as one value that each report
+ * replaces, so no reader sees a result that lags its reports.
+ */
+private class ReportedBacklogs(
+  private val byOutbox: PersistentMap<Any, BacklogReport> = persistentHashMapOf(),
+  /** The combined backlog, null while a running outbox hasn't read its rows yet. */
+  val combined: OutboxBacklog? = OutboxBacklog.Empty,
+  /**
+   * What the scheduler should know. That's [combined], and while it's unknown, the earliest backoff
+   * the other outboxes reported, so a known deadline still gets its platform job. With neither, no
+   * known row waits, so it's Empty, and a row that waits later counts as a change.
+   */
+  val known: OutboxBacklog = OutboxBacklog.Empty,
+  /** Counts the changes of [known]. */
+  val changes: Int = 0,
+) {
+  /** With [report] from [outbox], or this when the outbox already made a newer one. */
+  fun with(outbox: Any, report: BacklogReport): ReportedBacklogs {
+    val last = byOutbox[outbox]
+    return if (last == null || report.replaces(last)) {
+      next(byOutbox.putting(outbox, report))
+    } else {
+      this
+    }
+  }
+
+  /** Without [outbox], which no longer runs. */
+  fun without(outbox: Any): ReportedBacklogs = next(byOutbox.removing(outbox))
+
+  private fun next(reports: PersistentMap<Any, BacklogReport>): ReportedBacklogs {
+    val states = reports.values.map { it.state }
+    val nextCombined = combinedOf(states)
+    // A Ready report makes the result Ready, so an unknown result has only backoffs to tell
+    val nextKnown =
+      nextCombined
+        ?: states.filterIsInstance<OutboxBacklog.BackingOff>().minByOrNull { it.until }
+        ?: OutboxBacklog.Empty
+    val nextChanges =
+      if (nextKnown == known) {
+        changes
+      } else {
+        changes + 1
+      }
+    return ReportedBacklogs(reports, nextCombined, nextKnown, nextChanges)
+  }
+
+  /**
+   * Combines the running outboxes' backlogs: Ready if any outbox is ready, otherwise null if any
+   * outbox hasn't read its rows yet, otherwise BackingOff with the earliest deadline, otherwise
+   * Empty.
+   */
+  private fun combinedOf(states: Collection<OutboxBacklog?>): OutboxBacklog? {
+    var unknown = false
+    var earliest: Instant? = null
+    for (state in states) {
+      when (state) {
+        OutboxBacklog.Ready -> return OutboxBacklog.Ready
+        null -> unknown = true
+        is OutboxBacklog.BackingOff ->
+          if (earliest == null || state.until < earliest) {
+            earliest = state.until
+          }
+        OutboxBacklog.Empty -> Unit
+      }
+    }
+    return when {
+      unknown -> null
+      earliest != null -> OutboxBacklog.BackingOff(earliest)
+      else -> OutboxBacklog.Empty
     }
   }
 }

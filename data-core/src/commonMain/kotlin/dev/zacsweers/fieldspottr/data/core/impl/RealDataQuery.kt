@@ -110,8 +110,8 @@ internal class RealDataQuery<T>(
   private val group: RealQueryGroup? = null,
 ) : DataQuery<T> {
   private val optimistic = store as? OptimisticView<T>
-  private val actions =
-    RealActionRunner(scope, events, group, onReleasedFailure = onFailure, onFailure = ::report)
+  // Commands report to onFailure. Only fetchOnce names another handler, for a fetch that failed.
+  private val actions = RealActionRunner(scope, events, group, onFailure = onFailure)
   // Private, so only this query's commands chain on it
   private val key = Any()
   private val ordering = Ordering.Keyed(key)
@@ -125,9 +125,6 @@ internal class RealDataQuery<T>(
   private val lastInvalidation = AtomicInt(0)
   // The start ticket of the newest fetch that wrote. Only moves forward.
   private val lastWrite = AtomicInt(0)
-  // The failure of the save whose command is settling, for report(). Only a save on this query's
-  // key sets it, and the runner reports before the next command on the key starts.
-  @Volatile private var failedSave: Throwable? = null
   // The settlement of the newest save that reached its follow-up. Only a save's command reads and
   // writes it, while it holds this query's key.
   @Volatile private var newestFollowUp: Job? = null
@@ -630,7 +627,6 @@ internal class RealDataQuery<T>(
         setStatus(status.value)
       }
       if (currentCoroutineContext().isActive) {
-        failedSave = t
         runCatchingCancellable { markStale { store.invalidate() } }.onFailure(onFailure)
       }
       throw t
@@ -644,8 +640,8 @@ internal class RealDataQuery<T>(
    * later fetches and saves never wait for a follow-up. It goes on once the save ahead has settled.
    *
    * When the follow-up fails, this wraps the failure in [AfterSaveException]. It goes to
-   * [onFailure] without [report], since the save itself succeeded. A follow-up that cancels itself
-   * cancels the command.
+   * [onFailure], as every failure of a save does. A follow-up that cancels itself cancels the
+   * command.
    */
   private suspend fun runAfterSave(afterSave: suspend () -> Unit) {
     val command = currentCommand()
@@ -853,6 +849,10 @@ internal class RealDataQuery<T>(
    * before it writes or reports an error, so a takeover can discard its result. Only automatic
    * fetches record a retry delay. Every success clears it.
    *
+   * A fetch that fails names [onFetchFailure] as its command's handler. Two commands can throw one
+   * exception instance, like when a store and a fetch share a client, so neither the instance nor
+   * [status] tells whose failure it is.
+   *
    * A fetch that started before the newest invalidate() call writes its value with the invalidated
    * flag set, as [DataQuery.invalidate] promises. The fetch decides the flag just before the write,
    * so a call after that leaves the mark to the invalidation's own turn, which is next on this key.
@@ -937,7 +937,8 @@ internal class RealDataQuery<T>(
           throw policyError
         }
       }
-      // The handle settles Failed and the failure reporter hears it
+      // The handle settles Failed and onFetchFailure hears it
+      currentCommand().failureHandler = onFetchFailure
       throw t
     }
   }
@@ -984,23 +985,6 @@ internal class RealDataQuery<T>(
     lastWrite.update { maxOf(it, answer.started) }
     staleMark.fetchWritten(answer.markToken, answer.fetchedAt, clock.now())
     holdOff.succeeded(clock.now())
-  }
-
-  /**
-   * Sends a failed command's [cause] to [onFetchFailure] when a fetch threw it, and to [onFailure]
-   * otherwise. A failed fetch sets [status] to its failure before its command settles, and no other
-   * command on this query's key starts before then, so the status still names it when the runner
-   * reports. A failed save keeps the status it found, which can name the same instance, so
-   * [failedSave] tells the two apart.
-   */
-  private fun report(cause: Throwable) {
-    val save = failedSave
-    failedSave = null
-    when {
-      save === cause -> onFailure(cause)
-      (status.value as? FetchStatus.Failed)?.cause === cause -> onFetchFailure(cause)
-      else -> onFailure(cause)
-    }
   }
 
   /**

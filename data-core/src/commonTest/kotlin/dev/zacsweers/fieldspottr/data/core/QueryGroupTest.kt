@@ -1250,6 +1250,30 @@ class QueryGroupTest {
   }
 
   @Test
+  fun `a failed save and its failed marks go to the action handler`() = runTest {
+    setUp()
+    val offline = WriteFailure()
+    val store =
+      object : QueryStore<Counted> by QueryStore.inMemory<Counted>() {
+        override suspend fun invalidate() {
+          throw offline
+        }
+      }
+    fetch.respond = { throw offline }
+    val schools = schools(store)
+    schools.refresh()
+    runCurrent()
+    assertThat(data.fetchFailures.take()).containsExactly(offline)
+
+    val save = schools.save { throw offline }
+    runCurrent()
+    save.assertFailed<WriteFailure>()
+    data.fetchFailures.assertNone()
+    // The save's own mark, the save, and the mark that the group asks each query for
+    assertThat(data.actionFailures.take()).containsExactly(offline, offline, offline)
+  }
+
+  @Test
   fun `a save that cancels itself marks nothing`() = runTest {
     val fixture = staleFixture()
     val save =

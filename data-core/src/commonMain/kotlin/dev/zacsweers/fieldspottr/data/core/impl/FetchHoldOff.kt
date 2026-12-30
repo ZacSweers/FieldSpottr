@@ -53,17 +53,20 @@ internal class HoldOffWindow(val length: Duration, val keep: Duration)
  * when the window ends. The next collector or reconnect does.
  *
  * When the policy declines a failure, the record holds off until a success clears it. A spent
- * record, as [HoldOff.isSpent] describes, counts as cleared, and subclasses drop such records when
- * they read or write.
+ * record, as [HoldOff.isSpent] describes, counts as cleared, and subclasses drop such records in
+ * [load] and [store].
  *
- * A query writes the record only from commands on its own key, so one call at a time. It also reads
- * the record once when it's built, for its first status, which a keyed set's records allow from any
- * thread. Subclasses decide where the record lives, like a keyed set's map that outlives each key's
- * query.
+ * A query calls those two only from commands on its own key, so one call at a time. It also reads
+ * the record once when it's built, for its first status. In a keyed set that read can run beside
+ * the commands of another query for the key, so it goes through [peek], which changes nothing.
+ * Subclasses decide where the record lives, like a keyed set's map that outlives each key's query.
  */
 internal abstract class FetchHoldOff {
-  /** The record that isn't spent at [now], or null. */
+  /** The record that isn't spent at [now], or null. Drops a spent one. */
   protected abstract fun load(now: Instant): HoldOff?
+
+  /** The record, spent or not, or null. Drops nothing, so any thread may call it at any time. */
+  protected abstract fun peek(): HoldOff?
 
   /** Replaces the record with [next], or clears it when null. */
   protected abstract fun store(next: HoldOff?, now: Instant)
@@ -85,11 +88,15 @@ internal abstract class FetchHoldOff {
   /**
    * The last failure the record counted, while the record still holds back the fetches the query
    * starts on its own at [now], as [holdsOff] decides. Null once nothing holds them back, since the
-   * next check fetches then and shows its own outcome. It loads the record once, so the decision
+   * next check fetches then and shows its own outcome. It reads the record once, so the decision
    * and the cause come from one record, even when another key's eviction drops it in a keyed set.
+   *
+   * This leaves a spent record in place. A caller that builds a keyed query can lose the race for
+   * the key, and the winner can record a failure after the loser read [now]. The clock then looks
+   * set back to the loser, and dropping the record would end the winner's hold-off.
    */
   fun heldFailure(now: Instant, online: Boolean): Throwable? =
-    load(now)?.takeIf { it.holds(now, online) }?.cause
+    peek()?.takeIf { !it.isSpent(now) && it.holds(now, online) }?.cause
 
   /**
    * Whether this record makes a fetch the query starts on its own wait, as [holdsOff] describes.
@@ -202,6 +209,8 @@ private class InMemoryHoldOff : FetchHoldOff() {
     }
     return record
   }
+
+  override fun peek(): HoldOff? = current.load()
 
   override fun store(next: HoldOff?, now: Instant) {
     current.store(next)
