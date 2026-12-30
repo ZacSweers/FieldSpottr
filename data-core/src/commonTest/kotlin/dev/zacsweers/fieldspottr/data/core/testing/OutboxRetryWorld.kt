@@ -66,11 +66,20 @@ internal class RetryConfig(
     }
   }
 
-  override fun toString(): String =
-    "entries=${entries.joinToString(",")} maxAttempts=$maxAttempts fails=$fails " +
+  /** The bounds in the words `OutboxRetriesGraph.lean` prints a world's header in. */
+  override fun toString(): String {
+    val cap =
+      if (maxDelay.isInfinite()) {
+        "-"
+      } else {
+        "${maxDelay.inWholeSeconds}"
+      }
+    return "entries=${entries.joinToString(",")} maxAttempts=$maxAttempts " +
+      "delay=${delay.inWholeSeconds} maxDelay=$cap tick=${tick.inWholeSeconds} fails=$fails " +
       "rejects=$rejects drops=$drops offlineFails=$offlineFails retriesOfWaits=$retriesOfWaits " +
       "retriesOfFailed=$retriesOfFailed discards=$discards discardsInFlight=$discardsInFlight " +
       "online=$online"
+  }
 }
 
 /** What the world's server throws for a send that fails for now. */
@@ -721,10 +730,15 @@ internal class OutboxRetryWorld(
     }
 
   /**
-   * What a caller can see: the seconds since the start, the network, the backlog, then for each
-   * entry its place in `Outbox.entries` (`-` when it isn't there, `q` queued, `s` sending, `f`
-   * failed) with its attempts and the second its `retryAt` falls on, the requests the server got
-   * and took, the apply and revert calls, and the state of each of its handles.
+   * What a caller can see, in the words the Lean model's `observe` uses: the seconds since the
+   * start, the network and the backlog, then for each entry its row in `Outbox.entries` (`-` when
+   * it isn't listed, `q` queued, `s` sending, `f` failed) with its failed sends and the second a
+   * backoff that still runs ends, the requests the server got and took, the apply and revert calls,
+   * and the state of each of its handles.
+   *
+   * A `?` stands for something the docs don't say: the reverts of a superseded entry, and a handle
+   * from before a `retry` that ended a wait. The row's `retryAt` is left out during a send and once
+   * its time has passed, for the same reason.
    */
   fun observe(): String = "t=${(now() - START).inWholeSeconds} ${state()}"
 
@@ -756,18 +770,33 @@ internal class OutboxRetryWorld(
           when (row.status) {
             OutboxStatus.Queued -> 'q'
             OutboxStatus.Sending -> 's'
-            else -> 'f'
+            is OutboxStatus.Failed -> 'f'
+            else -> 'x'
           }
         )
         append(row.attempts)
-        row.retryAt?.let { append('@').append((it - START).inWholeSeconds) }
+        val until = row.retryAt
+        if (row.status == OutboxStatus.Queued && until != null && until > now()) {
+          append('@').append((until - START).inWholeSeconds)
+        }
       }
       append(" r").append(requests[entry]).append('/').append(delivered[entry])
-      append(" a").append(applied[entry]).append('/').append(reverted[entry])
-      append(' ')
+      append(" a").append(applied[entry]).append('/')
+      if (superseded[entry]) {
+        append('?')
+      } else {
+        append(reverted[entry])
+      }
+      append(" h")
       for (handle in followed) {
         if (handle.entry == entry) {
-          append(letter(handle.handle.state.value))
+          append(
+            if (handle.expect == Expect.Unknown) {
+              '?'
+            } else {
+              letter(handle.handle.state.value)
+            }
+          )
         }
       }
     }

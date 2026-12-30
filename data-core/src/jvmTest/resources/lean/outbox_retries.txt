@@ -1,0 +1,1564 @@
+world || one entry that fails twice with two network drops || entries=0k maxAttempts=3 delay=10 maxDelay=- tick=10 fails=2 rejects=0 drops=2 offlineFails=0 retriesOfWaits=0 retriesOfFailed=0 discards=0 discardsInFlight=0 online=true
+state || 0 || ! || t=0 up empty e0=- r0/0 a0/0 h || enqueue0>1,drop>2
+state || 1 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps || accept0>3,fail0>4,drop>5
+state || 2 || ! || t=0 down empty e0=- r0/0 a0/0 h || enqueue0>6,reconnect>7
+state || 3 || ! || t=0 up empty e0=- r1/1 a1/0 hss || drop>8
+state || 4 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps || tick>9,drop>10
+state || 5 || ! || t=0 down ready e0=s0 r1/0 a1/0 hps || accept0>8,reconnect>11
+state || 6 || ! || t=0 down ready e0=q0 r0/0 a1/0 hps || reconnect>11
+state || 7 || ! || t=0 up empty e0=- r0/0 a0/0 h || enqueue0>11,drop>12
+state || 8 || ! || t=0 down empty e0=- r1/1 a1/0 hss || reconnect>13
+state || 9 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps || accept0>14,fail0>15,drop>16
+state || 10 || ! || t=0 down wait@10 e0=q1@10 r1/0 a1/0 hps || tick>17,reconnect>18
+state || 11 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps || accept0>13,fail0>18,drop>19
+state || 12 || ! || t=0 down empty e0=- r0/0 a0/0 h || enqueue0>20,reconnect>21
+state || 13 || ! || t=0 up empty e0=- r1/1 a1/0 hss || drop>22
+state || 14 || ! || t=10 up empty e0=- r2/1 a1/0 hss || drop>23
+state || 15 || ! || t=10 up wait@20 e0=q2@20 r2/0 a1/0 hps || tick>24,drop>25
+state || 16 || ! || t=10 down ready e0=s1 r2/0 a1/0 hps || accept0>23,reconnect>26
+state || 17 || ! || t=10 down ready e0=q1 r1/0 a1/0 hps || reconnect>26
+state || 18 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps || tick>26,drop>27
+state || 19 || ! || t=0 down ready e0=s0 r1/0 a1/0 hps || accept0>22,reconnect>28
+state || 20 || ! || t=0 down ready e0=q0 r0/0 a1/0 hps || reconnect>28
+state || 21 || ! || t=0 up empty e0=- r0/0 a0/0 h || enqueue0>28
+state || 22 || ! || t=0 down empty e0=- r1/1 a1/0 hss || reconnect>29
+state || 23 || ! || t=10 down empty e0=- r2/1 a1/0 hss || reconnect>30
+state || 24 || ! || t=20 up ready e0=s2 r3/0 a1/0 hps || accept0>31,drop>32
+state || 25 || ! || t=10 down wait@20 e0=q2@20 r2/0 a1/0 hps || tick>33,reconnect>34
+state || 26 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps || accept0>30,fail0>34,drop>35
+state || 27 || ! || t=0 down wait@10 e0=q1@10 r1/0 a1/0 hps || tick>36,reconnect>37
+state || 28 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps || accept0>29,fail0>37
+state || 29 || ! || t=0 up empty e0=- r1/1 a1/0 hss || -
+state || 30 || ! || t=10 up empty e0=- r2/1 a1/0 hss || drop>38
+state || 31 || ! || t=20 up empty e0=- r3/1 a1/0 hss || drop>39
+state || 32 || ! || t=20 down ready e0=s2 r3/0 a1/0 hps || accept0>39,reconnect>40
+state || 33 || ! || t=20 down ready e0=q2 r2/0 a1/0 hps || reconnect>40
+state || 34 || ! || t=10 up wait@20 e0=q2@20 r2/0 a1/0 hps || tick>40,drop>41
+state || 35 || ! || t=10 down ready e0=s1 r2/0 a1/0 hps || accept0>38,reconnect>42
+state || 36 || ! || t=10 down ready e0=q1 r1/0 a1/0 hps || reconnect>42
+state || 37 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps || tick>42
+state || 38 || ! || t=10 down empty e0=- r2/1 a1/0 hss || reconnect>43
+state || 39 || ! || t=20 down empty e0=- r3/1 a1/0 hss || reconnect>44
+state || 40 || ! || t=20 up ready e0=s2 r3/0 a1/0 hps || accept0>44,drop>45
+state || 41 || ! || t=10 down wait@20 e0=q2@20 r2/0 a1/0 hps || tick>46,reconnect>47
+state || 42 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps || accept0>43,fail0>47
+state || 43 || ! || t=10 up empty e0=- r2/1 a1/0 hss || -
+state || 44 || ! || t=20 up empty e0=- r3/1 a1/0 hss || drop>48
+state || 45 || ! || t=20 down ready e0=s2 r3/0 a1/0 hps || accept0>48,reconnect>49
+state || 46 || ! || t=20 down ready e0=q2 r2/0 a1/0 hps || reconnect>49
+state || 47 || ! || t=10 up wait@20 e0=q2@20 r2/0 a1/0 hps || tick>49
+state || 48 || ! || t=20 down empty e0=- r3/1 a1/0 hss || reconnect>50
+state || 49 || ! || t=20 up ready e0=s2 r3/0 a1/0 hps || accept0>50
+state || 50 || ! || t=20 up empty e0=- r3/1 a1/0 hss || -
+world || one entry that runs out of attempts or is rejected || entries=0k maxAttempts=2 delay=10 maxDelay=- tick=10 fails=2 rejects=1 drops=0 offlineFails=0 retriesOfWaits=0 retriesOfFailed=0 discards=0 discardsInFlight=0 online=true
+state || 0 || ! || t=0 up empty e0=- r0/0 a0/0 h || enqueue0>1
+state || 1 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps || accept0>2,fail0>3,reject0>4
+state || 2 || ! || t=0 up empty e0=- r1/1 a1/0 hss || -
+state || 3 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps || tick>5
+state || 4 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs || -
+state || 5 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps || accept0>6,fail0>7,reject0>7
+state || 6 || ! || t=10 up empty e0=- r2/1 a1/0 hss || -
+state || 7 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfs || -
+world || two entries on one line with a backoff, a failed entry and a network drop || entries=0k,0k maxAttempts=2 delay=10 maxDelay=- tick=10 fails=2 rejects=1 drops=1 offlineFails=0 retriesOfWaits=0 retriesOfFailed=0 discards=0 discardsInFlight=0 online=true
+state || 0 || ! || t=0 up empty e0=- r0/0 a0/0 h e1=- r0/0 a0/0 h || enqueue0>1,drop>2
+state || 1 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>3,fail0>4,reject0>5,enqueue1>6,drop>7
+state || 2 || ! || t=0 down empty e0=- r0/0 a0/0 h e1=- r0/0 a0/0 h || enqueue0>8,reconnect>9
+state || 3 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>10,drop>11
+state || 4 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=- r0/0 a0/0 h || enqueue1>12,tick>13,drop>14
+state || 5 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r0/0 a0/0 h || enqueue1>15,drop>16
+state || 6 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>10,fail0>12,reject0>15,drop>17
+state || 7 || ! || t=0 down ready e0=s0 r1/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>11,enqueue1>17,reconnect>18
+state || 8 || ! || t=0 down ready e0=q0 r0/0 a1/0 hps e1=- r0/0 a0/0 h || enqueue1>19,reconnect>18
+state || 9 || ! || t=0 up empty e0=- r0/0 a0/0 h e1=- r0/0 a0/0 h || enqueue0>18
+state || 10 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>20,fail1>21,reject1>22,drop>23
+state || 11 || ! || t=0 down empty e0=- r1/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>24,reconnect>25
+state || 12 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || tick>26,drop>27
+state || 13 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>28,fail0>29,reject0>30,enqueue1>26,drop>31
+state || 14 || ! || t=0 down wait@10 e0=q1@10 r1/0 a1/0 hps e1=- r0/0 a0/0 h || enqueue1>27,tick>32,reconnect>33
+state || 15 || ! || t=0 up ready e0=f1 r1/0 a1/1 hfs e1=s0 r1/0 a1/0 hps || accept1>34,fail1>35,drop>36
+state || 16 || ! || t=0 down empty e0=f1 r1/0 a1/1 hfs e1=- r0/0 a0/0 h || enqueue1>37,reconnect>38
+state || 17 || ! || t=0 down ready e0=s0 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>24,reconnect>39
+state || 18 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>25,fail0>33,reject0>38,enqueue1>39
+state || 19 || ! || t=0 down ready e0=q0 r0/0 a1/0 hps e1=q0 r0/0 a1/0 hps || reconnect>39
+state || 20 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss || drop>40
+state || 21 || ! || t=0 up wait@10 e0=- r1/1 a1/0 hss e1=q1@10 r1/0 a1/0 hps || tick>41,drop>42
+state || 22 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=f1 r1/0 a1/1 hfs || drop>43
+state || 23 || ! || t=0 down ready e0=- r1/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>40,reconnect>44
+state || 24 || ! || t=0 down ready e0=- r1/1 a1/0 hss e1=q0 r0/0 a1/0 hps || reconnect>44
+state || 25 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>44
+state || 26 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>45,fail0>46,reject0>47,drop>48
+state || 27 || ! || t=0 down wait@10 e0=q1@10 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || tick>49,reconnect>50
+state || 28 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>45,drop>51
+state || 29 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfs e1=- r0/0 a0/0 h || enqueue1>46,drop>52
+state || 30 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfs e1=- r0/0 a0/0 h || enqueue1>47,drop>53
+state || 31 || ! || t=10 down ready e0=s1 r2/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>51,enqueue1>48,reconnect>54
+state || 32 || ! || t=10 down ready e0=q1 r1/0 a1/0 hps e1=- r0/0 a0/0 h || enqueue1>49,reconnect>54
+state || 33 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=- r0/0 a0/0 h || enqueue1>50,tick>54
+state || 34 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r1/1 a1/0 hss || drop>55
+state || 35 || ! || t=0 up wait@10 e0=f1 r1/0 a1/1 hfs e1=q1@10 r1/0 a1/0 hps || tick>56,drop>57
+state || 36 || ! || t=0 down ready e0=f1 r1/0 a1/1 hfs e1=s0 r1/0 a1/0 hps || accept1>55,reconnect>58
+state || 37 || ! || t=0 down ready e0=f1 r1/0 a1/1 hfs e1=q0 r0/0 a1/0 hps || reconnect>58
+state || 38 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r0/0 a0/0 h || enqueue1>58
+state || 39 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>44,fail0>50,reject0>58
+state || 40 || ! || t=0 down empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss || reconnect>59
+state || 41 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=s1 r2/0 a1/0 hps || accept1>60,fail1>61,reject1>61,drop>62
+state || 42 || ! || t=0 down wait@10 e0=- r1/1 a1/0 hss e1=q1@10 r1/0 a1/0 hps || tick>63,reconnect>64
+state || 43 || ! || t=0 down empty e0=- r1/1 a1/0 hss e1=f1 r1/0 a1/1 hfs || reconnect>65
+state || 44 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>59,fail1>64,reject1>65
+state || 45 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>66,fail1>67,reject1>68,drop>69
+state || 46 || ! || t=10 up ready e0=f2 r2/0 a1/1 hfs e1=s0 r1/0 a1/0 hps || accept1>70,reject1>71,drop>72
+state || 47 || ! || t=10 up ready e0=f2 r2/0 a1/1 hfs e1=s0 r1/0 a1/0 hps || accept1>70,fail1>73,drop>74
+state || 48 || ! || t=10 down ready e0=s1 r2/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>75,reconnect>76
+state || 49 || ! || t=10 down ready e0=q1 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || reconnect>76
+state || 50 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || tick>76
+state || 51 || ! || t=10 down empty e0=- r2/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>75,reconnect>77
+state || 52 || ! || t=10 down empty e0=f2 r2/0 a1/1 hfs e1=- r0/0 a0/0 h || enqueue1>78,reconnect>79
+state || 53 || ! || t=10 down empty e0=f2 r2/0 a1/1 hfs e1=- r0/0 a0/0 h || enqueue1>80,reconnect>81
+state || 54 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>77,fail0>79,reject0>81,enqueue1>76
+state || 55 || ! || t=0 down empty e0=f1 r1/0 a1/1 hfs e1=- r1/1 a1/0 hss || reconnect>82
+state || 56 || ! || t=10 up ready e0=f1 r1/0 a1/1 hfs e1=s1 r2/0 a1/0 hps || accept1>83,fail1>84,drop>85
+state || 57 || ! || t=0 down wait@10 e0=f1 r1/0 a1/1 hfs e1=q1@10 r1/0 a1/0 hps || tick>86,reconnect>87
+state || 58 || ! || t=0 up ready e0=f1 r1/0 a1/1 hfs e1=s0 r1/0 a1/0 hps || accept1>82,fail1>87
+state || 59 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss || -
+state || 60 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 hss || drop>88
+state || 61 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=f2 r2/0 a1/1 hfs || drop>89
+state || 62 || ! || t=10 down ready e0=- r1/1 a1/0 hss e1=s1 r2/0 a1/0 hps || accept1>88,reconnect>90
+state || 63 || ! || t=10 down ready e0=- r1/1 a1/0 hss e1=q1 r1/0 a1/0 hps || reconnect>90
+state || 64 || ! || t=0 up wait@10 e0=- r1/1 a1/0 hss e1=q1@10 r1/0 a1/0 hps || tick>90
+state || 65 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=f1 r1/0 a1/1 hfs || -
+state || 66 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r1/1 a1/0 hss || drop>91
+state || 67 || ! || t=10 up wait@20 e0=- r2/1 a1/0 hss e1=q1@20 r1/0 a1/0 hps || tick>92,drop>93
+state || 68 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=f1 r1/0 a1/1 hfs || drop>94
+state || 69 || ! || t=10 down ready e0=- r2/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>91,reconnect>95
+state || 70 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfs e1=- r1/1 a1/0 hss || drop>96
+state || 71 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfs e1=f1 r1/0 a1/1 hfs || drop>97
+state || 72 || ! || t=10 down ready e0=f2 r2/0 a1/1 hfs e1=s0 r1/0 a1/0 hps || accept1>96,reconnect>98
+state || 73 || ! || t=10 up wait@20 e0=f2 r2/0 a1/1 hfs e1=q1@20 r1/0 a1/0 hps || tick>99,drop>100
+state || 74 || ! || t=10 down ready e0=f2 r2/0 a1/1 hfs e1=s0 r1/0 a1/0 hps || accept1>96,reconnect>101
+state || 75 || ! || t=10 down ready e0=- r2/1 a1/0 hss e1=q0 r0/0 a1/0 hps || reconnect>95
+state || 76 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>95,fail0>98,reject0>101
+state || 77 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>95
+state || 78 || ! || t=10 down ready e0=f2 r2/0 a1/1 hfs e1=q0 r0/0 a1/0 hps || reconnect>98
+state || 79 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfs e1=- r0/0 a0/0 h || enqueue1>98
+state || 80 || ! || t=10 down ready e0=f2 r2/0 a1/1 hfs e1=q0 r0/0 a1/0 hps || reconnect>101
+state || 81 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfs e1=- r0/0 a0/0 h || enqueue1>101
+state || 82 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r1/1 a1/0 hss || -
+state || 83 || ! || t=10 up empty e0=f1 r1/0 a1/1 hfs e1=- r2/1 a1/0 hss || drop>102
+state || 84 || ! || t=10 up empty e0=f1 r1/0 a1/1 hfs e1=f2 r2/0 a1/1 hfs || drop>103
+state || 85 || ! || t=10 down ready e0=f1 r1/0 a1/1 hfs e1=s1 r2/0 a1/0 hps || accept1>102,reconnect>104
+state || 86 || ! || t=10 down ready e0=f1 r1/0 a1/1 hfs e1=q1 r1/0 a1/0 hps || reconnect>104
+state || 87 || ! || t=0 up wait@10 e0=f1 r1/0 a1/1 hfs e1=q1@10 r1/0 a1/0 hps || tick>104
+state || 88 || ! || t=10 down empty e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 hss || reconnect>105
+state || 89 || ! || t=10 down empty e0=- r1/1 a1/0 hss e1=f2 r2/0 a1/1 hfs || reconnect>106
+state || 90 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=s1 r2/0 a1/0 hps || accept1>105,fail1>106,reject1>106
+state || 91 || ! || t=10 down empty e0=- r2/1 a1/0 hss e1=- r1/1 a1/0 hss || reconnect>107
+state || 92 || ! || t=20 up ready e0=- r2/1 a1/0 hss e1=s1 r2/0 a1/0 hps || accept1>108,reject1>109,drop>110
+state || 93 || ! || t=10 down wait@20 e0=- r2/1 a1/0 hss e1=q1@20 r1/0 a1/0 hps || tick>111,reconnect>112
+state || 94 || ! || t=10 down empty e0=- r2/1 a1/0 hss e1=f1 r1/0 a1/1 hfs || reconnect>113
+state || 95 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>107,fail1>112,reject1>113
+state || 96 || ! || t=10 down empty e0=f2 r2/0 a1/1 hfs e1=- r1/1 a1/0 hss || reconnect>114
+state || 97 || ! || t=10 down empty e0=f2 r2/0 a1/1 hfs e1=f1 r1/0 a1/1 hfs || reconnect>115
+state || 98 || ! || t=10 up ready e0=f2 r2/0 a1/1 hfs e1=s0 r1/0 a1/0 hps || accept1>114,reject1>115
+state || 99 || ! || t=20 up ready e0=f2 r2/0 a1/1 hfs e1=s1 r2/0 a1/0 hps || accept1>116,drop>117
+state || 100 || ! || t=10 down wait@20 e0=f2 r2/0 a1/1 hfs e1=q1@20 r1/0 a1/0 hps || tick>118,reconnect>119
+state || 101 || ! || t=10 up ready e0=f2 r2/0 a1/1 hfs e1=s0 r1/0 a1/0 hps || accept1>114,fail1>119
+state || 102 || ! || t=10 down empty e0=f1 r1/0 a1/1 hfs e1=- r2/1 a1/0 hss || reconnect>120
+state || 103 || ! || t=10 down empty e0=f1 r1/0 a1/1 hfs e1=f2 r2/0 a1/1 hfs || reconnect>121
+state || 104 || ! || t=10 up ready e0=f1 r1/0 a1/1 hfs e1=s1 r2/0 a1/0 hps || accept1>120,fail1>121
+state || 105 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 hss || -
+state || 106 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=f2 r2/0 a1/1 hfs || -
+state || 107 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r1/1 a1/0 hss || -
+state || 108 || ! || t=20 up empty e0=- r2/1 a1/0 hss e1=- r2/1 a1/0 hss || drop>122
+state || 109 || ! || t=20 up empty e0=- r2/1 a1/0 hss e1=f2 r2/0 a1/1 hfs || drop>123
+state || 110 || ! || t=20 down ready e0=- r2/1 a1/0 hss e1=s1 r2/0 a1/0 hps || accept1>122,reconnect>124
+state || 111 || ! || t=20 down ready e0=- r2/1 a1/0 hss e1=q1 r1/0 a1/0 hps || reconnect>124
+state || 112 || ! || t=10 up wait@20 e0=- r2/1 a1/0 hss e1=q1@20 r1/0 a1/0 hps || tick>124
+state || 113 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=f1 r1/0 a1/1 hfs || -
+state || 114 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfs e1=- r1/1 a1/0 hss || -
+state || 115 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfs e1=f1 r1/0 a1/1 hfs || -
+state || 116 || ! || t=20 up empty e0=f2 r2/0 a1/1 hfs e1=- r2/1 a1/0 hss || drop>125
+state || 117 || ! || t=20 down ready e0=f2 r2/0 a1/1 hfs e1=s1 r2/0 a1/0 hps || accept1>125,reconnect>126
+state || 118 || ! || t=20 down ready e0=f2 r2/0 a1/1 hfs e1=q1 r1/0 a1/0 hps || reconnect>126
+state || 119 || ! || t=10 up wait@20 e0=f2 r2/0 a1/1 hfs e1=q1@20 r1/0 a1/0 hps || tick>126
+state || 120 || ! || t=10 up empty e0=f1 r1/0 a1/1 hfs e1=- r2/1 a1/0 hss || -
+state || 121 || ! || t=10 up empty e0=f1 r1/0 a1/1 hfs e1=f2 r2/0 a1/1 hfs || -
+state || 122 || ! || t=20 down empty e0=- r2/1 a1/0 hss e1=- r2/1 a1/0 hss || reconnect>127
+state || 123 || ! || t=20 down empty e0=- r2/1 a1/0 hss e1=f2 r2/0 a1/1 hfs || reconnect>128
+state || 124 || ! || t=20 up ready e0=- r2/1 a1/0 hss e1=s1 r2/0 a1/0 hps || accept1>127,reject1>128
+state || 125 || ! || t=20 down empty e0=f2 r2/0 a1/1 hfs e1=- r2/1 a1/0 hss || reconnect>129
+state || 126 || ! || t=20 up ready e0=f2 r2/0 a1/1 hfs e1=s1 r2/0 a1/0 hps || accept1>129
+state || 127 || ! || t=20 up empty e0=- r2/1 a1/0 hss e1=- r2/1 a1/0 hss || -
+state || 128 || ! || t=20 up empty e0=- r2/1 a1/0 hss e1=f2 r2/0 a1/1 hfs || -
+state || 129 || ! || t=20 up empty e0=f2 r2/0 a1/1 hfs e1=- r2/1 a1/0 hss || -
+world || two lines that back off side by side with a short tick || entries=0k,1k maxAttempts=3 delay=10 maxDelay=- tick=5 fails=2 rejects=0 drops=0 offlineFails=0 retriesOfWaits=0 retriesOfFailed=0 discards=0 discardsInFlight=0 online=true
+state || 0 || ! || t=0 up empty e0=- r0/0 a0/0 h e1=- r0/0 a0/0 h || enqueue0>1
+state || 1 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>2,fail0>3,enqueue1>4
+state || 2 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>5
+state || 3 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=- r0/0 a0/0 h || enqueue1>6,tick>7
+state || 4 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=s0 r1/0 a1/0 hps || accept0>5,fail0>6,accept1>8,fail1>9
+state || 5 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>10,fail1>11
+state || 6 || ! || t=0 up ready e0=q1@10 r1/0 a1/0 hps e1=s0 r1/0 a1/0 hps || accept1>12,fail1>13,tick>14
+state || 7 || ! || t=5 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=- r0/0 a0/0 h || enqueue1>14,tick>15
+state || 8 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=- r1/1 a1/0 hss || accept0>10,fail0>12
+state || 9 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=q1@10 r1/0 a1/0 hps || accept0>11,fail0>13,tick>16
+state || 10 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss || -
+state || 11 || ! || t=0 up wait@10 e0=- r1/1 a1/0 hss e1=q1@10 r1/0 a1/0 hps || tick>17
+state || 12 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=- r1/1 a1/0 hss || tick>18
+state || 13 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=q1@10 r1/0 a1/0 hps || tick>19
+state || 14 || ! || t=5 up ready e0=q1@10 r1/0 a1/0 hps e1=s0 r1/0 a1/0 hps || accept1>18,fail1>20,tick>21
+state || 15 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>22,fail0>23,enqueue1>21
+state || 16 || ! || t=5 up ready e0=s0 r1/0 a1/0 hps e1=q1@10 r1/0 a1/0 hps || accept0>17,fail0>24,tick>25
+state || 17 || ! || t=5 up wait@10 e0=- r1/1 a1/0 hss e1=q1@10 r1/0 a1/0 hps || tick>26
+state || 18 || ! || t=5 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=- r1/1 a1/0 hss || tick>27
+state || 19 || ! || t=5 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=q1@10 r1/0 a1/0 hps || tick>28
+state || 20 || ! || t=5 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=q1@15 r1/0 a1/0 hps || tick>29
+state || 21 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=s0 r1/0 a1/0 hps || accept0>30,fail0>31,accept1>27,fail1>32
+state || 22 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>30
+state || 23 || ! || t=10 up wait@20 e0=q2@20 r2/0 a1/0 hps e1=- r0/0 a0/0 h || enqueue1>31,tick>33
+state || 24 || ! || t=5 up wait@10 e0=q1@15 r1/0 a1/0 hps e1=q1@10 r1/0 a1/0 hps || tick>34
+state || 25 || ! || t=10 up ready e0=s0 r1/0 a1/0 hps e1=s1 r2/0 a1/0 hps || accept0>26,fail0>35,accept1>36,fail1>37
+state || 26 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=s1 r2/0 a1/0 hps || accept1>38,fail1>39
+state || 27 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=- r1/1 a1/0 hss || accept0>40,fail0>41
+state || 28 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=s1 r2/0 a1/0 hps || accept0>42,accept1>43
+state || 29 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=q1@15 r1/0 a1/0 hps || accept0>44,tick>45
+state || 30 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>40,fail1>46
+state || 31 || ! || t=10 up ready e0=q2@20 r2/0 a1/0 hps e1=s0 r1/0 a1/0 hps || accept1>41,tick>47
+state || 32 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=q1@20 r1/0 a1/0 hps || accept0>46,tick>48
+state || 33 || ! || t=15 up wait@20 e0=q2@20 r2/0 a1/0 hps e1=- r0/0 a0/0 h || enqueue1>47,tick>49
+state || 34 || ! || t=10 up ready e0=q1@15 r1/0 a1/0 hps e1=s1 r2/0 a1/0 hps || accept1>50,tick>45
+state || 35 || ! || t=10 up ready e0=q1@20 r1/0 a1/0 hps e1=s1 r2/0 a1/0 hps || accept1>51,tick>52
+state || 36 || ! || t=10 up ready e0=s0 r1/0 a1/0 hps e1=- r2/1 a1/0 hss || accept0>38,fail0>51
+state || 37 || ! || t=10 up ready e0=s0 r1/0 a1/0 hps e1=q2@20 r2/0 a1/0 hps || accept0>39,tick>53
+state || 38 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 hss || -
+state || 39 || ! || t=10 up wait@20 e0=- r1/1 a1/0 hss e1=q2@20 r2/0 a1/0 hps || tick>54
+state || 40 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r1/1 a1/0 hss || -
+state || 41 || ! || t=10 up wait@20 e0=q2@20 r2/0 a1/0 hps e1=- r1/1 a1/0 hss || tick>55
+state || 42 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=s1 r2/0 a1/0 hps || accept1>56
+state || 43 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=- r2/1 a1/0 hss || accept0>56
+state || 44 || ! || t=10 up wait@15 e0=- r2/1 a1/0 hss e1=q1@15 r1/0 a1/0 hps || tick>57
+state || 45 || ! || t=15 up ready e0=s1 r2/0 a1/0 hps e1=s1 r2/0 a1/0 hps || accept0>57,accept1>58
+state || 46 || ! || t=10 up wait@20 e0=- r2/1 a1/0 hss e1=q1@20 r1/0 a1/0 hps || tick>59
+state || 47 || ! || t=15 up ready e0=q2@20 r2/0 a1/0 hps e1=s0 r1/0 a1/0 hps || accept1>55,tick>60
+state || 48 || ! || t=15 up ready e0=s1 r2/0 a1/0 hps e1=q1@20 r1/0 a1/0 hps || accept0>59,tick>61
+state || 49 || ! || t=20 up ready e0=s2 r3/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>62,enqueue1>60
+state || 50 || ! || t=10 up wait@15 e0=q1@15 r1/0 a1/0 hps e1=- r2/1 a1/0 hss || tick>58
+state || 51 || ! || t=10 up wait@20 e0=q1@20 r1/0 a1/0 hps e1=- r2/1 a1/0 hss || tick>63
+state || 52 || ! || t=15 up ready e0=q1@20 r1/0 a1/0 hps e1=s1 r2/0 a1/0 hps || accept1>63,tick>61
+state || 53 || ! || t=15 up ready e0=s0 r1/0 a1/0 hps e1=q2@20 r2/0 a1/0 hps || accept0>54,tick>64
+state || 54 || ! || t=15 up wait@20 e0=- r1/1 a1/0 hss e1=q2@20 r2/0 a1/0 hps || tick>65
+state || 55 || ! || t=15 up wait@20 e0=q2@20 r2/0 a1/0 hps e1=- r1/1 a1/0 hss || tick>66
+state || 56 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r2/1 a1/0 hss || -
+state || 57 || ! || t=15 up ready e0=- r2/1 a1/0 hss e1=s1 r2/0 a1/0 hps || accept1>67
+state || 58 || ! || t=15 up ready e0=s1 r2/0 a1/0 hps e1=- r2/1 a1/0 hss || accept0>67
+state || 59 || ! || t=15 up wait@20 e0=- r2/1 a1/0 hss e1=q1@20 r1/0 a1/0 hps || tick>68
+state || 60 || ! || t=20 up ready e0=s2 r3/0 a1/0 hps e1=s0 r1/0 a1/0 hps || accept0>69,accept1>66
+state || 61 || ! || t=20 up ready e0=s1 r2/0 a1/0 hps e1=s1 r2/0 a1/0 hps || accept0>68,accept1>70
+state || 62 || ! || t=20 up empty e0=- r3/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>69
+state || 63 || ! || t=15 up wait@20 e0=q1@20 r1/0 a1/0 hps e1=- r2/1 a1/0 hss || tick>70
+state || 64 || ! || t=20 up ready e0=s0 r1/0 a1/0 hps e1=s2 r3/0 a1/0 hps || accept0>65,accept1>71
+state || 65 || ! || t=20 up ready e0=- r1/1 a1/0 hss e1=s2 r3/0 a1/0 hps || accept1>72
+state || 66 || ! || t=20 up ready e0=s2 r3/0 a1/0 hps e1=- r1/1 a1/0 hss || accept0>73
+state || 67 || ! || t=15 up empty e0=- r2/1 a1/0 hss e1=- r2/1 a1/0 hss || -
+state || 68 || ! || t=20 up ready e0=- r2/1 a1/0 hss e1=s1 r2/0 a1/0 hps || accept1>74
+state || 69 || ! || t=20 up ready e0=- r3/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>73
+state || 70 || ! || t=20 up ready e0=s1 r2/0 a1/0 hps e1=- r2/1 a1/0 hss || accept0>74
+state || 71 || ! || t=20 up ready e0=s0 r1/0 a1/0 hps e1=- r3/1 a1/0 hss || accept0>72
+state || 72 || ! || t=20 up empty e0=- r1/1 a1/0 hss e1=- r3/1 a1/0 hss || -
+state || 73 || ! || t=20 up empty e0=- r3/1 a1/0 hss e1=- r1/1 a1/0 hss || -
+state || 74 || ! || t=20 up empty e0=- r2/1 a1/0 hss e1=- r2/1 a1/0 hss || -
+world || a wait that the policy's cap cuts short || entries=0k maxAttempts=3 delay=10 maxDelay=4 tick=10 fails=2 rejects=0 drops=1 offlineFails=0 retriesOfWaits=0 retriesOfFailed=0 discards=0 discardsInFlight=0 online=true
+state || 0 || ! || t=0 up empty e0=- r0/0 a0/0 h || enqueue0>1,drop>2
+state || 1 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps || accept0>3,fail0>4,drop>5
+state || 2 || ! || t=0 down empty e0=- r0/0 a0/0 h || enqueue0>6,reconnect>7
+state || 3 || ! || t=0 up empty e0=- r1/1 a1/0 hss || drop>8
+state || 4 || ! || t=0 up wait@4 e0=q1@4 r1/0 a1/0 hps || tick>9,drop>10
+state || 5 || ! || t=0 down ready e0=s0 r1/0 a1/0 hps || accept0>8,reconnect>11
+state || 6 || ! || t=0 down ready e0=q0 r0/0 a1/0 hps || reconnect>11
+state || 7 || ! || t=0 up empty e0=- r0/0 a0/0 h || enqueue0>11
+state || 8 || ! || t=0 down empty e0=- r1/1 a1/0 hss || reconnect>12
+state || 9 || ! || t=4 up ready e0=s1 r2/0 a1/0 hps || accept0>13,fail0>14,drop>15
+state || 10 || ! || t=0 down wait@4 e0=q1@4 r1/0 a1/0 hps || tick>16,reconnect>17
+state || 11 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps || accept0>12,fail0>17
+state || 12 || ! || t=0 up empty e0=- r1/1 a1/0 hss || -
+state || 13 || ! || t=4 up empty e0=- r2/1 a1/0 hss || drop>18
+state || 14 || ! || t=4 up wait@8 e0=q2@8 r2/0 a1/0 hps || tick>19,drop>20
+state || 15 || ! || t=4 down ready e0=s1 r2/0 a1/0 hps || accept0>18,reconnect>21
+state || 16 || ! || t=4 down ready e0=q1 r1/0 a1/0 hps || reconnect>21
+state || 17 || ! || t=0 up wait@4 e0=q1@4 r1/0 a1/0 hps || tick>21
+state || 18 || ! || t=4 down empty e0=- r2/1 a1/0 hss || reconnect>22
+state || 19 || ! || t=8 up ready e0=s2 r3/0 a1/0 hps || accept0>23,drop>24
+state || 20 || ! || t=4 down wait@8 e0=q2@8 r2/0 a1/0 hps || tick>25,reconnect>26
+state || 21 || ! || t=4 up ready e0=s1 r2/0 a1/0 hps || accept0>22,fail0>26
+state || 22 || ! || t=4 up empty e0=- r2/1 a1/0 hss || -
+state || 23 || ! || t=8 up empty e0=- r3/1 a1/0 hss || drop>27
+state || 24 || ! || t=8 down ready e0=s2 r3/0 a1/0 hps || accept0>27,reconnect>28
+state || 25 || ! || t=8 down ready e0=q2 r2/0 a1/0 hps || reconnect>28
+state || 26 || ! || t=4 up wait@8 e0=q2@8 r2/0 a1/0 hps || tick>28
+state || 27 || ! || t=8 down empty e0=- r3/1 a1/0 hss || reconnect>29
+state || 28 || ! || t=8 up ready e0=s2 r3/0 a1/0 hps || accept0>29
+state || 29 || ! || t=8 up empty e0=- r3/1 a1/0 hss || -
+world || two entries with retries that end a wait || entries=0k,0k maxAttempts=3 delay=10 maxDelay=- tick=10 fails=2 rejects=0 drops=1 offlineFails=0 retriesOfWaits=2 retriesOfFailed=0 discards=0 discardsInFlight=0 online=true
+state || 0 || ! || t=0 up empty e0=- r0/0 a0/0 h e1=- r0/0 a0/0 h || enqueue0>1,drop>2
+state || 1 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>3,fail0>4,enqueue1>5,drop>6
+state || 2 || ! || t=0 down empty e0=- r0/0 a0/0 h e1=- r0/0 a0/0 h || enqueue0>7,reconnect>8
+state || 3 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>9,drop>10
+state || 4 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=- r0/0 a0/0 h || retry0>11,enqueue1>12,tick>13,drop>14
+state || 5 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>9,fail0>12,drop>15
+state || 6 || ! || t=0 down ready e0=s0 r1/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>10,enqueue1>15,reconnect>16
+state || 7 || ! || t=0 down ready e0=q0 r0/0 a1/0 hps e1=- r0/0 a0/0 h || enqueue1>17,reconnect>16
+state || 8 || ! || t=0 up empty e0=- r0/0 a0/0 h e1=- r0/0 a0/0 h || enqueue0>16
+state || 9 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>18,fail1>19,drop>20
+state || 10 || ! || t=0 down empty e0=- r1/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>21,reconnect>22
+state || 11 || ! || t=0 up ready e0=s1 r2/0 a1/0 h?sp e1=- r0/0 a0/0 h || accept0>23,fail0>24,enqueue1>25,drop>26
+state || 12 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || retry0>25,tick>27,drop>28
+state || 13 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>29,fail0>30,enqueue1>27,drop>31
+state || 14 || ! || t=0 down wait@10 e0=q1@10 r1/0 a1/0 hps e1=- r0/0 a0/0 h || retry0>32,enqueue1>28,tick>33,reconnect>34
+state || 15 || ! || t=0 down ready e0=s0 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>21,reconnect>35
+state || 16 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>22,fail0>34,enqueue1>35
+state || 17 || ! || t=0 down ready e0=q0 r0/0 a1/0 hps e1=q0 r0/0 a1/0 hps || reconnect>35
+state || 18 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss || drop>36
+state || 19 || ! || t=0 up wait@10 e0=- r1/1 a1/0 hss e1=q1@10 r1/0 a1/0 hps || retry1>37,tick>38,drop>39
+state || 20 || ! || t=0 down ready e0=- r1/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>36,reconnect>40
+state || 21 || ! || t=0 down ready e0=- r1/1 a1/0 hss e1=q0 r0/0 a1/0 hps || reconnect>40
+state || 22 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>40
+state || 23 || ! || t=0 up empty e0=- r2/1 a1/0 h?ss e1=- r0/0 a0/0 h || enqueue1>41,drop>42
+state || 24 || ! || t=0 up wait@10 e0=q2@10 r2/0 a1/0 h?sp e1=- r0/0 a0/0 h || retry0>43,enqueue1>44,tick>45,drop>46
+state || 25 || ! || t=0 up ready e0=s1 r2/0 a1/0 h?sp e1=q0 r0/0 a1/0 hps || accept0>41,fail0>44,drop>47
+state || 26 || ! || t=0 down ready e0=s1 r2/0 a1/0 h?sp e1=- r0/0 a0/0 h || accept0>42,enqueue1>47,reconnect>48
+state || 27 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>49,fail0>50,drop>51
+state || 28 || ! || t=0 down wait@10 e0=q1@10 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || retry0>52,tick>53,reconnect>54
+state || 29 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>49,drop>55
+state || 30 || ! || t=10 up wait@20 e0=q2@20 r2/0 a1/0 hps e1=- r0/0 a0/0 h || retry0>45,enqueue1>50,tick>56,drop>57
+state || 31 || ! || t=10 down ready e0=s1 r2/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>55,enqueue1>51,reconnect>58
+state || 32 || ! || t=0 down ready e0=q1 r1/0 a1/0 h?sp e1=- r0/0 a0/0 h || enqueue1>52,reconnect>48
+state || 33 || ! || t=10 down ready e0=q1 r1/0 a1/0 hps e1=- r0/0 a0/0 h || enqueue1>53,reconnect>58
+state || 34 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=- r0/0 a0/0 h || retry0>48,enqueue1>54,tick>58
+state || 35 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>40,fail0>54
+state || 36 || ! || t=0 down empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss || reconnect>59
+state || 37 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=s1 r2/0 a1/0 h?sp || accept1>60,fail1>61,drop>62
+state || 38 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=s1 r2/0 a1/0 hps || accept1>63,fail1>64,drop>65
+state || 39 || ! || t=0 down wait@10 e0=- r1/1 a1/0 hss e1=q1@10 r1/0 a1/0 hps || retry1>66,tick>67,reconnect>68
+state || 40 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>59,fail1>68
+state || 41 || ! || t=0 up ready e0=- r2/1 a1/0 h?ss e1=s0 r1/0 a1/0 hps || accept1>69,fail1>70,drop>71
+state || 42 || ! || t=0 down empty e0=- r2/1 a1/0 h?ss e1=- r0/0 a0/0 h || enqueue1>72,reconnect>73
+state || 43 || ! || t=0 up ready e0=s2 r3/0 a1/0 h?s?p e1=- r0/0 a0/0 h || accept0>74,enqueue1>75,drop>76
+state || 44 || ! || t=0 up wait@10 e0=q2@10 r2/0 a1/0 h?sp e1=q0 r0/0 a1/0 hps || retry0>75,tick>77,drop>78
+state || 45 || ! || t=10 up ready e0=s2 r3/0 a1/0 h?sp e1=- r0/0 a0/0 h || accept0>79,enqueue1>77,drop>80
+state || 46 || ! || t=0 down wait@10 e0=q2@10 r2/0 a1/0 h?sp e1=- r0/0 a0/0 h || retry0>81,enqueue1>78,tick>82,reconnect>83
+state || 47 || ! || t=0 down ready e0=s1 r2/0 a1/0 h?sp e1=q0 r0/0 a1/0 hps || accept0>72,reconnect>84
+state || 48 || ! || t=0 up ready e0=s1 r2/0 a1/0 h?sp e1=- r0/0 a0/0 h || accept0>73,fail0>83,enqueue1>84
+state || 49 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>85,fail1>86,drop>87
+state || 50 || ! || t=10 up wait@20 e0=q2@20 r2/0 a1/0 hps e1=q0 r0/0 a1/0 hps || retry0>77,tick>88,drop>89
+state || 51 || ! || t=10 down ready e0=s1 r2/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>90,reconnect>91
+state || 52 || ! || t=0 down ready e0=q1 r1/0 a1/0 h?sp e1=q0 r0/0 a1/0 hps || reconnect>84
+state || 53 || ! || t=10 down ready e0=q1 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || reconnect>91
+state || 54 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || retry0>84,tick>91
+state || 55 || ! || t=10 down empty e0=- r2/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>90,reconnect>92
+state || 56 || ! || t=20 up ready e0=s2 r3/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>93,enqueue1>88,drop>94
+state || 57 || ! || t=10 down wait@20 e0=q2@20 r2/0 a1/0 hps e1=- r0/0 a0/0 h || retry0>82,enqueue1>89,tick>95,reconnect>96
+state || 58 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>92,fail0>96,enqueue1>91
+state || 59 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss || -
+state || 60 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 h?ss || drop>97
+state || 61 || ! || t=0 up wait@10 e0=- r1/1 a1/0 hss e1=q2@10 r2/0 a1/0 h?sp || retry1>98,tick>99,drop>100
+state || 62 || ! || t=0 down ready e0=- r1/1 a1/0 hss e1=s1 r2/0 a1/0 h?sp || accept1>97,reconnect>101
+state || 63 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 hss || drop>102
+state || 64 || ! || t=10 up wait@20 e0=- r1/1 a1/0 hss e1=q2@20 r2/0 a1/0 hps || retry1>99,tick>103,drop>104
+state || 65 || ! || t=10 down ready e0=- r1/1 a1/0 hss e1=s1 r2/0 a1/0 hps || accept1>102,reconnect>105
+state || 66 || ! || t=0 down ready e0=- r1/1 a1/0 hss e1=q1 r1/0 a1/0 h?sp || reconnect>101
+state || 67 || ! || t=10 down ready e0=- r1/1 a1/0 hss e1=q1 r1/0 a1/0 hps || reconnect>105
+state || 68 || ! || t=0 up wait@10 e0=- r1/1 a1/0 hss e1=q1@10 r1/0 a1/0 hps || retry1>101,tick>105
+state || 69 || ! || t=0 up empty e0=- r2/1 a1/0 h?ss e1=- r1/1 a1/0 hss || drop>106
+state || 70 || ! || t=0 up wait@10 e0=- r2/1 a1/0 h?ss e1=q1@10 r1/0 a1/0 hps || retry1>107,tick>108,drop>109
+state || 71 || ! || t=0 down ready e0=- r2/1 a1/0 h?ss e1=s0 r1/0 a1/0 hps || accept1>106,reconnect>110
+state || 72 || ! || t=0 down ready e0=- r2/1 a1/0 h?ss e1=q0 r0/0 a1/0 hps || reconnect>110
+state || 73 || ! || t=0 up empty e0=- r2/1 a1/0 h?ss e1=- r0/0 a0/0 h || enqueue1>110
+state || 74 || ! || t=0 up empty e0=- r3/1 a1/0 h?s?s e1=- r0/0 a0/0 h || enqueue1>111,drop>112
+state || 75 || ! || t=0 up ready e0=s2 r3/0 a1/0 h?s?p e1=q0 r0/0 a1/0 hps || accept0>111,drop>113
+state || 76 || ! || t=0 down ready e0=s2 r3/0 a1/0 h?s?p e1=- r0/0 a0/0 h || accept0>112,enqueue1>113,reconnect>114
+state || 77 || ! || t=10 up ready e0=s2 r3/0 a1/0 h?sp e1=q0 r0/0 a1/0 hps || accept0>115,drop>116
+state || 78 || ! || t=0 down wait@10 e0=q2@10 r2/0 a1/0 h?sp e1=q0 r0/0 a1/0 hps || retry0>117,tick>118,reconnect>119
+state || 79 || ! || t=10 up empty e0=- r3/1 a1/0 h?ss e1=- r0/0 a0/0 h || enqueue1>115,drop>120
+state || 80 || ! || t=10 down ready e0=s2 r3/0 a1/0 h?sp e1=- r0/0 a0/0 h || accept0>120,enqueue1>116,reconnect>121
+state || 81 || ! || t=0 down ready e0=q2 r2/0 a1/0 h?s?p e1=- r0/0 a0/0 h || enqueue1>117,reconnect>114
+state || 82 || ! || t=10 down ready e0=q2 r2/0 a1/0 h?sp e1=- r0/0 a0/0 h || enqueue1>118,reconnect>121
+state || 83 || ! || t=0 up wait@10 e0=q2@10 r2/0 a1/0 h?sp e1=- r0/0 a0/0 h || retry0>114,enqueue1>119,tick>121
+state || 84 || ! || t=0 up ready e0=s1 r2/0 a1/0 h?sp e1=q0 r0/0 a1/0 hps || accept0>110,fail0>119
+state || 85 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r1/1 a1/0 hss || drop>122
+state || 86 || ! || t=10 up wait@20 e0=- r2/1 a1/0 hss e1=q1@20 r1/0 a1/0 hps || retry1>123,tick>124,drop>125
+state || 87 || ! || t=10 down ready e0=- r2/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>122,reconnect>126
+state || 88 || ! || t=20 up ready e0=s2 r3/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>127,drop>128
+state || 89 || ! || t=10 down wait@20 e0=q2@20 r2/0 a1/0 hps e1=q0 r0/0 a1/0 hps || retry0>118,tick>129,reconnect>130
+state || 90 || ! || t=10 down ready e0=- r2/1 a1/0 hss e1=q0 r0/0 a1/0 hps || reconnect>126
+state || 91 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>126,fail0>130
+state || 92 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>126
+state || 93 || ! || t=20 up empty e0=- r3/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>127,drop>131
+state || 94 || ! || t=20 down ready e0=s2 r3/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>131,enqueue1>128,reconnect>132
+state || 95 || ! || t=20 down ready e0=q2 r2/0 a1/0 hps e1=- r0/0 a0/0 h || enqueue1>129,reconnect>132
+state || 96 || ! || t=10 up wait@20 e0=q2@20 r2/0 a1/0 hps e1=- r0/0 a0/0 h || retry0>121,enqueue1>130,tick>132
+state || 97 || ! || t=0 down empty e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 h?ss || reconnect>133
+state || 98 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=s2 r3/0 a1/0 h?s?p || accept1>134,drop>135
+state || 99 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=s2 r3/0 a1/0 h?sp || accept1>136,drop>137
+state || 100 || ! || t=0 down wait@10 e0=- r1/1 a1/0 hss e1=q2@10 r2/0 a1/0 h?sp || retry1>138,tick>139,reconnect>140
+state || 101 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=s1 r2/0 a1/0 h?sp || accept1>133,fail1>140
+state || 102 || ! || t=10 down empty e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 hss || reconnect>141
+state || 103 || ! || t=20 up ready e0=- r1/1 a1/0 hss e1=s2 r3/0 a1/0 hps || accept1>142,drop>143
+state || 104 || ! || t=10 down wait@20 e0=- r1/1 a1/0 hss e1=q2@20 r2/0 a1/0 hps || retry1>139,tick>144,reconnect>145
+state || 105 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=s1 r2/0 a1/0 hps || accept1>141,fail1>145
+state || 106 || ! || t=0 down empty e0=- r2/1 a1/0 h?ss e1=- r1/1 a1/0 hss || reconnect>146
+state || 107 || ! || t=0 up ready e0=- r2/1 a1/0 h?ss e1=s1 r2/0 a1/0 h?sp || accept1>147,drop>148
+state || 108 || ! || t=10 up ready e0=- r2/1 a1/0 h?ss e1=s1 r2/0 a1/0 hps || accept1>149,drop>150
+state || 109 || ! || t=0 down wait@10 e0=- r2/1 a1/0 h?ss e1=q1@10 r1/0 a1/0 hps || retry1>151,tick>152,reconnect>153
+state || 110 || ! || t=0 up ready e0=- r2/1 a1/0 h?ss e1=s0 r1/0 a1/0 hps || accept1>146,fail1>153
+state || 111 || ! || t=0 up ready e0=- r3/1 a1/0 h?s?s e1=s0 r1/0 a1/0 hps || accept1>154,drop>155
+state || 112 || ! || t=0 down empty e0=- r3/1 a1/0 h?s?s e1=- r0/0 a0/0 h || enqueue1>156,reconnect>157
+state || 113 || ! || t=0 down ready e0=s2 r3/0 a1/0 h?s?p e1=q0 r0/0 a1/0 hps || accept0>156,reconnect>158
+state || 114 || ! || t=0 up ready e0=s2 r3/0 a1/0 h?s?p e1=- r0/0 a0/0 h || accept0>157,enqueue1>158
+state || 115 || ! || t=10 up ready e0=- r3/1 a1/0 h?ss e1=s0 r1/0 a1/0 hps || accept1>159,drop>160
+state || 116 || ! || t=10 down ready e0=s2 r3/0 a1/0 h?sp e1=q0 r0/0 a1/0 hps || accept0>161,reconnect>162
+state || 117 || ! || t=0 down ready e0=q2 r2/0 a1/0 h?s?p e1=q0 r0/0 a1/0 hps || reconnect>158
+state || 118 || ! || t=10 down ready e0=q2 r2/0 a1/0 h?sp e1=q0 r0/0 a1/0 hps || reconnect>162
+state || 119 || ! || t=0 up wait@10 e0=q2@10 r2/0 a1/0 h?sp e1=q0 r0/0 a1/0 hps || retry0>158,tick>162
+state || 120 || ! || t=10 down empty e0=- r3/1 a1/0 h?ss e1=- r0/0 a0/0 h || enqueue1>161,reconnect>163
+state || 121 || ! || t=10 up ready e0=s2 r3/0 a1/0 h?sp e1=- r0/0 a0/0 h || accept0>163,enqueue1>162
+state || 122 || ! || t=10 down empty e0=- r2/1 a1/0 hss e1=- r1/1 a1/0 hss || reconnect>164
+state || 123 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=s1 r2/0 a1/0 h?sp || accept1>165,drop>166
+state || 124 || ! || t=20 up ready e0=- r2/1 a1/0 hss e1=s1 r2/0 a1/0 hps || accept1>167,drop>168
+state || 125 || ! || t=10 down wait@20 e0=- r2/1 a1/0 hss e1=q1@20 r1/0 a1/0 hps || retry1>169,tick>170,reconnect>171
+state || 126 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>164,fail1>171
+state || 127 || ! || t=20 up ready e0=- r3/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>172,drop>173
+state || 128 || ! || t=20 down ready e0=s2 r3/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>174,reconnect>175
+state || 129 || ! || t=20 down ready e0=q2 r2/0 a1/0 hps e1=q0 r0/0 a1/0 hps || reconnect>175
+state || 130 || ! || t=10 up wait@20 e0=q2@20 r2/0 a1/0 hps e1=q0 r0/0 a1/0 hps || retry0>162,tick>175
+state || 131 || ! || t=20 down empty e0=- r3/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>174,reconnect>176
+state || 132 || ! || t=20 up ready e0=s2 r3/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>176,enqueue1>175
+state || 133 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 h?ss || -
+state || 134 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r3/1 a1/0 h?s?s || drop>177
+state || 135 || ! || t=0 down ready e0=- r1/1 a1/0 hss e1=s2 r3/0 a1/0 h?s?p || accept1>177,reconnect>178
+state || 136 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r3/1 a1/0 h?ss || drop>179
+state || 137 || ! || t=10 down ready e0=- r1/1 a1/0 hss e1=s2 r3/0 a1/0 h?sp || accept1>179,reconnect>180
+state || 138 || ! || t=0 down ready e0=- r1/1 a1/0 hss e1=q2 r2/0 a1/0 h?s?p || reconnect>178
+state || 139 || ! || t=10 down ready e0=- r1/1 a1/0 hss e1=q2 r2/0 a1/0 h?sp || reconnect>180
+state || 140 || ! || t=0 up wait@10 e0=- r1/1 a1/0 hss e1=q2@10 r2/0 a1/0 h?sp || retry1>178,tick>180
+state || 141 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 hss || -
+state || 142 || ! || t=20 up empty e0=- r1/1 a1/0 hss e1=- r3/1 a1/0 hss || drop>181
+state || 143 || ! || t=20 down ready e0=- r1/1 a1/0 hss e1=s2 r3/0 a1/0 hps || accept1>181,reconnect>182
+state || 144 || ! || t=20 down ready e0=- r1/1 a1/0 hss e1=q2 r2/0 a1/0 hps || reconnect>182
+state || 145 || ! || t=10 up wait@20 e0=- r1/1 a1/0 hss e1=q2@20 r2/0 a1/0 hps || retry1>180,tick>182
+state || 146 || ! || t=0 up empty e0=- r2/1 a1/0 h?ss e1=- r1/1 a1/0 hss || -
+state || 147 || ! || t=0 up empty e0=- r2/1 a1/0 h?ss e1=- r2/1 a1/0 h?ss || drop>183
+state || 148 || ! || t=0 down ready e0=- r2/1 a1/0 h?ss e1=s1 r2/0 a1/0 h?sp || accept1>183,reconnect>184
+state || 149 || ! || t=10 up empty e0=- r2/1 a1/0 h?ss e1=- r2/1 a1/0 hss || drop>185
+state || 150 || ! || t=10 down ready e0=- r2/1 a1/0 h?ss e1=s1 r2/0 a1/0 hps || accept1>185,reconnect>186
+state || 151 || ! || t=0 down ready e0=- r2/1 a1/0 h?ss e1=q1 r1/0 a1/0 h?sp || reconnect>184
+state || 152 || ! || t=10 down ready e0=- r2/1 a1/0 h?ss e1=q1 r1/0 a1/0 hps || reconnect>186
+state || 153 || ! || t=0 up wait@10 e0=- r2/1 a1/0 h?ss e1=q1@10 r1/0 a1/0 hps || retry1>184,tick>186
+state || 154 || ! || t=0 up empty e0=- r3/1 a1/0 h?s?s e1=- r1/1 a1/0 hss || drop>187
+state || 155 || ! || t=0 down ready e0=- r3/1 a1/0 h?s?s e1=s0 r1/0 a1/0 hps || accept1>187,reconnect>188
+state || 156 || ! || t=0 down ready e0=- r3/1 a1/0 h?s?s e1=q0 r0/0 a1/0 hps || reconnect>188
+state || 157 || ! || t=0 up empty e0=- r3/1 a1/0 h?s?s e1=- r0/0 a0/0 h || enqueue1>188
+state || 158 || ! || t=0 up ready e0=s2 r3/0 a1/0 h?s?p e1=q0 r0/0 a1/0 hps || accept0>188
+state || 159 || ! || t=10 up empty e0=- r3/1 a1/0 h?ss e1=- r1/1 a1/0 hss || drop>189
+state || 160 || ! || t=10 down ready e0=- r3/1 a1/0 h?ss e1=s0 r1/0 a1/0 hps || accept1>189,reconnect>190
+state || 161 || ! || t=10 down ready e0=- r3/1 a1/0 h?ss e1=q0 r0/0 a1/0 hps || reconnect>190
+state || 162 || ! || t=10 up ready e0=s2 r3/0 a1/0 h?sp e1=q0 r0/0 a1/0 hps || accept0>190
+state || 163 || ! || t=10 up empty e0=- r3/1 a1/0 h?ss e1=- r0/0 a0/0 h || enqueue1>190
+state || 164 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r1/1 a1/0 hss || -
+state || 165 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r2/1 a1/0 h?ss || drop>191
+state || 166 || ! || t=10 down ready e0=- r2/1 a1/0 hss e1=s1 r2/0 a1/0 h?sp || accept1>191,reconnect>192
+state || 167 || ! || t=20 up empty e0=- r2/1 a1/0 hss e1=- r2/1 a1/0 hss || drop>193
+state || 168 || ! || t=20 down ready e0=- r2/1 a1/0 hss e1=s1 r2/0 a1/0 hps || accept1>193,reconnect>194
+state || 169 || ! || t=10 down ready e0=- r2/1 a1/0 hss e1=q1 r1/0 a1/0 h?sp || reconnect>192
+state || 170 || ! || t=20 down ready e0=- r2/1 a1/0 hss e1=q1 r1/0 a1/0 hps || reconnect>194
+state || 171 || ! || t=10 up wait@20 e0=- r2/1 a1/0 hss e1=q1@20 r1/0 a1/0 hps || retry1>192,tick>194
+state || 172 || ! || t=20 up empty e0=- r3/1 a1/0 hss e1=- r1/1 a1/0 hss || drop>195
+state || 173 || ! || t=20 down ready e0=- r3/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>195,reconnect>196
+state || 174 || ! || t=20 down ready e0=- r3/1 a1/0 hss e1=q0 r0/0 a1/0 hps || reconnect>196
+state || 175 || ! || t=20 up ready e0=s2 r3/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>196
+state || 176 || ! || t=20 up empty e0=- r3/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>196
+state || 177 || ! || t=0 down empty e0=- r1/1 a1/0 hss e1=- r3/1 a1/0 h?s?s || reconnect>197
+state || 178 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=s2 r3/0 a1/0 h?s?p || accept1>197
+state || 179 || ! || t=10 down empty e0=- r1/1 a1/0 hss e1=- r3/1 a1/0 h?ss || reconnect>198
+state || 180 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=s2 r3/0 a1/0 h?sp || accept1>198
+state || 181 || ! || t=20 down empty e0=- r1/1 a1/0 hss e1=- r3/1 a1/0 hss || reconnect>199
+state || 182 || ! || t=20 up ready e0=- r1/1 a1/0 hss e1=s2 r3/0 a1/0 hps || accept1>199
+state || 183 || ! || t=0 down empty e0=- r2/1 a1/0 h?ss e1=- r2/1 a1/0 h?ss || reconnect>200
+state || 184 || ! || t=0 up ready e0=- r2/1 a1/0 h?ss e1=s1 r2/0 a1/0 h?sp || accept1>200
+state || 185 || ! || t=10 down empty e0=- r2/1 a1/0 h?ss e1=- r2/1 a1/0 hss || reconnect>201
+state || 186 || ! || t=10 up ready e0=- r2/1 a1/0 h?ss e1=s1 r2/0 a1/0 hps || accept1>201
+state || 187 || ! || t=0 down empty e0=- r3/1 a1/0 h?s?s e1=- r1/1 a1/0 hss || reconnect>202
+state || 188 || ! || t=0 up ready e0=- r3/1 a1/0 h?s?s e1=s0 r1/0 a1/0 hps || accept1>202
+state || 189 || ! || t=10 down empty e0=- r3/1 a1/0 h?ss e1=- r1/1 a1/0 hss || reconnect>203
+state || 190 || ! || t=10 up ready e0=- r3/1 a1/0 h?ss e1=s0 r1/0 a1/0 hps || accept1>203
+state || 191 || ! || t=10 down empty e0=- r2/1 a1/0 hss e1=- r2/1 a1/0 h?ss || reconnect>204
+state || 192 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=s1 r2/0 a1/0 h?sp || accept1>204
+state || 193 || ! || t=20 down empty e0=- r2/1 a1/0 hss e1=- r2/1 a1/0 hss || reconnect>205
+state || 194 || ! || t=20 up ready e0=- r2/1 a1/0 hss e1=s1 r2/0 a1/0 hps || accept1>205
+state || 195 || ! || t=20 down empty e0=- r3/1 a1/0 hss e1=- r1/1 a1/0 hss || reconnect>206
+state || 196 || ! || t=20 up ready e0=- r3/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>206
+state || 197 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r3/1 a1/0 h?s?s || -
+state || 198 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r3/1 a1/0 h?ss || -
+state || 199 || ! || t=20 up empty e0=- r1/1 a1/0 hss e1=- r3/1 a1/0 hss || -
+state || 200 || ! || t=0 up empty e0=- r2/1 a1/0 h?ss e1=- r2/1 a1/0 h?ss || -
+state || 201 || ! || t=10 up empty e0=- r2/1 a1/0 h?ss e1=- r2/1 a1/0 hss || -
+state || 202 || ! || t=0 up empty e0=- r3/1 a1/0 h?s?s e1=- r1/1 a1/0 hss || -
+state || 203 || ! || t=10 up empty e0=- r3/1 a1/0 h?ss e1=- r1/1 a1/0 hss || -
+state || 204 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r2/1 a1/0 h?ss || -
+state || 205 || ! || t=20 up empty e0=- r2/1 a1/0 hss e1=- r2/1 a1/0 hss || -
+state || 206 || ! || t=20 up empty e0=- r3/1 a1/0 hss e1=- r1/1 a1/0 hss || -
+world || two entries with discards while they wait, after they failed and in flight || entries=0k,0k maxAttempts=3 delay=10 maxDelay=- tick=10 fails=1 rejects=1 drops=0 offlineFails=0 retriesOfWaits=0 retriesOfFailed=0 discards=2 discardsInFlight=1 online=true
+state || 0 || ! || t=0 up empty e0=- r0/0 a0/0 h e1=- r0/0 a0/0 h || enqueue0>1
+state || 1 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>2,fail0>3,reject0>4,discard0>5,enqueue1>6
+state || 2 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>7
+state || 3 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=- r0/0 a0/0 h || discard0>8,enqueue1>9,tick>10
+state || 4 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r0/0 a0/0 h || discard0>11,enqueue1>12
+state || 5 || ! || t=0 up ready e0=s0 r1/0 a1/0 hpsf e1=- r0/0 a0/0 h || accept0>13,fail0>14,reject0>15,enqueue1>16
+state || 6 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>7,fail0>9,reject0>12,discard0>16,discard1>17
+state || 7 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>18,fail1>19,reject1>20,discard1>21
+state || 8 || ! || t=0 up empty e0=- r1/0 a1/1 hcss e1=- r0/0 a0/0 h || enqueue1>22
+state || 9 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || discard0>22,discard1>23,tick>24
+state || 10 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>25,reject0>26,discard0>27,enqueue1>24
+state || 11 || ! || t=0 up empty e0=- r1/0 a1/1 hfss e1=- r0/0 a0/0 h || enqueue1>28
+state || 12 || ! || t=0 up ready e0=f1 r1/0 a1/1 hfs e1=s0 r1/0 a1/0 hps || discard0>28,accept1>29,fail1>30,discard1>31
+state || 13 || ! || t=0 up empty e0=- r1/1 a1/0 hssf e1=- r0/0 a0/0 h || enqueue1>32
+state || 14 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hpsf e1=- r0/0 a0/0 h || discard0>33,enqueue1>34,tick>27
+state || 15 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfsf e1=- r0/0 a0/0 h || discard0>35,enqueue1>36
+state || 16 || ! || t=0 up ready e0=s0 r1/0 a1/0 hpsf e1=q0 r0/0 a1/0 hps || accept0>32,fail0>34,reject0>36,discard1>37
+state || 17 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=- r0/0 a1/1 hcss || accept0>38,fail0>23,reject0>39,discard0>37
+state || 18 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss || -
+state || 19 || ! || t=0 up wait@10 e0=- r1/1 a1/0 hss e1=q1@10 r1/0 a1/0 hps || discard1>40,tick>41
+state || 20 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=f1 r1/0 a1/1 hfs || discard1>42
+state || 21 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=s0 r1/0 a1/0 hpsf || accept1>43,fail1>44,reject1>45
+state || 22 || ! || t=0 up ready e0=- r1/0 a1/1 hcss e1=s0 r1/0 a1/0 hps || accept1>46,reject1>47,discard1>48
+state || 23 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=- r0/0 a1/1 hcss || discard0>49,tick>50
+state || 24 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>51,reject0>52,discard0>53,discard1>50
+state || 25 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>51
+state || 26 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfs e1=- r0/0 a0/0 h || discard0>54,enqueue1>52
+state || 27 || ! || t=10 up ready e0=s1 r2/0 a1/0 hpsf e1=- r0/0 a0/0 h || accept0>55,reject0>56,enqueue1>53
+state || 28 || ! || t=0 up ready e0=- r1/0 a1/1 hfss e1=s0 r1/0 a1/0 hps || accept1>57,fail1>58,discard1>59
+state || 29 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r1/1 a1/0 hss || discard0>57
+state || 30 || ! || t=0 up wait@10 e0=f1 r1/0 a1/1 hfs e1=q1@10 r1/0 a1/0 hps || discard0>58,discard1>60,tick>61
+state || 31 || ! || t=0 up ready e0=f1 r1/0 a1/1 hfs e1=s0 r1/0 a1/0 hpsf || discard0>59,accept1>62,fail1>63
+state || 32 || ! || t=0 up ready e0=- r1/1 a1/0 hssf e1=s0 r1/0 a1/0 hps || accept1>64,fail1>65,reject1>66
+state || 33 || ! || t=0 up empty e0=- r1/0 a1/1 hcsfs e1=- r0/0 a0/0 h || enqueue1>67
+state || 34 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hpsf e1=q0 r0/0 a1/0 hps || discard0>67,discard1>68,tick>53
+state || 35 || ! || t=0 up empty e0=- r1/0 a1/1 hfsfs e1=- r0/0 a0/0 h || enqueue1>69
+state || 36 || ! || t=0 up ready e0=f1 r1/0 a1/1 hfsf e1=s0 r1/0 a1/0 hps || discard0>69,accept1>70,fail1>71
+state || 37 || ! || t=0 up ready e0=s0 r1/0 a1/0 hpsf e1=- r0/0 a1/1 hcss || accept0>72,fail0>68,reject0>73
+state || 38 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a1/1 hcss || -
+state || 39 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r0/0 a1/1 hcss || discard0>74
+state || 40 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/0 a1/1 hcss || -
+state || 41 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=s1 r2/0 a1/0 hps || accept1>75,reject1>76,discard1>77
+state || 42 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/0 a1/1 hfss || -
+state || 43 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hssf || -
+state || 44 || ! || t=0 up wait@10 e0=- r1/1 a1/0 hss e1=q1@10 r1/0 a1/0 hpsf || discard1>78,tick>77
+state || 45 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=f1 r1/0 a1/1 hfsf || discard1>79
+state || 46 || ! || t=0 up empty e0=- r1/0 a1/1 hcss e1=- r1/1 a1/0 hss || -
+state || 47 || ! || t=0 up empty e0=- r1/0 a1/1 hcss e1=f1 r1/0 a1/1 hfs || discard1>80
+state || 48 || ! || t=0 up ready e0=- r1/0 a1/1 hcss e1=s0 r1/0 a1/0 hpsf || accept1>81,reject1>82
+state || 49 || ! || t=0 up empty e0=- r1/0 a1/1 hcss e1=- r0/0 a1/1 hcss || -
+state || 50 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=- r0/0 a1/1 hcss || accept0>83,reject0>84,discard0>85
+state || 51 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>86,reject1>87,discard1>88
+state || 52 || ! || t=10 up ready e0=f2 r2/0 a1/1 hfs e1=s0 r1/0 a1/0 hps || discard0>89,accept1>90,discard1>91
+state || 53 || ! || t=10 up ready e0=s1 r2/0 a1/0 hpsf e1=q0 r0/0 a1/0 hps || accept0>92,reject0>93,discard1>85
+state || 54 || ! || t=10 up empty e0=- r2/0 a1/1 hfss e1=- r0/0 a0/0 h || enqueue1>89
+state || 55 || ! || t=10 up empty e0=- r2/1 a1/0 hssf e1=- r0/0 a0/0 h || enqueue1>92
+state || 56 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfsf e1=- r0/0 a0/0 h || discard0>94,enqueue1>93
+state || 57 || ! || t=0 up empty e0=- r1/0 a1/1 hfss e1=- r1/1 a1/0 hss || -
+state || 58 || ! || t=0 up wait@10 e0=- r1/0 a1/1 hfss e1=q1@10 r1/0 a1/0 hps || discard1>95,tick>96
+state || 59 || ! || t=0 up ready e0=- r1/0 a1/1 hfss e1=s0 r1/0 a1/0 hpsf || accept1>97,fail1>98
+state || 60 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r1/0 a1/1 hcss || discard0>95
+state || 61 || ! || t=10 up ready e0=f1 r1/0 a1/1 hfs e1=s1 r2/0 a1/0 hps || discard0>96,accept1>99,discard1>100
+state || 62 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r1/1 a1/0 hssf || discard0>97
+state || 63 || ! || t=0 up wait@10 e0=f1 r1/0 a1/1 hfs e1=q1@10 r1/0 a1/0 hpsf || discard0>98,discard1>101,tick>100
+state || 64 || ! || t=0 up empty e0=- r1/1 a1/0 hssf e1=- r1/1 a1/0 hss || -
+state || 65 || ! || t=0 up wait@10 e0=- r1/1 a1/0 hssf e1=q1@10 r1/0 a1/0 hps || discard1>102,tick>103
+state || 66 || ! || t=0 up empty e0=- r1/1 a1/0 hssf e1=f1 r1/0 a1/1 hfs || discard1>104
+state || 67 || ! || t=0 up ready e0=- r1/0 a1/1 hcsfs e1=s0 r1/0 a1/0 hps || accept1>105,reject1>106
+state || 68 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hpsf e1=- r0/0 a1/1 hcss || discard0>107,tick>85
+state || 69 || ! || t=0 up ready e0=- r1/0 a1/1 hfsfs e1=s0 r1/0 a1/0 hps || accept1>108,fail1>109
+state || 70 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfsf e1=- r1/1 a1/0 hss || discard0>108
+state || 71 || ! || t=0 up wait@10 e0=f1 r1/0 a1/1 hfsf e1=q1@10 r1/0 a1/0 hps || discard0>109,discard1>110,tick>111
+state || 72 || ! || t=0 up empty e0=- r1/1 a1/0 hssf e1=- r0/0 a1/1 hcss || -
+state || 73 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfsf e1=- r0/0 a1/1 hcss || discard0>112
+state || 74 || ! || t=0 up empty e0=- r1/0 a1/1 hfss e1=- r0/0 a1/1 hcss || -
+state || 75 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 hss || -
+state || 76 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=f2 r2/0 a1/1 hfs || discard1>113
+state || 77 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=s1 r2/0 a1/0 hpsf || accept1>114,reject1>115
+state || 78 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/0 a1/1 hcsfs || -
+state || 79 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/0 a1/1 hfsfs || -
+state || 80 || ! || t=0 up empty e0=- r1/0 a1/1 hcss e1=- r1/0 a1/1 hfss || -
+state || 81 || ! || t=0 up empty e0=- r1/0 a1/1 hcss e1=- r1/1 a1/0 hssf || -
+state || 82 || ! || t=0 up empty e0=- r1/0 a1/1 hcss e1=f1 r1/0 a1/1 hfsf || discard1>116
+state || 83 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r0/0 a1/1 hcss || -
+state || 84 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfs e1=- r0/0 a1/1 hcss || discard0>117
+state || 85 || ! || t=10 up ready e0=s1 r2/0 a1/0 hpsf e1=- r0/0 a1/1 hcss || accept0>118,reject0>119
+state || 86 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r1/1 a1/0 hss || -
+state || 87 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=f1 r1/0 a1/1 hfs || discard1>120
+state || 88 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=s0 r1/0 a1/0 hpsf || accept1>121,reject1>122
+state || 89 || ! || t=10 up ready e0=- r2/0 a1/1 hfss e1=s0 r1/0 a1/0 hps || accept1>123,discard1>124
+state || 90 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfs e1=- r1/1 a1/0 hss || discard0>123
+state || 91 || ! || t=10 up ready e0=f2 r2/0 a1/1 hfs e1=s0 r1/0 a1/0 hpsf || discard0>124,accept1>125
+state || 92 || ! || t=10 up ready e0=- r2/1 a1/0 hssf e1=s0 r1/0 a1/0 hps || accept1>126,reject1>127
+state || 93 || ! || t=10 up ready e0=f2 r2/0 a1/1 hfsf e1=s0 r1/0 a1/0 hps || discard0>128,accept1>129
+state || 94 || ! || t=10 up empty e0=- r2/0 a1/1 hfsfs e1=- r0/0 a0/0 h || enqueue1>128
+state || 95 || ! || t=0 up empty e0=- r1/0 a1/1 hfss e1=- r1/0 a1/1 hcss || -
+state || 96 || ! || t=10 up ready e0=- r1/0 a1/1 hfss e1=s1 r2/0 a1/0 hps || accept1>130,discard1>131
+state || 97 || ! || t=0 up empty e0=- r1/0 a1/1 hfss e1=- r1/1 a1/0 hssf || -
+state || 98 || ! || t=0 up wait@10 e0=- r1/0 a1/1 hfss e1=q1@10 r1/0 a1/0 hpsf || discard1>132,tick>131
+state || 99 || ! || t=10 up empty e0=f1 r1/0 a1/1 hfs e1=- r2/1 a1/0 hss || discard0>130
+state || 100 || ! || t=10 up ready e0=f1 r1/0 a1/1 hfs e1=s1 r2/0 a1/0 hpsf || discard0>131,accept1>133
+state || 101 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r1/0 a1/1 hcsfs || discard0>132
+state || 102 || ! || t=0 up empty e0=- r1/1 a1/0 hssf e1=- r1/0 a1/1 hcss || -
+state || 103 || ! || t=10 up ready e0=- r1/1 a1/0 hssf e1=s1 r2/0 a1/0 hps || accept1>134,reject1>135
+state || 104 || ! || t=0 up empty e0=- r1/1 a1/0 hssf e1=- r1/0 a1/1 hfss || -
+state || 105 || ! || t=0 up empty e0=- r1/0 a1/1 hcsfs e1=- r1/1 a1/0 hss || -
+state || 106 || ! || t=0 up empty e0=- r1/0 a1/1 hcsfs e1=f1 r1/0 a1/1 hfs || discard1>136
+state || 107 || ! || t=0 up empty e0=- r1/0 a1/1 hcsfs e1=- r0/0 a1/1 hcss || -
+state || 108 || ! || t=0 up empty e0=- r1/0 a1/1 hfsfs e1=- r1/1 a1/0 hss || -
+state || 109 || ! || t=0 up wait@10 e0=- r1/0 a1/1 hfsfs e1=q1@10 r1/0 a1/0 hps || discard1>137,tick>138
+state || 110 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfsf e1=- r1/0 a1/1 hcss || discard0>137
+state || 111 || ! || t=10 up ready e0=f1 r1/0 a1/1 hfsf e1=s1 r2/0 a1/0 hps || discard0>138,accept1>139
+state || 112 || ! || t=0 up empty e0=- r1/0 a1/1 hfsfs e1=- r0/0 a1/1 hcss || -
+state || 113 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r2/0 a1/1 hfss || -
+state || 114 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 hssf || -
+state || 115 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=f2 r2/0 a1/1 hfsf || discard1>140
+state || 116 || ! || t=0 up empty e0=- r1/0 a1/1 hcss e1=- r1/0 a1/1 hfsfs || -
+state || 117 || ! || t=10 up empty e0=- r2/0 a1/1 hfss e1=- r0/0 a1/1 hcss || -
+state || 118 || ! || t=10 up empty e0=- r2/1 a1/0 hssf e1=- r0/0 a1/1 hcss || -
+state || 119 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfsf e1=- r0/0 a1/1 hcss || discard0>141
+state || 120 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r1/0 a1/1 hfss || -
+state || 121 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r1/1 a1/0 hssf || -
+state || 122 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=f1 r1/0 a1/1 hfsf || discard1>142
+state || 123 || ! || t=10 up empty e0=- r2/0 a1/1 hfss e1=- r1/1 a1/0 hss || -
+state || 124 || ! || t=10 up ready e0=- r2/0 a1/1 hfss e1=s0 r1/0 a1/0 hpsf || accept1>143
+state || 125 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfs e1=- r1/1 a1/0 hssf || discard0>143
+state || 126 || ! || t=10 up empty e0=- r2/1 a1/0 hssf e1=- r1/1 a1/0 hss || -
+state || 127 || ! || t=10 up empty e0=- r2/1 a1/0 hssf e1=f1 r1/0 a1/1 hfs || discard1>144
+state || 128 || ! || t=10 up ready e0=- r2/0 a1/1 hfsfs e1=s0 r1/0 a1/0 hps || accept1>145
+state || 129 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfsf e1=- r1/1 a1/0 hss || discard0>145
+state || 130 || ! || t=10 up empty e0=- r1/0 a1/1 hfss e1=- r2/1 a1/0 hss || -
+state || 131 || ! || t=10 up ready e0=- r1/0 a1/1 hfss e1=s1 r2/0 a1/0 hpsf || accept1>146
+state || 132 || ! || t=0 up empty e0=- r1/0 a1/1 hfss e1=- r1/0 a1/1 hcsfs || -
+state || 133 || ! || t=10 up empty e0=f1 r1/0 a1/1 hfs e1=- r2/1 a1/0 hssf || discard0>146
+state || 134 || ! || t=10 up empty e0=- r1/1 a1/0 hssf e1=- r2/1 a1/0 hss || -
+state || 135 || ! || t=10 up empty e0=- r1/1 a1/0 hssf e1=f2 r2/0 a1/1 hfs || discard1>147
+state || 136 || ! || t=0 up empty e0=- r1/0 a1/1 hcsfs e1=- r1/0 a1/1 hfss || -
+state || 137 || ! || t=0 up empty e0=- r1/0 a1/1 hfsfs e1=- r1/0 a1/1 hcss || -
+state || 138 || ! || t=10 up ready e0=- r1/0 a1/1 hfsfs e1=s1 r2/0 a1/0 hps || accept1>148
+state || 139 || ! || t=10 up empty e0=f1 r1/0 a1/1 hfsf e1=- r2/1 a1/0 hss || discard0>148
+state || 140 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r2/0 a1/1 hfsfs || -
+state || 141 || ! || t=10 up empty e0=- r2/0 a1/1 hfsfs e1=- r0/0 a1/1 hcss || -
+state || 142 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r1/0 a1/1 hfsfs || -
+state || 143 || ! || t=10 up empty e0=- r2/0 a1/1 hfss e1=- r1/1 a1/0 hssf || -
+state || 144 || ! || t=10 up empty e0=- r2/1 a1/0 hssf e1=- r1/0 a1/1 hfss || -
+state || 145 || ! || t=10 up empty e0=- r2/0 a1/1 hfsfs e1=- r1/1 a1/0 hss || -
+state || 146 || ! || t=10 up empty e0=- r1/0 a1/1 hfss e1=- r2/1 a1/0 hssf || -
+state || 147 || ! || t=10 up empty e0=- r1/1 a1/0 hssf e1=- r2/0 a1/1 hfss || -
+state || 148 || ! || t=10 up empty e0=- r1/0 a1/1 hfsfs e1=- r2/1 a1/0 hss || -
+world || three entries with one reject key on three lines || entries=0kr0,1kr0,2kr0 maxAttempts=3 delay=10 maxDelay=- tick=10 fails=1 rejects=1 drops=0 offlineFails=0 retriesOfWaits=0 retriesOfFailed=0 discards=1 discardsInFlight=0 online=true
+state || 0 || ! || t=0 up empty e0=- r0/0 a0/0 h e1=- r0/0 a0/0 h e2=- r0/0 a0/0 h || enqueue0>1
+state || 1 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=- r0/0 a0/0 h e2=- r0/0 a0/0 h || accept0>2,fail0>3,reject0>4,enqueue1>5
+state || 2 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a0/0 h e2=- r0/0 a0/0 h || enqueue1>6
+state || 3 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=- r0/0 a0/0 h e2=- r0/0 a0/0 h || discard0>7,enqueue1>8,tick>9
+state || 4 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r0/0 a0/0 h e2=- r0/0 a0/0 h || discard0>10,enqueue1>11
+state || 5 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=- r0/0 a0/0 hff e2=- r0/0 a0/0 h || accept0>12,fail0>8,reject0>11,enqueue2>13
+state || 6 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=s0 r1/0 a1/0 hps e2=- r0/0 a0/0 h || accept1>14,fail1>15,reject1>16,enqueue2>17
+state || 7 || ! || t=0 up empty e0=- r1/0 a1/1 hcss e1=- r0/0 a0/0 h e2=- r0/0 a0/0 h || enqueue1>18
+state || 8 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=- r0/0 a0/0 hff e2=- r0/0 a0/0 h || discard0>19,enqueue2>20,tick>21
+state || 9 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=- r0/0 a0/0 h e2=- r0/0 a0/0 h || accept0>22,reject0>23,enqueue1>21
+state || 10 || ! || t=0 up empty e0=- r1/0 a1/1 hfss e1=- r0/0 a0/0 h e2=- r0/0 a0/0 h || enqueue1>24
+state || 11 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r0/0 a0/0 hff e2=- r0/0 a0/0 h || discard0>25,enqueue2>26
+state || 12 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a0/0 hff e2=- r0/0 a0/0 h || enqueue2>27
+state || 13 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=- r0/0 a0/0 hff e2=- r0/0 a0/0 hff || accept0>28,fail0>20,reject0>26
+state || 14 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss e2=- r0/0 a0/0 h || enqueue2>29
+state || 15 || ! || t=0 up wait@10 e0=- r1/1 a1/0 hss e1=q1@10 r1/0 a1/0 hps e2=- r0/0 a0/0 h || discard1>30,enqueue2>31,tick>32
+state || 16 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=f1 r1/0 a1/1 hfs e2=- r0/0 a0/0 h || discard1>33,enqueue2>34
+state || 17 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=s0 r1/0 a1/0 hps e2=- r0/0 a0/0 hff || accept1>35,fail1>31,reject1>34
+state || 18 || ! || t=0 up ready e0=- r1/0 a1/1 hcss e1=s0 r1/0 a1/0 hps e2=- r0/0 a0/0 h || accept1>36,reject1>37,enqueue2>38
+state || 19 || ! || t=0 up empty e0=- r1/0 a1/1 hcss e1=- r0/0 a0/0 hff e2=- r0/0 a0/0 h || enqueue2>39
+state || 20 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=- r0/0 a0/0 hff e2=- r0/0 a0/0 hff || discard0>40,tick>41
+state || 21 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=- r0/0 a0/0 hff e2=- r0/0 a0/0 h || accept0>42,reject0>43,enqueue2>41
+state || 22 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r0/0 a0/0 h e2=- r0/0 a0/0 h || enqueue1>44
+state || 23 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfs e1=- r0/0 a0/0 h e2=- r0/0 a0/0 h || discard0>45,enqueue1>43
+state || 24 || ! || t=0 up ready e0=- r1/0 a1/1 hfss e1=s0 r1/0 a1/0 hps e2=- r0/0 a0/0 h || accept1>46,fail1>47,enqueue2>48
+state || 25 || ! || t=0 up empty e0=- r1/0 a1/1 hfss e1=- r0/0 a0/0 hff e2=- r0/0 a0/0 h || enqueue2>49
+state || 26 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r0/0 a0/0 hff e2=- r0/0 a0/0 hff || discard0>50
+state || 27 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=- r0/0 a0/0 hff e2=s0 r1/0 a1/0 hps || accept2>51,fail2>52,reject2>53
+state || 28 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a0/0 hff e2=- r0/0 a0/0 hff || -
+state || 29 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss e2=s0 r1/0 a1/0 hps || accept2>54,fail2>55,reject2>56
+state || 30 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/0 a1/1 hcss e2=- r0/0 a0/0 h || enqueue2>57
+state || 31 || ! || t=0 up wait@10 e0=- r1/1 a1/0 hss e1=q1@10 r1/0 a1/0 hps e2=- r0/0 a0/0 hff || discard1>58,tick>59
+state || 32 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=s1 r2/0 a1/0 hps e2=- r0/0 a0/0 h || accept1>60,reject1>61,enqueue2>59
+state || 33 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/0 a1/1 hfss e2=- r0/0 a0/0 h || enqueue2>62
+state || 34 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=f1 r1/0 a1/1 hfs e2=- r0/0 a0/0 hff || discard1>63
+state || 35 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss e2=- r0/0 a0/0 hff || -
+state || 36 || ! || t=0 up empty e0=- r1/0 a1/1 hcss e1=- r1/1 a1/0 hss e2=- r0/0 a0/0 h || enqueue2>64
+state || 37 || ! || t=0 up empty e0=- r1/0 a1/1 hcss e1=f1 r1/0 a1/1 hfs e2=- r0/0 a0/0 h || enqueue2>65
+state || 38 || ! || t=0 up ready e0=- r1/0 a1/1 hcss e1=s0 r1/0 a1/0 hps e2=- r0/0 a0/0 hff || accept1>66,reject1>65
+state || 39 || ! || t=0 up ready e0=- r1/0 a1/1 hcss e1=- r0/0 a0/0 hff e2=s0 r1/0 a1/0 hps || accept2>67,reject2>68
+state || 40 || ! || t=0 up empty e0=- r1/0 a1/1 hcss e1=- r0/0 a0/0 hff e2=- r0/0 a0/0 hff || -
+state || 41 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=- r0/0 a0/0 hff e2=- r0/0 a0/0 hff || accept0>69,reject0>70
+state || 42 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r0/0 a0/0 hff e2=- r0/0 a0/0 h || enqueue2>71
+state || 43 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfs e1=- r0/0 a0/0 hff e2=- r0/0 a0/0 h || discard0>72,enqueue2>70
+state || 44 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=s0 r1/0 a1/0 hps e2=- r0/0 a0/0 h || accept1>73,reject1>74,enqueue2>75
+state || 45 || ! || t=10 up empty e0=- r2/0 a1/1 hfss e1=- r0/0 a0/0 h e2=- r0/0 a0/0 h || enqueue1>76
+state || 46 || ! || t=0 up empty e0=- r1/0 a1/1 hfss e1=- r1/1 a1/0 hss e2=- r0/0 a0/0 h || enqueue2>77
+state || 47 || ! || t=0 up wait@10 e0=- r1/0 a1/1 hfss e1=q1@10 r1/0 a1/0 hps e2=- r0/0 a0/0 h || enqueue2>78,tick>79
+state || 48 || ! || t=0 up ready e0=- r1/0 a1/1 hfss e1=s0 r1/0 a1/0 hps e2=- r0/0 a0/0 hff || accept1>80,fail1>78
+state || 49 || ! || t=0 up ready e0=- r1/0 a1/1 hfss e1=- r0/0 a0/0 hff e2=s0 r1/0 a1/0 hps || accept2>81,fail2>82
+state || 50 || ! || t=0 up empty e0=- r1/0 a1/1 hfss e1=- r0/0 a0/0 hff e2=- r0/0 a0/0 hff || -
+state || 51 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a0/0 hff e2=- r1/1 a1/0 hss || -
+state || 52 || ! || t=0 up wait@10 e0=- r1/1 a1/0 hss e1=- r0/0 a0/0 hff e2=q1@10 r1/0 a1/0 hps || discard2>83,tick>84
+state || 53 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a0/0 hff e2=f1 r1/0 a1/1 hfs || discard2>85
+state || 54 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss e2=- r1/1 a1/0 hss || -
+state || 55 || ! || t=0 up wait@10 e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss e2=q1@10 r1/0 a1/0 hps || discard2>86,tick>87
+state || 56 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss e2=f1 r1/0 a1/1 hfs || discard2>88
+state || 57 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=- r1/0 a1/1 hcss e2=s0 r1/0 a1/0 hps || accept2>89,reject2>90
+state || 58 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/0 a1/1 hcss e2=- r0/0 a0/0 hff || -
+state || 59 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=s1 r2/0 a1/0 hps e2=- r0/0 a0/0 hff || accept1>91,reject1>92
+state || 60 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 hss e2=- r0/0 a0/0 h || enqueue2>93
+state || 61 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=f2 r2/0 a1/1 hfs e2=- r0/0 a0/0 h || discard1>94,enqueue2>92
+state || 62 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=- r1/0 a1/1 hfss e2=s0 r1/0 a1/0 hps || accept2>95,fail2>96
+state || 63 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/0 a1/1 hfss e2=- r0/0 a0/0 hff || -
+state || 64 || ! || t=0 up ready e0=- r1/0 a1/1 hcss e1=- r1/1 a1/0 hss e2=s0 r1/0 a1/0 hps || accept2>97,reject2>98
+state || 65 || ! || t=0 up empty e0=- r1/0 a1/1 hcss e1=f1 r1/0 a1/1 hfs e2=- r0/0 a0/0 hff || -
+state || 66 || ! || t=0 up empty e0=- r1/0 a1/1 hcss e1=- r1/1 a1/0 hss e2=- r0/0 a0/0 hff || -
+state || 67 || ! || t=0 up empty e0=- r1/0 a1/1 hcss e1=- r0/0 a0/0 hff e2=- r1/1 a1/0 hss || -
+state || 68 || ! || t=0 up empty e0=- r1/0 a1/1 hcss e1=- r0/0 a0/0 hff e2=f1 r1/0 a1/1 hfs || -
+state || 69 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r0/0 a0/0 hff e2=- r0/0 a0/0 hff || -
+state || 70 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfs e1=- r0/0 a0/0 hff e2=- r0/0 a0/0 hff || discard0>99
+state || 71 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=- r0/0 a0/0 hff e2=s0 r1/0 a1/0 hps || accept2>100,reject2>101
+state || 72 || ! || t=10 up empty e0=- r2/0 a1/1 hfss e1=- r0/0 a0/0 hff e2=- r0/0 a0/0 h || enqueue2>102
+state || 73 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r1/1 a1/0 hss e2=- r0/0 a0/0 h || enqueue2>103
+state || 74 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=f1 r1/0 a1/1 hfs e2=- r0/0 a0/0 h || discard1>104,enqueue2>105
+state || 75 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=s0 r1/0 a1/0 hps e2=- r0/0 a0/0 hff || accept1>106,reject1>105
+state || 76 || ! || t=10 up ready e0=- r2/0 a1/1 hfss e1=s0 r1/0 a1/0 hps e2=- r0/0 a0/0 h || accept1>107,enqueue2>108
+state || 77 || ! || t=0 up ready e0=- r1/0 a1/1 hfss e1=- r1/1 a1/0 hss e2=s0 r1/0 a1/0 hps || accept2>109,fail2>110
+state || 78 || ! || t=0 up wait@10 e0=- r1/0 a1/1 hfss e1=q1@10 r1/0 a1/0 hps e2=- r0/0 a0/0 hff || tick>111
+state || 79 || ! || t=10 up ready e0=- r1/0 a1/1 hfss e1=s1 r2/0 a1/0 hps e2=- r0/0 a0/0 h || accept1>112,enqueue2>111
+state || 80 || ! || t=0 up empty e0=- r1/0 a1/1 hfss e1=- r1/1 a1/0 hss e2=- r0/0 a0/0 hff || -
+state || 81 || ! || t=0 up empty e0=- r1/0 a1/1 hfss e1=- r0/0 a0/0 hff e2=- r1/1 a1/0 hss || -
+state || 82 || ! || t=0 up wait@10 e0=- r1/0 a1/1 hfss e1=- r0/0 a0/0 hff e2=q1@10 r1/0 a1/0 hps || tick>113
+state || 83 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a0/0 hff e2=- r1/0 a1/1 hcss || -
+state || 84 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=- r0/0 a0/0 hff e2=s1 r2/0 a1/0 hps || accept2>114,reject2>115
+state || 85 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a0/0 hff e2=- r1/0 a1/1 hfss || -
+state || 86 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss e2=- r1/0 a1/1 hcss || -
+state || 87 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss e2=s1 r2/0 a1/0 hps || accept2>116,reject2>117
+state || 88 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss e2=- r1/0 a1/1 hfss || -
+state || 89 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/0 a1/1 hcss e2=- r1/1 a1/0 hss || -
+state || 90 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/0 a1/1 hcss e2=f1 r1/0 a1/1 hfs || -
+state || 91 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 hss e2=- r0/0 a0/0 hff || -
+state || 92 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=f2 r2/0 a1/1 hfs e2=- r0/0 a0/0 hff || discard1>118
+state || 93 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 hss e2=s0 r1/0 a1/0 hps || accept2>119,reject2>120
+state || 94 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r2/0 a1/1 hfss e2=- r0/0 a0/0 h || enqueue2>121
+state || 95 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/0 a1/1 hfss e2=- r1/1 a1/0 hss || -
+state || 96 || ! || t=0 up wait@10 e0=- r1/1 a1/0 hss e1=- r1/0 a1/1 hfss e2=q1@10 r1/0 a1/0 hps || tick>122
+state || 97 || ! || t=0 up empty e0=- r1/0 a1/1 hcss e1=- r1/1 a1/0 hss e2=- r1/1 a1/0 hss || -
+state || 98 || ! || t=0 up empty e0=- r1/0 a1/1 hcss e1=- r1/1 a1/0 hss e2=f1 r1/0 a1/1 hfs || -
+state || 99 || ! || t=10 up empty e0=- r2/0 a1/1 hfss e1=- r0/0 a0/0 hff e2=- r0/0 a0/0 hff || -
+state || 100 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r0/0 a0/0 hff e2=- r1/1 a1/0 hss || -
+state || 101 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r0/0 a0/0 hff e2=f1 r1/0 a1/1 hfs || discard2>123
+state || 102 || ! || t=10 up ready e0=- r2/0 a1/1 hfss e1=- r0/0 a0/0 hff e2=s0 r1/0 a1/0 hps || accept2>124
+state || 103 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=- r1/1 a1/0 hss e2=s0 r1/0 a1/0 hps || accept2>125,reject2>126
+state || 104 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r1/0 a1/1 hfss e2=- r0/0 a0/0 h || enqueue2>127
+state || 105 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=f1 r1/0 a1/1 hfs e2=- r0/0 a0/0 hff || discard1>128
+state || 106 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r1/1 a1/0 hss e2=- r0/0 a0/0 hff || -
+state || 107 || ! || t=10 up empty e0=- r2/0 a1/1 hfss e1=- r1/1 a1/0 hss e2=- r0/0 a0/0 h || enqueue2>129
+state || 108 || ! || t=10 up ready e0=- r2/0 a1/1 hfss e1=s0 r1/0 a1/0 hps e2=- r0/0 a0/0 hff || accept1>130
+state || 109 || ! || t=0 up empty e0=- r1/0 a1/1 hfss e1=- r1/1 a1/0 hss e2=- r1/1 a1/0 hss || -
+state || 110 || ! || t=0 up wait@10 e0=- r1/0 a1/1 hfss e1=- r1/1 a1/0 hss e2=q1@10 r1/0 a1/0 hps || tick>131
+state || 111 || ! || t=10 up ready e0=- r1/0 a1/1 hfss e1=s1 r2/0 a1/0 hps e2=- r0/0 a0/0 hff || accept1>132
+state || 112 || ! || t=10 up empty e0=- r1/0 a1/1 hfss e1=- r2/1 a1/0 hss e2=- r0/0 a0/0 h || enqueue2>133
+state || 113 || ! || t=10 up ready e0=- r1/0 a1/1 hfss e1=- r0/0 a0/0 hff e2=s1 r2/0 a1/0 hps || accept2>134
+state || 114 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a0/0 hff e2=- r2/1 a1/0 hss || -
+state || 115 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a0/0 hff e2=f2 r2/0 a1/1 hfs || discard2>135
+state || 116 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss e2=- r2/1 a1/0 hss || -
+state || 117 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss e2=f2 r2/0 a1/1 hfs || discard2>136
+state || 118 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r2/0 a1/1 hfss e2=- r0/0 a0/0 hff || -
+state || 119 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 hss e2=- r1/1 a1/0 hss || -
+state || 120 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 hss e2=f1 r1/0 a1/1 hfs || discard2>137
+state || 121 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=- r2/0 a1/1 hfss e2=s0 r1/0 a1/0 hps || accept2>138
+state || 122 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=- r1/0 a1/1 hfss e2=s1 r2/0 a1/0 hps || accept2>139
+state || 123 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r0/0 a0/0 hff e2=- r1/0 a1/1 hfss || -
+state || 124 || ! || t=10 up empty e0=- r2/0 a1/1 hfss e1=- r0/0 a0/0 hff e2=- r1/1 a1/0 hss || -
+state || 125 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r1/1 a1/0 hss e2=- r1/1 a1/0 hss || -
+state || 126 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r1/1 a1/0 hss e2=f1 r1/0 a1/1 hfs || discard2>140
+state || 127 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=- r1/0 a1/1 hfss e2=s0 r1/0 a1/0 hps || accept2>141
+state || 128 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r1/0 a1/1 hfss e2=- r0/0 a0/0 hff || -
+state || 129 || ! || t=10 up ready e0=- r2/0 a1/1 hfss e1=- r1/1 a1/0 hss e2=s0 r1/0 a1/0 hps || accept2>142
+state || 130 || ! || t=10 up empty e0=- r2/0 a1/1 hfss e1=- r1/1 a1/0 hss e2=- r0/0 a0/0 hff || -
+state || 131 || ! || t=10 up ready e0=- r1/0 a1/1 hfss e1=- r1/1 a1/0 hss e2=s1 r2/0 a1/0 hps || accept2>143
+state || 132 || ! || t=10 up empty e0=- r1/0 a1/1 hfss e1=- r2/1 a1/0 hss e2=- r0/0 a0/0 hff || -
+state || 133 || ! || t=10 up ready e0=- r1/0 a1/1 hfss e1=- r2/1 a1/0 hss e2=s0 r1/0 a1/0 hps || accept2>144
+state || 134 || ! || t=10 up empty e0=- r1/0 a1/1 hfss e1=- r0/0 a0/0 hff e2=- r2/1 a1/0 hss || -
+state || 135 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a0/0 hff e2=- r2/0 a1/1 hfss || -
+state || 136 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss e2=- r2/0 a1/1 hfss || -
+state || 137 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 hss e2=- r1/0 a1/1 hfss || -
+state || 138 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r2/0 a1/1 hfss e2=- r1/1 a1/0 hss || -
+state || 139 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r1/0 a1/1 hfss e2=- r2/1 a1/0 hss || -
+state || 140 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r1/1 a1/0 hss e2=- r1/0 a1/1 hfss || -
+state || 141 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r1/0 a1/1 hfss e2=- r1/1 a1/0 hss || -
+state || 142 || ! || t=10 up empty e0=- r2/0 a1/1 hfss e1=- r1/1 a1/0 hss e2=- r1/1 a1/0 hss || -
+state || 143 || ! || t=10 up empty e0=- r1/0 a1/1 hfss e1=- r1/1 a1/0 hss e2=- r2/1 a1/0 hss || -
+state || 144 || ! || t=10 up empty e0=- r1/0 a1/1 hfss e1=- r2/1 a1/0 hss e2=- r1/1 a1/0 hss || -
+world || three superseding entries with a backoff, a failed entry and a discard || entries=0s,0s,0s maxAttempts=3 delay=10 maxDelay=- tick=10 fails=1 rejects=1 drops=0 offlineFails=0 retriesOfWaits=0 retriesOfFailed=0 discards=1 discardsInFlight=0 online=true
+state || 0 || ! || t=0 up empty e0=- r0/0 a0/0 h e1=- r0/0 a0/0 h e2=- r0/0 a0/0 h || enqueue0>1
+state || 1 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=- r0/0 a0/0 h e2=- r0/0 a0/0 h || accept0>2,fail0>3,reject0>4,enqueue1>5
+state || 2 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a0/0 h e2=- r0/0 a0/0 h || enqueue1>6
+state || 3 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=- r0/0 a0/0 h e2=- r0/0 a0/0 h || discard0>7,enqueue1>8,tick>9
+state || 4 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r0/0 a0/0 h e2=- r0/0 a0/0 h || discard0>10,enqueue1>11
+state || 5 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps e2=- r0/0 a0/0 h || accept0>6,reject0>11,discard1>12,enqueue2>13
+state || 6 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=s0 r1/0 a1/0 hps e2=- r0/0 a0/0 h || accept1>14,fail1>15,reject1>16,enqueue2>17
+state || 7 || ! || t=0 up empty e0=- r1/0 a1/1 hcss e1=- r0/0 a0/0 h e2=- r0/0 a0/0 h || enqueue1>18
+state || 8 || ! || t=0 up ready e0=- r1/0 a1/? hcs e1=s0 r1/0 a1/0 hps e2=- r0/0 a0/0 h || accept1>19,reject1>20,enqueue2>21
+state || 9 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=- r0/0 a0/0 h e2=- r0/0 a0/0 h || accept0>22,reject0>23,enqueue1>24
+state || 10 || ! || t=0 up empty e0=- r1/0 a1/1 hfss e1=- r0/0 a0/0 h e2=- r0/0 a0/0 h || enqueue1>25
+state || 11 || ! || t=0 up ready e0=f1 r1/0 a1/1 hfs e1=s0 r1/0 a1/0 hps e2=- r0/0 a0/0 h || discard0>25,accept1>26,fail1>27,enqueue2>28
+state || 12 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=- r0/0 a1/1 hcss e2=- r0/0 a0/0 h || accept0>29,fail0>30,reject0>31,enqueue2>32
+state || 13 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=- r0/0 a1/? hcs e2=q0 r0/0 a1/0 hps || accept0>33,reject0>34,discard2>35
+state || 14 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss e2=- r0/0 a0/0 h || enqueue2>36
+state || 15 || ! || t=0 up wait@10 e0=- r1/1 a1/0 hss e1=q1@10 r1/0 a1/0 hps e2=- r0/0 a0/0 h || discard1>37,enqueue2>38,tick>39
+state || 16 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=f1 r1/0 a1/1 hfs e2=- r0/0 a0/0 h || discard1>40,enqueue2>41
+state || 17 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=s0 r1/0 a1/0 hps e2=q0 r0/0 a1/0 hps || accept1>36,reject1>41,discard2>42
+state || 18 || ! || t=0 up ready e0=- r1/0 a1/1 hcss e1=s0 r1/0 a1/0 hps e2=- r0/0 a0/0 h || accept1>43,reject1>44,enqueue2>45
+state || 19 || ! || t=0 up empty e0=- r1/0 a1/? hcs e1=- r1/1 a1/0 hss e2=- r0/0 a0/0 h || enqueue2>46
+state || 20 || ! || t=0 up empty e0=- r1/0 a1/? hcs e1=f1 r1/0 a1/1 hfs e2=- r0/0 a0/0 h || discard1>47,enqueue2>48
+state || 21 || ! || t=0 up ready e0=- r1/0 a1/? hcs e1=s0 r1/0 a1/0 hps e2=q0 r0/0 a1/0 hps || accept1>46,reject1>48,discard2>49
+state || 22 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r0/0 a0/0 h e2=- r0/0 a0/0 h || enqueue1>50
+state || 23 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfs e1=- r0/0 a0/0 h e2=- r0/0 a0/0 h || discard0>51,enqueue1>52
+state || 24 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=q0 r0/0 a1/0 hps e2=- r0/0 a0/0 h || accept0>50,reject0>52,discard1>53,enqueue2>54
+state || 25 || ! || t=0 up ready e0=- r1/0 a1/1 hfss e1=s0 r1/0 a1/0 hps e2=- r0/0 a0/0 h || accept1>55,fail1>56,enqueue2>57
+state || 26 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r1/1 a1/0 hss e2=- r0/0 a0/0 h || discard0>55,enqueue2>58
+state || 27 || ! || t=0 up wait@10 e0=f1 r1/0 a1/1 hfs e1=q1@10 r1/0 a1/0 hps e2=- r0/0 a0/0 h || discard0>56,discard1>59,enqueue2>60,tick>61
+state || 28 || ! || t=0 up ready e0=f1 r1/0 a1/1 hfs e1=s0 r1/0 a1/0 hps e2=q0 r0/0 a1/0 hps || discard0>57,accept1>58,discard2>62
+state || 29 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a1/1 hcss e2=- r0/0 a0/0 h || enqueue2>63
+state || 30 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=- r0/0 a1/1 hcss e2=- r0/0 a0/0 h || tick>53
+state || 31 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r0/0 a1/1 hcss e2=- r0/0 a0/0 h || enqueue2>64
+state || 32 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=- r0/0 a1/1 hcss e2=q0 r0/0 a1/0 hps || accept0>63,reject0>64
+state || 33 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=- r0/0 a1/? hcs e2=s0 r1/0 a1/0 hps || accept2>65,fail2>66,reject2>67
+state || 34 || ! || t=0 up ready e0=f1 r1/0 a1/1 hfs e1=- r0/0 a1/? hcs e2=s0 r1/0 a1/0 hps || discard0>68,accept2>69,fail2>70
+state || 35 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=- r0/0 a1/? hcs e2=- r0/0 a1/1 hcss || accept0>71,fail0>72,reject0>73
+state || 36 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss e2=s0 r1/0 a1/0 hps || accept2>74,fail2>75,reject2>76
+state || 37 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/0 a1/1 hcss e2=- r0/0 a0/0 h || enqueue2>77
+state || 38 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=- r1/0 a1/? hcs e2=s0 r1/0 a1/0 hps || accept2>78,reject2>79
+state || 39 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=s1 r2/0 a1/0 hps e2=- r0/0 a0/0 h || accept1>80,reject1>81,enqueue2>82
+state || 40 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/0 a1/1 hfss e2=- r0/0 a0/0 h || enqueue2>83
+state || 41 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=f1 r1/0 a1/1 hfs e2=s0 r1/0 a1/0 hps || discard1>83,accept2>84,fail2>85
+state || 42 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=s0 r1/0 a1/0 hps e2=- r0/0 a1/1 hcss || accept1>86,fail1>87,reject1>88
+state || 43 || ! || t=0 up empty e0=- r1/0 a1/1 hcss e1=- r1/1 a1/0 hss e2=- r0/0 a0/0 h || enqueue2>89
+state || 44 || ! || t=0 up empty e0=- r1/0 a1/1 hcss e1=f1 r1/0 a1/1 hfs e2=- r0/0 a0/0 h || enqueue2>90
+state || 45 || ! || t=0 up ready e0=- r1/0 a1/1 hcss e1=s0 r1/0 a1/0 hps e2=q0 r0/0 a1/0 hps || accept1>89,reject1>90
+state || 46 || ! || t=0 up ready e0=- r1/0 a1/? hcs e1=- r1/1 a1/0 hss e2=s0 r1/0 a1/0 hps || accept2>91,reject2>92
+state || 47 || ! || t=0 up empty e0=- r1/0 a1/? hcs e1=- r1/0 a1/1 hfss e2=- r0/0 a0/0 h || enqueue2>93
+state || 48 || ! || t=0 up ready e0=- r1/0 a1/? hcs e1=f1 r1/0 a1/1 hfs e2=s0 r1/0 a1/0 hps || discard1>93,accept2>94
+state || 49 || ! || t=0 up ready e0=- r1/0 a1/? hcs e1=s0 r1/0 a1/0 hps e2=- r0/0 a1/1 hcss || accept1>95,reject1>96
+state || 50 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=s0 r1/0 a1/0 hps e2=- r0/0 a0/0 h || accept1>97,reject1>98,enqueue2>99
+state || 51 || ! || t=10 up empty e0=- r2/0 a1/1 hfss e1=- r0/0 a0/0 h e2=- r0/0 a0/0 h || enqueue1>100
+state || 52 || ! || t=10 up ready e0=f2 r2/0 a1/1 hfs e1=s0 r1/0 a1/0 hps e2=- r0/0 a0/0 h || discard0>100,accept1>101,enqueue2>102
+state || 53 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=- r0/0 a1/1 hcss e2=- r0/0 a0/0 h || accept0>103,reject0>104,enqueue2>105
+state || 54 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=- r0/0 a1/? hcs e2=q0 r0/0 a1/0 hps || accept0>106,reject0>107,discard2>108
+state || 55 || ! || t=0 up empty e0=- r1/0 a1/1 hfss e1=- r1/1 a1/0 hss e2=- r0/0 a0/0 h || enqueue2>109
+state || 56 || ! || t=0 up wait@10 e0=- r1/0 a1/1 hfss e1=q1@10 r1/0 a1/0 hps e2=- r0/0 a0/0 h || enqueue2>110,tick>111
+state || 57 || ! || t=0 up ready e0=- r1/0 a1/1 hfss e1=s0 r1/0 a1/0 hps e2=q0 r0/0 a1/0 hps || accept1>109
+state || 58 || ! || t=0 up ready e0=f1 r1/0 a1/1 hfs e1=- r1/1 a1/0 hss e2=s0 r1/0 a1/0 hps || discard0>109,accept2>112,fail2>113
+state || 59 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r1/0 a1/1 hcss e2=- r0/0 a0/0 h || enqueue2>114
+state || 60 || ! || t=0 up ready e0=f1 r1/0 a1/1 hfs e1=- r1/0 a1/? hcs e2=s0 r1/0 a1/0 hps || discard0>110,accept2>115
+state || 61 || ! || t=10 up ready e0=f1 r1/0 a1/1 hfs e1=s1 r2/0 a1/0 hps e2=- r0/0 a0/0 h || discard0>111,accept1>116,enqueue2>117
+state || 62 || ! || t=0 up ready e0=f1 r1/0 a1/1 hfs e1=s0 r1/0 a1/0 hps e2=- r0/0 a1/1 hcss || accept1>118,fail1>119
+state || 63 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=- r0/0 a1/1 hcss e2=s0 r1/0 a1/0 hps || accept2>120,fail2>121,reject2>122
+state || 64 || ! || t=0 up ready e0=f1 r1/0 a1/1 hfs e1=- r0/0 a1/1 hcss e2=s0 r1/0 a1/0 hps || accept2>123,fail2>124
+state || 65 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a1/? hcs e2=- r1/1 a1/0 hss || -
+state || 66 || ! || t=0 up wait@10 e0=- r1/1 a1/0 hss e1=- r0/0 a1/? hcs e2=q1@10 r1/0 a1/0 hps || discard2>125,tick>126
+state || 67 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a1/? hcs e2=f1 r1/0 a1/1 hfs || discard2>127
+state || 68 || ! || t=0 up ready e0=- r1/0 a1/1 hfss e1=- r0/0 a1/? hcs e2=s0 r1/0 a1/0 hps || accept2>128,fail2>129
+state || 69 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r0/0 a1/? hcs e2=- r1/1 a1/0 hss || discard0>128
+state || 70 || ! || t=0 up wait@10 e0=f1 r1/0 a1/1 hfs e1=- r0/0 a1/? hcs e2=q1@10 r1/0 a1/0 hps || discard0>129,discard2>130,tick>131
+state || 71 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a1/? hcs e2=- r0/0 a1/1 hcss || -
+state || 72 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=- r0/0 a1/? hcs e2=- r0/0 a1/1 hcss || tick>108
+state || 73 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r0/0 a1/? hcs e2=- r0/0 a1/1 hcss || -
+state || 74 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss e2=- r1/1 a1/0 hss || -
+state || 75 || ! || t=0 up wait@10 e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss e2=q1@10 r1/0 a1/0 hps || discard2>132,tick>133
+state || 76 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss e2=f1 r1/0 a1/1 hfs || discard2>134
+state || 77 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=- r1/0 a1/1 hcss e2=s0 r1/0 a1/0 hps || accept2>135,reject2>136
+state || 78 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/0 a1/? hcs e2=- r1/1 a1/0 hss || -
+state || 79 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/0 a1/? hcs e2=f1 r1/0 a1/1 hfs || discard2>137
+state || 80 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 hss e2=- r0/0 a0/0 h || enqueue2>138
+state || 81 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=f2 r2/0 a1/1 hfs e2=- r0/0 a0/0 h || discard1>139,enqueue2>140
+state || 82 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=s1 r2/0 a1/0 hps e2=q0 r0/0 a1/0 hps || accept1>138,reject1>140,discard2>141
+state || 83 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=- r1/0 a1/1 hfss e2=s0 r1/0 a1/0 hps || accept2>142,fail2>143
+state || 84 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=f1 r1/0 a1/1 hfs e2=- r1/1 a1/0 hss || discard1>142
+state || 85 || ! || t=0 up wait@10 e0=- r1/1 a1/0 hss e1=f1 r1/0 a1/1 hfs e2=q1@10 r1/0 a1/0 hps || discard1>143,discard2>144,tick>145
+state || 86 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss e2=- r0/0 a1/1 hcss || -
+state || 87 || ! || t=0 up wait@10 e0=- r1/1 a1/0 hss e1=q1@10 r1/0 a1/0 hps e2=- r0/0 a1/1 hcss || tick>141
+state || 88 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=f1 r1/0 a1/1 hfs e2=- r0/0 a1/1 hcss || -
+state || 89 || ! || t=0 up ready e0=- r1/0 a1/1 hcss e1=- r1/1 a1/0 hss e2=s0 r1/0 a1/0 hps || accept2>146,reject2>147
+state || 90 || ! || t=0 up ready e0=- r1/0 a1/1 hcss e1=f1 r1/0 a1/1 hfs e2=s0 r1/0 a1/0 hps || accept2>148
+state || 91 || ! || t=0 up empty e0=- r1/0 a1/? hcs e1=- r1/1 a1/0 hss e2=- r1/1 a1/0 hss || -
+state || 92 || ! || t=0 up empty e0=- r1/0 a1/? hcs e1=- r1/1 a1/0 hss e2=f1 r1/0 a1/1 hfs || discard2>149
+state || 93 || ! || t=0 up ready e0=- r1/0 a1/? hcs e1=- r1/0 a1/1 hfss e2=s0 r1/0 a1/0 hps || accept2>150
+state || 94 || ! || t=0 up empty e0=- r1/0 a1/? hcs e1=f1 r1/0 a1/1 hfs e2=- r1/1 a1/0 hss || discard1>150
+state || 95 || ! || t=0 up empty e0=- r1/0 a1/? hcs e1=- r1/1 a1/0 hss e2=- r0/0 a1/1 hcss || -
+state || 96 || ! || t=0 up empty e0=- r1/0 a1/? hcs e1=f1 r1/0 a1/1 hfs e2=- r0/0 a1/1 hcss || -
+state || 97 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r1/1 a1/0 hss e2=- r0/0 a0/0 h || enqueue2>151
+state || 98 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=f1 r1/0 a1/1 hfs e2=- r0/0 a0/0 h || discard1>152,enqueue2>153
+state || 99 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=s0 r1/0 a1/0 hps e2=q0 r0/0 a1/0 hps || accept1>151,reject1>153,discard2>154
+state || 100 || ! || t=10 up ready e0=- r2/0 a1/1 hfss e1=s0 r1/0 a1/0 hps e2=- r0/0 a0/0 h || accept1>155,enqueue2>156
+state || 101 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfs e1=- r1/1 a1/0 hss e2=- r0/0 a0/0 h || discard0>155,enqueue2>157
+state || 102 || ! || t=10 up ready e0=f2 r2/0 a1/1 hfs e1=s0 r1/0 a1/0 hps e2=q0 r0/0 a1/0 hps || discard0>156,accept1>157,discard2>158
+state || 103 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r0/0 a1/1 hcss e2=- r0/0 a0/0 h || enqueue2>159
+state || 104 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfs e1=- r0/0 a1/1 hcss e2=- r0/0 a0/0 h || enqueue2>160
+state || 105 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=- r0/0 a1/1 hcss e2=q0 r0/0 a1/0 hps || accept0>159,reject0>160
+state || 106 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=- r0/0 a1/? hcs e2=s0 r1/0 a1/0 hps || accept2>161,reject2>162
+state || 107 || ! || t=10 up ready e0=f2 r2/0 a1/1 hfs e1=- r0/0 a1/? hcs e2=s0 r1/0 a1/0 hps || discard0>163,accept2>164
+state || 108 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=- r0/0 a1/? hcs e2=- r0/0 a1/1 hcss || accept0>165,reject0>166
+state || 109 || ! || t=0 up ready e0=- r1/0 a1/1 hfss e1=- r1/1 a1/0 hss e2=s0 r1/0 a1/0 hps || accept2>167,fail2>168
+state || 110 || ! || t=0 up ready e0=- r1/0 a1/1 hfss e1=- r1/0 a1/? hcs e2=s0 r1/0 a1/0 hps || accept2>169
+state || 111 || ! || t=10 up ready e0=- r1/0 a1/1 hfss e1=s1 r2/0 a1/0 hps e2=- r0/0 a0/0 h || accept1>170,enqueue2>171
+state || 112 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r1/1 a1/0 hss e2=- r1/1 a1/0 hss || discard0>167
+state || 113 || ! || t=0 up wait@10 e0=f1 r1/0 a1/1 hfs e1=- r1/1 a1/0 hss e2=q1@10 r1/0 a1/0 hps || discard0>168,discard2>172,tick>173
+state || 114 || ! || t=0 up ready e0=f1 r1/0 a1/1 hfs e1=- r1/0 a1/1 hcss e2=s0 r1/0 a1/0 hps || accept2>174
+state || 115 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r1/0 a1/? hcs e2=- r1/1 a1/0 hss || discard0>169
+state || 116 || ! || t=10 up empty e0=f1 r1/0 a1/1 hfs e1=- r2/1 a1/0 hss e2=- r0/0 a0/0 h || discard0>170,enqueue2>175
+state || 117 || ! || t=10 up ready e0=f1 r1/0 a1/1 hfs e1=s1 r2/0 a1/0 hps e2=q0 r0/0 a1/0 hps || discard0>171,accept1>175,discard2>176
+state || 118 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r1/1 a1/0 hss e2=- r0/0 a1/1 hcss || -
+state || 119 || ! || t=0 up wait@10 e0=f1 r1/0 a1/1 hfs e1=q1@10 r1/0 a1/0 hps e2=- r0/0 a1/1 hcss || tick>176
+state || 120 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a1/1 hcss e2=- r1/1 a1/0 hss || -
+state || 121 || ! || t=0 up wait@10 e0=- r1/1 a1/0 hss e1=- r0/0 a1/1 hcss e2=q1@10 r1/0 a1/0 hps || tick>177
+state || 122 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a1/1 hcss e2=f1 r1/0 a1/1 hfs || -
+state || 123 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r0/0 a1/1 hcss e2=- r1/1 a1/0 hss || -
+state || 124 || ! || t=0 up wait@10 e0=f1 r1/0 a1/1 hfs e1=- r0/0 a1/1 hcss e2=q1@10 r1/0 a1/0 hps || tick>178
+state || 125 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a1/? hcs e2=- r1/0 a1/1 hcss || -
+state || 126 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=- r0/0 a1/? hcs e2=s1 r2/0 a1/0 hps || accept2>179,reject2>180
+state || 127 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a1/? hcs e2=- r1/0 a1/1 hfss || -
+state || 128 || ! || t=0 up empty e0=- r1/0 a1/1 hfss e1=- r0/0 a1/? hcs e2=- r1/1 a1/0 hss || -
+state || 129 || ! || t=0 up wait@10 e0=- r1/0 a1/1 hfss e1=- r0/0 a1/? hcs e2=q1@10 r1/0 a1/0 hps || tick>181
+state || 130 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r0/0 a1/? hcs e2=- r1/0 a1/1 hcss || -
+state || 131 || ! || t=10 up ready e0=f1 r1/0 a1/1 hfs e1=- r0/0 a1/? hcs e2=s1 r2/0 a1/0 hps || discard0>181,accept2>182
+state || 132 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss e2=- r1/0 a1/1 hcss || -
+state || 133 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss e2=s1 r2/0 a1/0 hps || accept2>183,reject2>184
+state || 134 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss e2=- r1/0 a1/1 hfss || -
+state || 135 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/0 a1/1 hcss e2=- r1/1 a1/0 hss || -
+state || 136 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/0 a1/1 hcss e2=f1 r1/0 a1/1 hfs || -
+state || 137 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/0 a1/? hcs e2=- r1/0 a1/1 hfss || -
+state || 138 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 hss e2=s0 r1/0 a1/0 hps || accept2>185,reject2>186
+state || 139 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r2/0 a1/1 hfss e2=- r0/0 a0/0 h || enqueue2>187
+state || 140 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=f2 r2/0 a1/1 hfs e2=s0 r1/0 a1/0 hps || discard1>187,accept2>188
+state || 141 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=s1 r2/0 a1/0 hps e2=- r0/0 a1/1 hcss || accept1>189,reject1>190
+state || 142 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/0 a1/1 hfss e2=- r1/1 a1/0 hss || -
+state || 143 || ! || t=0 up wait@10 e0=- r1/1 a1/0 hss e1=- r1/0 a1/1 hfss e2=q1@10 r1/0 a1/0 hps || tick>191
+state || 144 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=f1 r1/0 a1/1 hfs e2=- r1/0 a1/1 hcss || -
+state || 145 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=f1 r1/0 a1/1 hfs e2=s1 r2/0 a1/0 hps || discard1>191,accept2>192
+state || 146 || ! || t=0 up empty e0=- r1/0 a1/1 hcss e1=- r1/1 a1/0 hss e2=- r1/1 a1/0 hss || -
+state || 147 || ! || t=0 up empty e0=- r1/0 a1/1 hcss e1=- r1/1 a1/0 hss e2=f1 r1/0 a1/1 hfs || -
+state || 148 || ! || t=0 up empty e0=- r1/0 a1/1 hcss e1=f1 r1/0 a1/1 hfs e2=- r1/1 a1/0 hss || -
+state || 149 || ! || t=0 up empty e0=- r1/0 a1/? hcs e1=- r1/1 a1/0 hss e2=- r1/0 a1/1 hfss || -
+state || 150 || ! || t=0 up empty e0=- r1/0 a1/? hcs e1=- r1/0 a1/1 hfss e2=- r1/1 a1/0 hss || -
+state || 151 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=- r1/1 a1/0 hss e2=s0 r1/0 a1/0 hps || accept2>193,reject2>194
+state || 152 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r1/0 a1/1 hfss e2=- r0/0 a0/0 h || enqueue2>195
+state || 153 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=f1 r1/0 a1/1 hfs e2=s0 r1/0 a1/0 hps || discard1>195,accept2>196
+state || 154 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=s0 r1/0 a1/0 hps e2=- r0/0 a1/1 hcss || accept1>197,reject1>198
+state || 155 || ! || t=10 up empty e0=- r2/0 a1/1 hfss e1=- r1/1 a1/0 hss e2=- r0/0 a0/0 h || enqueue2>199
+state || 156 || ! || t=10 up ready e0=- r2/0 a1/1 hfss e1=s0 r1/0 a1/0 hps e2=q0 r0/0 a1/0 hps || accept1>199
+state || 157 || ! || t=10 up ready e0=f2 r2/0 a1/1 hfs e1=- r1/1 a1/0 hss e2=s0 r1/0 a1/0 hps || discard0>199,accept2>200
+state || 158 || ! || t=10 up ready e0=f2 r2/0 a1/1 hfs e1=s0 r1/0 a1/0 hps e2=- r0/0 a1/1 hcss || accept1>201
+state || 159 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=- r0/0 a1/1 hcss e2=s0 r1/0 a1/0 hps || accept2>202,reject2>203
+state || 160 || ! || t=10 up ready e0=f2 r2/0 a1/1 hfs e1=- r0/0 a1/1 hcss e2=s0 r1/0 a1/0 hps || accept2>204
+state || 161 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r0/0 a1/? hcs e2=- r1/1 a1/0 hss || -
+state || 162 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r0/0 a1/? hcs e2=f1 r1/0 a1/1 hfs || discard2>205
+state || 163 || ! || t=10 up ready e0=- r2/0 a1/1 hfss e1=- r0/0 a1/? hcs e2=s0 r1/0 a1/0 hps || accept2>206
+state || 164 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfs e1=- r0/0 a1/? hcs e2=- r1/1 a1/0 hss || discard0>206
+state || 165 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r0/0 a1/? hcs e2=- r0/0 a1/1 hcss || -
+state || 166 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfs e1=- r0/0 a1/? hcs e2=- r0/0 a1/1 hcss || -
+state || 167 || ! || t=0 up empty e0=- r1/0 a1/1 hfss e1=- r1/1 a1/0 hss e2=- r1/1 a1/0 hss || -
+state || 168 || ! || t=0 up wait@10 e0=- r1/0 a1/1 hfss e1=- r1/1 a1/0 hss e2=q1@10 r1/0 a1/0 hps || tick>207
+state || 169 || ! || t=0 up empty e0=- r1/0 a1/1 hfss e1=- r1/0 a1/? hcs e2=- r1/1 a1/0 hss || -
+state || 170 || ! || t=10 up empty e0=- r1/0 a1/1 hfss e1=- r2/1 a1/0 hss e2=- r0/0 a0/0 h || enqueue2>208
+state || 171 || ! || t=10 up ready e0=- r1/0 a1/1 hfss e1=s1 r2/0 a1/0 hps e2=q0 r0/0 a1/0 hps || accept1>208
+state || 172 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r1/1 a1/0 hss e2=- r1/0 a1/1 hcss || -
+state || 173 || ! || t=10 up ready e0=f1 r1/0 a1/1 hfs e1=- r1/1 a1/0 hss e2=s1 r2/0 a1/0 hps || discard0>207,accept2>209
+state || 174 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r1/0 a1/1 hcss e2=- r1/1 a1/0 hss || -
+state || 175 || ! || t=10 up ready e0=f1 r1/0 a1/1 hfs e1=- r2/1 a1/0 hss e2=s0 r1/0 a1/0 hps || discard0>208,accept2>210
+state || 176 || ! || t=10 up ready e0=f1 r1/0 a1/1 hfs e1=s1 r2/0 a1/0 hps e2=- r0/0 a1/1 hcss || accept1>211
+state || 177 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=- r0/0 a1/1 hcss e2=s1 r2/0 a1/0 hps || accept2>212,reject2>213
+state || 178 || ! || t=10 up ready e0=f1 r1/0 a1/1 hfs e1=- r0/0 a1/1 hcss e2=s1 r2/0 a1/0 hps || accept2>214
+state || 179 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a1/? hcs e2=- r2/1 a1/0 hss || -
+state || 180 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a1/? hcs e2=f2 r2/0 a1/1 hfs || discard2>215
+state || 181 || ! || t=10 up ready e0=- r1/0 a1/1 hfss e1=- r0/0 a1/? hcs e2=s1 r2/0 a1/0 hps || accept2>216
+state || 182 || ! || t=10 up empty e0=f1 r1/0 a1/1 hfs e1=- r0/0 a1/? hcs e2=- r2/1 a1/0 hss || discard0>216
+state || 183 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss e2=- r2/1 a1/0 hss || -
+state || 184 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss e2=f2 r2/0 a1/1 hfs || discard2>217
+state || 185 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 hss e2=- r1/1 a1/0 hss || -
+state || 186 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 hss e2=f1 r1/0 a1/1 hfs || discard2>218
+state || 187 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=- r2/0 a1/1 hfss e2=s0 r1/0 a1/0 hps || accept2>219
+state || 188 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=f2 r2/0 a1/1 hfs e2=- r1/1 a1/0 hss || discard1>219
+state || 189 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 hss e2=- r0/0 a1/1 hcss || -
+state || 190 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=f2 r2/0 a1/1 hfs e2=- r0/0 a1/1 hcss || -
+state || 191 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=- r1/0 a1/1 hfss e2=s1 r2/0 a1/0 hps || accept2>220
+state || 192 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=f1 r1/0 a1/1 hfs e2=- r2/1 a1/0 hss || discard1>220
+state || 193 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r1/1 a1/0 hss e2=- r1/1 a1/0 hss || -
+state || 194 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r1/1 a1/0 hss e2=f1 r1/0 a1/1 hfs || discard2>221
+state || 195 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=- r1/0 a1/1 hfss e2=s0 r1/0 a1/0 hps || accept2>222
+state || 196 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=f1 r1/0 a1/1 hfs e2=- r1/1 a1/0 hss || discard1>222
+state || 197 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r1/1 a1/0 hss e2=- r0/0 a1/1 hcss || -
+state || 198 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=f1 r1/0 a1/1 hfs e2=- r0/0 a1/1 hcss || -
+state || 199 || ! || t=10 up ready e0=- r2/0 a1/1 hfss e1=- r1/1 a1/0 hss e2=s0 r1/0 a1/0 hps || accept2>223
+state || 200 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfs e1=- r1/1 a1/0 hss e2=- r1/1 a1/0 hss || discard0>223
+state || 201 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfs e1=- r1/1 a1/0 hss e2=- r0/0 a1/1 hcss || -
+state || 202 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r0/0 a1/1 hcss e2=- r1/1 a1/0 hss || -
+state || 203 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r0/0 a1/1 hcss e2=f1 r1/0 a1/1 hfs || -
+state || 204 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfs e1=- r0/0 a1/1 hcss e2=- r1/1 a1/0 hss || -
+state || 205 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r0/0 a1/? hcs e2=- r1/0 a1/1 hfss || -
+state || 206 || ! || t=10 up empty e0=- r2/0 a1/1 hfss e1=- r0/0 a1/? hcs e2=- r1/1 a1/0 hss || -
+state || 207 || ! || t=10 up ready e0=- r1/0 a1/1 hfss e1=- r1/1 a1/0 hss e2=s1 r2/0 a1/0 hps || accept2>224
+state || 208 || ! || t=10 up ready e0=- r1/0 a1/1 hfss e1=- r2/1 a1/0 hss e2=s0 r1/0 a1/0 hps || accept2>225
+state || 209 || ! || t=10 up empty e0=f1 r1/0 a1/1 hfs e1=- r1/1 a1/0 hss e2=- r2/1 a1/0 hss || discard0>224
+state || 210 || ! || t=10 up empty e0=f1 r1/0 a1/1 hfs e1=- r2/1 a1/0 hss e2=- r1/1 a1/0 hss || discard0>225
+state || 211 || ! || t=10 up empty e0=f1 r1/0 a1/1 hfs e1=- r2/1 a1/0 hss e2=- r0/0 a1/1 hcss || -
+state || 212 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a1/1 hcss e2=- r2/1 a1/0 hss || -
+state || 213 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a1/1 hcss e2=f2 r2/0 a1/1 hfs || -
+state || 214 || ! || t=10 up empty e0=f1 r1/0 a1/1 hfs e1=- r0/0 a1/1 hcss e2=- r2/1 a1/0 hss || -
+state || 215 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a1/? hcs e2=- r2/0 a1/1 hfss || -
+state || 216 || ! || t=10 up empty e0=- r1/0 a1/1 hfss e1=- r0/0 a1/? hcs e2=- r2/1 a1/0 hss || -
+state || 217 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss e2=- r2/0 a1/1 hfss || -
+state || 218 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 hss e2=- r1/0 a1/1 hfss || -
+state || 219 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r2/0 a1/1 hfss e2=- r1/1 a1/0 hss || -
+state || 220 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r1/0 a1/1 hfss e2=- r2/1 a1/0 hss || -
+state || 221 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r1/1 a1/0 hss e2=- r1/0 a1/1 hfss || -
+state || 222 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r1/0 a1/1 hfss e2=- r1/1 a1/0 hss || -
+state || 223 || ! || t=10 up empty e0=- r2/0 a1/1 hfss e1=- r1/1 a1/0 hss e2=- r1/1 a1/0 hss || -
+state || 224 || ! || t=10 up empty e0=- r1/0 a1/1 hfss e1=- r1/1 a1/0 hss e2=- r2/1 a1/0 hss || -
+state || 225 || ! || t=10 up empty e0=- r1/0 a1/1 hfss e1=- r2/1 a1/0 hss e2=- r1/1 a1/0 hss || -
+world || two entries with retries of failed ones and a discard || entries=0k,0k maxAttempts=3 delay=10 maxDelay=- tick=10 fails=1 rejects=2 drops=0 offlineFails=0 retriesOfWaits=0 retriesOfFailed=2 discards=1 discardsInFlight=0 online=true
+state || 0 || ! || t=0 up empty e0=- r0/0 a0/0 h e1=- r0/0 a0/0 h || enqueue0>1
+state || 1 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>2,fail0>3,reject0>4,enqueue1>5
+state || 2 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>6
+state || 3 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=- r0/0 a0/0 h || discard0>7,enqueue1>8,tick>9
+state || 4 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r0/0 a0/0 h || retry0>10,discard0>11,enqueue1>12
+state || 5 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>6,fail0>8,reject0>12,discard1>13
+state || 6 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>14,fail1>15,reject1>16
+state || 7 || ! || t=0 up empty e0=- r1/0 a1/1 hcss e1=- r0/0 a0/0 h || enqueue1>17
+state || 8 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || discard0>17,discard1>18,tick>19
+state || 9 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>20,reject0>21,enqueue1>19
+state || 10 || ! || t=0 up ready e0=s0 r2/0 a2/1 hfsp e1=- r0/0 a0/0 h || accept0>22,fail0>23,reject0>24,enqueue1>25
+state || 11 || ! || t=0 up empty e0=- r1/0 a1/1 hfss e1=- r0/0 a0/0 h || enqueue1>26
+state || 12 || ! || t=0 up ready e0=f1 r1/0 a1/1 hfs e1=s0 r1/0 a1/0 hps || retry0>27,discard0>26,accept1>28,fail1>29,reject1>30
+state || 13 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=- r0/0 a1/1 hcss || accept0>31,fail0>18,reject0>32
+state || 14 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss || -
+state || 15 || ! || t=0 up wait@10 e0=- r1/1 a1/0 hss e1=q1@10 r1/0 a1/0 hps || discard1>33,tick>34
+state || 16 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=f1 r1/0 a1/1 hfs || retry1>35,discard1>36
+state || 17 || ! || t=0 up ready e0=- r1/0 a1/1 hcss e1=s0 r1/0 a1/0 hps || accept1>37,reject1>38
+state || 18 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=- r0/0 a1/1 hcss || tick>39
+state || 19 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>40,reject0>41,discard1>39
+state || 20 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>40
+state || 21 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfs e1=- r0/0 a0/0 h || retry0>42,discard0>43,enqueue1>41
+state || 22 || ! || t=0 up empty e0=- r2/1 a2/1 hfss e1=- r0/0 a0/0 h || enqueue1>44
+state || 23 || ! || t=0 up wait@10 e0=q1@10 r2/0 a2/1 hfsp e1=- r0/0 a0/0 h || discard0>45,enqueue1>46,tick>47
+state || 24 || ! || t=0 up empty e0=f1 r2/0 a2/2 hfsf e1=- r0/0 a0/0 h || retry0>48,discard0>49,enqueue1>50
+state || 25 || ! || t=0 up ready e0=s0 r2/0 a2/1 hfsp e1=q0 r0/0 a1/0 hps || accept0>44,fail0>46,reject0>50,discard1>51
+state || 26 || ! || t=0 up ready e0=- r1/0 a1/1 hfss e1=s0 r1/0 a1/0 hps || accept1>52,fail1>53,reject1>54
+state || 27 || ! || t=0 up ready e0=q0 r1/0 a2/1 hfsp e1=s0 r1/0 a1/0 hps || discard0>55,accept1>56,fail1>57,reject1>58
+state || 28 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r1/1 a1/0 hss || retry0>56,discard0>52
+state || 29 || ! || t=0 up wait@10 e0=f1 r1/0 a1/1 hfs e1=q1@10 r1/0 a1/0 hps || retry0>57,discard0>53,discard1>59,tick>60
+state || 30 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=f1 r1/0 a1/1 hfs || retry0>58,discard0>54,retry1>61,discard1>62
+state || 31 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a1/1 hcss || -
+state || 32 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r0/0 a1/1 hcss || retry0>51
+state || 33 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/0 a1/1 hcss || -
+state || 34 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=s1 r2/0 a1/0 hps || accept1>63,reject1>64
+state || 35 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=s0 r2/0 a2/1 hfsp || accept1>65,fail1>66,reject1>67
+state || 36 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/0 a1/1 hfss || -
+state || 37 || ! || t=0 up empty e0=- r1/0 a1/1 hcss e1=- r1/1 a1/0 hss || -
+state || 38 || ! || t=0 up empty e0=- r1/0 a1/1 hcss e1=f1 r1/0 a1/1 hfs || retry1>68
+state || 39 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=- r0/0 a1/1 hcss || accept0>69,reject0>70
+state || 40 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>71,reject1>72
+state || 41 || ! || t=10 up ready e0=f2 r2/0 a1/1 hfs e1=s0 r1/0 a1/0 hps || retry0>73,discard0>74,accept1>75,reject1>76
+state || 42 || ! || t=10 up ready e0=s0 r3/0 a2/1 hfsp e1=- r0/0 a0/0 h || accept0>77,reject0>78,enqueue1>79
+state || 43 || ! || t=10 up empty e0=- r2/0 a1/1 hfss e1=- r0/0 a0/0 h || enqueue1>74
+state || 44 || ! || t=0 up ready e0=- r2/1 a2/1 hfss e1=s0 r1/0 a1/0 hps || accept1>80,fail1>81,reject1>82
+state || 45 || ! || t=0 up empty e0=- r2/0 a2/2 hfscs e1=- r0/0 a0/0 h || enqueue1>83
+state || 46 || ! || t=0 up wait@10 e0=q1@10 r2/0 a2/1 hfsp e1=q0 r0/0 a1/0 hps || discard0>83,discard1>84,tick>85
+state || 47 || ! || t=10 up ready e0=s1 r3/0 a2/1 hfsp e1=- r0/0 a0/0 h || accept0>77,reject0>86,enqueue1>85
+state || 48 || ! || t=0 up ready e0=s0 r3/0 a3/2 hfsfp e1=- r0/0 a0/0 h || accept0>87,fail0>88,enqueue1>89
+state || 49 || ! || t=0 up empty e0=- r2/0 a2/2 hfsfs e1=- r0/0 a0/0 h || enqueue1>90
+state || 50 || ! || t=0 up ready e0=f1 r2/0 a2/2 hfsf e1=s0 r1/0 a1/0 hps || retry0>91,discard0>90,accept1>92,fail1>93
+state || 51 || ! || t=0 up ready e0=s0 r2/0 a2/1 hfsp e1=- r0/0 a1/1 hcss || accept0>94,fail0>84,reject0>95
+state || 52 || ! || t=0 up empty e0=- r1/0 a1/1 hfss e1=- r1/1 a1/0 hss || -
+state || 53 || ! || t=0 up wait@10 e0=- r1/0 a1/1 hfss e1=q1@10 r1/0 a1/0 hps || tick>96
+state || 54 || ! || t=0 up empty e0=- r1/0 a1/1 hfss e1=f1 r1/0 a1/1 hfs || retry1>97
+state || 55 || ! || t=0 up ready e0=- r1/0 a2/2 hfscs e1=s0 r1/0 a1/0 hps || accept1>98,fail1>99,reject1>100
+state || 56 || ! || t=0 up ready e0=s0 r2/0 a2/1 hfsp e1=- r1/1 a1/0 hss || accept0>80,fail0>101,reject0>92
+state || 57 || ! || t=0 up ready e0=s0 r2/0 a2/1 hfsp e1=q1@10 r1/0 a1/0 hps || accept0>81,reject0>93,discard1>102,tick>103
+state || 58 || ! || t=0 up ready e0=s0 r2/0 a2/1 hfsp e1=f1 r1/0 a1/1 hfs || accept0>82,fail0>104,retry1>105,discard1>106
+state || 59 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r1/0 a1/1 hcss || retry0>102
+state || 60 || ! || t=10 up ready e0=f1 r1/0 a1/1 hfs e1=s1 r2/0 a1/0 hps || retry0>107,discard0>96,accept1>108,reject1>109
+state || 61 || ! || t=0 up ready e0=f1 r1/0 a1/1 hfs e1=s0 r2/0 a2/1 hfsp || retry0>110,discard0>97,accept1>111,fail1>112
+state || 62 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r1/0 a1/1 hfss || retry0>106
+state || 63 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 hss || -
+state || 64 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=f2 r2/0 a1/1 hfs || retry1>113,discard1>114
+state || 65 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r2/1 a2/1 hfss || -
+state || 66 || ! || t=0 up wait@10 e0=- r1/1 a1/0 hss e1=q1@10 r2/0 a2/1 hfsp || discard1>115,tick>116
+state || 67 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=f1 r2/0 a2/2 hfsf || retry1>117,discard1>118
+state || 68 || ! || t=0 up ready e0=- r1/0 a1/1 hcss e1=s0 r2/0 a2/1 hfsp || accept1>119,reject1>120
+state || 69 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r0/0 a1/1 hcss || -
+state || 70 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfs e1=- r0/0 a1/1 hcss || retry0>121
+state || 71 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r1/1 a1/0 hss || -
+state || 72 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=f1 r1/0 a1/1 hfs || retry1>122,discard1>123
+state || 73 || ! || t=10 up ready e0=q0 r2/0 a2/1 hfsp e1=s0 r1/0 a1/0 hps || discard0>124,accept1>125,reject1>126
+state || 74 || ! || t=10 up ready e0=- r2/0 a1/1 hfss e1=s0 r1/0 a1/0 hps || accept1>127,reject1>128
+state || 75 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfs e1=- r1/1 a1/0 hss || retry0>125,discard0>127
+state || 76 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfs e1=f1 r1/0 a1/1 hfs || retry0>126,discard0>128,retry1>129,discard1>130
+state || 77 || ! || t=10 up empty e0=- r3/1 a2/1 hfss e1=- r0/0 a0/0 h || enqueue1>131
+state || 78 || ! || t=10 up empty e0=f1 r3/0 a2/2 hfsf e1=- r0/0 a0/0 h || retry0>132,discard0>133,enqueue1>134
+state || 79 || ! || t=10 up ready e0=s0 r3/0 a2/1 hfsp e1=q0 r0/0 a1/0 hps || accept0>131,reject0>134,discard1>121
+state || 80 || ! || t=0 up empty e0=- r2/1 a2/1 hfss e1=- r1/1 a1/0 hss || -
+state || 81 || ! || t=0 up wait@10 e0=- r2/1 a2/1 hfss e1=q1@10 r1/0 a1/0 hps || discard1>135,tick>136
+state || 82 || ! || t=0 up empty e0=- r2/1 a2/1 hfss e1=f1 r1/0 a1/1 hfs || retry1>137,discard1>138
+state || 83 || ! || t=0 up ready e0=- r2/0 a2/2 hfscs e1=s0 r1/0 a1/0 hps || accept1>139,reject1>140
+state || 84 || ! || t=0 up wait@10 e0=q1@10 r2/0 a2/1 hfsp e1=- r0/0 a1/1 hcss || tick>141
+state || 85 || ! || t=10 up ready e0=s1 r3/0 a2/1 hfsp e1=q0 r0/0 a1/0 hps || accept0>131,reject0>142,discard1>141
+state || 86 || ! || t=10 up empty e0=f2 r3/0 a2/2 hfsf e1=- r0/0 a0/0 h || retry0>132,discard0>133,enqueue1>142
+state || 87 || ! || t=0 up empty e0=- r3/1 a3/2 hfsfs e1=- r0/0 a0/0 h || enqueue1>143
+state || 88 || ! || t=0 up wait@10 e0=q1@10 r3/0 a3/2 hfsfp e1=- r0/0 a0/0 h || discard0>144,enqueue1>145,tick>146
+state || 89 || ! || t=0 up ready e0=s0 r3/0 a3/2 hfsfp e1=q0 r0/0 a1/0 hps || accept0>143,fail0>145,discard1>147
+state || 90 || ! || t=0 up ready e0=- r2/0 a2/2 hfsfs e1=s0 r1/0 a1/0 hps || accept1>148,fail1>149
+state || 91 || ! || t=0 up ready e0=q0 r2/0 a3/2 hfsfp e1=s0 r1/0 a1/0 hps || discard0>150,accept1>151,fail1>152
+state || 92 || ! || t=0 up empty e0=f1 r2/0 a2/2 hfsf e1=- r1/1 a1/0 hss || retry0>151,discard0>148
+state || 93 || ! || t=0 up wait@10 e0=f1 r2/0 a2/2 hfsf e1=q1@10 r1/0 a1/0 hps || retry0>152,discard0>149,discard1>153,tick>154
+state || 94 || ! || t=0 up empty e0=- r2/1 a2/1 hfss e1=- r0/0 a1/1 hcss || -
+state || 95 || ! || t=0 up empty e0=f1 r2/0 a2/2 hfsf e1=- r0/0 a1/1 hcss || retry0>147
+state || 96 || ! || t=10 up ready e0=- r1/0 a1/1 hfss e1=s1 r2/0 a1/0 hps || accept1>155,reject1>156
+state || 97 || ! || t=0 up ready e0=- r1/0 a1/1 hfss e1=s0 r2/0 a2/1 hfsp || accept1>157,fail1>158
+state || 98 || ! || t=0 up empty e0=- r1/0 a2/2 hfscs e1=- r1/1 a1/0 hss || -
+state || 99 || ! || t=0 up wait@10 e0=- r1/0 a2/2 hfscs e1=q1@10 r1/0 a1/0 hps || tick>159
+state || 100 || ! || t=0 up empty e0=- r1/0 a2/2 hfscs e1=f1 r1/0 a1/1 hfs || retry1>160
+state || 101 || ! || t=0 up wait@10 e0=q1@10 r2/0 a2/1 hfsp e1=- r1/1 a1/0 hss || discard0>139,tick>161
+state || 102 || ! || t=0 up ready e0=s0 r2/0 a2/1 hfsp e1=- r1/0 a1/1 hcss || accept0>135,reject0>153
+state || 103 || ! || t=10 up ready e0=s0 r2/0 a2/1 hfsp e1=q1 r1/0 a1/0 hps || accept0>136,reject0>154,discard1>162
+state || 104 || ! || t=0 up wait@10 e0=q1@10 r2/0 a2/1 hfsp e1=f1 r1/0 a1/1 hfs || discard0>140,retry1>163,discard1>164,tick>165
+state || 105 || ! || t=0 up ready e0=s0 r2/0 a2/1 hfsp e1=q0 r1/0 a2/1 hfsp || accept0>137,fail0>163,discard1>166
+state || 106 || ! || t=0 up ready e0=s0 r2/0 a2/1 hfsp e1=- r1/0 a1/1 hfss || accept0>138,fail0>164
+state || 107 || ! || t=10 up ready e0=q0 r1/0 a2/1 hfsp e1=s1 r2/0 a1/0 hps || discard0>159,accept1>167,reject1>168
+state || 108 || ! || t=10 up empty e0=f1 r1/0 a1/1 hfs e1=- r2/1 a1/0 hss || retry0>167,discard0>155
+state || 109 || ! || t=10 up empty e0=f1 r1/0 a1/1 hfs e1=f2 r2/0 a1/1 hfs || retry0>168,discard0>156,retry1>169,discard1>170
+state || 110 || ! || t=0 up ready e0=q0 r1/0 a2/1 hfsp e1=s0 r2/0 a2/1 hfsp || discard0>160,accept1>171,fail1>172
+state || 111 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r2/1 a2/1 hfss || retry0>171,discard0>157
+state || 112 || ! || t=0 up wait@10 e0=f1 r1/0 a1/1 hfs e1=q1@10 r2/0 a2/1 hfsp || retry0>172,discard0>158,discard1>173,tick>174
+state || 113 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=s0 r3/0 a2/1 hfsp || accept1>175,reject1>176
+state || 114 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r2/0 a1/1 hfss || -
+state || 115 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r2/0 a2/2 hfscs || -
+state || 116 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=s1 r3/0 a2/1 hfsp || accept1>175,reject1>177
+state || 117 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=s0 r3/0 a3/2 hfsfp || accept1>178,fail1>179
+state || 118 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r2/0 a2/2 hfsfs || -
+state || 119 || ! || t=0 up empty e0=- r1/0 a1/1 hcss e1=- r2/1 a2/1 hfss || -
+state || 120 || ! || t=0 up empty e0=- r1/0 a1/1 hcss e1=f1 r2/0 a2/2 hfsf || retry1>180
+state || 121 || ! || t=10 up ready e0=s0 r3/0 a2/1 hfsp e1=- r0/0 a1/1 hcss || accept0>181,reject0>182
+state || 122 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=s0 r2/0 a2/1 hfsp || accept1>183,reject1>184
+state || 123 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r1/0 a1/1 hfss || -
+state || 124 || ! || t=10 up ready e0=- r2/0 a2/2 hfscs e1=s0 r1/0 a1/0 hps || accept1>185,reject1>186
+state || 125 || ! || t=10 up ready e0=s0 r3/0 a2/1 hfsp e1=- r1/1 a1/0 hss || accept0>187,reject0>188
+state || 126 || ! || t=10 up ready e0=s0 r3/0 a2/1 hfsp e1=f1 r1/0 a1/1 hfs || accept0>189,retry1>190,discard1>191
+state || 127 || ! || t=10 up empty e0=- r2/0 a1/1 hfss e1=- r1/1 a1/0 hss || -
+state || 128 || ! || t=10 up empty e0=- r2/0 a1/1 hfss e1=f1 r1/0 a1/1 hfs || retry1>192
+state || 129 || ! || t=10 up ready e0=f2 r2/0 a1/1 hfs e1=s0 r2/0 a2/1 hfsp || retry0>193,discard0>192,accept1>194
+state || 130 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfs e1=- r1/0 a1/1 hfss || retry0>191
+state || 131 || ! || t=10 up ready e0=- r3/1 a2/1 hfss e1=s0 r1/0 a1/0 hps || accept1>187,reject1>189
+state || 132 || ! || t=10 up ready e0=s0 r4/0 a3/2 hfsfp e1=- r0/0 a0/0 h || accept0>195,enqueue1>196
+state || 133 || ! || t=10 up empty e0=- r3/0 a2/2 hfsfs e1=- r0/0 a0/0 h || enqueue1>197
+state || 134 || ! || t=10 up ready e0=f1 r3/0 a2/2 hfsf e1=s0 r1/0 a1/0 hps || retry0>198,discard0>197,accept1>188
+state || 135 || ! || t=0 up empty e0=- r2/1 a2/1 hfss e1=- r1/0 a1/1 hcss || -
+state || 136 || ! || t=10 up ready e0=- r2/1 a2/1 hfss e1=s1 r2/0 a1/0 hps || accept1>199,reject1>200
+state || 137 || ! || t=0 up ready e0=- r2/1 a2/1 hfss e1=s0 r2/0 a2/1 hfsp || accept1>201,fail1>202
+state || 138 || ! || t=0 up empty e0=- r2/1 a2/1 hfss e1=- r1/0 a1/1 hfss || -
+state || 139 || ! || t=0 up empty e0=- r2/0 a2/2 hfscs e1=- r1/1 a1/0 hss || -
+state || 140 || ! || t=0 up empty e0=- r2/0 a2/2 hfscs e1=f1 r1/0 a1/1 hfs || retry1>203
+state || 141 || ! || t=10 up ready e0=s1 r3/0 a2/1 hfsp e1=- r0/0 a1/1 hcss || accept0>181,reject0>204
+state || 142 || ! || t=10 up ready e0=f2 r3/0 a2/2 hfsf e1=s0 r1/0 a1/0 hps || retry0>198,discard0>197,accept1>205
+state || 143 || ! || t=0 up ready e0=- r3/1 a3/2 hfsfs e1=s0 r1/0 a1/0 hps || accept1>206,fail1>207
+state || 144 || ! || t=0 up empty e0=- r3/0 a3/3 hfsfcs e1=- r0/0 a0/0 h || enqueue1>208
+state || 145 || ! || t=0 up wait@10 e0=q1@10 r3/0 a3/2 hfsfp e1=q0 r0/0 a1/0 hps || discard0>208,discard1>209,tick>210
+state || 146 || ! || t=10 up ready e0=s1 r4/0 a3/2 hfsfp e1=- r0/0 a0/0 h || accept0>195,enqueue1>210
+state || 147 || ! || t=0 up ready e0=s0 r3/0 a3/2 hfsfp e1=- r0/0 a1/1 hcss || accept0>211,fail0>209
+state || 148 || ! || t=0 up empty e0=- r2/0 a2/2 hfsfs e1=- r1/1 a1/0 hss || -
+state || 149 || ! || t=0 up wait@10 e0=- r2/0 a2/2 hfsfs e1=q1@10 r1/0 a1/0 hps || tick>212
+state || 150 || ! || t=0 up ready e0=- r2/0 a3/3 hfsfcs e1=s0 r1/0 a1/0 hps || accept1>213,fail1>214
+state || 151 || ! || t=0 up ready e0=s0 r3/0 a3/2 hfsfp e1=- r1/1 a1/0 hss || accept0>206,fail0>215
+state || 152 || ! || t=0 up ready e0=s0 r3/0 a3/2 hfsfp e1=q1@10 r1/0 a1/0 hps || accept0>207,discard1>216,tick>217
+state || 153 || ! || t=0 up empty e0=f1 r2/0 a2/2 hfsf e1=- r1/0 a1/1 hcss || retry0>216
+state || 154 || ! || t=10 up ready e0=f1 r2/0 a2/2 hfsf e1=s1 r2/0 a1/0 hps || retry0>218,discard0>212,accept1>219
+state || 155 || ! || t=10 up empty e0=- r1/0 a1/1 hfss e1=- r2/1 a1/0 hss || -
+state || 156 || ! || t=10 up empty e0=- r1/0 a1/1 hfss e1=f2 r2/0 a1/1 hfs || retry1>220
+state || 157 || ! || t=0 up empty e0=- r1/0 a1/1 hfss e1=- r2/1 a2/1 hfss || -
+state || 158 || ! || t=0 up wait@10 e0=- r1/0 a1/1 hfss e1=q1@10 r2/0 a2/1 hfsp || tick>221
+state || 159 || ! || t=10 up ready e0=- r1/0 a2/2 hfscs e1=s1 r2/0 a1/0 hps || accept1>222,reject1>223
+state || 160 || ! || t=0 up ready e0=- r1/0 a2/2 hfscs e1=s0 r2/0 a2/1 hfsp || accept1>224,fail1>225
+state || 161 || ! || t=10 up ready e0=s1 r3/0 a2/1 hfsp e1=- r1/1 a1/0 hss || accept0>187,reject0>205
+state || 162 || ! || t=10 up ready e0=s0 r2/0 a2/1 hfsp e1=- r1/0 a1/1 hcss || accept0>226,reject0>227
+state || 163 || ! || t=0 up wait@10 e0=q1@10 r2/0 a2/1 hfsp e1=q0 r1/0 a2/1 hfsp || discard0>203,discard1>228,tick>229
+state || 164 || ! || t=0 up wait@10 e0=q1@10 r2/0 a2/1 hfsp e1=- r1/0 a1/1 hfss || tick>230
+state || 165 || ! || t=10 up ready e0=s1 r3/0 a2/1 hfsp e1=f1 r1/0 a1/1 hfs || accept0>189,retry1>229,discard1>230
+state || 166 || ! || t=0 up ready e0=s0 r2/0 a2/1 hfsp e1=- r1/0 a2/2 hfscs || accept0>231,fail0>228
+state || 167 || ! || t=10 up ready e0=s0 r2/0 a2/1 hfsp e1=- r2/1 a1/0 hss || accept0>199,reject0>219
+state || 168 || ! || t=10 up ready e0=s0 r2/0 a2/1 hfsp e1=f2 r2/0 a1/1 hfs || accept0>200,retry1>232,discard1>233
+state || 169 || ! || t=10 up ready e0=f1 r1/0 a1/1 hfs e1=s0 r3/0 a2/1 hfsp || retry0>234,discard0>220,accept1>235
+state || 170 || ! || t=10 up empty e0=f1 r1/0 a1/1 hfs e1=- r2/0 a1/1 hfss || retry0>233
+state || 171 || ! || t=0 up ready e0=s0 r2/0 a2/1 hfsp e1=- r2/1 a2/1 hfss || accept0>201,fail0>236
+state || 172 || ! || t=0 up ready e0=s0 r2/0 a2/1 hfsp e1=q1@10 r2/0 a2/1 hfsp || accept0>202,discard1>237,tick>238
+state || 173 || ! || t=0 up empty e0=f1 r1/0 a1/1 hfs e1=- r2/0 a2/2 hfscs || retry0>237
+state || 174 || ! || t=10 up ready e0=f1 r1/0 a1/1 hfs e1=s1 r3/0 a2/1 hfsp || retry0>239,discard0>221,accept1>235
+state || 175 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r3/1 a2/1 hfss || -
+state || 176 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=f1 r3/0 a2/2 hfsf || retry1>240,discard1>241
+state || 177 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=f2 r3/0 a2/2 hfsf || retry1>240,discard1>241
+state || 178 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r3/1 a3/2 hfsfs || -
+state || 179 || ! || t=0 up wait@10 e0=- r1/1 a1/0 hss e1=q1@10 r3/0 a3/2 hfsfp || discard1>242,tick>243
+state || 180 || ! || t=0 up ready e0=- r1/0 a1/1 hcss e1=s0 r3/0 a3/2 hfsfp || accept1>244
+state || 181 || ! || t=10 up empty e0=- r3/1 a2/1 hfss e1=- r0/0 a1/1 hcss || -
+state || 182 || ! || t=10 up empty e0=f1 r3/0 a2/2 hfsf e1=- r0/0 a1/1 hcss || retry0>245
+state || 183 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r2/1 a2/1 hfss || -
+state || 184 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=f1 r2/0 a2/2 hfsf || retry1>246,discard1>247
+state || 185 || ! || t=10 up empty e0=- r2/0 a2/2 hfscs e1=- r1/1 a1/0 hss || -
+state || 186 || ! || t=10 up empty e0=- r2/0 a2/2 hfscs e1=f1 r1/0 a1/1 hfs || retry1>248
+state || 187 || ! || t=10 up empty e0=- r3/1 a2/1 hfss e1=- r1/1 a1/0 hss || -
+state || 188 || ! || t=10 up empty e0=f1 r3/0 a2/2 hfsf e1=- r1/1 a1/0 hss || retry0>249,discard0>250
+state || 189 || ! || t=10 up empty e0=- r3/1 a2/1 hfss e1=f1 r1/0 a1/1 hfs || retry1>251,discard1>252
+state || 190 || ! || t=10 up ready e0=s0 r3/0 a2/1 hfsp e1=q0 r1/0 a2/1 hfsp || accept0>251,discard1>253
+state || 191 || ! || t=10 up ready e0=s0 r3/0 a2/1 hfsp e1=- r1/0 a1/1 hfss || accept0>252
+state || 192 || ! || t=10 up ready e0=- r2/0 a1/1 hfss e1=s0 r2/0 a2/1 hfsp || accept1>254
+state || 193 || ! || t=10 up ready e0=q0 r2/0 a2/1 hfsp e1=s0 r2/0 a2/1 hfsp || discard0>248,accept1>255
+state || 194 || ! || t=10 up empty e0=f2 r2/0 a1/1 hfs e1=- r2/1 a2/1 hfss || retry0>255,discard0>254
+state || 195 || ! || t=10 up empty e0=- r4/1 a3/2 hfsfs e1=- r0/0 a0/0 h || enqueue1>256
+state || 196 || ! || t=10 up ready e0=s0 r4/0 a3/2 hfsfp e1=q0 r0/0 a1/0 hps || accept0>256,discard1>245
+state || 197 || ! || t=10 up ready e0=- r3/0 a2/2 hfsfs e1=s0 r1/0 a1/0 hps || accept1>250
+state || 198 || ! || t=10 up ready e0=q0 r3/0 a3/2 hfsfp e1=s0 r1/0 a1/0 hps || discard0>257,accept1>249
+state || 199 || ! || t=10 up empty e0=- r2/1 a2/1 hfss e1=- r2/1 a1/0 hss || -
+state || 200 || ! || t=10 up empty e0=- r2/1 a2/1 hfss e1=f2 r2/0 a1/1 hfs || retry1>258,discard1>259
+state || 201 || ! || t=0 up empty e0=- r2/1 a2/1 hfss e1=- r2/1 a2/1 hfss || -
+state || 202 || ! || t=0 up wait@10 e0=- r2/1 a2/1 hfss e1=q1@10 r2/0 a2/1 hfsp || discard1>260,tick>261
+state || 203 || ! || t=0 up ready e0=- r2/0 a2/2 hfscs e1=s0 r2/0 a2/1 hfsp || accept1>262
+state || 204 || ! || t=10 up empty e0=f2 r3/0 a2/2 hfsf e1=- r0/0 a1/1 hcss || retry0>245
+state || 205 || ! || t=10 up empty e0=f2 r3/0 a2/2 hfsf e1=- r1/1 a1/0 hss || retry0>249,discard0>250
+state || 206 || ! || t=0 up empty e0=- r3/1 a3/2 hfsfs e1=- r1/1 a1/0 hss || -
+state || 207 || ! || t=0 up wait@10 e0=- r3/1 a3/2 hfsfs e1=q1@10 r1/0 a1/0 hps || discard1>263,tick>264
+state || 208 || ! || t=0 up ready e0=- r3/0 a3/3 hfsfcs e1=s0 r1/0 a1/0 hps || accept1>265
+state || 209 || ! || t=0 up wait@10 e0=q1@10 r3/0 a3/2 hfsfp e1=- r0/0 a1/1 hcss || tick>266
+state || 210 || ! || t=10 up ready e0=s1 r4/0 a3/2 hfsfp e1=q0 r0/0 a1/0 hps || accept0>256,discard1>266
+state || 211 || ! || t=0 up empty e0=- r3/1 a3/2 hfsfs e1=- r0/0 a1/1 hcss || -
+state || 212 || ! || t=10 up ready e0=- r2/0 a2/2 hfsfs e1=s1 r2/0 a1/0 hps || accept1>267
+state || 213 || ! || t=0 up empty e0=- r2/0 a3/3 hfsfcs e1=- r1/1 a1/0 hss || -
+state || 214 || ! || t=0 up wait@10 e0=- r2/0 a3/3 hfsfcs e1=q1@10 r1/0 a1/0 hps || tick>268
+state || 215 || ! || t=0 up wait@10 e0=q1@10 r3/0 a3/2 hfsfp e1=- r1/1 a1/0 hss || discard0>265,tick>269
+state || 216 || ! || t=0 up ready e0=s0 r3/0 a3/2 hfsfp e1=- r1/0 a1/1 hcss || accept0>263
+state || 217 || ! || t=10 up ready e0=s0 r3/0 a3/2 hfsfp e1=q1 r1/0 a1/0 hps || accept0>264,discard1>270
+state || 218 || ! || t=10 up ready e0=q0 r2/0 a3/2 hfsfp e1=s1 r2/0 a1/0 hps || discard0>268,accept1>271
+state || 219 || ! || t=10 up empty e0=f1 r2/0 a2/2 hfsf e1=- r2/1 a1/0 hss || retry0>271,discard0>267
+state || 220 || ! || t=10 up ready e0=- r1/0 a1/1 hfss e1=s0 r3/0 a2/1 hfsp || accept1>272
+state || 221 || ! || t=10 up ready e0=- r1/0 a1/1 hfss e1=s1 r3/0 a2/1 hfsp || accept1>272
+state || 222 || ! || t=10 up empty e0=- r1/0 a2/2 hfscs e1=- r2/1 a1/0 hss || -
+state || 223 || ! || t=10 up empty e0=- r1/0 a2/2 hfscs e1=f2 r2/0 a1/1 hfs || retry1>273
+state || 224 || ! || t=0 up empty e0=- r1/0 a2/2 hfscs e1=- r2/1 a2/1 hfss || -
+state || 225 || ! || t=0 up wait@10 e0=- r1/0 a2/2 hfscs e1=q1@10 r2/0 a2/1 hfsp || tick>274
+state || 226 || ! || t=10 up empty e0=- r2/1 a2/1 hfss e1=- r1/0 a1/1 hcss || -
+state || 227 || ! || t=10 up empty e0=f1 r2/0 a2/2 hfsf e1=- r1/0 a1/1 hcss || retry0>270
+state || 228 || ! || t=0 up wait@10 e0=q1@10 r2/0 a2/1 hfsp e1=- r1/0 a2/2 hfscs || tick>275
+state || 229 || ! || t=10 up ready e0=s1 r3/0 a2/1 hfsp e1=q0 r1/0 a2/1 hfsp || accept0>251,discard1>275
+state || 230 || ! || t=10 up ready e0=s1 r3/0 a2/1 hfsp e1=- r1/0 a1/1 hfss || accept0>252
+state || 231 || ! || t=0 up empty e0=- r2/1 a2/1 hfss e1=- r1/0 a2/2 hfscs || -
+state || 232 || ! || t=10 up ready e0=s0 r2/0 a2/1 hfsp e1=q0 r2/0 a2/1 hfsp || accept0>258,discard1>276
+state || 233 || ! || t=10 up ready e0=s0 r2/0 a2/1 hfsp e1=- r2/0 a1/1 hfss || accept0>259
+state || 234 || ! || t=10 up ready e0=q0 r1/0 a2/1 hfsp e1=s0 r3/0 a2/1 hfsp || discard0>273,accept1>277
+state || 235 || ! || t=10 up empty e0=f1 r1/0 a1/1 hfs e1=- r3/1 a2/1 hfss || retry0>277,discard0>272
+state || 236 || ! || t=0 up wait@10 e0=q1@10 r2/0 a2/1 hfsp e1=- r2/1 a2/1 hfss || discard0>262,tick>278
+state || 237 || ! || t=0 up ready e0=s0 r2/0 a2/1 hfsp e1=- r2/0 a2/2 hfscs || accept0>260
+state || 238 || ! || t=10 up ready e0=s0 r2/0 a2/1 hfsp e1=q1 r2/0 a2/1 hfsp || accept0>261,discard1>276
+state || 239 || ! || t=10 up ready e0=q0 r1/0 a2/1 hfsp e1=s1 r3/0 a2/1 hfsp || discard0>274,accept1>277
+state || 240 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=s0 r4/0 a3/2 hfsfp || accept1>279
+state || 241 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r3/0 a2/2 hfsfs || -
+state || 242 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r3/0 a3/3 hfsfcs || -
+state || 243 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=s1 r4/0 a3/2 hfsfp || accept1>279
+state || 244 || ! || t=0 up empty e0=- r1/0 a1/1 hcss e1=- r3/1 a3/2 hfsfs || -
+state || 245 || ! || t=10 up ready e0=s0 r4/0 a3/2 hfsfp e1=- r0/0 a1/1 hcss || accept0>280
+state || 246 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=s0 r3/0 a3/2 hfsfp || accept1>281
+state || 247 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r2/0 a2/2 hfsfs || -
+state || 248 || ! || t=10 up ready e0=- r2/0 a2/2 hfscs e1=s0 r2/0 a2/1 hfsp || accept1>282
+state || 249 || ! || t=10 up ready e0=s0 r4/0 a3/2 hfsfp e1=- r1/1 a1/0 hss || accept0>283
+state || 250 || ! || t=10 up empty e0=- r3/0 a2/2 hfsfs e1=- r1/1 a1/0 hss || -
+state || 251 || ! || t=10 up ready e0=- r3/1 a2/1 hfss e1=s0 r2/0 a2/1 hfsp || accept1>284
+state || 252 || ! || t=10 up empty e0=- r3/1 a2/1 hfss e1=- r1/0 a1/1 hfss || -
+state || 253 || ! || t=10 up ready e0=s0 r3/0 a2/1 hfsp e1=- r1/0 a2/2 hfscs || accept0>285
+state || 254 || ! || t=10 up empty e0=- r2/0 a1/1 hfss e1=- r2/1 a2/1 hfss || -
+state || 255 || ! || t=10 up ready e0=s0 r3/0 a2/1 hfsp e1=- r2/1 a2/1 hfss || accept0>284
+state || 256 || ! || t=10 up ready e0=- r4/1 a3/2 hfsfs e1=s0 r1/0 a1/0 hps || accept1>283
+state || 257 || ! || t=10 up ready e0=- r3/0 a3/3 hfsfcs e1=s0 r1/0 a1/0 hps || accept1>286
+state || 258 || ! || t=10 up ready e0=- r2/1 a2/1 hfss e1=s0 r3/0 a2/1 hfsp || accept1>287
+state || 259 || ! || t=10 up empty e0=- r2/1 a2/1 hfss e1=- r2/0 a1/1 hfss || -
+state || 260 || ! || t=0 up empty e0=- r2/1 a2/1 hfss e1=- r2/0 a2/2 hfscs || -
+state || 261 || ! || t=10 up ready e0=- r2/1 a2/1 hfss e1=s1 r3/0 a2/1 hfsp || accept1>287
+state || 262 || ! || t=0 up empty e0=- r2/0 a2/2 hfscs e1=- r2/1 a2/1 hfss || -
+state || 263 || ! || t=0 up empty e0=- r3/1 a3/2 hfsfs e1=- r1/0 a1/1 hcss || -
+state || 264 || ! || t=10 up ready e0=- r3/1 a3/2 hfsfs e1=s1 r2/0 a1/0 hps || accept1>288
+state || 265 || ! || t=0 up empty e0=- r3/0 a3/3 hfsfcs e1=- r1/1 a1/0 hss || -
+state || 266 || ! || t=10 up ready e0=s1 r4/0 a3/2 hfsfp e1=- r0/0 a1/1 hcss || accept0>280
+state || 267 || ! || t=10 up empty e0=- r2/0 a2/2 hfsfs e1=- r2/1 a1/0 hss || -
+state || 268 || ! || t=10 up ready e0=- r2/0 a3/3 hfsfcs e1=s1 r2/0 a1/0 hps || accept1>289
+state || 269 || ! || t=10 up ready e0=s1 r4/0 a3/2 hfsfp e1=- r1/1 a1/0 hss || accept0>283
+state || 270 || ! || t=10 up ready e0=s0 r3/0 a3/2 hfsfp e1=- r1/0 a1/1 hcss || accept0>290
+state || 271 || ! || t=10 up ready e0=s0 r3/0 a3/2 hfsfp e1=- r2/1 a1/0 hss || accept0>288
+state || 272 || ! || t=10 up empty e0=- r1/0 a1/1 hfss e1=- r3/1 a2/1 hfss || -
+state || 273 || ! || t=10 up ready e0=- r1/0 a2/2 hfscs e1=s0 r3/0 a2/1 hfsp || accept1>291
+state || 274 || ! || t=10 up ready e0=- r1/0 a2/2 hfscs e1=s1 r3/0 a2/1 hfsp || accept1>291
+state || 275 || ! || t=10 up ready e0=s1 r3/0 a2/1 hfsp e1=- r1/0 a2/2 hfscs || accept0>285
+state || 276 || ! || t=10 up ready e0=s0 r2/0 a2/1 hfsp e1=- r2/0 a2/2 hfscs || accept0>292
+state || 277 || ! || t=10 up ready e0=s0 r2/0 a2/1 hfsp e1=- r3/1 a2/1 hfss || accept0>287
+state || 278 || ! || t=10 up ready e0=s1 r3/0 a2/1 hfsp e1=- r2/1 a2/1 hfss || accept0>284
+state || 279 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r4/1 a3/2 hfsfs || -
+state || 280 || ! || t=10 up empty e0=- r4/1 a3/2 hfsfs e1=- r0/0 a1/1 hcss || -
+state || 281 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r3/1 a3/2 hfsfs || -
+state || 282 || ! || t=10 up empty e0=- r2/0 a2/2 hfscs e1=- r2/1 a2/1 hfss || -
+state || 283 || ! || t=10 up empty e0=- r4/1 a3/2 hfsfs e1=- r1/1 a1/0 hss || -
+state || 284 || ! || t=10 up empty e0=- r3/1 a2/1 hfss e1=- r2/1 a2/1 hfss || -
+state || 285 || ! || t=10 up empty e0=- r3/1 a2/1 hfss e1=- r1/0 a2/2 hfscs || -
+state || 286 || ! || t=10 up empty e0=- r3/0 a3/3 hfsfcs e1=- r1/1 a1/0 hss || -
+state || 287 || ! || t=10 up empty e0=- r2/1 a2/1 hfss e1=- r3/1 a2/1 hfss || -
+state || 288 || ! || t=10 up empty e0=- r3/1 a3/2 hfsfs e1=- r2/1 a1/0 hss || -
+state || 289 || ! || t=10 up empty e0=- r2/0 a3/3 hfsfcs e1=- r2/1 a1/0 hss || -
+state || 290 || ! || t=10 up empty e0=- r3/1 a3/2 hfsfs e1=- r1/0 a1/1 hcss || -
+state || 291 || ! || t=10 up empty e0=- r1/0 a2/2 hfscs e1=- r3/1 a2/1 hfss || -
+state || 292 || ! || t=10 up empty e0=- r2/1 a2/1 hfss e1=- r2/0 a2/2 hfscs || -
+world || two entries with sends that fail while the network is down || entries=0k,0k maxAttempts=2 delay=10 maxDelay=- tick=10 fails=1 rejects=0 drops=2 offlineFails=2 retriesOfWaits=0 retriesOfFailed=0 discards=0 discardsInFlight=0 online=true
+state || 0 || ! || t=0 up empty e0=- r0/0 a0/0 h e1=- r0/0 a0/0 h || enqueue0>1,drop>2
+state || 1 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>3,fail0>4,enqueue1>5,drop>6
+state || 2 || ! || t=0 down empty e0=- r0/0 a0/0 h e1=- r0/0 a0/0 h || enqueue0>7,reconnect>8
+state || 3 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>9,drop>10
+state || 4 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=- r0/0 a0/0 h || enqueue1>11,tick>12,drop>13
+state || 5 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>9,fail0>11,drop>14
+state || 6 || ! || t=0 down ready e0=s0 r1/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>10,fail0>15,enqueue1>14,reconnect>16
+state || 7 || ! || t=0 down ready e0=q0 r0/0 a1/0 hps e1=- r0/0 a0/0 h || enqueue1>17,reconnect>16
+state || 8 || ! || t=0 up empty e0=- r0/0 a0/0 h e1=- r0/0 a0/0 h || enqueue0>16,drop>18
+state || 9 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>19,fail1>20,drop>21
+state || 10 || ! || t=0 down empty e0=- r1/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>22,reconnect>23
+state || 11 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || tick>24,drop>25
+state || 12 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>26,enqueue1>24,drop>27
+state || 13 || ! || t=0 down wait@10 e0=q1@10 r1/0 a1/0 hps e1=- r0/0 a0/0 h || enqueue1>25,tick>28,reconnect>29
+state || 14 || ! || t=0 down ready e0=s0 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>22,fail0>30,reconnect>31
+state || 15 || ! || t=0 down ready e0=q0 r1/0 a1/0 hps e1=- r0/0 a0/0 h || enqueue1>30,reconnect>32
+state || 16 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>23,fail0>29,enqueue1>31,drop>33
+state || 17 || ! || t=0 down ready e0=q0 r0/0 a1/0 hps e1=q0 r0/0 a1/0 hps || reconnect>31
+state || 18 || ! || t=0 down empty e0=- r0/0 a0/0 h e1=- r0/0 a0/0 h || enqueue0>34,reconnect>35
+state || 19 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss || drop>36
+state || 20 || ! || t=0 up wait@10 e0=- r1/1 a1/0 hss e1=q1@10 r1/0 a1/0 hps || tick>37,drop>38
+state || 21 || ! || t=0 down ready e0=- r1/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>36,fail1>39,reconnect>40
+state || 22 || ! || t=0 down ready e0=- r1/1 a1/0 hss e1=q0 r0/0 a1/0 hps || reconnect>40
+state || 23 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>40,drop>41
+state || 24 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>42,drop>43
+state || 25 || ! || t=0 down wait@10 e0=q1@10 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || tick>44,reconnect>45
+state || 26 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>42,drop>46
+state || 27 || ! || t=10 down ready e0=s1 r2/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>46,fail0>47,enqueue1>43,reconnect>48
+state || 28 || ! || t=10 down ready e0=q1 r1/0 a1/0 hps e1=- r0/0 a0/0 h || enqueue1>44,reconnect>48
+state || 29 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=- r0/0 a0/0 h || enqueue1>45,tick>48,drop>49
+state || 30 || ! || t=0 down ready e0=q0 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || reconnect>50
+state || 31 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>40,fail0>45,drop>51
+state || 32 || ! || t=0 up ready e0=s0 r2/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>52,fail0>53,enqueue1>50,drop>54
+state || 33 || ! || t=0 down ready e0=s0 r1/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>41,fail0>55,enqueue1>51,reconnect>56
+state || 34 || ! || t=0 down ready e0=q0 r0/0 a1/0 hps e1=- r0/0 a0/0 h || enqueue1>57,reconnect>56
+state || 35 || ! || t=0 up empty e0=- r0/0 a0/0 h e1=- r0/0 a0/0 h || enqueue0>56
+state || 36 || ! || t=0 down empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss || reconnect>58
+state || 37 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=s1 r2/0 a1/0 hps || accept1>59,drop>60
+state || 38 || ! || t=0 down wait@10 e0=- r1/1 a1/0 hss e1=q1@10 r1/0 a1/0 hps || tick>61,reconnect>62
+state || 39 || ! || t=0 down ready e0=- r1/1 a1/0 hss e1=q0 r1/0 a1/0 hps || reconnect>63
+state || 40 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>58,fail1>62,drop>64
+state || 41 || ! || t=0 down empty e0=- r1/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>65,reconnect>66
+state || 42 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>67,drop>68
+state || 43 || ! || t=10 down ready e0=s1 r2/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>69,fail0>70,reconnect>71
+state || 44 || ! || t=10 down ready e0=q1 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || reconnect>71
+state || 45 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || tick>71,drop>72
+state || 46 || ! || t=10 down empty e0=- r2/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>69,reconnect>73
+state || 47 || ! || t=10 down ready e0=q1 r2/0 a1/0 hps e1=- r0/0 a0/0 h || enqueue1>70,reconnect>74
+state || 48 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>73,enqueue1>71,drop>75
+state || 49 || ! || t=0 down wait@10 e0=q1@10 r1/0 a1/0 hps e1=- r0/0 a0/0 h || enqueue1>72,tick>76,reconnect>77
+state || 50 || ! || t=0 up ready e0=s0 r2/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>78,fail0>79,drop>80
+state || 51 || ! || t=0 down ready e0=s0 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>65,fail0>81,reconnect>82
+state || 52 || ! || t=0 up empty e0=- r2/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>78,drop>83
+state || 53 || ! || t=0 up wait@10 e0=q1@10 r2/0 a1/0 hps e1=- r0/0 a0/0 h || enqueue1>79,tick>74,drop>84
+state || 54 || ! || t=0 down ready e0=s0 r2/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>83,fail0>85,enqueue1>80,reconnect>86
+state || 55 || ! || t=0 down ready e0=q0 r1/0 a1/0 hps e1=- r0/0 a0/0 h || enqueue1>81,reconnect>86
+state || 56 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>66,fail0>77,enqueue1>82
+state || 57 || ! || t=0 down ready e0=q0 r0/0 a1/0 hps e1=q0 r0/0 a1/0 hps || reconnect>82
+state || 58 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss || drop>87
+state || 59 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 hss || drop>88
+state || 60 || ! || t=10 down ready e0=- r1/1 a1/0 hss e1=s1 r2/0 a1/0 hps || accept1>88,fail1>89,reconnect>90
+state || 61 || ! || t=10 down ready e0=- r1/1 a1/0 hss e1=q1 r1/0 a1/0 hps || reconnect>90
+state || 62 || ! || t=0 up wait@10 e0=- r1/1 a1/0 hss e1=q1@10 r1/0 a1/0 hps || tick>90,drop>91
+state || 63 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=s0 r2/0 a1/0 hps || accept1>92,fail1>93,drop>94
+state || 64 || ! || t=0 down ready e0=- r1/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>87,fail1>95,reconnect>96
+state || 65 || ! || t=0 down ready e0=- r1/1 a1/0 hss e1=q0 r0/0 a1/0 hps || reconnect>96
+state || 66 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>96
+state || 67 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r1/1 a1/0 hss || drop>97
+state || 68 || ! || t=10 down ready e0=- r2/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>97,fail1>98,reconnect>99
+state || 69 || ! || t=10 down ready e0=- r2/1 a1/0 hss e1=q0 r0/0 a1/0 hps || reconnect>99
+state || 70 || ! || t=10 down ready e0=q1 r2/0 a1/0 hps e1=q0 r0/0 a1/0 hps || reconnect>100
+state || 71 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>99,drop>101
+state || 72 || ! || t=0 down wait@10 e0=q1@10 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || tick>102,reconnect>103
+state || 73 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>99,drop>104
+state || 74 || ! || t=10 up ready e0=s1 r3/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>105,enqueue1>100,drop>106
+state || 75 || ! || t=10 down ready e0=s1 r2/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>104,fail0>107,enqueue1>101,reconnect>108
+state || 76 || ! || t=10 down ready e0=q1 r1/0 a1/0 hps e1=- r0/0 a0/0 h || enqueue1>102,reconnect>108
+state || 77 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=- r0/0 a0/0 h || enqueue1>103,tick>108
+state || 78 || ! || t=0 up ready e0=- r2/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>109,fail1>110,drop>111
+state || 79 || ! || t=0 up wait@10 e0=q1@10 r2/0 a1/0 hps e1=q0 r0/0 a1/0 hps || tick>100,drop>112
+state || 80 || ! || t=0 down ready e0=s0 r2/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>113,fail0>114,reconnect>115
+state || 81 || ! || t=0 down ready e0=q0 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || reconnect>115
+state || 82 || ! || t=0 up ready e0=s0 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>96,fail0>103
+state || 83 || ! || t=0 down empty e0=- r2/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>113,reconnect>116
+state || 84 || ! || t=0 down wait@10 e0=q1@10 r2/0 a1/0 hps e1=- r0/0 a0/0 h || enqueue1>112,tick>107,reconnect>117
+state || 85 || ! || t=0 down ready e0=q0 r2/0 a1/0 hps e1=- r0/0 a0/0 h || enqueue1>114,reconnect>118
+state || 86 || ! || t=0 up ready e0=s0 r2/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>116,fail0>117,enqueue1>115
+state || 87 || ! || t=0 down empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss || reconnect>119
+state || 88 || ! || t=10 down empty e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 hss || reconnect>120
+state || 89 || ! || t=10 down ready e0=- r1/1 a1/0 hss e1=q1 r2/0 a1/0 hps || reconnect>121
+state || 90 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=s1 r2/0 a1/0 hps || accept1>120,drop>122
+state || 91 || ! || t=0 down wait@10 e0=- r1/1 a1/0 hss e1=q1@10 r1/0 a1/0 hps || tick>123,reconnect>124
+state || 92 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 hss || drop>125
+state || 93 || ! || t=0 up wait@10 e0=- r1/1 a1/0 hss e1=q1@10 r2/0 a1/0 hps || tick>121,drop>126
+state || 94 || ! || t=0 down ready e0=- r1/1 a1/0 hss e1=s0 r2/0 a1/0 hps || accept1>125,fail1>127,reconnect>128
+state || 95 || ! || t=0 down ready e0=- r1/1 a1/0 hss e1=q0 r1/0 a1/0 hps || reconnect>128
+state || 96 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>119,fail1>124
+state || 97 || ! || t=10 down empty e0=- r2/1 a1/0 hss e1=- r1/1 a1/0 hss || reconnect>129
+state || 98 || ! || t=10 down ready e0=- r2/1 a1/0 hss e1=q0 r1/0 a1/0 hps || reconnect>130
+state || 99 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>129,drop>131
+state || 100 || ! || t=10 up ready e0=s1 r3/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>132,drop>133
+state || 101 || ! || t=10 down ready e0=s1 r2/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>134,fail0>135,reconnect>136
+state || 102 || ! || t=10 down ready e0=q1 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || reconnect>136
+state || 103 || ! || t=0 up wait@10 e0=q1@10 r1/0 a1/0 hps e1=q0 r0/0 a1/0 hps || tick>136
+state || 104 || ! || t=10 down empty e0=- r2/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>134,reconnect>137
+state || 105 || ! || t=10 up empty e0=- r3/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>132,drop>138
+state || 106 || ! || t=10 down ready e0=s1 r3/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>138,fail0>139,enqueue1>133,reconnect>140
+state || 107 || ! || t=10 down ready e0=q1 r2/0 a1/0 hps e1=- r0/0 a0/0 h || enqueue1>135,reconnect>140
+state || 108 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>137,enqueue1>136
+state || 109 || ! || t=0 up empty e0=- r2/1 a1/0 hss e1=- r1/1 a1/0 hss || drop>141
+state || 110 || ! || t=0 up wait@10 e0=- r2/1 a1/0 hss e1=q1@10 r1/0 a1/0 hps || tick>142,drop>143
+state || 111 || ! || t=0 down ready e0=- r2/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>141,fail1>144,reconnect>145
+state || 112 || ! || t=0 down wait@10 e0=q1@10 r2/0 a1/0 hps e1=q0 r0/0 a1/0 hps || tick>135,reconnect>146
+state || 113 || ! || t=0 down ready e0=- r2/1 a1/0 hss e1=q0 r0/0 a1/0 hps || reconnect>145
+state || 114 || ! || t=0 down ready e0=q0 r2/0 a1/0 hps e1=q0 r0/0 a1/0 hps || reconnect>147
+state || 115 || ! || t=0 up ready e0=s0 r2/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>145,fail0>146
+state || 116 || ! || t=0 up empty e0=- r2/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>145
+state || 117 || ! || t=0 up wait@10 e0=q1@10 r2/0 a1/0 hps e1=- r0/0 a0/0 h || enqueue1>146,tick>140
+state || 118 || ! || t=0 up ready e0=s0 r3/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>148,fail0>149,enqueue1>147
+state || 119 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r1/1 a1/0 hss || -
+state || 120 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 hss || drop>150
+state || 121 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=s1 r3/0 a1/0 hps || accept1>151,drop>152
+state || 122 || ! || t=10 down ready e0=- r1/1 a1/0 hss e1=s1 r2/0 a1/0 hps || accept1>150,fail1>153,reconnect>154
+state || 123 || ! || t=10 down ready e0=- r1/1 a1/0 hss e1=q1 r1/0 a1/0 hps || reconnect>154
+state || 124 || ! || t=0 up wait@10 e0=- r1/1 a1/0 hss e1=q1@10 r1/0 a1/0 hps || tick>154
+state || 125 || ! || t=0 down empty e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 hss || reconnect>155
+state || 126 || ! || t=0 down wait@10 e0=- r1/1 a1/0 hss e1=q1@10 r2/0 a1/0 hps || tick>153,reconnect>156
+state || 127 || ! || t=0 down ready e0=- r1/1 a1/0 hss e1=q0 r2/0 a1/0 hps || reconnect>157
+state || 128 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=s0 r2/0 a1/0 hps || accept1>155,fail1>156
+state || 129 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r1/1 a1/0 hss || drop>158
+state || 130 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=s0 r2/0 a1/0 hps || accept1>159,drop>160
+state || 131 || ! || t=10 down ready e0=- r2/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>158,fail1>161,reconnect>162
+state || 132 || ! || t=10 up ready e0=- r3/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>163,drop>164
+state || 133 || ! || t=10 down ready e0=s1 r3/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>165,fail0>166,reconnect>167
+state || 134 || ! || t=10 down ready e0=- r2/1 a1/0 hss e1=q0 r0/0 a1/0 hps || reconnect>162
+state || 135 || ! || t=10 down ready e0=q1 r2/0 a1/0 hps e1=q0 r0/0 a1/0 hps || reconnect>167
+state || 136 || ! || t=10 up ready e0=s1 r2/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>162
+state || 137 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>162
+state || 138 || ! || t=10 down empty e0=- r3/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>165,reconnect>168
+state || 139 || ! || t=10 down ready e0=q1 r3/0 a1/0 hps e1=- r0/0 a0/0 h || enqueue1>166,reconnect>169
+state || 140 || ! || t=10 up ready e0=s1 r3/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>168,enqueue1>167
+state || 141 || ! || t=0 down empty e0=- r2/1 a1/0 hss e1=- r1/1 a1/0 hss || reconnect>170
+state || 142 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=s1 r2/0 a1/0 hps || accept1>159,drop>171
+state || 143 || ! || t=0 down wait@10 e0=- r2/1 a1/0 hss e1=q1@10 r1/0 a1/0 hps || tick>172,reconnect>173
+state || 144 || ! || t=0 down ready e0=- r2/1 a1/0 hss e1=q0 r1/0 a1/0 hps || reconnect>174
+state || 145 || ! || t=0 up ready e0=- r2/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>170,fail1>173
+state || 146 || ! || t=0 up wait@10 e0=q1@10 r2/0 a1/0 hps e1=q0 r0/0 a1/0 hps || tick>167
+state || 147 || ! || t=0 up ready e0=s0 r3/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>175,fail0>176
+state || 148 || ! || t=0 up empty e0=- r3/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>175
+state || 149 || ! || t=0 up wait@10 e0=q1@10 r3/0 a1/0 hps e1=- r0/0 a0/0 h || enqueue1>176,tick>169
+state || 150 || ! || t=10 down empty e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 hss || reconnect>177
+state || 151 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r3/1 a1/0 hss || drop>178
+state || 152 || ! || t=10 down ready e0=- r1/1 a1/0 hss e1=s1 r3/0 a1/0 hps || accept1>178,fail1>179,reconnect>180
+state || 153 || ! || t=10 down ready e0=- r1/1 a1/0 hss e1=q1 r2/0 a1/0 hps || reconnect>180
+state || 154 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=s1 r2/0 a1/0 hps || accept1>177
+state || 155 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 hss || -
+state || 156 || ! || t=0 up wait@10 e0=- r1/1 a1/0 hss e1=q1@10 r2/0 a1/0 hps || tick>180
+state || 157 || ! || t=0 up ready e0=- r1/1 a1/0 hss e1=s0 r3/0 a1/0 hps || accept1>181,fail1>182
+state || 158 || ! || t=10 down empty e0=- r2/1 a1/0 hss e1=- r1/1 a1/0 hss || reconnect>183
+state || 159 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r2/1 a1/0 hss || drop>184
+state || 160 || ! || t=10 down ready e0=- r2/1 a1/0 hss e1=s0 r2/0 a1/0 hps || accept1>184,fail1>185,reconnect>186
+state || 161 || ! || t=10 down ready e0=- r2/1 a1/0 hss e1=q0 r1/0 a1/0 hps || reconnect>186
+state || 162 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>183
+state || 163 || ! || t=10 up empty e0=- r3/1 a1/0 hss e1=- r1/1 a1/0 hss || drop>187
+state || 164 || ! || t=10 down ready e0=- r3/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>187,fail1>188,reconnect>189
+state || 165 || ! || t=10 down ready e0=- r3/1 a1/0 hss e1=q0 r0/0 a1/0 hps || reconnect>189
+state || 166 || ! || t=10 down ready e0=q1 r3/0 a1/0 hps e1=q0 r0/0 a1/0 hps || reconnect>190
+state || 167 || ! || t=10 up ready e0=s1 r3/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>189
+state || 168 || ! || t=10 up empty e0=- r3/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>189
+state || 169 || ! || t=10 up ready e0=s1 r4/0 a1/0 hps e1=- r0/0 a0/0 h || accept0>191,enqueue1>190
+state || 170 || ! || t=0 up empty e0=- r2/1 a1/0 hss e1=- r1/1 a1/0 hss || -
+state || 171 || ! || t=10 down ready e0=- r2/1 a1/0 hss e1=s1 r2/0 a1/0 hps || accept1>184,fail1>192,reconnect>193
+state || 172 || ! || t=10 down ready e0=- r2/1 a1/0 hss e1=q1 r1/0 a1/0 hps || reconnect>193
+state || 173 || ! || t=0 up wait@10 e0=- r2/1 a1/0 hss e1=q1@10 r1/0 a1/0 hps || tick>193
+state || 174 || ! || t=0 up ready e0=- r2/1 a1/0 hss e1=s0 r2/0 a1/0 hps || accept1>194,fail1>195
+state || 175 || ! || t=0 up ready e0=- r3/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>196,fail1>197
+state || 176 || ! || t=0 up wait@10 e0=q1@10 r3/0 a1/0 hps e1=q0 r0/0 a1/0 hps || tick>190
+state || 177 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r2/1 a1/0 hss || -
+state || 178 || ! || t=10 down empty e0=- r1/1 a1/0 hss e1=- r3/1 a1/0 hss || reconnect>198
+state || 179 || ! || t=10 down ready e0=- r1/1 a1/0 hss e1=q1 r3/0 a1/0 hps || reconnect>199
+state || 180 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=s1 r3/0 a1/0 hps || accept1>198
+state || 181 || ! || t=0 up empty e0=- r1/1 a1/0 hss e1=- r3/1 a1/0 hss || -
+state || 182 || ! || t=0 up wait@10 e0=- r1/1 a1/0 hss e1=q1@10 r3/0 a1/0 hps || tick>199
+state || 183 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r1/1 a1/0 hss || -
+state || 184 || ! || t=10 down empty e0=- r2/1 a1/0 hss e1=- r2/1 a1/0 hss || reconnect>200
+state || 185 || ! || t=10 down ready e0=- r2/1 a1/0 hss e1=q0 r2/0 a1/0 hps || reconnect>201
+state || 186 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=s0 r2/0 a1/0 hps || accept1>200
+state || 187 || ! || t=10 down empty e0=- r3/1 a1/0 hss e1=- r1/1 a1/0 hss || reconnect>202
+state || 188 || ! || t=10 down ready e0=- r3/1 a1/0 hss e1=q0 r1/0 a1/0 hps || reconnect>203
+state || 189 || ! || t=10 up ready e0=- r3/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>202
+state || 190 || ! || t=10 up ready e0=s1 r4/0 a1/0 hps e1=q0 r0/0 a1/0 hps || accept0>204
+state || 191 || ! || t=10 up empty e0=- r4/1 a1/0 hss e1=- r0/0 a0/0 h || enqueue1>204
+state || 192 || ! || t=10 down ready e0=- r2/1 a1/0 hss e1=q1 r2/0 a1/0 hps || reconnect>205
+state || 193 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=s1 r2/0 a1/0 hps || accept1>200
+state || 194 || ! || t=0 up empty e0=- r2/1 a1/0 hss e1=- r2/1 a1/0 hss || -
+state || 195 || ! || t=0 up wait@10 e0=- r2/1 a1/0 hss e1=q1@10 r2/0 a1/0 hps || tick>205
+state || 196 || ! || t=0 up empty e0=- r3/1 a1/0 hss e1=- r1/1 a1/0 hss || -
+state || 197 || ! || t=0 up wait@10 e0=- r3/1 a1/0 hss e1=q1@10 r1/0 a1/0 hps || tick>206
+state || 198 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r3/1 a1/0 hss || -
+state || 199 || ! || t=10 up ready e0=- r1/1 a1/0 hss e1=s1 r4/0 a1/0 hps || accept1>207
+state || 200 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r2/1 a1/0 hss || -
+state || 201 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=s0 r3/0 a1/0 hps || accept1>208
+state || 202 || ! || t=10 up empty e0=- r3/1 a1/0 hss e1=- r1/1 a1/0 hss || -
+state || 203 || ! || t=10 up ready e0=- r3/1 a1/0 hss e1=s0 r2/0 a1/0 hps || accept1>209
+state || 204 || ! || t=10 up ready e0=- r4/1 a1/0 hss e1=s0 r1/0 a1/0 hps || accept1>210
+state || 205 || ! || t=10 up ready e0=- r2/1 a1/0 hss e1=s1 r3/0 a1/0 hps || accept1>208
+state || 206 || ! || t=10 up ready e0=- r3/1 a1/0 hss e1=s1 r2/0 a1/0 hps || accept1>209
+state || 207 || ! || t=10 up empty e0=- r1/1 a1/0 hss e1=- r4/1 a1/0 hss || -
+state || 208 || ! || t=10 up empty e0=- r2/1 a1/0 hss e1=- r3/1 a1/0 hss || -
+state || 209 || ! || t=10 up empty e0=- r3/1 a1/0 hss e1=- r2/1 a1/0 hss || -
+state || 210 || ! || t=10 up empty e0=- r4/1 a1/0 hss e1=- r1/1 a1/0 hss || -
+cover || an entry sits out a backoff || 235
+cover || an entry sits out a backoff while the network is down || 33
+cover || a deadline passed while the network was down || 33
+cover || an entry sends again after a backoff || 257
+cover || an entry ran out of attempts || 47
+cover || the server rejected an entry on its first send || 289
+cover || an entry waits behind a backoff || 27
+cover || an entry sends behind one that failed || 99
+cover || two lines sit out backoffs with different deadlines || 2
+cover || a wait is shorter than the policy asked for || 3
+cover || a retry ended a wait || 111
+cover || an entry in a backoff was discarded || 111
+cover || a failed entry was discarded || 351
+cover || a discard of an entry in flight was refused || 107
+cover || a failed entry's reject key turned a call away || 8
+cover || a reject key was free again after a discard || 27
+cover || an entry in a backoff was superseded || 40
+cover || a superseding entry arrived behind a failed one || 78
+cover || an entry in flight with a newer one behind it failed and sits out a backoff || 6
+cover || a superseding entry is held back for the open step || 1
+cover || a send failed while the network was down and its entry counts nothing || 14
+cover || an entry sends again after a failure made offline || 31
+cover || a failed entry was retried and applied again || 86
+cover || a retried entry failed again and was reverted again || 22
+cover || a retried entry was sent || 66
+cover || a retried entry was discarded || 56
+cover || a retried entry waits behind a newer one in flight || 7
+total || 1525

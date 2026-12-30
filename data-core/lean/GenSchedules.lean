@@ -18,6 +18,7 @@ def files : List (String × Except String String) :=
   [ ("projection.txt", Projection.projectionFile),
     ("query_group.txt", QueryGroup.groupFile),
     ("outbox_lines.txt", OutboxLines.linesFile),
+    ("outbox_retries.txt", OutboxRetries.retriesFile),
     ("runner.txt", Runner.runnerFile),
     ("query_fetch.txt", QueryFetch.fetchFile) ]
 
