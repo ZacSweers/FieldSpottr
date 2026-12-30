@@ -568,6 +568,9 @@ internal class RealOutbox<E>(
    * Requeues row [id] on its row key, so this handle follows only the new attempt, for the reason
    * [endAttempt] gives. It starts following after the lookup and the requeue, so a store that
    * throws fails this handle with that exception. [requeue] applies a reverted change again.
+   *
+   * A scope that stops while the write that ends a backoff runs still reports the row, so the
+   * scheduler hears of a row that waits for the next owner.
    */
   fun retry(id: EntryId): Operation =
     operations.tracked(id, Ordering.Keyed(Row(id))) { attempt ->
@@ -580,7 +583,14 @@ internal class RealOutbox<E>(
         // Backing off: drop the deadline, then the timer. A row that left Queued since the read no
         // longer waits for its deadline.
         OutboxStatus.Queued if row.retryAt != null -> {
-          val _ = store.update(row.copy(retryAt = null), expected = OutboxStatus.Queued)
+          try {
+            val _ = store.update(row.copy(retryAt = null), expected = OutboxStatus.Queued)
+          } catch (e: CancellationException) {
+            // The scope stopped during the write, which can throw this after it landed. The row
+            // then waits with no deadline for the next owner, so it's reported for the scheduler.
+            rowWritten()
+            throw e
+          }
           cancelTimer(row.key, id)
           rowWritten()
         }

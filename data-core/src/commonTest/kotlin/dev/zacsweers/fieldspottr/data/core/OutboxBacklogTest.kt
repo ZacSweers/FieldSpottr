@@ -481,6 +481,59 @@ class OutboxBacklogTest {
       assertThat(scheduler.calls).containsExactly(Ready, Ready)
     }
 
+  /**
+   * The owner stops after a retry's write dropped a backing-off row's deadline and before that
+   * write returned, as a store that writes on another dispatcher allows. The row list is late, so
+   * only the retry itself can report the row. It waits with no deadline for the next owner, so the
+   * scheduler hears that it's ready.
+   */
+  @Test
+  fun `a retry that ends a backoff still tells the scheduler when its owner stops as its write returns`() =
+    runTest {
+      val factory = factory()
+      val owner =
+        CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext.job))
+      val rows =
+        LaggingOutboxStores(updateReturnsAfter = 1.seconds).open(Flaky.name, String.serializer())
+      val outbox =
+        factory
+          .create(
+            owner,
+            setOf(
+              Flaky.sender(
+                store = rows.withLateHeads(),
+                retry = RetryPolicy(maxAttempts = 3) { 5.hours },
+                send = send,
+              )
+            ),
+          )
+          .outbox(Flaky)
+      runCurrent()
+      send.failTransiently()
+      val first = outbox.enqueue("a")
+      runCurrent()
+      // Long enough for the late row lists to show the wait
+      advanceTimeBy(1.hours)
+      runCurrent()
+      val until =
+        checkNotNull(rows.entry(first.id).first()?.retryAt) { "setup: the row is not backing off" }
+      check(scheduler.calls == listOf(Ready, BackingOff(until))) {
+        "setup: the scheduler heard ${scheduler.calls}"
+      }
+
+      val retried = outbox.retry(first.id)
+      advanceTimeBy(0.5.seconds)
+      check(rows.entry(first.id).first()?.retryAt == null) {
+        "setup: the retry's write did not land"
+      }
+      owner.cancel()
+      advanceTimeBy(1.seconds)
+      runCurrent()
+
+      assertThat(retried.state.value).isEqualTo(OperationState.Cancelled)
+      assertThat(scheduler.calls).containsExactly(Ready, BackingOff(until), Ready)
+    }
+
   @Test
   fun `a known deadline reaches the scheduler while another outbox has not read its heads`() =
     runTest {
