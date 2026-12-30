@@ -7,6 +7,7 @@ import assertk.assertions.containsExactly
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
+import assertk.assertions.isNotNull
 import dev.zacsweers.fieldspottr.data.core.impl.keysSuperseding
 import dev.zacsweers.fieldspottr.data.core.impl.rowsFollowed
 import dev.zacsweers.fieldspottr.data.core.impl.timersHeld
@@ -105,29 +106,21 @@ class OutboxSupersedeTest {
     }
 
   /**
-   * Offline, the caller discards the only entry on line k. The key keeps its superseding entry
-   * while offline, since a drain stops for the network before it reads the head. Once the network
-   * returns, the drain finds no head and the key goes.
+   * Offline, the caller discards the only entry on line k. A discarded entry can't wait again, so
+   * the key keeps no superseding entry, and no drain has to read the line first.
    */
   @Test
-  fun `a key emptied while offline keeps its superseding entry until the network returns`() =
-    runTest {
-      val rows = InMemoryOutboxStores().open(Rows.name, String.serializer())
-      val data = dataOver(rows, online = false)
-      val outbox = data.outbox(Rows, revert = send::revert)
-      val a = outbox.enqueue("a", Superseding)
-      a.stored.awaitSucceeded()
-      outbox.discard(a.id).awaitSucceeded()
-      runCurrent()
-      assertThat(outbox.keysSuperseding).isEqualTo(1)
+  fun `a key emptied while offline keeps no superseding entry`() = runTest {
+    val rows = InMemoryOutboxStores().open(Rows.name, String.serializer())
+    val data = dataOver(rows, online = false)
+    val outbox = data.outbox(Rows, revert = send::revert)
+    val a = outbox.enqueue("a", Superseding)
+    a.stored.awaitSucceeded()
+    outbox.discard(a.id).awaitSucceeded()
+    runCurrent()
 
-      data.online.value = true
-      runCurrent()
-      advanceTimeBy(1.seconds)
-      runCurrent()
-
-      assertThat(outbox.keysSuperseding).isEqualTo(0)
-    }
+    assertThat(outbox.keysSuperseding).isEqualTo(0)
+  }
 
   /**
    * After a is stored, a superseding call whose apply throws and one whose insert throws both fail.
@@ -229,6 +222,71 @@ class OutboxSupersedeTest {
     assertThat(send.reverted).containsExactly("a", "a")
     assertThat(outbox.keysSuperseding).isEqualTo(0)
     assertThat(outbox.rowsFollowed).isEqualTo(0)
+  }
+
+  /**
+   * a fails for good and its line empties. The caller retries a while offline, so it waits again,
+   * and a newer superseding entry discards it.
+   */
+  @Test
+  fun `a superseding entry discards a retried entry whose line had emptied`() = runTest {
+    val rows = InMemoryOutboxStores().open(Rows.name, String.serializer())
+    val data = dataOver(rows, online = true)
+    val outbox = data.outbox(Rows, revert = send::revert)
+    send.failPermanently()
+    val a = outbox.enqueue("a", Superseding)
+    a.awaitFailed<PermanentFailure>()
+    runCurrent()
+    data.online.value = false
+    send.succeed()
+    val retried = outbox.retry(a.id)
+    runCurrent()
+
+    val b = outbox.enqueue("b", Superseding)
+    b.stored.awaitSucceeded()
+    runCurrent()
+    assertThat(rows.entry(a.id).first()?.status, "a once b is stored")
+      .isEqualTo(OutboxStatus.Discarded)
+    retried.awaitCancelled()
+
+    data.online.value = true
+    b.awaitSucceeded()
+    assertThat(send.sent).containsExactly("b")
+    assertThat(send.reverted).containsExactly("a", "a")
+  }
+
+  /**
+   * a is sending when b joins, so b can't discard it, and the caller then discards b. a's send
+   * fails for now, so a waits again. A newer superseding entry discards a, the waiting entry before
+   * it.
+   */
+  @Test
+  fun `a superseding entry discards an older one that went back to waiting`() = runTest {
+    val rows = InMemoryOutboxStores().open(Rows.name, String.serializer())
+    val data = dataOver(rows, online = true)
+    val outbox = data.outbox(Rows, revert = send::revert)
+    send.failTransiently(times = 1)
+    send.hold("a")
+    val a = outbox.enqueue("a", Superseding)
+    a.stored.awaitSucceeded()
+    runCurrent()
+    val b = outbox.enqueue("b", Superseding)
+    b.stored.awaitSucceeded()
+    runCurrent()
+    outbox.discard(b.id).awaitSucceeded()
+    send.release("a")
+    runCurrent()
+    assertThat(rows.entry(a.id).first()?.retryAt, "a's deadline once its send failed").isNotNull()
+
+    val c = outbox.enqueue("c", Superseding)
+    c.stored.awaitSucceeded()
+    runCurrent()
+    assertThat(rows.entry(a.id).first()?.status, "a once c is stored")
+      .isEqualTo(OutboxStatus.Discarded)
+
+    c.awaitSucceeded()
+    assertThat(send.sent).containsExactly("c")
+    assertThat(send.reverted).containsExactly("b", "a")
   }
 
   /**

@@ -38,6 +38,7 @@ import kotlin.time.Instant
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 import kotlinx.collections.immutable.PersistentMap
+import kotlinx.collections.immutable.PersistentSet
 import kotlinx.collections.immutable.persistentHashMapOf
 import kotlinx.collections.immutable.persistentHashSetOf
 import kotlinx.collections.immutable.persistentMapOf
@@ -279,10 +280,12 @@ internal class RealOutbox<E>(
   private val owedPauses = AtomicReference(persistentMapOf<String, Duration>())
   // Keys with a commit retry due, so each key has at most one
   private val retryDue = AtomicReference(persistentHashSetOf<String>())
-  // The newest row on each key that was enqueued with OutboxOrdering.Supersede, until a row with
-  // another ordering joins the key or a drain finds no head on it. Only the key's enqueue lane puts
-  // a row here. It lives in memory, so no row stored before a restart is superseded.
-  private val superseding = AtomicReference(persistentHashMapOf<String, EntryId>())
+  // The rows on each key that were enqueued with OutboxOrdering.Supersede and may still wait, until
+  // a row with another ordering joins the key. A row leaves once it's sent, discarded or gone. One
+  // that's sending or failed stays, since a failed send or a retry makes it wait again. Only the
+  // key's enqueue lane puts a row here. It lives in memory, so no row stored before a restart is
+  // superseded.
+  private val superseding = AtomicReference(persistentHashMapOf<String, PersistentSet<EntryId>>())
   // The row of each key whose send failed and whose write of its wait threw, as that write stores
   // it. The key's next drain writes it before it sends.
   private val unwritten = AtomicReference(persistentMapOf<String, OutboxEntry<E>>())
@@ -484,8 +487,8 @@ internal class RealOutbox<E>(
    * whose insert hasn't returned. The command then reads the rows once and records a rejection
    * while an unsettled row holds the key, which covers a stored row and a restart.
    *
-   * With [OutboxOrdering.Supersede], once the row is in, the command discards the row before it on
-   * its key through [discardRow] when [superseding] holds that row.
+   * With [OutboxOrdering.Supersede], once the row is in, the command discards the rows before it on
+   * its key that [superseding] holds, through [discardRow].
    */
   fun enqueue(
     id: EntryId,
@@ -519,18 +522,21 @@ internal class RealOutbox<E>(
         rowWritten()
         attempt.started()
       }
-      // This key's enqueues run in order on this lane, so the map holds the key's newest
-      // superseding row. The earlier one is discarded on its own lane, and nothing waits for it.
+      // This key's enqueues run in order on this lane, so the map holds the superseding rows
+      // before this one. Each is discarded on its own lane, and nothing waits for it.
       val supersedes = ordering is OutboxOrdering.Supersede
       val earlier =
         if (supersedes) {
-          superseding.fetchAndUpdate { it.putting(rowKey, id) }[rowKey]
+          val before = superseding.fetchAndUpdate { all ->
+            all.putting(rowKey, (all[rowKey] ?: persistentHashSetOf()).adding(id))
+          }
+          before[rowKey]
         } else {
           superseding.update { it.removing(rowKey) }
           null
         }
-      if (earlier != null) {
-        actions.run(Ordering.Keyed(Row(earlier))) { discardRow(earlier, superseded = true) }
+      earlier?.forEach { older ->
+        actions.run(Ordering.Keyed(Row(older))) { discardRow(older, supersededOn = rowKey) }
       }
       // Without waiting for the watcher, which may be pausing after a store failure
       drain(rowKey)
@@ -662,20 +668,24 @@ internal class RealOutbox<E>(
   }
 
   // Its caller doesn't own the command, so the handle can't cancel it
-  fun discard(id: EntryId): Operation =
-    actions.run(Ordering.Keyed(Row(id))) { discardRow(id, superseded = false) }
+  fun discard(id: EntryId): Operation = actions.run(Ordering.Keyed(Row(id))) { discardRow(id) }
 
   /**
    * Discards row [id] and reverts its change, unless that already happened. It runs on the row's
    * lane. A row that's gone or no longer pending throws.
    *
-   * With [superseded], a newer row on the key replaced this one. Then this discards only a Queued
-   * row, and leaves a row that's gone or no longer waits as it is. [RowOwner.discarded] hears of
-   * every row whose discard landed.
+   * With [supersededOn], a newer row on that row key replaced this one. Then this discards only a
+   * Queued row, and leaves a row that's gone or no longer waits as it is. [RowOwner.discarded]
+   * hears of every row whose discard landed.
    */
-  private suspend fun discardRow(id: EntryId, superseded: Boolean) {
+  private suspend fun discardRow(id: EntryId, supersededOn: String? = null) {
     val row = store.entry(id).first()
+    val superseded = supersededOn != null
     if (superseded && row?.status != OutboxStatus.Queued) {
+      // A row that's sending or failed may wait again, and a newer row then supersedes it
+      if (row == null || row.status.isSettled) {
+        stopSuperseding(supersededOn, id)
+      }
       return
     }
     checkNotNull(row) { "$id is gone" }
@@ -692,6 +702,7 @@ internal class RealOutbox<E>(
         return@withContext
       }
       check(discarded) { "$id is no longer pending" }
+      stopSuperseding(row.key, id)
       events?.invoke { entryDiscarded(id) }
       attached.load()?.owner?.discarded(id, row.payload)
       operations.forget(id)
@@ -710,6 +721,18 @@ internal class RealOutbox<E>(
   }
 
   fun operation(id: EntryId): Operation = operations.operation(id)
+
+  /** Drops row [id] from [key]'s [superseding] rows once it can't wait again. */
+  private fun stopSuperseding(key: String, id: EntryId) {
+    superseding.update { all ->
+      val left = all[key]?.removing(id) ?: return@update all
+      if (left.isEmpty()) {
+        all.removing(key)
+      } else {
+        all.putting(key, left)
+      }
+    }
+  }
 
   /**
    * One drainer per key, through [sendQueued]. Repeated calls coalesce. When a drain throws, like
@@ -786,7 +809,6 @@ internal class RealOutbox<E>(
         offlineKeys.update { it.adding(key) }
         break
       }
-      val seen = superseding.load()[key]
       val head = store.head(key)
       if (head == null) {
         // Nothing waits on the key, so a timer left for a row that was discarded or sent
@@ -794,16 +816,6 @@ internal class RealOutbox<E>(
         waking.load()[key]?.let { timer ->
           timer.job.cancel()
           dropTimer(key, timer)
-        }
-        // A row put in the map before the head read was inserted before that read, so it no longer
-        // waits. A row put after the read may still wait, so the key goes only while it maps to
-        // the row seen before the read.
-        superseding.update {
-          if (it[key] == seen) {
-            it.removing(key)
-          } else {
-            it
-          }
         }
         break
       }
@@ -1070,6 +1082,7 @@ internal class RealOutbox<E>(
       val written = store.update(sent, expected = OutboxStatus.Sending)
       if (written) {
         operations.settleFollowers(head.id, OperationState.Succeeded)
+        stopSuperseding(head.key, head.id)
       }
       written
     }
