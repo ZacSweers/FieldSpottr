@@ -994,6 +994,7 @@ internal class RealOutbox<E>(
                   committed = true,
                   sentAt = sentAt,
                   reply = null,
+                  retryAt = null,
                 ),
               )
             handle.owner.committed(head.id)
@@ -1016,6 +1017,7 @@ internal class RealOutbox<E>(
         committed = false,
         sentAt = owedAt,
         reply = encoded.getOrElse { UNKNOWN_REPLY },
+        retryAt = null,
       )
     if (writeSent(head, owed)) {
       if (handle != null) {
@@ -1240,10 +1242,12 @@ internal class RealOutbox<E>(
         operations.remember(head.id, status, outcome)
         val failed =
           store.update(
+            // The claim ended the row's wait, so the deadline read before it goes too
             head.copy(
               status = status,
               attempts = attempts,
               reverted = head.reverted || handle != null,
+              retryAt = null,
             ),
             expected = OutboxStatus.Sending,
           )

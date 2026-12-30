@@ -972,6 +972,23 @@ class OutboxTest {
       assertThat(send.reverted).isEmpty()
     }
 
+  /**
+   * a fails for now and backs off, then fails for good once its wait ends. A failed entry no longer
+   * backs off, so it lists no retry time.
+   */
+  @Test
+  fun `an entry that fails for good after a backoff lists no retry time`() = runTest {
+    send.failTransiently(times = 2)
+    val outbox = outbox(retry = RetryPolicy(maxAttempts = 2) { 1.seconds })
+
+    outbox.enqueue("a").awaitFailed<PermanentFailure>()
+    runCurrent()
+
+    val failed = outbox.entries.first().single()
+    assertThat(failed.status).isInstanceOf<OutboxStatus.Failed>()
+    assertThat(failed.retryAt).isNull()
+  }
+
   @Test
   fun `a line that drained keeps no superseding entry`() = runTest {
     val outbox = outbox()
