@@ -387,7 +387,10 @@ internal class OptimisticState<K, T, M>(
     return knowing(change, next).normalized(change)
   }
 
-  /** This state with [change] settled Dropped at [now], whatever the set knew of it. */
+  /**
+   * This state with [change] settled Dropped at [now], whatever the set knew of it. The set forgets
+   * it at once when the list already dropped its row, since no later call may check that.
+   */
   fun dropping(
     change: EntryId,
     payload: KeyedMutation<K, M>,
@@ -395,14 +398,15 @@ internal class OptimisticState<K, T, M>(
   ): OptimisticState<K, T, M> {
     val entry = known[change]
     return knowing(
-      change,
-      KnownMutation(
-        MutationStatus.Dropped,
-        entry?.payload ?: payload,
-        shown = entry?.shown ?: (change in listed),
-        since = now,
-      ),
-    )
+        change,
+        KnownMutation(
+          MutationStatus.Dropped,
+          entry?.payload ?: payload,
+          shown = entry?.shown ?: (change in listed),
+          since = now,
+        ),
+      )
+      .normalized(change)
   }
 
   /** This state once [change]'s expiry ran out: the list decides it once no mark holds it. */

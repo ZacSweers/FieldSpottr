@@ -2516,6 +2516,46 @@ class OptimisticQueryStoreTest {
   }
 
   /**
+   * As above, with a collector whose row list drops the row before the write returns. The list
+   * agrees that the change is gone by then, so the set remembers nothing of it.
+   */
+  @Test
+  fun `a discard whose owner stops as its write returns is forgotten once the list dropped its row`() =
+    runTest {
+      val owner = Job(backgroundScope.coroutineContext.job)
+      val sets =
+        DataScope.Factory(
+            onFailure = TestFailures(),
+            online = MutableStateFlow(false),
+            stores = LaggingOutboxStores(updateReturnsAfter = 1.seconds),
+            clock = testClock(START),
+          )
+          .create(
+            CoroutineScope(backgroundScope.coroutineContext + owner),
+            setOf(UnitTags.sender { _, _ -> }),
+          )
+          .optimisticStores<Unit, List<String>, Add>(
+            UnitTags,
+            base = { QueryStore.inMemory(Fetched(listOf("a"), START)) },
+            apply = ::addOnce,
+          )
+      val tags = sets(Unit)
+      backgroundScope.launch { tags.data.collect {} }
+      val change = tags.mutate(Add("b"))
+      change.stored.await()
+      runCurrent()
+      val discarding = tags.discard(change.id)
+      advanceTimeBy(0.5.seconds)
+      owner.cancel()
+      discarding.awaitCancelled()
+      advanceTimeBy(1.seconds)
+      runCurrent()
+
+      assertThat(tags.data.first()?.value).isEqualTo(listOf("a"))
+      assertThat(sets.knownChanges).isEqualTo(0)
+    }
+
+  /**
    * Another writer stores a change that this store's lagging list hasn't shown yet. A discard can't
    * hide a row the store has neither made nor listed, so the change shows once the list does, until
    * the discard's write lands.
