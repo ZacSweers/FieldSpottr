@@ -194,6 +194,9 @@ interface Outbox<E> {
    * Requeues a failed entry with its attempts reset, or ends a backoff early. The handle follows
    * the entry from here.
    *
+   * If the entry's revert ran, this applies the local change again first, and a failed apply or
+   * requeue leaves the entry failed and its change reverted.
+   *
    * A retried entry sends before later entries on its key, with one exception. An entry the drain
    * has already picked to send next goes first, even while it's still stored as Queued, so a
    * retried older change can reach the server after a newer one.

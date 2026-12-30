@@ -77,8 +77,9 @@ data class OutboxEntry<out E>(
   val lastError: String? = null,
   /**
    * Whether the outbox has run, or at least attempted, the revert of this entry's optimistic
-   * change. A revert runs at most once per entry. The outbox sets this flag and attempts the revert
-   * as one step that a cancelled scope can't split, so only process death between the two can leave
+   * change. A revert runs at most once for each time the change was applied. [Outbox.retry] clears
+   * the flag when it applies the change again. The outbox sets this flag and attempts the revert as
+   * one step that a cancelled scope can't split, so only process death between the two can leave
    * the flag set without the revert having run.
    */
   val reverted: Boolean = false,
