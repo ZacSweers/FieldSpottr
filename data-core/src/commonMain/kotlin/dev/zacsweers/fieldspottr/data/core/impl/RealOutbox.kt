@@ -830,10 +830,10 @@ internal class RealOutbox<E>(
         dropTimer(key, timer)
       }
       operations.showFollowers(head.id, OperationState.Running)
-      // The claim suspends too, so check the network once more. A send started offline would spend
-      // an attempt for nothing. A row that was Queued goes back to Queued with no deadline, and
-      // sends at once on reconnect. A row that was Sending already may have reached the server, so
-      // it stays Sending, out of discard's reach, and sends again on reconnect.
+      // The claim suspends too, so check the network once more. A send started offline would fail
+      // for nothing. A row that was Queued goes back to Queued with no deadline, and sends at once
+      // on reconnect. A row that was Sending already may have reached the server, so it stays
+      // Sending, out of discard's reach, and sends again on reconnect.
       if (!online.value) {
         if (!sending) {
           // A row that a clear discarded fails the status check, and the next pass reads the head
@@ -872,6 +872,21 @@ internal class RealOutbox<E>(
         latestOwed = owedAt
         continue
       }
+      // Read once, so one value decides the whole outcome. A failure made offline spends no attempt
+      // and starts no wait, so the policy isn't asked. The next pass reads the network again, so a
+      // reconnect since this read still sends the row.
+      if (failure !is PermanentFailure && !online.value) {
+        events?.invoke { sendEnd(head.id, attempts, SendOutcome.RetryScheduled) }
+        // The head may still hold the deadline of the backoff that ended before this send
+        val requeued =
+          head.copy(
+            status = OutboxStatus.Queued,
+            lastError = failure.errorText(),
+            retryAt = null,
+          )
+        writeWait(key, requeued)
+        continue
+      }
       val delay =
         if (failure is PermanentFailure) {
           null
@@ -899,10 +914,10 @@ internal class RealOutbox<E>(
   }
 
   /**
-   * Stores [waiting], a row on [key] that waits for its next attempt, over its Sending row through
-   * [endAttempt], and shows its handles Queued. A write that throws leaves the row Sending, which a
-   * drain sends at once. So [unwritten] keeps [waiting] until a drain of [key] has stored it, and
-   * the wait holds while this outbox lives.
+   * Stores [waiting], a row on [key] that waits for a backoff or the network, over its Sending row
+   * through [endAttempt], and shows its handles Queued. A write that throws leaves the row Sending,
+   * which a drain sends at once. So [unwritten] keeps [waiting] until a drain of [key] has stored
+   * it, and the wait holds while this outbox lives.
    */
   private suspend fun writeWait(key: String, waiting: OutboxEntry<E>) {
     try {

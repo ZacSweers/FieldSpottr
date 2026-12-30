@@ -189,7 +189,7 @@ A durable queue sends only while the app runs, so use `OutboxScheduler` to sched
 
 `RetryPolicy` controls the delays between automatic fetches and between retries of transient delivery failures. Return a null delay to end automatic retries. A send that throws `PermanentFailure` skips retries, and an explicit fetch bypasses the automatic delay.
 
-When the device reconnects, the library checks active queries and lets failed offline attempts try again. When a backoff ends, the outbox sends again. When a query's retry window ends, nothing runs, and the next automatic check can fetch.
+When the device reconnects, the library checks active queries and lets failed offline attempts try again. A send that fails while the device is offline uses no attempt and starts no backoff, so its entry sends again on reconnect. When a backoff ends, the outbox sends again. When a query's retry window ends, nothing runs, and the next automatic check can fetch.
 
 #### Cancellation
 

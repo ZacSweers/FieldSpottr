@@ -426,7 +426,8 @@ interface DataScope {
        * may succeed later, like after a timeout, and how long its entry waits first. When the
        * policy declines, or send throws [PermanentFailure], the entry fails at once. Its revert
        * runs, and the next entry on its key sends. The default retries every failure with no
-       * attempt limit.
+       * attempt limit. A send that fails offline skips the policy and sends again on reconnect,
+       * unless it threw [PermanentFailure].
        *
        * For every query built without a policy of its own, [fetchRetry] sets how long the fetches
        * the query starts on its own hold off after failures, as [DataQuery.stateAutoFetch]

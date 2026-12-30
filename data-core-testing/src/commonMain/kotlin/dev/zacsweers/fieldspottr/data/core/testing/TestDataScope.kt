@@ -40,7 +40,7 @@ internal constructor(
   val clock: TestClock,
   /**
    * The network state every query and outbox from this factory reads. Set it to false to hold rows
-   * in their store and to have failed fetches count as offline.
+   * in their store and to have failed fetches and sends count as offline.
    */
   val online: MutableStateFlow<Boolean>,
   /** What fetches threw. */

@@ -20,9 +20,10 @@ import kotlinx.coroutines.flow.Flow
 interface RetryPolicy {
   /**
    * How long the entry waits after [failure] ended its [attempt]th attempt, counting from 1. Null
-   * fails the entry now, which runs its revert. A wait longer than [maxDelay] is cut to it. For a
-   * query's fetches, null stops the fetches the query starts on its own until a requested fetch or
-   * a save succeeds, or until the device is back online after a failure made offline.
+   * fails the entry now, which runs its revert. A wait longer than [maxDelay] is cut to it. The
+   * outbox doesn't call this for a send that failed while the device was offline. For a query's
+   * fetches, null stops the fetches the query starts on its own until a requested fetch or a save
+   * succeeds, or until the device is back online after a failure made offline.
    */
   fun delayAfter(attempt: Int, failure: Throwable): Duration?
 
@@ -53,8 +54,9 @@ interface RetryPolicy {
     /**
      * Doubles the wait from [initial] after each attempt, up to [max]. By default it never gives
      * up, so an entry that keeps failing transiently retries until it sends or the app discards it.
-     * Time offline uses no attempts, since drains wait for the network. A backoff deadline that
-     * passes while offline sends the entry on reconnect.
+     * Time offline uses no attempts, since drains wait for the network. A send that fails while the
+     * device is offline uses no attempt and no wait, and the entry sends again on reconnect. A
+     * backoff deadline that passes while offline sends the entry on reconnect.
      *
      * [maxAttempts] limits the attempts in all, and [retryable] fails the entry at once for a
      * failure that retrying can't fix, like a 4xx response. Throw [PermanentFailure] from send for
@@ -133,6 +135,7 @@ class UnreadableEntryException(val outbox: String, val id: EntryId, cause: Throw
  * ```
  * Queued ──> Sending ── accepted ──────────> Sent
  *                ├───── transient failure ─> Queued until retryAt
+ *                ├───── failure offline ───> Queued until reconnect
  *                └───── permanent failure ─> Failed
  * ```
  *

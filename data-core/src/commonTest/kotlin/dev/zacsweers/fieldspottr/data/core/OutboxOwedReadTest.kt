@@ -8,6 +8,7 @@ import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isInstanceOf
+import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
 import dev.zacsweers.fieldspottr.data.core.testing.TestSend
@@ -605,6 +606,48 @@ class OutboxOwedReadTest {
       ownerJob.cancel()
     }
   }
+
+  @Test
+  fun `a row whose send failed offline is recorded when the owner stops before its write`() =
+    runTest {
+      val online = MutableStateFlow(true)
+      // The listener hears of the send's end before the row's write, so the stop lands there
+      val stopAtEnd = OutboxListener.Factory {
+        object : OutboxListener {
+          override fun sendEnd(id: EntryId, attempt: Int, outcome: OutboxListener.SendOutcome) {
+            // The write checks for cancellation first, as a store on another dispatcher does
+            textRows.nextUpdate = { currentCoroutineContext().ensureActive() }
+            ownerJob.cancel()
+          }
+        }
+      }
+      val sender =
+        Rows.sender(store = textRows) { payload, _ ->
+          online.value = false
+          error("No network for $payload")
+        }
+      try {
+        val id = textRows.insertNew("k", "a")
+        val _ =
+          DataScope.Factory(
+              onFailure = failures,
+              online = online,
+              clock = FROZEN,
+              listeners = stopAtEnd,
+            )
+            .create(CoroutineScope(StandardTestDispatcher(testScheduler) + ownerJob), setOf(sender))
+        runCurrent()
+
+        assertThat(ownerJob.isCompleted).isTrue()
+        val saved = textRows.row(id)
+        assertThat(saved.status).isEqualTo(OutboxStatus.Queued)
+        assertThat(saved.attempts).isEqualTo(0)
+        assertThat(saved.retryAt).isNull()
+        failures.assertNone()
+      } finally {
+        ownerJob.cancel()
+      }
+    }
 
   @Test
   fun `a stopped owner commits no further owed row`() = runTest {
