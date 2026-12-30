@@ -193,6 +193,18 @@ internal class NetworkFailure(entry: Int, request: Int) :
  * ends once every send that can start has started, so no step falls in that window, and rule 21
  * lets no later entry pass a retried one.
  *
+ * Two checks ask for more than a public sentence says. Each waits for the owner's word:
+ * - A send that failed for now while offline ends as `RetryScheduled` (rule 20). That outcome's
+ *   KDoc said "the entry sends again after a wait" before the fix for rule 11, and no other outcome
+ *   fits a send that will go again.
+ * - The next send of that entry reports the same number (rule 20). Rule 11 says the failed send
+ *   cost no attempt, and `OutboxListener.sendStart` says the number "counts from 1". No sentence
+ *   ties the two together.
+ *
+ * Rule 6's offline part rests on sentences older than the fix for rule 11: "[PermanentFailure]
+ * always ends delivery" in `RetryPolicy`, and `OutboxEntry.attempts` counting the last send "when
+ * the entry has failed". The owner hasn't confirmed it in so many words.
+ *
  * Two rules failed on the engine in two cases each. The world leaves each case out until the owner
  * decides which side changes, and checks the rule everywhere else:
  * - Rule 25 after `replay("enqueue0", "fail0", "drop", "tick")`. The deadline passes while the
