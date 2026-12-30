@@ -144,8 +144,8 @@ internal fun storeActions(config: StoreConfig): List<ScheduleAction<OutboxStoreW
  * 41. On a later owner, `retry` of a failed entry applies the change again, resets its attempts and
  *     sends it. `discard` removes a failed entry with no second revert. (`Outbox.retry`,
  *     `Outbox.discard`)
- * 44. A commit that fails sends no second request. The commit runs again later, and a later entry's
- *     commit waits behind it. (`Outbox`, README "Delivery milestones")
+ * 44. A commit that fails sends no second request. The commit runs again after a backoff, and a
+ *     later entry's commit waits behind it. (`Outbox`, README "Delivery milestones")
  * 45. While no owner runs the backlog is `Empty`. A new owner's backlog counts the stored entries.
  *     (`DataScope.Factory.backlog`, `OutboxBacklog`)
  * 46. With a handle attached, a sent entry is committed: `entryCommitted` reports it once and the
@@ -169,10 +169,11 @@ internal fun storeActions(config: StoreConfig): List<ScheduleAction<OutboxStoreW
  *   fails for an entry the drainer has taken. Its failed sends have no expected value from then on,
  *   and it can't fail for now again, since the docs don't say whether that would be its last
  *   attempt.
- * - A commit that failed runs again at a time the docs don't give. Until the schedule ends, or a
- *   handle attaches again, the entry may or may not be committed. The only commit a plain outbox
- *   can fail is the store's write that marks an owed entry committed when a handle attaches, so
- *   that's the one this world fails. An optimistic store's own commit isn't in this world.
+ * - A commit that failed runs again after a backoff whose length the docs don't give. At the
+ *   instant it failed the entry is still uncommitted. Once time has moved, the entry may or may not
+ *   be committed, until the schedule ends or a handle attaches again. The only commit a plain
+ *   outbox can fail is the store's write that marks an owed entry committed when a handle attaches,
+ *   so that's the one this world fails. An optimistic store's own commit isn't in this world.
  * - No rule says which failure handler hears a store's error, apart from rule 28. Store errors
  *   count for no handler's check.
  * - `operation(id)` for a sent or discarded entry has no expected outcome, since the docs let the
@@ -294,7 +295,16 @@ internal class OutboxStoreWorld(
     /** A handle is attached and nothing failed, so the entry is committed. */
     Done,
 
-    /** The commit failed, or waits behind one that did. The docs don't say when it runs again. */
+    /**
+     * The commit failed at this instant, or waits behind one that did. A failed commit runs again
+     * after a backoff, so the entry is uncommitted until time moves.
+     */
+    Held,
+
+    /**
+     * The commit failed, or waits behind one that did, and time has moved since. The docs don't say
+     * how long the backoff is, so it may have run again.
+     */
     Unknown,
   }
 
@@ -600,6 +610,10 @@ internal class OutboxStoreWorld(
     if (!attached) {
       commit[entry] = Commit.Owed
       commitRule[entry] = 39
+    } else if (accepted.any { commit[it] == Commit.Held }) {
+      commit[entry] = Commit.Held
+      commitRule[entry] = 44
+      seen += "an entry was sent in the instant a commit before it failed"
     } else if (accepted.any { commit[it] == Commit.Unknown }) {
       commit[entry] = Commit.Unknown
       commitRule[entry] = 44
@@ -716,17 +730,31 @@ internal class OutboxStoreWorld(
       .mapNotNull { waitUntil[it] }
       .minOrNull()
 
-  fun canTick(): Boolean = nextDeadline() != null || (running && (0 until count).any(::late))
+  fun canTick(): Boolean =
+    nextDeadline() != null ||
+      (running && (0 until count).any(::late)) ||
+      (0 until count).any { commit[it] == Commit.Held }
 
   /**
-   * Time passes up to the next deadline, and no further than the world's tick. Once a deadline the
-   * store failed to write has passed, time moves by the policy's delay, until the entry sends.
+   * Time passes up to the next deadline, and no further than the world's tick. With no deadline
+   * left, time moves by one tick after a commit failed, so its backoff may have ended. Once a
+   * deadline the store failed to write has passed, time moves by the policy's delay, until the
+   * entry sends.
    */
   fun tick() {
+    val held = (0 until count).filter { commit[it] == Commit.Held }
+    for (entry in held) {
+      commit[entry] = Commit.Unknown
+    }
     val deadline = nextDeadline()
     if (deadline == null) {
-      seen += "a wait that couldn't be written ran past its deadline"
-      test.advanceTimeBy(config.delay)
+      if (held.isEmpty()) {
+        seen += "a wait that couldn't be written ran past its deadline"
+        test.advanceTimeBy(config.delay)
+      } else {
+        seen += "time passed after a commit failed"
+        test.advanceTimeBy(config.tick)
+      }
       return
     }
     if (deadline - now() > config.tick) {
@@ -774,6 +802,14 @@ internal class OutboxStoreWorld(
       if (commit[entry] == Commit.Unknown) {
         seen += "the owner stopped with a failed commit still owed"
       }
+      if (commit[entry] == Commit.Held) {
+        // No time has passed since the commit failed, so it can't have run again
+        commit[entry] = Commit.Owed
+        seen += "the owner stopped in the instant a commit failed"
+      }
+      if (stage[entry] == Stage.Pending) {
+        revertRule[entry] = 33
+      }
     }
     checkNotNull(ownerJob).cancel()
     ownerJob = null
@@ -819,16 +855,16 @@ internal class OutboxStoreWorld(
 
   /**
    * The owner's repository attaches its handle, and the store fails the first write that marks an
-   * owed entry committed. Rule 44. Every owed commit waits behind that one, so none has a known
-   * time. No revert is owed here, since the docs don't say whether a revert waits too.
+   * owed entry committed. Rule 44. Every owed commit waits behind that one, so none runs in this
+   * instant. No revert is owed here, since the docs don't say whether a revert waits too.
    */
   fun attachUncommitted() {
     lostCommits++
     stores.failNext(StoreWrite.Commit)
     for (entry in 0 until count) {
       applyRule[entry] = 38
-      if (commit[entry] == Commit.Owed || commit[entry] == Commit.Unknown) {
-        commit[entry] = Commit.Unknown
+      if (commit[entry] == Commit.Owed) {
+        commit[entry] = Commit.Held
         commitRule[entry] = 44
       }
     }
@@ -1303,6 +1339,11 @@ internal class OutboxStoreWorld(
                 "the entry $entry was sent with no handle attached, and its row is " +
                   "${row?.status}, committed=${row?.committed}"
               }
+            Commit.Held ->
+              rule(44, row != null && row.status == OutboxStatus.Sent && !row.committed) {
+                "the commit of entry $entry failed and no time has passed, and its row is " +
+                  "${row?.status}, committed=${row?.committed}"
+              }
             else -> {}
           }
         Stage.Dropped ->
@@ -1422,6 +1463,10 @@ internal class OutboxStoreWorld(
           }
         Commit.Unknown ->
           rule(44, commits <= 1) { "the listener heard $commits commits of entry $entry" }
+        Commit.Held ->
+          rule(44, commits == 0) {
+            "the listener heard a commit of entry $entry in the instant its commit failed"
+          }
         Commit.Owed ->
           rule(39, commits == 0) {
             "the listener heard a commit of entry $entry with no handle attached"
@@ -1476,7 +1521,7 @@ internal class OutboxStoreWorld(
     test.advanceTimeBy(1.hours)
     test.runCurrent()
     for (entry in 0 until count) {
-      if (commit[entry] == Commit.Unknown && attached) {
+      if ((commit[entry] == Commit.Unknown || commit[entry] == Commit.Held) && attached) {
         commit[entry] = Commit.Done
         commitRule[entry] = 44
       }

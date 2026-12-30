@@ -50,6 +50,8 @@ class OutboxStoreSchedulesTest {
       explore(
         StoreConfig(entries = 3, lostCommits = 1, stops = 2),
         "a commit couldn't be written",
+        "an entry was sent in the instant a commit before it failed",
+        "time passed after a commit failed",
         "an entry was sent while a commit before it had failed",
       )
     }
@@ -145,6 +147,7 @@ class OutboxStoreSchedulesTest {
     runTest(timeout = 5.minutes) {
       explore(
         StoreConfig(entries = 1, lostCommits = 1, stops = 2),
+        "the owner stopped in the instant a commit failed",
         "the owner stopped with a failed commit still owed",
         "a handle attached after a commit had failed",
       )
