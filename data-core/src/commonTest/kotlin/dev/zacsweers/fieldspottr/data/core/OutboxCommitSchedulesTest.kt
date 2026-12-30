@@ -65,6 +65,7 @@ class OutboxCommitSchedulesTest {
         "the owner stopped in the instant a commit failed",
         "the owner stopped with a failed commit still owed",
         "a later owner took a new change",
+        "a new owner's commit failed to write the base",
       )
     }
 

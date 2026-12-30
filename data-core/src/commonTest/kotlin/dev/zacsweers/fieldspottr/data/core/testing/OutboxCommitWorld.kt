@@ -39,7 +39,7 @@ internal class CommitConfig(
   val tick: Duration = 10.seconds,
   /** Sends the server may reject for good. */
   val rejects: Int = 0,
-  /** Accepted sends whose commit may fail to write the base. */
+  /** Commits that may fail to write the base, right after a send or when a new store attaches. */
   val lostCommits: Int = 0,
   /** How often the owner may stop. A new owner can always start. */
   val stops: Int = 0,
@@ -114,6 +114,13 @@ internal fun commitActions(config: CommitConfig): List<ScheduleAction<OutboxComm
     add(ScheduleAction("stop", { it.canStop() }, { it.stop() }))
     add(ScheduleAction("start", { !it.running }, { it.start() }))
     add(ScheduleAction("attach", { it.canAttach() }, { it.attach() }))
+    add(
+      ScheduleAction(
+        "attachUncommitted",
+        { it.canAttachUncommitted() },
+        { it.attachUncommitted() },
+      )
+    )
   }
 
 /**
@@ -289,6 +296,9 @@ internal class OutboxCommitWorld(
 
   /** Whether a store committed a change that an earlier owner made. */
   private var staleDue = false
+
+  /** The sent changes whose commit didn't run under the owner that made them. */
+  private val leftBehind = BooleanArray(count)
 
   /** The sent changes that `retry` was called on, which rule 51 says aren't sent again. */
   private val retried = BooleanArray(count)
@@ -539,18 +549,46 @@ internal class OutboxCommitWorld(
   fun attach() {
     for (entry in 0 until count) {
       if (commit[entry] == Commit.Owed) {
-        // An owner after the one that made the change commits it
-        staleDue = true
+        leftBehind[entry] = true
         seen += "a store attached with a commit owed"
       }
       if (commit[entry] == Commit.Owed || commit[entry] == Commit.Unknown) {
         commit[entry] = Commit.Done
         commitRule[entry] = 53
+        if (leftBehind[entry]) {
+          // An owner after the one that made the change committed it
+          staleDue = true
+        }
       }
     }
     if ((0 until count).any { stage[it] == Stage.Pending }) {
       seen += "a store attached with a change still to send"
     }
+    attachStore()
+  }
+
+  /** The failing write must be an owed commit's, so one has to be owed for certain. */
+  fun canAttachUncommitted(): Boolean =
+    canAttach() &&
+      lostCommits < config.lostCommits &&
+      (0 until count).any { commit[it] == Commit.Owed }
+
+  /**
+   * The owner builds its optimistic store, and the base's first write for an owed commit throws.
+   * Rules 44 and 53: the changes still show, and every owed commit waits behind the failed one, so
+   * none runs in this instant.
+   */
+  fun attachUncommitted() {
+    lostCommits++
+    base.failNext()
+    for (entry in 0 until count) {
+      if (commit[entry] == Commit.Owed) {
+        leftBehind[entry] = true
+        commit[entry] = Commit.Held
+        commitRule[entry] = 44
+      }
+    }
+    seen += "a new owner's commit failed to write the base"
     attachStore()
   }
 
@@ -820,6 +858,10 @@ internal class OutboxCommitWorld(
       if ((commit[entry] == Commit.Unknown || commit[entry] == Commit.Held) && attached) {
         commit[entry] = Commit.Done
         commitRule[entry] = 44
+        if (leftBehind[entry]) {
+          // Rule 54: an owner after the one that made the change committed it
+          staleDue = true
+        }
       }
     }
     check()
