@@ -82,7 +82,7 @@ class OptimisticBaseReadRaceTest {
                   val _ = release.complete(Unit)
                   emit(row)
                   // Works on for a moment without suspending, so the older read can deliver before
-                  // the view knows that this one started. Bounded, since that read may be gone.
+                  // the view cancels it. Bounded, since that read may be gone.
                   var spins = 0
                   while (!delivered.load() && spins < MAX_SPINS) {
                     spins++

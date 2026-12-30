@@ -27,7 +27,8 @@ class OptimisticTwoMutatesRaceTest {
     raceTest(modelChecked = false) {
       val failures = TestFailures()
       val truth = QueryStore.inMemory(Fetched(listOf("a"), clock.now()))
-      // Each send ends only once the other has begun, so the two commits always overlap
+      // Each send ends only once the other has begun, so the two sends always overlap and their
+      // commits can
       val sending = mapOf("b" to CompletableDeferred<Unit>(), "c" to CompletableDeferred())
       val sender = Tags.sender { add, _ ->
         val _ = sending.getValue(add.tag).complete(Unit)
