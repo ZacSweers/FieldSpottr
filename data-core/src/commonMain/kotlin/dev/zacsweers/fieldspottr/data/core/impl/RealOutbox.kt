@@ -263,7 +263,7 @@ internal class RealOutbox<E>(
   // The handle, once one attached. Set once.
   private val attached = AtomicReference<Attached<E>?>(null)
   // Keys that may hold rows owed to the handle, as OutboxEntry.isOwed defines them. Only a key's
-  // own drain lane writes owed rows on it, and settleKey clears the mark once they all settle.
+  // own drain lane writes owed rows on it, and a settle clears the mark once they all settle.
   private val owedKeys = AtomicReference(persistentHashSetOf<String>())
   // Keys whose drain stopped because the network was down, until drainWhenBackOnline drains them
   private val offlineKeys = MutableStateFlow(persistentHashSetOf<String>())
@@ -433,8 +433,9 @@ internal class RealOutbox<E>(
    * which is already guarded, hears the handle's failures. A second handle throws, since the engine
    * would never run its apply, revert or commit.
    *
-   * It then reads the owed rows through [readOwed]. Until that read is done, a drain records a sent
-   * row as owed and settles it at once, so a live commit never overtakes an older owed row.
+   * It then reads the owed rows through [readOwed], which settles them. Until that read is done, a
+   * drain records a sent row as owed and settles it at once, so a live commit never overtakes an
+   * older owed row.
    */
   fun attach(owner: RowOwner<E>, onFailure: (Throwable) -> Unit): AttachedOutbox<E> {
     val handle = Attached(owner, onFailure)
@@ -449,9 +450,10 @@ internal class RealOutbox<E>(
 
   /**
    * Reads the rows owed to [handle] once, like rows sent in an earlier process that no handle
-   * committed. It marks their keys before it marks [handle] ready for live commits, then drains the
-   * keys, which settles the rows in send order per key. Each drain reads only its own key's owed
-   * rows. When the read fails, this reports it and tries again after a pause.
+   * committed. It marks their keys before it marks [handle] ready for live commits, then settles
+   * each key through [settleKey], which reads only its own key's owed rows. A send in flight holds
+   * its key's drain, so the settles start here and don't wait for it. Each key drains too, which
+   * sends what waits on it. When the read fails, this reports it and tries again after a pause.
    */
   private suspend fun readOwed(handle: Attached<E>) {
     var pause = STORE_RETRY_FIRST
@@ -467,6 +469,7 @@ internal class RealOutbox<E>(
       val keys = rows.mapTo(LinkedHashSet()) { it.key }
       owedKeys.update { current -> keys.fold(current) { all, key -> all.adding(key) } }
       handle.ready = true
+      keys.forEach { key -> scope.launch { settleKey(key) } }
       keys.forEach(::drain)
       return
     }
@@ -1101,11 +1104,19 @@ internal class RealOutbox<E>(
    *
    * The order makes sure no owed row is missed. The caller wrote the row, and this marks the key
    * and then reads the handle. [attach] sets the handle and then reads the store. So either this
-   * sees the handle and settles the row, or the attach's read finds the row and drains its key.
+   * sees the handle and settles the row, or the attach's read finds the row and settles its key.
+   *
+   * With a handle, the key is marked again inside the settle step. A settle that read the key's
+   * rows before the caller's write may clear the mark after it, and the row would stay owed with no
+   * mark.
    */
   private suspend fun owe(key: String) {
     owedKeys.update { it.adding(key) }
-    settleKey(key)
+    val handle = attached.load() ?: return
+    onLane(Settle(key)) {
+      owedKeys.update { it.adding(key) }
+      settleMarked(handle, key)
+    }
   }
 
   /**
@@ -1134,12 +1145,25 @@ internal class RealOutbox<E>(
    * Settles [key]'s rows owed to the handle in the order [inSendOrder] gives, reading only [key]'s
    * owed rows. It skips a key whose commit retry is due, for the reason [settleLater] gives.
    *
-   * It runs on [key]'s drain lane, so no two settles of a key overlap, and no row on [key] becomes
-   * owed while it runs. When a store call or commit throws, this reports it, stops the key there
-   * and leaves it marked, so later rows wait until [settleLater] drains the key again.
+   * [key]'s drain calls this, and so does a handle as it attaches, while a send may hold the drain.
+   * So each settle runs as a step on the key's own lane through [onLane], and no two settles of a
+   * key overlap. The checks here answer without a step for a key that owes nothing.
    */
   private suspend fun settleKey(key: String) {
     val handle = attached.load() ?: return
+    if (key !in owedKeys.load() || key in retryDue.load()) {
+      return
+    }
+    onLane(Settle(key)) { settleMarked(handle, key) }
+  }
+
+  /**
+   * The settle step of [settleKey] and [owe], which checks [key]'s mark again, since a step before
+   * this one may have settled the key. When a store call or commit throws, this reports it, stops
+   * the key there and leaves it marked, so later rows wait until [settleLater] drains the key
+   * again.
+   */
+  private suspend fun settleMarked(handle: Attached<E>, key: String) {
     if (key !in owedKeys.load() || key in retryDue.load()) {
       return
     }
@@ -1310,23 +1334,26 @@ internal class RealOutbox<E>(
     }
 
   /**
-   * Runs [block] as a step on row [id]'s key, where [retry] and [discard] run. It returns what
-   * [block] returned, or rethrows what it threw.
+   * Runs [block] as a step on row [id]'s key, where [retry] and [discard] run, as [onLane] does.
+   */
+  private suspend fun <R> onRow(id: EntryId, block: suspend () -> R): R = onLane(Row(id), block)
+
+  /**
+   * Runs [block] as a step on [lane], a key of [actions], behind the steps already on it. It
+   * returns what [block] returned, or rethrows what it threw.
    *
    * The step runs in the owner's scope. The owner's stop cancels a step that hasn't started, and
    * this then throws a CancellationException, even to a caller that waits in NonCancellable. That
    * exception also takes the place of a throw from [block] while the owner stops. A step that must
    * finish once it starts takes NonCancellable inside [block].
    */
-  private suspend fun <R> onRow(id: EntryId, block: suspend () -> R): R {
+  private suspend fun <R> onLane(lane: Any, block: suspend () -> R): R {
     val result = CompletableDeferred<Result<R>>()
     val command =
-      actions.run(Ordering.Keyed(Row(id))) {
-        result.complete(runCatchingCancellable { block() })
-      }
-    // A command cancelled before it ran, like when the owner stops, left the row as it was
+      actions.run(Ordering.Keyed(lane)) { result.complete(runCatchingCancellable { block() }) }
+    // A command cancelled before it ran, like when the owner stops, left its rows as they were
     command.invokeOnSettled {
-      result.complete(Result.failure(CancellationException("The owner stopped before row $id")))
+      result.complete(Result.failure(CancellationException("The owner stopped before $lane")))
     }
     return result.await().getOrThrow()
   }
@@ -1451,6 +1478,9 @@ internal class RealOutbox<E>(
   private data class Drain(val key: String)
 
   private data class Row(val id: EntryId)
+
+  /** The lane a key's owed rows settle on. */
+  private data class Settle(val key: String)
 
   /**
    * A backoff timer: the head row it waits for, that row's deadline [retryAt], and [wakeAt], when
