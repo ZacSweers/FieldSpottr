@@ -190,9 +190,9 @@ internal fun storeActions(config: StoreConfig): List<ScheduleAction<OutboxStoreW
  *   second failure of a retried entry. It may hear each of those once or not at all. It hears the
  *   failure that ends an entry for the first time once, and nothing that no send threw.
  * - `Outbox.retry` lets an entry "the drain has already picked to send next" go ahead of a retried
- *   older one. A caller can't see what the drain picked. The world allows it for the next send of
- *   the first entry in line when an owner runs, nothing is in flight and that entry sits out no
- *   wait, and for no other send.
+ *   older one. That is a race between the call and a send about to start. A step here ends once
+ *   every send that can start has started, so no step falls in that window, and rule 21 lets no
+ *   later entry pass a retried one.
  *
  * Four checks ask for more than a public sentence says. Each waits for the owner's word:
  * - With a handle attached and nothing failing, the commit is done within the step in which the
@@ -433,8 +433,6 @@ internal class OutboxStoreWorld(
   /** The entries whose last requeue was a `retry` on a later owner, which rule 41 covers. */
   private val retriedLater = BooleanArray(count)
 
-  /** For each entry, the older retried entries that it may send ahead of. */
-  private val mayPass = Array(count) { HashSet<Int>() }
   private val followed = ArrayList<Followed>()
   private val operations = ArrayList<OutboxOperation>()
 
@@ -893,8 +891,6 @@ internal class OutboxStoreWorld(
       if (commit[entry] == Commit.Unknown) {
         seen += "the owner stopped after a failed commit may have run again"
       }
-      // The drain that may have picked this entry is gone
-      mayPass[entry].clear()
       if (commit[entry] == Commit.Held) {
         // No time has passed since the commit failed, so it can't have run again
         commit[entry] = Commit.Owed
@@ -1027,15 +1023,6 @@ internal class OutboxStoreWorld(
         13
       }
     moved = 21
-    // Rule 21: the drain may already have picked the first entry in line, if it could send. It
-    // can't have picked one while a request is with the server or no owner runs.
-    val first = (0 until count).firstOrNull { it != entry && stage[it] == Stage.Pending }
-    if (
-      first != null && first > entry && running && (0 until count).none(::inFlight) && !waits(first)
-    ) {
-      mayPass[first] += entry
-      seen += "a retry found a later entry that the drain may have picked"
-    }
     val operation = handle().retry(operations[entry].id)
     followed += Followed("retry$entry", entry, operation, Expect.Unsettled, 12)
   }
@@ -1428,7 +1415,7 @@ internal class OutboxStoreWorld(
         listOf(3)
       }
     for (entry in started.subList(startsChecked, started.size)) {
-      val older = (0 until entry).filter { stage[it] == Stage.Pending && it !in mayPass[entry] }
+      val older = (0 until entry).filter { stage[it] == Stage.Pending }
       val passed =
         if (older.any { failedBefore[it] }) {
           listOf(21)
@@ -1436,8 +1423,6 @@ internal class OutboxStoreWorld(
           orderRules
         }
       rules(passed, older.isEmpty()) { "entry $entry sent ahead of $older" }
-      // Rule 21 lets the one send the drain had picked go first, and no later send
-      mayPass[entry].clear()
     }
     startsChecked = started.size
     val pending = (0 until count).filter { stage[it] == Stage.Pending }
