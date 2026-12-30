@@ -152,7 +152,7 @@ A change goes through several stages after you call `mutate`, and you can rely o
 |-----------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Optimistic visibility | Newly computed values include the change before insertion. A previously computed value can still arrive. Rejection or failed insertion removes the change.                   |
 | Insertion             | `operation.stored` reports that the insert returned. A fast sender can already have started or even finished. Only a durable store preserves the entry across process death. |
-| Acknowledgement       | The outer `OutboxOperation` succeeds when delivery succeeds. A sent entry can still wait for its local commit.                                                               |
+| Acknowledgement       | The outer `OutboxOperation` succeeds after delivery succeeds, once the store's first try at the local commit has returned or thrown. A sent entry can still wait for its local commit. |
 | Commitment            | The local base incorporates the response or acknowledged change. A failed local commit can retry or wait for a handle to attach after restart.                               |
 | Observation           | Flow collectors independently see new state. To wait for a particular displayed value, collect until that value appears.                                                     |
 
