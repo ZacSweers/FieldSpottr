@@ -55,6 +55,7 @@ class OutboxRetrySchedulesTest {
       "an entry waited behind one that failed",
       "an entry ran out of attempts",
       "an entry waited while the network was down",
+      "an entry was rejected while the network was down",
     )
   }
 
@@ -165,6 +166,34 @@ class OutboxRetrySchedulesTest {
       "a retried entry was sent",
     )
   }
+
+  @Test
+  fun `a retried entry goes ahead of the newer ones on its line in every order`() =
+    runTest(timeout = 5.minutes) {
+      explore(
+        RetryConfig(listOf(PLAIN, PLAIN, PLAIN), rejects = 1, drops = 1, retriesOfFailed = 1),
+        "a failed entry was retried while the network was down",
+        "a failed entry was retried behind a newer one in flight",
+        "a failed entry was retried with two newer ones behind it",
+        "an entry was rejected while the network was down",
+      )
+    }
+
+  @Test
+  fun `a failed superseding entry can be retried in every order`() =
+    runTest(timeout = 5.minutes) {
+      explore(
+        RetryConfig(
+          listOf(SUPERSEDING, SUPERSEDING, SUPERSEDING),
+          fails = 1,
+          rejects = 1,
+          drops = 1,
+          retriesOfFailed = 1,
+        ),
+        "a failed superseding entry was retried",
+        "a superseding entry was held back behind a retried one",
+      )
+    }
 
   private fun TestScope.explore(config: RetryConfig, vararg covers: String) {
     explorer(config, covers.associateWith { name -> { name in it.seen } }).explore().assertPassed()

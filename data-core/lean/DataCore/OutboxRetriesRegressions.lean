@@ -157,4 +157,94 @@ theorem openStep_isLeftOut :
         true := by
   decide
 
+/-! ## A `PermanentFailure` while the network is down -/
+
+/-- One entry that the server may reject, with one network drop. -/
+def offlineRejectBounds : Bounds :=
+  { entries := [plain], rejects := 1, drops := 1 }
+
+/-- The rejection ends delivery with the network down too: the entry fails, counted and reverted. -/
+theorem offlineRejection_failsTheEntry :
+    leads {} offlineRejectBounds [.enqueue 0, .drop, .reject 0]
+      (fun s =>
+        (s.slotOf 0).stage == .failed && (s.slotOf 0).attempts == 1 &&
+          (s.slotOf 0).reverted == 1 && (s.slotOf 0).handles == [.failed, .succeeded] &&
+          s.sound offlineRejectBounds) = true := by
+  decide
+
+/-- Nothing sends it again when the network comes back. -/
+theorem offlineRejection_staysFailedAfterTheReconnect :
+    leads {} offlineRejectBounds [.enqueue 0, .drop, .reject 0, .reconnect]
+      (fun s => (s.slotOf 0).stage == .failed && (s.slotOf 0).requests == 1) = true := by
+  decide
+
+/-! ## A retried entry and the entries behind it -/
+
+/-- Three entries on one line, one rejection, one retry and one network drop. -/
+def retryOrderBounds : Bounds :=
+  { entries := [plain, plain, plain], rejects := 1, drops := 1, retriesOfFailed := 1 }
+
+/-- Retried while the network is down, the older entry goes first when it comes back. -/
+theorem retriedOffline_sendsFirstOnReconnect :
+    leads {} retryOrderBounds [.enqueue 0, .reject 0, .drop, .enqueue 1, .retry 0, .reconnect]
+      (fun s => (s.slotOf 0).stage == .sending && (s.slotOf 1).stage == .queued) = true := by
+  decide
+
+/-- Retried behind a newer send, the older entry goes next, ahead of the entry that waited. -/
+theorem retriedBehindASend_goesAheadOfTheNextOne :
+    leads {} retryOrderBounds
+      [.enqueue 0, .reject 0, .enqueue 1, .enqueue 2, .retry 0, .accept 1]
+      (fun s =>
+        (s.slotOf 0).stage == .sending && (s.slotOf 2).stage == .queued &&
+          (s.slotOf 2).requests == 0) = true := by
+  decide
+
+/-! ## A superseding entry behind one that was retried after it failed -/
+
+/-- Two superseding entries, one rejection, one retry and one network drop. -/
+def supersedeRetriedBounds : Bounds :=
+  { entries := [superseding, superseding], rejects := 1, drops := 1, retriesOfFailed := 1 }
+
+/-- Entry 0 fails, the network drops, and the caller retries it, so it waits for the network. -/
+def retriedAndWaiting : List Event :=
+  [.enqueue 0, .reject 0, .drop, .retry 0]
+
+/-- The worlds a test replays leave out the next call, which the engine and the rule answer apart. -/
+theorem supersedeRetried_isHeldBack :
+    leads {} supersedeRetriedBounds retriedAndWaiting
+      (fun s => fire {} supersedeRetriedBounds s (.enqueue 1) == none) = true := by
+  decide
+
+/-- By the rule the new entry discards the retried one, whose handles end cancelled. -/
+theorem supersedeRetried_discardsTheRetriedEntry :
+    leads {} { supersedeRetriedBounds with takesTheOpenStep := true }
+      (retriedAndWaiting ++ [.enqueue 1])
+      (fun s =>
+        (s.slotOf 0).stage == .discarded && (s.slotOf 0).superseded &&
+          (s.slotOf 0).handles == [.failed, .succeeded, .cancelled] &&
+          (s.slotOf 1).stage == .queued) = true := by
+  decide
+
+/-! ## A handle with no named outcome -/
+
+/-- One entry that may fail once, with one retry that ends its wait. -/
+def endedWaitBounds : Bounds :=
+  { entries := [plain], fails := 1, retriesOfWaits := 1 }
+
+/-- While the entry still sends, the operation from before the retry has no state. -/
+theorem endedWait_leavesTheEarlierHandleOpen :
+    leads {} endedWaitBounds [.enqueue 0, .fail 0, .retry 0]
+      (fun s =>
+        (s.slotOf 0).handles == [.unknown, .succeeded, .pending] &&
+          !(enabled {} endedWaitBounds s).isEmpty) = true := by
+  decide
+
+/-- The server takes the entry and nothing is left to do, so `observe` shows it as settled. -/
+theorem endedWait_restsWithTheEarlierHandle :
+    leads {} endedWaitBounds [.enqueue 0, .fail 0, .retry 0, .accept 0]
+      (fun s =>
+        (s.slotOf 0).handles == [.unknown, .succeeded, .succeeded] &&
+          (enabled {} endedWaitBounds s).isEmpty && s.rightAtRest) = true := by
+  decide
+
 end DataCore.OutboxRetries

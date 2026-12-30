@@ -71,7 +71,15 @@ def worlds : List World :=
     { name := "two entries with sends that fail while the network is down"
       bounds :=
         { entries := [plain, plain]
-          maxAttempts := 2, fails := 1, drops := 2, offlineFails := 2 } } ]
+          maxAttempts := 2, fails := 1, drops := 2, offlineFails := 2 } },
+    { name := "three entries with a retry of a failed one and a network drop"
+      bounds :=
+        { entries := [plain, plain, plain]
+          rejects := 1, drops := 1, retriesOfFailed := 1 } },
+    { name := "two superseding entries with a retry of a failed one"
+      bounds :=
+        { entries := [superseding, superseding]
+          fails := 1, rejects := 1, drops := 1, retriesOfFailed := 1 } } ]
 
 def Spec.text (spec : Spec) : String :=
   let kind := if spec.supersedes then "s" else "k"
@@ -108,10 +116,11 @@ def covers : List (String × (Bounds → State → Bool)) :=
         slot.stage == .queued && slot.wait.isSome && !s.waits entry),
     ("an entry sends again after a backoff", fun _ s =>
       anyEntry s fun _ slot => slot.stage == .sending && slot.attempts > 0),
-    ("an entry ran out of attempts", fun b s =>
-      anyEntry s fun _ slot => slot.stage == .failed && slot.attempts == b.maxAttempts),
-    ("the server rejected an entry on its first send", fun _ s =>
-      anyEntry s fun _ slot => slot.stage == .failed && slot.attempts == 1),
+    ("an entry ran out of attempts", fun _ s =>
+      anyEntry s fun _ slot => slot.stage == .failed && slot.notes.ranOut),
+    ("the server rejected an entry on its first send", fun b s =>
+      anyEntry s fun _ slot =>
+        slot.stage == .failed && slot.requests == 1 && decide (slot.attempts < b.maxAttempts)),
     ("an entry waits behind a backoff", fun b s =>
       anyEntry s fun entry _ =>
         s.waits entry &&
@@ -135,20 +144,13 @@ def covers : List (String × (Bounds → State → Bool)) :=
     ("a retry ended a wait", fun _ s =>
       anyEntry s fun _ slot => slot.handles.contains .unknown),
     ("an entry in a backoff was discarded", fun _ s =>
-      anyEntry s fun _ slot =>
-        slot.stage == .discarded && !slot.superseded && slot.attempts > 0 &&
-          slot.handles.head? == some .cancelled),
+      anyEntry s fun _ slot => slot.notes.discardedInBackoff),
     ("a failed entry was discarded", fun _ s =>
-      anyEntry s fun _ slot =>
-        slot.stage == .discarded && slot.handles.contains .failed && slot.handles.contains .succeeded),
+      anyEntry s fun _ slot => slot.notes.discardedFailed),
     ("a discard of an entry in flight was refused", fun _ s =>
-      anyEntry s fun _ slot => slot.stage == .sending && slot.handles.contains .failed),
-    ("a failed entry's reject key turned a call away", fun b s =>
-      anyEntry s fun entry slot =>
-        slot.stage == .turnedAway &&
-          anyEntry s fun other earlier =>
-            other < entry && earlier.stage == .failed &&
-              (specOf b other).rejectKey == (specOf b entry).rejectKey),
+      anyEntry s fun _ slot => slot.stage == .sending && slot.notes.discardRefused),
+    ("a failed entry's reject key turned a call away", fun _ s =>
+      anyEntry s fun _ slot => slot.stage == .turnedAway && slot.notes.turnedAwayByFailed),
     ("a reject key was free again after a discard", fun b s =>
       anyEntry s fun entry slot =>
         slot.stage.pending &&
@@ -157,16 +159,40 @@ def covers : List (String × (Bounds → State → Bool)) :=
               (specOf b other).rejectKey.isSome &&
               (specOf b other).rejectKey == (specOf b entry).rejectKey),
     ("an entry in a backoff was superseded", fun _ s =>
-      anyEntry s fun _ slot => slot.superseded && slot.attempts > 0),
+      anyEntry s fun _ slot => slot.superseded && slot.notes.supersededInBackoff),
     ("a superseding entry arrived behind a failed one", fun b s =>
       anyEntry s fun entry slot =>
-        slot.stage == .failed && (specOf b entry).supersedes &&
-          anyEntry s fun other later => other > entry && later.stage.pending),
+        (specOf b entry).supersedes && slot.stage.pending && slot.notes.arrivedBehindFailed),
     ("an entry in flight with a newer one behind it failed and sits out a backoff", fun _ s =>
       anyEntry s fun entry slot => slot.passedOver && s.waits entry),
     ("a superseding entry is held back for the open step", fun b s =>
       let called := (s.slots.filter (·.stage != .notCalled)).length
-      called < s.slots.length && heldBack b s called),
+      called < s.slots.length &&
+        match dropsOnEnqueue b s called with
+        | some earlier => (s.slotOf earlier).passedOver
+        | none => false),
+    ("a superseding entry is held back behind one that was retried after it failed", fun b s =>
+      let called := (s.slots.filter (·.stage != .notCalled)).length
+      called < s.slots.length &&
+        match dropsOnEnqueue b s called with
+        | some earlier => (s.slotOf earlier).requeued
+        | none => false),
+    ("an entry was rejected while the network was down", fun _ s =>
+      anyEntry s fun _ slot => slot.notes.rejectedOffline),
+    ("a failed entry was retried while the network was down and sent first on its line", fun b s =>
+      anyEntry s fun entry slot =>
+        slot.notes.retriedOffline && slot.stage == .sending && slot.requests == 2 &&
+          (onLine b (specOf b entry).line).any fun other =>
+            other > entry && (s.slotOf other).stage == .queued),
+    ("a retried entry goes ahead of a newer one that waited behind a send", fun b s =>
+      anyEntry s fun entry slot =>
+        slot.requeued && slot.stage == .sending &&
+          ((onLine b (specOf b entry).line).filter fun other =>
+            other > entry && (s.slotOf other).requests > 0).length == 1 &&
+          (onLine b (specOf b entry).line).any fun other =>
+            other > entry && (s.slotOf other).stage == .queued && (s.slotOf other).requests == 0),
+    ("a handle with no named outcome has settled once nothing is left", fun b s =>
+      (enabled {} b s).isEmpty && anyEntry s fun _ slot => slot.handles.contains .unknown),
     ("a send failed while the network was down and its entry counts nothing", fun _ s =>
       anyEntry s fun _ slot =>
         slot.failedOffline && slot.stage == .queued && slot.attempts == 0 && slot.wait.isNone),
@@ -232,7 +258,12 @@ def openWorlds : List World :=
   [ { name := "three superseding entries with the open step"
       bounds :=
         { entries := [superseding, superseding, superseding]
-          fails := 2, rejects := 1, drops := 1, discards := 1, takesTheOpenStep := true } } ]
+          fails := 2, rejects := 1, drops := 1, discards := 1, takesTheOpenStep := true } },
+    { name := "three superseding entries with a retry of a failed one and the open step"
+      bounds :=
+        { entries := [superseding, superseding, superseding]
+          fails := 1, rejects := 1, drops := 1, retriesOfFailed := 1
+          takesTheOpenStep := true } } ]
 
 /-- A behavior the owner ruled out, the world that shows it, and the one fault it must have. -/
 structure Variant where

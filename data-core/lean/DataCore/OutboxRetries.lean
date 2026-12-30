@@ -18,17 +18,18 @@ Each event is a call or something the outside does, and the Kotlin `OutboxRetryW
 the same name for each. After an event the rules leave one outcome, so `fire` returns the one next
 state. `startSends` is where the rules say which entries go to the server next.
 
-Where the docs are silent the model has no event or shows nothing:
+Where the docs are silent the model has no event, or shows only what they still say:
 
 * A send in flight can't fail for now while a newer superseding entry waits behind it. The docs
   don't say which of the two goes next.
-* An entry that a newer one superseded shows no revert count.
-* The handles from before a `retry` that ended a wait show no state.
-* A `PermanentFailure` while the network is down has no event.
+* An entry that a newer one superseded shows the reverts it had before with a `+`. The docs don't
+  say whether one more runs, and they allow no more than that.
+* The handles from before a `retry` that ended a wait show `?`. Once no event is left they show
+  `!`: the docs name no outcome for them, and every handle has settled by then.
 
-What the model leaves out: the failure handlers, the listener and the scheduler, which the Kotlin
-world checks by itself, a store that fails, an owner that stops, replies, and
-`OutboxOrdering.Concurrent`.
+What the model leaves out: the failure handlers, the listener, the scheduler and the retry policy's
+calls, which the Kotlin world checks by itself, a store that fails, an owner that stops, replies,
+and `OutboxOrdering.Concurrent`.
 -/
 
 namespace DataCore.OutboxRetries
@@ -75,7 +76,7 @@ structure Bounds where
   tick : Nat := 10
   /-- How many sends may fail for now while the network is up. -/
   fails : Nat := 0
-  /-- How many sends the server may reject for good. -/
+  /-- How many sends the server may reject for good, with the network up or down. -/
   rejects : Nat := 0
   /-- How many times the network may drop. -/
   drops : Nat := 0
@@ -93,9 +94,10 @@ structure Bounds where
   online : Bool := true
   /--
   Whether a superseding entry may be enqueued while the waiting entry before it had another entry
-  stored behind it during a send. The rule says the new entry discards the waiting one. The engine
-  keeps it, and the owner hasn't decided which side changes. Until then the worlds that the Kotlin
-  test replays leave the step out.
+  stored behind it during a send, or is one that `retry` requeued after it failed. The rule says
+  the new entry discards the waiting one. The engine keeps it in both cases, and the owner hasn't
+  decided which side changes. Until then the worlds that the Kotlin test replays leave the step
+  out.
   -/
   takesTheOpenStep : Bool := false
 
@@ -156,6 +158,31 @@ inductive Handle where
   | unknown
   deriving DecidableEq, Repr, Hashable
 
+/--
+What happened to an entry that no later state shows. No rule reads these. They let a cover in
+`OutboxRetriesGraph.lean` name a history and count only the states that have it.
+-/
+structure Notes where
+  /-- Its last allowed send failed for now, so it ran out of attempts. -/
+  ranOut : Bool := false
+  /-- Its send threw a `PermanentFailure` while the network was down. -/
+  rejectedOffline : Bool := false
+  /-- `retry` requeued it while the network was down. -/
+  retriedOffline : Bool := false
+  /-- A `discard` of it failed, since its send was in flight. -/
+  discardRefused : Bool := false
+  /-- It sat out a backoff when the caller discarded it. -/
+  discardedInBackoff : Bool := false
+  /-- It had failed when the caller discarded it. -/
+  discardedFailed : Bool := false
+  /-- It sat out a backoff when a newer entry superseded it. -/
+  supersededInBackoff : Bool := false
+  /-- It was enqueued with a failed entry before it on its line. -/
+  arrivedBehindFailed : Bool := false
+  /-- A failed entry held the reject key that turned it away. -/
+  turnedAwayByFailed : Bool := false
+  deriving DecidableEq, Repr, Hashable, Inhabited
+
 /-- One entry, as its caller sees it. -/
 structure Slot where
   stage : Stage := .notCalled
@@ -178,10 +205,16 @@ structure Slot where
   superseded : Bool := false
   /-- A newer superseding entry was stored behind it during one of its sends. -/
   passedOver : Bool := false
-  /-- Its failed sends that came back while the network was up, since the enqueue or the requeue. -/
-  onlineFailures : Nat := 0
-  /-- One of its sends failed while the network was down. -/
+  /--
+  Its failed sends that the rules count, since the enqueue or the requeue: the ones that came back
+  while the network was up, and a rejection.
+  -/
+  counted : Nat := 0
+  /-- One of its sends failed for now while the network was down. -/
   failedOffline : Bool := false
+  /-- `retry` requeued it after it failed. -/
+  requeued : Bool := false
+  notes : Notes := {}
   deriving DecidableEq, Repr, Hashable, Inhabited
 
 structure State where
@@ -285,7 +318,7 @@ def dropsOnEnqueue (b : Bounds) (s : State) (entry : Nat) : Option Nat :=
 /-- Whether enqueuing `entry` now is the step that `Bounds.takesTheOpenStep` describes. -/
 def heldBack (b : Bounds) (s : State) (entry : Nat) : Bool :=
   match dropsOnEnqueue b s entry with
-  | some earlier => (s.slotOf earlier).passedOver
+  | some earlier => (s.slotOf earlier).passedOver || (s.slotOf earlier).requeued
   | none => false
 
 /--
@@ -307,7 +340,10 @@ inductive Event where
   | accept (entry : Nat)
   /-- The entry's request fails in a way that a later one may not. -/
   | fail (entry : Nat)
-  /-- The server rejects the entry for good (`PermanentFailure`). -/
+  /--
+  The entry's send throws a `PermanentFailure`, which always ends delivery, also while the network
+  is down.
+  -/
   | reject (entry : Nat)
   /-- The caller retries the entry: a failed one is requeued, and a waiting one stops waiting. -/
   | retry (entry : Nat)
@@ -356,8 +392,14 @@ def fire (d : Design) (b : Bounds) (s : State) : Event → Option State
       let spec := specOf b entry
       if (List.range s.slots.length).any (holdsKey b s spec.rejectKey) then
         -- The call applies nothing and stores nothing, and both of its handles fail
+        let byFailed :=
+          (List.range s.slots.length).any fun other =>
+            holdsKey b s spec.rejectKey other && (s.slotOf other).stage == .failed
         some (s.setSlot entry fun slot =>
-          { slot with stage := .turnedAway, handles := [.failed, .failed] })
+          { slot with
+            stage := .turnedAway
+            handles := [.failed, .failed]
+            notes := { slot.notes with turnedAwayByFailed := byFailed } })
       else
         let passed :=
           if spec.supersedes then
@@ -374,17 +416,24 @@ def fire (d : Design) (b : Bounds) (s : State) : Event → Option State
         let dropped :=
           match dropsOnEnqueue b s entry with
           | some earlier =>
+            let inBackoff := s.waits earlier
             passed.setSlot earlier fun slot =>
               { slot with
                 stage := .discarded
                 superseded := true
                 wait := none
-                handles := settle .cancelled slot.handles }
+                handles := settle .cancelled slot.handles
+                notes := { slot.notes with supersededInBackoff := inBackoff } }
           | none => passed
+        let behindFailed :=
+          (onLine b spec.line).any fun other => other < entry && (s.slotOf other).stage == .failed
         let stored :=
           dropped.setSlot entry fun slot =>
             { slot with
-              stage := .queued, applied := slot.applied + 1, handles := [.pending, .succeeded] }
+              stage := .queued
+              applied := slot.applied + 1
+              handles := [.pending, .succeeded]
+              notes := { slot.notes with arrivedBehindFailed := behindFailed } }
         some (startSends b stored)
     else
       none
@@ -415,10 +464,12 @@ def fire (d : Design) (b : Bounds) (s : State) : Event → Option State
           counted.setSlot entry fun slot =>
             { slot with
               attempts := attempts
-              onlineFailures := if s.online then slot.onlineFailures + 1 else slot.onlineFailures
+              counted := if s.online then slot.counted + 1 else slot.counted
               failedOffline := slot.failedOffline || !s.online }
         if b.maxAttempts ≤ attempts then
-          some (startSends b (failForGood entry noted))
+          let ranOut :=
+            noted.setSlot entry fun slot => { slot with notes := { slot.notes with ranOut := true } }
+          some (startSends b (failForGood entry ranOut))
         else
           some
             (startSends b
@@ -433,12 +484,15 @@ def fire (d : Design) (b : Bounds) (s : State) : Event → Option State
     else
       none
   | .reject entry =>
-    if (s.slotOf entry).stage == .sending && s.online && s.rejects < b.rejects then
+    if (s.slotOf entry).stage == .sending && s.rejects < b.rejects then
+      -- The failed send is the last one of a failed entry, so it counts with the network down too
       let counted := { s with rejects := s.rejects + 1 }
       let noted :=
         counted.setSlot entry fun slot =>
           { slot with
-            attempts := slot.attempts + 1, onlineFailures := slot.onlineFailures + 1 }
+            attempts := slot.attempts + 1
+            counted := slot.counted + 1
+            notes := { slot.notes with rejectedOffline := slot.notes.rejectedOffline || !s.online } }
       some (startSends b (failForGood entry noted))
     else
       none
@@ -454,7 +508,9 @@ def fire (d : Design) (b : Bounds) (s : State) : Event → Option State
             { slot with
               stage := .queued
               attempts := 0
-              onlineFailures := 0
+              counted := 0
+              requeued := true
+              notes := { slot.notes with retriedOffline := slot.notes.retriedOffline || !s.online }
               applied := if d.retryAppliesAgain then slot.applied + 1 else slot.applied
               handles := slot.handles ++ [.pending] }))
     else if s.waits entry && s.retriesOfWaits < b.retriesOfWaits then
@@ -472,17 +528,25 @@ def fire (d : Design) (b : Bounds) (s : State) : Event → Option State
       if s.discardsInFlight < b.discardsInFlight then
         -- The call fails and changes nothing
         let counted := { s with discardsInFlight := s.discardsInFlight + 1 }
-        some (counted.setSlot entry fun slot => { slot with handles := slot.handles ++ [.failed] })
+        some
+          (counted.setSlot entry fun slot =>
+            { slot with
+              handles := slot.handles ++ [.failed]
+              notes := { slot.notes with discardRefused := true } })
       else
         none
     else if (slot.stage == .queued || slot.stage == .failed) && s.discards < b.discards then
       let counted := { s with discards := s.discards + 1 }
+      let inBackoff := s.waits entry
       some
         (startSends b
           (counted.setSlot entry fun slot =>
             { slot.revert with
               stage := .discarded
               wait := none
+              notes :=
+                { slot.notes with
+                  discardedInBackoff := inBackoff, discardedFailed := slot.stage == .failed }
               handles := settle .cancelled slot.handles ++ [.succeeded] }))
     else
       none
@@ -521,12 +585,16 @@ def rowText (s : State) (entry : Nat) : String :=
   | .failed => s!"f{slot.attempts}"
   | _ => "-"
 
-def Handle.letter : Handle → String
+/--
+A handle's letter. `rest` says that no event is left. A handle the docs name no outcome for shows
+`?` before then and `!` from then on, since every handle has settled once nothing is left to do.
+-/
+def Handle.letter (rest : Bool) : Handle → String
   | .pending => "p"
   | .succeeded => "s"
   | .failed => "f"
   | .cancelled => "c"
-  | .unknown => "?"
+  | .unknown => if rest then "!" else "?"
 
 /--
 `DataScope.Factory.backlog`: `ready` while a line's first entry can send or is sending, the
@@ -549,28 +617,33 @@ def backlogText (b : Bounds) (s : State) : String :=
 /--
 The text `OutboxRetryWorld.observe` builds from the engine: the time, the network and the backlog,
 then for each entry its row with its failed sends and the deadline of a backoff that still runs,
-the requests the server got and took, the apply and revert calls, and its handles. A `?` stands
-for something the docs don't say.
+the requests the server got and took, the apply and revert calls, and its handles. A superseded
+entry's reverts end in `+`: that many, or one more.
 -/
 def observe (b : Bounds) (s : State) : String :=
   let network := if s.online then "up" else "down"
+  let rest := (enabled {} b s).isEmpty
   let slots :=
     (indexed s.slots 0).map fun (entry, slot) =>
-      let reverted := if slot.superseded then "?" else toString slot.reverted
+      let reverted := if slot.superseded then s!"{slot.reverted}+" else toString slot.reverted
       s!" e{entry}={rowText s entry} r{slot.requests}/{slot.delivered} " ++
-        s!"a{slot.applied}/{reverted} h" ++ String.join (slot.handles.map Handle.letter)
+        s!"a{slot.applied}/{reverted} h" ++ String.join (slot.handles.map (Handle.letter rest))
   s!"t={s.now} {network} {backlogText b s}" ++ String.join slots
 
 /-! ## What must hold -/
 
-/-- Whether an entry's change is in place where it shouldn't be, or missing where it should be. -/
+/--
+Whether an entry's change is in place where it shouldn't be, or missing where it should be. A
+superseded entry's count is the one from before a newer entry discarded it, when its change was in
+place. The docs leave open whether one more revert runs.
+-/
 def Slot.unbalanced (slot : Slot) : Bool :=
-  let kept := if slot.stage.pending || slot.stage == .sent then 1 else 0
-  !slot.superseded && slot.applied != slot.reverted + kept
+  let kept := if slot.stage.pending || slot.stage == .sent || slot.superseded then 1 else 0
+  slot.applied != slot.reverted + kept
 
-/-- Whether an entry counts a failed send that the server never answered while it was reachable. -/
+/-- Whether an entry counts a send that failed for now while the network was down. -/
 def Slot.countsOfflineFailure (slot : Slot) : Bool :=
-  decide (slot.onlineFailures < slot.attempts)
+  decide (slot.counted < slot.attempts)
 
 /-- Whether two entries that still wait or have failed hold one reject key. -/
 def State.twoHolders (b : Bounds) (s : State) : Bool :=
@@ -584,9 +657,10 @@ def State.twoHolders (b : Bounds) (s : State) : Bool :=
 What must hold in every state:
 
 * An entry's change is in place while the entry still has to be sent and once the server took it,
-  and it isn't once the entry failed or was discarded. A superseded entry is left out.
+  and it isn't once the entry failed or was discarded. A superseded entry's change was in place
+  until a newer entry discarded it.
 * The server took an entry once if it's sent, and never otherwise.
-* An entry counts no failed send from while the network was down.
+* An entry counts no send that failed for now while the network was down.
 * A line has one request with the server at most.
 * At most one entry that still waits or has failed holds a reject key.
 -/
@@ -608,7 +682,8 @@ def stuck (d : Design) (b : Bounds) (s : State) : Bool :=
 
 /--
 What must hold once no event is left: every entry was turned away or is sent, failed or discarded,
-and every handle the docs speak of has settled.
+and every handle has settled. A handle the docs name no outcome for has no state here, and
+`observe` shows it as settled from then on.
 -/
 def State.rightAtRest (s : State) : Bool :=
   s.slots.all fun slot =>
