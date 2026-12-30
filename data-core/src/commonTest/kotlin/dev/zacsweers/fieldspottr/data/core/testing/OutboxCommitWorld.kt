@@ -21,6 +21,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -45,6 +46,11 @@ internal class CommitConfig(
   val stops: Int = 0,
   /** Calls to `retry` on a sent change whose commit just failed. */
   val retries: Int = 0,
+  /**
+   * Commits whose base write may take time: it waits until a `release` step. Rule 48 fails on the
+   * engine in such a step, as the class KDoc tells, so no test turns this on.
+   */
+  val parks: Int = 0,
 ) {
   init {
     require(entries > 0) { "A world needs a change" }
@@ -60,8 +66,8 @@ internal class CommitConfig(
 internal class BaseFailure : Exception("the base store failed to write")
 
 /**
- * A base store whose next write throws and writes nothing, once for each [failNext]. Reads, clears
- * and stale marks work.
+ * A base store whose next write throws and writes nothing, once for each [failNext], or waits for
+ * [release] after [parkNext]. Reads, clears and stale marks work.
  */
 internal class FailingBase<T>(val delegate: InMemoryQueryStore<T>) : QueryStore<T> {
   /** The failures that [failNext] asked for and no write has met yet. */
@@ -71,9 +77,30 @@ internal class FailingBase<T>(val delegate: InMemoryQueryStore<T>) : QueryStore<
   /** Every failure thrown so far, oldest first. */
   val thrown = ArrayList<BaseFailure>()
 
+  /** Whether [parkNext] asked for a write to wait and no write has met it yet. */
+  var parkArmed = false
+    private set
+
+  private var parked: CompletableDeferred<Unit>? = null
+
+  /** Whether a write waits for [release]. */
+  val parking: Boolean
+    get() = parked != null
+
   /** Makes the next write throw. */
   fun failNext() {
     armed++
+  }
+
+  /** Makes the next write wait for [release] before it writes. */
+  fun parkNext() {
+    parkArmed = true
+  }
+
+  /** Lets the waiting write go on. */
+  fun release() {
+    checkNotNull(parked) { "No write waits" }.complete(Unit)
+    parked = null
   }
 
   override val data: Flow<Fetched<T>?> = delegate.data
@@ -84,6 +111,12 @@ internal class FailingBase<T>(val delegate: InMemoryQueryStore<T>) : QueryStore<
       val failure = BaseFailure()
       thrown += failure
       throw failure
+    }
+    if (parkArmed) {
+      parkArmed = false
+      val gate = CompletableDeferred<Unit>()
+      parked = gate
+      gate.await()
     }
     delegate.writeFetched(fetched, keepsStored)
   }
@@ -112,9 +145,17 @@ internal fun commitActions(config: CommitConfig): List<ScheduleAction<OutboxComm
           { it.acceptUncommitted(entry) },
         )
       )
+      add(
+        ScheduleAction(
+          "acceptParked$entry",
+          { it.canAcceptParked(entry) },
+          { it.acceptParked(entry) },
+        )
+      )
       add(ScheduleAction("reject$entry", { it.canReject(entry) }, { it.reject(entry) }))
       add(ScheduleAction("retry$entry", { it.canRetry(entry) }, { it.retry(entry) }))
     }
+    add(ScheduleAction("release", { it.canRelease() }, { it.release() }))
     add(ScheduleAction("tick", { it.canTick() }, { it.tick() }))
     add(ScheduleAction("stop", { it.canStop() }, { it.stop() }))
     add(ScheduleAction("start", { !it.running }, { it.start() }))
@@ -147,15 +188,18 @@ internal fun commitActions(config: CommitConfig): List<ScheduleAction<OutboxComm
  * 49. A commit writes the change into the base, and nothing else does. The base holds the committed
  *     changes in the order they were sent. (`DataScope.optimisticStore`, `OutboxEntry.isOwed`)
  * 50. `pending` lists the stored changes that are queued, sending or failed, oldest first, and no
- *     sent change. (`Mutations.pending`, README "Delivery milestones")
+ *     sent change. No send here fails for now, so no change backs off and each listed change has a
+ *     null `retryAt`. (`Mutations.pending`, README "Delivery milestones",
+ *     `PendingMutation.retryAt`)
  * 51. `retry` of a sent change whose commit is the only thing outstanding succeeds and sends
  *     nothing. (`Mutations.retry`)
  * 52. The store's failure handler hears the error of a commit that failed.
  *     (`DataScope.optimisticStore`)
  * 53. A new owner's store shows the stored changes again and commits the ones the server took.
  *     (`OptimisticQueryStore`, README "Delivery milestones")
- * 54. A commit of a change that another owner made marks the base stale, and no later commit clears
- *     the mark. (`OptimisticQueryStore`, `Fetched.invalidated`)
+ * 54. A commit of a change that another owner made marks the base stale, whether the change was
+ *     sent before or after the store attached, and no later commit clears the mark.
+ *     (`OptimisticQueryStore`, `Fetched.invalidated`)
  *
  * Rule 44 is the one this world is for: a commit that fails sends no second request and runs again
  * after a backoff, and a later change's commit waits behind it.
@@ -166,14 +210,33 @@ internal fun commitActions(config: CommitConfig): List<ScheduleAction<OutboxComm
  *   until the schedule ends or a new owner's store attaches.
  * - The docs don't say whether `retry` of a change whose commit failed runs the commit at once, so
  *   after the call the base may or may not hold it.
- * - After a stop cut a send off, the docs don't say whether the next owner's `pending` shows the
- *   change as queued or sending, so the world checks only that it's listed.
  * - No rule says the base is fresh when no commit of another owner's change ran, so rule 54 is
  *   checked one way.
+ * - When a commit failed under one owner and is found done under a later one, the docs don't say
+ *   which of the two ran it. The base must be stale only if neither made the change.
+ *
+ * Four checks ask for more than a public sentence says. Each waits for the owner's word:
+ * - With a store attached and nothing failing, the commit is done within the step in which the
+ *   server takes the change: the base holds it and the listener heard of it (rules 46 and 49). The
+ *   README says only that a sent entry "can still wait for its local commit".
+ * - A commit that failed doesn't run again in the same instant (rule 44). The `Outbox` KDoc says it
+ *   "retries locally with backoff" and gives the backoff no least length.
+ * - A commit that failed has run again an hour later, when a schedule ends (rule 44). The docs give
+ *   the backoff no greatest length either, so an hour is this world's own bound.
+ * - A later commit doesn't clear the stale mark (rule 54). `Fetched.invalidated` names a fetch's or
+ *   a save's write as what clears it, and this world takes a commit to be neither.
  *
  * The world leaves out the same step as [OutboxStoreWorld]: no store attaches while a send is in
  * flight and a change waits for its commit. Rule 39 failed on the engine there, and the owner
  * hasn't decided which side changes.
+ *
+ * Two more rules failed on the engine in one case, a commit whose base write takes time. The steps
+ * for it are behind [CommitConfig.parks], which no test turns on until the owner decides which side
+ * changes:
+ * - Rules 48 and 50 after `replay("mutate0", "acceptParked0")`. The server took change 0 and the
+ *   base's write for its commit hasn't returned. The operation should have succeeded, since the
+ *   README says it "succeeds when delivery succeeds", and `pending` should no longer list the
+ *   change.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class OutboxCommitWorld(
@@ -193,7 +256,12 @@ internal class OutboxCommitWorld(
     )
 
   /** The caller's own base store. */
-  private val base = FailingBase(QueryStore.inMemory<List<Int>>())
+  /**
+   * The base starts with a fetched, fresh value. The README says a record is stale "when it's
+   * missing, invalidated, never fetched or dated in the future", so a base with no fetch time would
+   * be stale from the start and rule 54 could say nothing.
+   */
+  private val base = FailingBase(QueryStore.inMemory(Fetched(emptyList<Int>(), fetchedAt = START)))
 
   private val count = config.entries
 
@@ -265,6 +333,9 @@ internal class OutboxCommitWorld(
 
     /** The commit failed, or waits behind one that did, and it may have run again since. */
     Unknown,
+
+    /** The base's write for the commit hasn't returned, or the commit waits behind one such. */
+    Parked,
   }
 
   private sealed interface Expect {
@@ -302,8 +373,20 @@ internal class OutboxCommitWorld(
   /** Whether a store committed a change that an earlier owner made. */
   private var staleDue = false
 
-  /** The sent changes whose commit didn't run under the owner that made them. */
-  private val leftBehind = BooleanArray(count)
+  /** Which owner made each change, counted as [owners] counts them. */
+  private val madeBy = IntArray(count)
+
+  /**
+   * The earliest owner that may have run each sent change's commit: the one whose store first had
+   * the commit to run. Zero while no store has had it.
+   */
+  private val commitFrom = IntArray(count)
+
+  /** What the store showed before the current step, for the values it gives during the step. */
+  private var shownBefore: List<Int>? = null
+
+  /** Every value the store attached now has given since the last check. */
+  private val shownSince = ArrayList<List<Int>>()
 
   /** The sent changes that `retry` was called on, which rule 51 says aren't sent again. */
   private val retried = BooleanArray(count)
@@ -318,6 +401,7 @@ internal class OutboxCommitWorld(
   private var lostCommits = 0
   private var stops = 0
   private var retries = 0
+  private var parks = 0
 
   /** Things a schedule did or reached, for a test's covers. */
   val seen = HashSet<String>()
@@ -358,11 +442,15 @@ internal class OutboxCommitWorld(
     visible = null
     visibleRead = false
     pending = null
+    // A new store's first value is already what rule 47 says it shows
+    shownBefore = shownNow()
+    shownSince.clear()
     val owner = CoroutineScope(scope.coroutineContext + checkNotNull(ownerJob))
     val _ = owner.launch {
       attaching.data.collect {
         visible = it?.value
         visibleRead = true
+        shownSince += it?.value.orEmpty()
       }
     }
     val _ = owner.launch { attaching.pending.collect { pending = it } }
@@ -370,6 +458,30 @@ internal class OutboxCommitWorld(
 
   private fun store(): OptimisticQueryStore<List<Int>, Int> =
     checkNotNull(store) { "No store is attached" }
+
+  /** Rule 47: the changes a store shows, which still have to be sent or that the server took. */
+  private fun shownNow(): List<Int> =
+    (0 until count).filter { stage[it] == Stage.Pending || stage[it] == Stage.Sent }
+
+  /** The store attached now has [entry]'s commit to run, if no store had it before. */
+  private fun commitStarts(entry: Int) {
+    if (commitFrom[entry] == 0) {
+      commitFrom[entry] = owners
+    }
+  }
+
+  /**
+   * [entry]'s commit is done. Rule 54: the base is stale from now on if every owner that may have
+   * run the commit came after the one that made the change.
+   */
+  private fun commitDone(entry: Int, rule: Int) {
+    commit[entry] = Commit.Done
+    commitRule[entry] = rule
+    if (madeBy[entry] < commitFrom[entry]) {
+      staleDue = true
+      seen += "a store committed a change that an earlier owner made"
+    }
+  }
 
   private fun inFlight(entry: Int): Boolean = gates[entry]?.waiting == true
 
@@ -420,6 +532,7 @@ internal class OutboxCommitWorld(
   /** The caller makes change [entry]. Rule 47: it shows at once. */
   fun mutate(entry: Int) {
     stage[entry] = Stage.Pending
+    madeBy[entry] = owners
     if (owners > 1) {
       seen += "a later owner took a new change"
     }
@@ -433,7 +546,7 @@ internal class OutboxCommitWorld(
 
   /** Whether a commit before now failed and may not have run again. */
   private fun commitWaits(): Boolean = accepted.any {
-    commit[it] == Commit.Held || commit[it] == Commit.Unknown
+    commit[it] == Commit.Held || commit[it] == Commit.Unknown || commit[it] == Commit.Parked
   }
 
   /** The server takes change [entry]. Rules 48 and 49. */
@@ -444,17 +557,27 @@ internal class OutboxCommitWorld(
       commit[entry] = Commit.Owed
       commitRule[entry] = 39
       seen += "the server took a change with no store attached"
+    } else if (accepted.any { commit[it] == Commit.Parked }) {
+      // Commits run in the order of the sends, so this one waits behind the one in progress
+      commitStarts(entry)
+      commit[entry] = Commit.Parked
+      commitRule[entry] = 49
     } else if (accepted.any { commit[it] == Commit.Held }) {
+      commitStarts(entry)
       commit[entry] = Commit.Held
       commitRule[entry] = 44
       seen += "the server took a change in the instant a commit before it failed"
     } else if (accepted.any { commit[it] == Commit.Unknown }) {
+      commitStarts(entry)
       commit[entry] = Commit.Unknown
       commitRule[entry] = 44
       seen += "the server took a change while a commit before it had failed"
     } else {
-      commit[entry] = Commit.Done
-      commitRule[entry] = 46
+      commitStarts(entry)
+      if (madeBy[entry] < owners) {
+        seen += "a later owner's store was attached when the server took an earlier owner's change"
+      }
+      commitDone(entry, 46)
     }
     accepted += entry
     gates[entry]?.open()
@@ -470,11 +593,45 @@ internal class OutboxCommitWorld(
     base.failNext()
     stage[entry] = Stage.Sent
     settle(entry, Expect.Succeeded, 48)
+    commitStarts(entry)
     commit[entry] = Commit.Held
     commitRule[entry] = 44
     accepted += entry
     seen += "a commit failed to write the base"
     gates[entry]?.open()
+  }
+
+  /** The parked write must be this change's commit, so no other commit may be waiting. */
+  fun canAcceptParked(entry: Int): Boolean =
+    inFlight(entry) && attached && parks < config.parks && !commitWaits()
+
+  /**
+   * The server takes change [entry], and the base's write for its commit waits for [release]. Rule
+   * 48: the operation succeeds now. Rule 50: `pending` no longer lists the change.
+   */
+  fun acceptParked(entry: Int) {
+    parks++
+    base.parkNext()
+    stage[entry] = Stage.Sent
+    settle(entry, Expect.Succeeded, 48)
+    commitStarts(entry)
+    commit[entry] = Commit.Parked
+    commitRule[entry] = 49
+    accepted += entry
+    seen += "a commit's base write took time"
+    gates[entry]?.open()
+  }
+
+  fun canRelease(): Boolean = base.parking
+
+  /** The base's waiting write goes on, so every commit that waited behind it runs. */
+  fun release() {
+    for (entry in 0 until count) {
+      if (commit[entry] == Commit.Parked) {
+        commitDone(entry, 46)
+      }
+    }
+    base.release()
   }
 
   fun canReject(entry: Int): Boolean = inFlight(entry) && rejects < config.rejects
@@ -504,7 +661,8 @@ internal class OutboxCommitWorld(
     test.advanceTimeBy(config.tick)
   }
 
-  fun canStop(): Boolean = running && stops < config.stops
+  /** The docs don't say what a stop does to a commit whose write is in progress. */
+  fun canStop(): Boolean = running && stops < config.stops && !base.parking
 
   /** The owner stops. Rule 33. */
   fun stop() {
@@ -521,11 +679,12 @@ internal class OutboxCommitWorld(
         seen += "the owner stopped during a send"
       }
       if (commit[entry] == Commit.Unknown) {
-        seen += "the owner stopped with a failed commit still owed"
+        seen += "the owner stopped after a failed commit may have run again"
       }
       if (commit[entry] == Commit.Held) {
         // No time has passed since the commit failed, so it can't have run again
         commit[entry] = Commit.Owed
+        commitFrom[entry] = 0
         seen += "the owner stopped in the instant a commit failed"
       }
     }
@@ -536,6 +695,8 @@ internal class OutboxCommitWorld(
     visible = null
     visibleRead = false
     pending = null
+    shownBefore = null
+    shownSince.clear()
   }
 
   /** A new owner starts with the sender and no store. Rule 35. */
@@ -554,16 +715,11 @@ internal class OutboxCommitWorld(
   fun attach() {
     for (entry in 0 until count) {
       if (commit[entry] == Commit.Owed) {
-        leftBehind[entry] = true
         seen += "a store attached with a commit owed"
       }
       if (commit[entry] == Commit.Owed || commit[entry] == Commit.Unknown) {
-        commit[entry] = Commit.Done
-        commitRule[entry] = 53
-        if (leftBehind[entry]) {
-          // An owner after the one that made the change committed it
-          staleDue = true
-        }
+        commitStarts(entry)
+        commitDone(entry, 53)
       }
     }
     if ((0 until count).any { stage[it] == Stage.Pending }) {
@@ -588,7 +744,7 @@ internal class OutboxCommitWorld(
     base.failNext()
     for (entry in 0 until count) {
       if (commit[entry] == Commit.Owed) {
-        leftBehind[entry] = true
+        commitStarts(entry)
         commit[entry] = Commit.Held
         commitRule[entry] = 44
       }
@@ -652,6 +808,12 @@ internal class OutboxCommitWorld(
     }
 
   /** A list of changes as its numbers in a row, or `-` for none. */
+  /** Whether the README's definition calls [stored] stale. */
+  private fun stale(stored: Fetched<List<Int>>?): Boolean {
+    val fetchedAt = stored?.fetchedAt
+    return stored == null || stored.invalidated || fetchedAt == null || fetchedAt > clock.now()
+  }
+
   private fun digits(changes: List<Int>): String =
     if (changes.isEmpty()) {
       "-"
@@ -689,7 +851,7 @@ internal class OutboxCommitWorld(
     append(" stale=")
     if (!staleDue) {
       append('-')
-    } else if (stored?.invalidated == true) {
+    } else if (stale(stored)) {
       append('y')
     } else {
       append('n')
@@ -750,6 +912,9 @@ internal class OutboxCommitWorld(
     // A step that asks the base to fail a write must see that write within the step
     if (base.armed > 0) {
       broken += "the base never got the write that this world asked it to fail"
+    }
+    if (base.parkArmed) {
+      broken += "the base never got the write that this world asked it to hold"
     }
 
     // The server
@@ -822,18 +987,27 @@ internal class OutboxCommitWorld(
           }
         Commit.None ->
           rule(49, entry !in held) { "the base $held holds change $entry, which isn't sent" }
-        Commit.Unknown -> {}
+        Commit.Parked ->
+          rule(49, entry !in held) {
+            "the base $held holds change $entry, whose commit hasn't written it yet"
+          }
+        // The commit may or may not have run again. Either way the base and the listener agree:
+        // a commit that was reported wrote the change, and nothing else writes it.
+        Commit.Unknown ->
+          rule(49, (entry in held) == (entry in committed)) {
+            "the base $held and the commits the listener heard, $committed, differ on change $entry"
+          }
       }
     }
     if (staleDue) {
-      rule(54, stored?.invalidated == true) {
+      rule(54, stale(stored)) {
         "the base isn't stale after a store committed an earlier owner's change"
       }
     }
 
     // The store
     if (attached) {
-      val shown = (0 until count).filter { stage[it] == Stage.Pending || stage[it] == Stage.Sent }
+      val shown = shownNow()
       val showRule =
         if (owners > 1) {
           53
@@ -843,6 +1017,15 @@ internal class OutboxCommitWorld(
       rule(showRule, visibleRead && visible.orEmpty() == shown) {
         "the store shows $visible, and should show $shown"
       }
+      // Every value the store gave during the step is what it showed before or shows now, so no
+      // change drops out of sight on its way into the base
+      val before = shownBefore ?: shown
+      val odd = shownSince.filter { it != before && it != shown }
+      rule(showRule, odd.isEmpty()) {
+        "the store showed $odd on its way from $before to $shown"
+      }
+      shownBefore = shown
+      shownSince.clear()
       val listed = pending
       val due = (0 until count).filter { stage[it] == Stage.Pending || stage[it] == Stage.Failed }
       rule(50, listed != null && listed.map { it.mutation } == due) {
@@ -850,7 +1033,10 @@ internal class OutboxCommitWorld(
       }
       for (change in listed.orEmpty()) {
         val entry = change.mutation
-        if (entry in due && !cutOff[entry]) {
+        rule(50, change.retryAt == null) {
+          "pending lists change $entry with the retry time ${change.retryAt}, and nothing backs off"
+        }
+        if (entry in due) {
           val right =
             when (stage[entry]) {
               Stage.Failed -> change.status is OutboxStatus.Failed
@@ -918,6 +1104,10 @@ internal class OutboxCommitWorld(
           rule(39, commits == 0) {
             "the listener heard a commit of change $entry with no store attached"
           }
+        Commit.Parked ->
+          rule(49, commits == 0) {
+            "the listener heard a commit of change $entry before the base's write returned"
+          }
         Commit.None ->
           rule(46, commits == 0) { "the listener heard a commit of the unsent change $entry" }
       }
@@ -934,17 +1124,13 @@ internal class OutboxCommitWorld(
    * the server took.
    */
   fun checkEnd() {
-    // A failed commit runs again after a backoff the docs don't give. An hour is far past any.
+    // A failed commit runs again after a backoff the docs don't give. The hour is this world's own
+    // bound, as the class KDoc tells.
     test.advanceTimeBy(1.hours)
     test.runCurrent()
     for (entry in 0 until count) {
       if ((commit[entry] == Commit.Unknown || commit[entry] == Commit.Held) && attached) {
-        commit[entry] = Commit.Done
-        commitRule[entry] = 44
-        if (leftBehind[entry]) {
-          // Rule 54: an owner after the one that made the change committed it
-          staleDue = true
-        }
+        commitDone(entry, 44)
       }
     }
     check()

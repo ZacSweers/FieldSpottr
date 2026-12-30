@@ -63,9 +63,11 @@ class OutboxCommitSchedulesTest {
         "a store attached with a commit owed",
         "a store attached with a change still to send",
         "the owner stopped in the instant a commit failed",
-        "the owner stopped with a failed commit still owed",
+        "the owner stopped after a failed commit may have run again",
         "a later owner took a new change",
         "a new owner's commit failed to write the base",
+        "a store committed a change that an earlier owner made",
+        "a later owner's store was attached when the server took an earlier owner's change",
       )
     }
 

@@ -28,9 +28,17 @@ Where the docs are silent the model shows a `?` or nothing:
 * The docs don't say whether `retry` of a change whose commit failed runs the commit at once, so
   the same holds after the call.
 * No rule says when the base is fresh, so the model only says when it must be stale.
+* When a commit failed under one owner and is found done under a later one, the docs don't say
+  which of the two ran it. The base must be stale only if neither made the change.
 
-What the model leaves out: the failure handlers, which the Kotlin world checks by itself, a change
-that fails for now, discards, fetches and saves on the base, and more than one line.
+The model doesn't say that a failed commit ever runs again under the same owner. The docs give its
+backoff no length, so no event stands for "the commit has run again by now", and a state with such
+a commit still unknown counts as at rest. The Kotlin world checks an hour later, with a bound of
+its own that the owner hasn't confirmed.
+
+What the model leaves out: the failure handlers, which the Kotlin world checks by itself, a base
+write that takes time, a change that fails for now, discards, fetches and saves on the base, and
+more than one line.
 -/
 
 namespace DataCore.OutboxCommit
@@ -119,12 +127,19 @@ structure Slot where
   commit : Commit := .notSent
   /-- The handles its caller holds: the operation of `mutate`, its `stored` handle, then retries. -/
   handles : List Handle := []
-  /-- Its commit didn't run under the owner that made the change. -/
-  leftBehind : Bool := false
+  /-- Which owner made the change, counted as `State.owners` counts them. -/
+  maker : Nat := 0
+  /--
+  The earliest owner that may have run its commit: the one whose store first had the commit to run.
+  Zero while no store has had it.
+  -/
+  since : Nat := 0
   deriving DecidableEq, Repr, Hashable, Inhabited
 
 structure State where
   owner : Owner := .attached
+  /-- How many owners have started, the running one included. -/
+  owners : Nat := 1
   /-- Seconds since the start. -/
   now : Nat := 0
   slots : List Slot
@@ -263,14 +278,34 @@ def events (b : Bounds) : List Event :=
         .retry entry]).flatten ++
     [.tick, .stop, .start, .attach, .attachUncommitted]
 
-/-- The change the server just took: sent, with `commit`, and its operation succeeds either way. -/
+/-- A slot whose commit the store attached now has to run, if no store had it before. -/
+def Slot.startsCommit (owners : Nat) (slot : Slot) : Slot :=
+  if slot.since == 0 then { slot with since := owners } else slot
+
+/--
+Whether a commit that is done leaves the base stale: every owner that may have run it came after
+the one that made the change.
+-/
+def Slot.committedByAnother (slot : Slot) : Bool :=
+  slot.commit == .done && decide (slot.maker < slot.since)
+
+/-- The base is stale from now on if a commit of another owner's change is done. -/
+def State.markStale (s : State) : State :=
+  { s with stale := s.stale || s.slots.any Slot.committedByAnother }
+
+/--
+The change the server just took: sent, with `commit`, and its operation succeeds either way. With a
+store attached, that store has the commit to run.
+-/
 def taken (entry : Nat) (commit : Commit) (s : State) : State :=
-  s.setSlot entry fun slot =>
-    { slot with
-      stage := .sent
-      delivered := slot.delivered + 1
-      commit := commit
-      handles := settle .succeeded slot.handles }
+  (s.setSlot entry fun slot =>
+    let sent :=
+      { slot with
+        stage := .sent
+        delivered := slot.delivered + 1
+        commit := commit
+        handles := settle .succeeded slot.handles }
+    if commit == .owed then sent else sent.startsCommit s.owners).markStale
 
 /-- The state after `event`, or `none` when the event can't happen now. -/
 def fire (b : Bounds) (s : State) : Event → Option State
@@ -278,7 +313,8 @@ def fire (b : Bounds) (s : State) : Event → Option State
     if canMutate s entry then
       some
         (startSends
-          (s.setSlot entry fun slot => { slot with stage := .queued, handles := [.pending, .succeeded] }))
+          (s.setSlot entry fun slot =>
+            { slot with stage := .queued, handles := [.pending, .succeeded], maker := s.owners }))
     else
       none
   | .accept entry =>
@@ -342,30 +378,26 @@ def fire (b : Bounds) (s : State) : Event → Option State
           { slot with
             stage := if slot.stage == .sending then .queued else slot.stage
             commit := if slot.commit == .held then .owed else slot.commit
+            since := if slot.commit == .held then 0 else slot.since
             handles := settle .cancelled slot.handles }
       some { stopped with owner := .off, stops := s.stops + 1 }
     else
       none
   | .start =>
     if s.owner == .off then
-      some (startSends { s with owner := .on })
+      some (startSends { s with owner := .on, owners := s.owners + 1 })
     else
       none
   | .attach =>
     if canAttach b s then
       -- The store commits what waited for it. A change of an earlier owner leaves the base stale.
-      let marked :=
-        s.mapSlots fun slot => if slot.commit == .owed then { slot with leftBehind := true } else slot
-      let stale :=
-        marked.slots.any fun slot =>
-          slot.leftBehind && (slot.commit == .owed || slot.commit == .unknown)
       let settled :=
-        marked.mapSlots fun slot =>
+        s.mapSlots fun slot =>
           if slot.commit == .owed || slot.commit == .unknown then
-            { slot with commit := .done }
+            { slot.startsCommit s.owners with commit := .done }
           else
             slot
-      some { settled with owner := .attached, stale := s.stale || stale }
+      some { settled with owner := .attached }.markStale
     else
       none
   | .attachUncommitted =>
@@ -373,7 +405,7 @@ def fire (b : Bounds) (s : State) : Event → Option State
       -- Every owed commit waits behind the one that failed
       let held :=
         s.mapSlots fun slot =>
-          if slot.commit == .owed then { slot with commit := .held, leftBehind := true } else slot
+          if slot.commit == .owed then { slot.startsCommit s.owners with commit := .held } else slot
       some { held with owner := .attached, lostCommits := s.lostCommits + 1 }
     else
       none
@@ -458,7 +490,7 @@ What must hold in every state:
 * One request is with the server at most, and none while no owner runs.
 * With a store attached, no change waits for one.
 * No change is committed ahead of one that was sent before it.
-* Every change in the base still shows, so a commit never makes a change flicker.
+* Every change in the base still shows.
 -/
 def State.sound (s : State) : Bool :=
   s.slots.all (fun slot =>

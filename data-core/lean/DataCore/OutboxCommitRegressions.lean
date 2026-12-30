@@ -53,6 +53,21 @@ theorem nextOwner_commitsAndMarksTheBaseStale :
         true := by
   decide
 
+/--
+A change that an earlier owner made is still to send when the next owner's store attaches. The
+store commits it as the server takes it, and the base is stale then too.
+-/
+theorem laterOwner_marksTheBaseStaleForALateSend :
+    leads lostCommitBounds [.mutate 0, .stop, .start, .attach, .accept 0]
+      (fun s => baseOf s == some [0] && s.stale && (s.slotOf 0).requests == 2) = true := by
+  decide
+
+/-- A change that the same owner made and committed leaves no stale mark. -/
+theorem ownChange_leavesNoStaleMark :
+    leads lostCommitBounds [.mutate 0, .accept 0]
+      (fun s => baseOf s == some [0] && !s.stale) = true := by
+  decide
+
 /-- A rejected change stops showing and stays in `pending` as failed. -/
 theorem rejectedChange_stopsShowing :
     leads lostCommitBounds [.mutate 0, .reject 0]

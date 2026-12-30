@@ -60,7 +60,8 @@ def covers : List (String × (State → Bool)) :=
       s.owner == .attached && s.slots.any (·.commit == .held)),
     ("a change was sent in the instant a commit before it failed", fun s =>
       (s.slots.filter (·.commit == .held)).length > 1),
-    ("time passed after a commit failed", fun s => s.slots.any (·.commit == .unknown)),
+    ("time passed after a commit failed", fun s =>
+      s.now > 0 && s.slots.any (·.commit == .unknown)),
     ("a change was sent while a commit before it had failed", fun s =>
       (s.slots.filter (·.commit == .unknown)).length > 1),
     ("a rejected change stopped showing", fun s =>
@@ -71,12 +72,16 @@ def covers : List (String × (State → Bool)) :=
       s.owner == .off && s.slots.any fun slot => slot.stage == .queued && slot.requests > 0),
     ("the server took a change with no store attached", fun s =>
       s.owner != .attached && s.slots.any (·.commit == .owed)),
-    ("a new owner's store committed an earlier owner's change", fun s => s.stale),
+    ("a store committed a change that an earlier owner made", fun s => s.stale),
+    ("the server took an earlier owner's change with a later owner's store attached", fun s =>
+      s.owner == .attached && s.slots.any fun slot =>
+        slot.commit == .done && slot.requests > 1 && decide (slot.maker < slot.since)),
     ("a new owner's store shows a change that still has to be sent", fun s =>
       s.owner == .attached && s.slots.any fun slot =>
         slot.stage.pending && slot.handles.head? == some .cancelled),
     ("a new owner's commit failed to write the base", fun s =>
-      s.owner == .attached && s.slots.any fun slot => slot.commit == .held && slot.leftBehind),
+      s.owner == .attached && s.slots.any fun slot =>
+        slot.commit == .held && decide (slot.maker < slot.since)),
     ("an owner stopped in the instant a commit failed", fun s =>
       s.owner == .off && s.lostCommits > 0 && s.slots.any (·.commit == .owed)),
     ("an owner stopped with a failed commit that may have run again", fun s =>
