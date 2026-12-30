@@ -91,6 +91,53 @@ internal class OutboxConfig(
  * The store never throws and has one writer, and an insert parks only before it stores its row. So
  * a row's own enqueue always starts the drain of its line, and no schedule here depends on the
  * watcher starting one for a changed head.
+ *
+ * These rules were first written from the engine's behavior. Each one below names the public
+ * sentence that states it, where one does. Of the 20 rules, 9 have a public sentence that says the
+ * same, 8 ask for more than their sentence says, 2 have none and 1 differs from its sentence. The
+ * checks don't carry these numbers.
+ * 1. A line has at most one send in flight. (`OutboxListener`)
+ * 2. A line first sends its entries in the order they were enqueued. (README "Ordering, retries and
+ *    cancellation", `OutboxEntry.key`)
+ * 3. The server gets an entry at most once, also after a restart. (`Outbox`, README "Delivery";
+ *    both allow a repeat after a crash or a failed status write, and the rule allows none)
+ * 4. An entry's revert runs at most once. (`OutboxEntry.reverted`, `DataScope.outbox`; they say
+ *    once for each time the change was applied, and the rule says once per entry)
+ * 5. An entry's apply runs at most once. (`DataScope.outbox`, `Outbox.enqueue`; they say when apply
+ *    runs, and the rule adds that it never runs twice. No world here retries a failed entry, which
+ *    is when it runs again)
+ * 6. No entry is both delivered and reverted. (`Outbox.discard`; it covers a discard, and the rule
+ *    covers every revert)
+ * 7. No send starts while offline. (`Outbox`, `RetryPolicy.exponential`)
+ * 8. Only the caller or the next entry on the line discards an entry, and the next entry does so
+ *    only when both supersede. (README "Ordering, retries and cancellation",
+ *    `OutboxStatus.Discarded`)
+ * 9. Once a superseding entry is stored, a superseding entry right before it on the line no longer
+ *    waits, when the same owner enqueued both. (`OutboxOrdering.Supersede`)
+ * 10. A `Keyed` entry between two superseding ones shields the older one, so both superseding
+ *     entries send. (`OutboxOrdering.Supersede`, README "Ordering, retries and cancellation") The
+ *     KDoc says to discard "the previous waiting superseding entry" on the key, which can mean the
+ *     older one here, while the README says to drop only "the waiting one before it", as the rule
+ *     does.
+ * 11. At most one unsettled entry holds a reject key, across all lines. (`Outbox.enqueue`)
+ * 12. A rejected call never applies its change and stores no row. (`Outbox.enqueue`,
+ *     `CommandRejectedException`)
+ * 13. A call is rejected at once while the insert of the reject key's holder is still in flight.
+ *     (`Outbox.enqueue`; it speaks of stored rows, and the rule adds a holder with no row yet)
+ * 14. While an entry waits, some step can move it. A call behind a rejected one gets its turn. (no
+ *     public sentence; a check that waiting work can always move)
+ * 15. At the end every accepted entry was delivered or reverted. (`OutboxOperation.stored`; it says
+ *     a stored change will send, and the rule adds the revert and that no entry is left over)
+ * 16. At the end the outbox holds no superseding entry, timer or followed row, and an hour passing
+ *     changes nothing. (no public sentence; a check that finished work leaves nothing behind)
+ * 17. An entry that's discarded while a drain holds an old read of it is reverted and never sent.
+ *     (`Outbox.discard`; it fails once the drainer has "taken" the entry, and the rule adds that a
+ *     read alone doesn't take it)
+ * 18. No failure handler hears of a rejection, a supersession or a discard. (`Outbox.enqueue`; it
+ *     says so for a rejection only)
+ * 19. A new owner sends what the last one left, also an entry whose send was cut off.
+ *     (`OutboxOperation`, `OutboxStatus.Sending`)
+ * 20. Two lines can send at the same time. (`OutboxStore`)
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class OutboxWorld(

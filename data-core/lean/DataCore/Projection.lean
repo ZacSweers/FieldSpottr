@@ -20,6 +20,55 @@ Two things differ from the Kotlin on purpose.
 
 `#eval` runs an expression at build time and prints the result. It is the quickest way to try a
 definition, like a scratch file in Kotlin.
+
+These rules were first written from the engine's behavior. Each one below names the public sentence
+that states it, where one does. Of the 15 rules, 2 have a public sentence that says the same, 7 ask
+for more than their sentence says, 5 have none and 1 differs from its sentence. This file,
+`ProjectionLaws.lean`, `ProjectionRegressions.lean` and the replay in
+`OptimisticProjectionModelTest` check them, and the checks don't carry these numbers.
+
+1. The view holds every sent change at least once, given the promises in `lostPromises`.
+   (`OptimisticQueryStore`; it says pending changes survive overlapping fetches, and the rule adds
+   changes already sent that an old fetch's row lacks)
+2. The view holds every sent change exactly once, given the promises in `twicePromises` too.
+   (`OptimisticQueryStore`; it shows the outstanding changes on top of the base, and the rule adds
+   "once". README "Mutate" allows a second apply when the base already includes the change)
+3. A plan applies the sent records in commit order, then the listed rows in queue order, then the
+   known changes that the list doesn't show, in the order the store learned of them.
+   (`OptimisticQueryStore`, `Mutations.mutate`; they say changes apply in order, and the rule adds
+   the three groups)
+4. A plan applies each change at most once. (no public sentence; the engine's own comment in
+   `OptimisticProjection.kt` states it)
+5. Queued and sending changes show. Failed, discarded and dropped ones don't.
+   (`OptimisticQueryStore`, `Mutations.mutate`)
+6. A sent row that waits for its commit still shows, unless the base was fetched after its send. (no
+   public sentence; the engine's own comment in `OptimisticProjection.kt` states it)
+7. The newest server answer that the row lacks replaces the base, and only the changes after it
+   apply again. (`DataScope.optimisticStore`; it says the response becomes the base, and the rule
+   adds that it overrides an older fetch's row and that later sent changes apply too)
+8. A change that landed in a row isn't applied to that row again. The row counts as the same one
+   when it has the landing's fetch time, exact or cut to microseconds or milliseconds, or no fetch
+   time. A row with another fetch time no later than the send gets the change applied again.
+   (`OptimisticQueryStore`) That KDoc says a direct edit after the commit "shows as it is", but an
+   edit that brings its own fetch time no later than the send gets the change on top.
+9. A row that was fetched after a send holds that send's change. (`OutboxEntry.sentAt`; it says a
+   commit uses the time to tell which fetches are older, and the rule adds what the server's answer
+   then holds)
+10. Applying a change keeps the fetch time and the stale flag. Over nothing stored, the result was
+    never fetched. A null result removes the value. (`DataScope.optimisticStore`,
+    `Fetched.fetchedAt`; they state the last two parts, and the rule adds that the time and the flag
+    stay)
+11. With no changes, the view is the base. (`OptimisticQueryStore`)
+12. The value a commit writes carries every change committed before it. (no public sentence; the
+    engine's own comment in `OptimisticProjection.kt` states it)
+13. In a set whose sender answers with values, changes commit in the order they were sent, and each
+    answer carries the earlier sends. (`OutboxEntry.sentAt`, `OutboxOrdering.Serial`; they state the
+    order, and the rule adds what an answer carries)
+14. Landings are accurate, the row holds nothing newer than a missing answer, a missing change isn't
+    in the row, and an answer lacks later sends. (no public sentence; the laws take these as given
+    and don't check that the store keeps them)
+15. A change whose commit ran with an unknown answer doesn't count as waiting. (no public sentence;
+    the engine's own comment in `OptimisticProjection.kt` states it)
 -/
 
 -- A namespace groups names, like a Kotlin package. Names below are `DataCore.Projection.plan` etc.
