@@ -19,7 +19,10 @@ def main : IO UInt32 := do
   let mut failed := false
   for finding in
       Runner.runnerFindings ++ Runner.refinementFindings ++ ReleaseTail.releaseTailFindings ++
-        QueryFetch.fetchFindings ++ OutboxLines.linesFindings ++ QueryGroup.groupFindings ++
+        QueryFetch.fetchFindings ++ OutboxLines.linesFindings ++
+        OutboxRetries.retriesFindings ++ OutboxStore.storeFindings ++
+        OutboxCommit.commitFindings ++
+        QueryGroup.groupFindings ++
         QueryGroup.refinementFindings ++ Projection.lawFindings do
     if finding.ok then
       IO.println s!"ok    {finding.line}"

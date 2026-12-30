@@ -76,6 +76,38 @@ internal class GroupConfig(
  * the same for the other queries and returns the server's count for its own. A query has one
  * refresh in flight at a time, so no request shares or replaces another, unless the world sets
  * [GroupConfig.shares].
+ *
+ * These rules were first written from the engine's behavior. Each one below names the public
+ * sentence that states it, where one does. Of the 16 rules, 13 have a public sentence that says the
+ * same, 1 asks for more than its sentence says and 2 have none. The checks don't carry these
+ * numbers.
+ * 1. A stored count is never above the server's. (`QueryGroup`)
+ * 2. Once all work is done and no write failed, each stored count equals the server's and isn't
+ *    marked stale. (`QueryGroup`)
+ * 3. A fetch sends its request only after the writes called before its refresh have settled.
+ *    (`QueryGroup`)
+ * 4. A refresh settles after the writes called before it. (`QueryGroup`)
+ * 5. A save reaches the server after the writes called before it. (`QueryGroup`, `DataQuery.save`)
+ * 6. While work is pending, some step can move it. (no public sentence; a check that waiting work
+ *    can always move)
+ * 7. A fetch that a write overlapped drops its answer and asks again. (`QueryGroup`)
+ * 8. A write waits for a store call in progress, and an answer waits for a running write.
+ *    (`QueryGroup`, `DataScope.write`)
+ * 9. Writes run one at a time, in call order. (`QueryGroup`)
+ * 10. With `waitForFetches`, a write waits for the requests in flight up to that limit and then
+ *     goes. (`QueryGroup`)
+ * 11. A second refresh shares the request in flight only when no write is pending. Otherwise it
+ *     replaces that request. (`DataQuery.requestFetch`, `QueryGroup`; they say a forced call shares
+ *     an "eligible" fetch, and the rule adds what makes one eligible)
+ * 12. A fetch goes on while a save waits behind it. (`QueryGroup`)
+ * 13. After a failed write, an unforced check of each query brings the server's count.
+ *     (`QueryGroup`)
+ * 14. A write that throws settles `Failed` with its cause and is reported. Every other call
+ *     succeeds. (`OperationState.Failed`, `DataScope.newQueryGroup`)
+ * 15. At the end one more write runs, and no query still fetches. (no public sentence; a check that
+ *     waiting work can always move)
+ * 16. A fetch that runs again keeps its handle and sends one more request each time writes overlap
+ *     it. (`QueryGroup`)
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class GroupWorld(

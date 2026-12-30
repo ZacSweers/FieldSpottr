@@ -8,6 +8,7 @@ import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isInstanceOf
+import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import dev.zacsweers.fieldspottr.data.core.testing.TestFailures
 import dev.zacsweers.fieldspottr.data.core.testing.TestSend
@@ -607,6 +608,48 @@ class OutboxOwedReadTest {
   }
 
   @Test
+  fun `a row whose send failed offline is recorded when the owner stops before its write`() =
+    runTest {
+      val online = MutableStateFlow(true)
+      // The listener hears of the send's end before the row's write, so the stop lands there
+      val stopAtEnd = OutboxListener.Factory {
+        object : OutboxListener {
+          override fun sendEnd(id: EntryId, attempt: Int, outcome: OutboxListener.SendOutcome) {
+            // The write checks for cancellation first, as a store on another dispatcher does
+            textRows.nextUpdate = { currentCoroutineContext().ensureActive() }
+            ownerJob.cancel()
+          }
+        }
+      }
+      val sender =
+        Rows.sender(store = textRows) { payload, _ ->
+          online.value = false
+          error("No network for $payload")
+        }
+      try {
+        val id = textRows.insertNew("k", "a")
+        val _ =
+          DataScope.Factory(
+              onFailure = failures,
+              online = online,
+              clock = FROZEN,
+              listeners = stopAtEnd,
+            )
+            .create(CoroutineScope(StandardTestDispatcher(testScheduler) + ownerJob), setOf(sender))
+        runCurrent()
+
+        assertThat(ownerJob.isCompleted).isTrue()
+        val saved = textRows.row(id)
+        assertThat(saved.status).isEqualTo(OutboxStatus.Queued)
+        assertThat(saved.attempts).isEqualTo(0)
+        assertThat(saved.retryAt).isNull()
+        failures.assertNone()
+      } finally {
+        ownerJob.cancel()
+      }
+    }
+
+  @Test
   fun `a stopped owner commits no further owed row`() = runTest {
     try {
       // One failed write leaves the first change owed, and the second waits behind it
@@ -852,6 +895,54 @@ class OutboxOwedReadTest {
       assertThat(ownerJob.isCompleted).isTrue()
       assertThat(attaching.isCompleted).isFalse()
       assertThat(settling.isCompleted).isFalse()
+    } finally {
+      attaching.complete(Unit)
+      settling.complete(Unit)
+      ownerJob.cancel()
+    }
+  }
+
+  /**
+   * The handle is attached and not ready when the send fails, so the row is stored owed and its
+   * revert waits on a held read. The change still shows then, so a retry must not apply it again.
+   */
+  @Test
+  fun `a retry of a failed row whose revert has not run applies nothing`() = runTest {
+    val attaching = CompletableDeferred<Unit>()
+    val settling = CompletableDeferred<Unit>()
+    try {
+      textRows.nextAllRead = { attaching.await() }
+      var rejecting = true
+      val sender =
+        Rows.sender(store = textRows) { payload, _ ->
+          if (rejecting) {
+            textRows.nextKeyRead = { settling.await() }
+            throw PermanentFailure("Rejected $payload")
+          }
+        }
+      val log = mutableListOf<String>()
+      val outbox =
+        dataScope(sender)
+          .outbox(
+            Rows,
+            apply = { payload, _ -> log += "apply $payload" },
+            revert = { payload, _ -> log += "revert $payload" },
+          )
+      val handle = outbox.enqueue("a", key = "k")
+      runCurrent()
+      handle.assertFailed<PermanentFailure>()
+      assertThat(textRows.row(handle.id).isOwed).isTrue()
+
+      rejecting = false
+      val retried = outbox.retry(handle.id)
+      runCurrent()
+      assertThat(textRows.row(handle.id).status).isEqualTo(OutboxStatus.Queued)
+      settling.complete(Unit)
+      attaching.complete(Unit)
+      runCurrent()
+
+      retried.assertSucceeded()
+      assertThat(log).containsExactly("apply a")
     } finally {
       attaching.complete(Unit)
       settling.complete(Unit)

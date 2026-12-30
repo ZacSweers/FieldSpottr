@@ -245,6 +245,66 @@ class OptimisticQueryStoreTest {
     assertThat(store.pending.first()).isEmpty()
   }
 
+  /** The store appends, so a change that a retry applied twice would show twice. */
+  @Test
+  fun `a retried change shows once while it waits and once it sends`() = runTest {
+    send.failPermanently()
+    val (store, _) = tags(idempotent = false)
+    val change = store.mutate(Add("b"))
+    change.awaitFailed<PermanentFailure>()
+    runCurrent()
+    assertThat(store.data.first()?.value).isEqualTo(listOf("a"))
+
+    // A retry that's rejected again shows the change until the rejection
+    data.online.value = false
+    val rejected = store.retry(change.id)
+    runCurrent()
+    assertThat(store.data.first()?.value).isEqualTo(listOf("a", "b"))
+    data.online.value = true
+    rejected.awaitFailed<PermanentFailure>()
+    runCurrent()
+    assertThat(store.data.first()?.value).isEqualTo(listOf("a"))
+
+    send.succeed()
+    store.retry(change.id).awaitSucceeded()
+    runCurrent()
+    assertThat(store.data.first()?.value).isEqualTo(listOf("a", "b"))
+    assertThat(truth.data.value?.value).isEqualTo(listOf("a", "b"))
+    assertThat(store.pending.first()).isEmpty()
+  }
+
+  @Test
+  fun `a retry whose requeue write fails leaves the change out and a later one shows it`() =
+    runTest {
+      val stores = LaggingOutboxStores()
+      var rejecting = true
+      val tags =
+        factoryTags(
+          stores,
+          online = true,
+          send = { _, _ ->
+            if (rejecting) {
+              throw PermanentFailure("No")
+            }
+          },
+        )
+      val change = tags.mutate(Add("b"))
+      change.awaitFailed<PermanentFailure>()
+      runCurrent()
+
+      stores.failRequeues = true
+      tags.retry(change.id).awaitFailed<IllegalStateException>()
+      runCurrent()
+      assertThat(tags.data.first()?.value).isEqualTo(listOf("a"))
+      assertThat(tags.pending.first().single().status).isInstanceOf<OutboxStatus.Failed>()
+
+      stores.failRequeues = false
+      rejecting = false
+      tags.retry(change.id).awaitSucceeded()
+      runCurrent()
+      assertThat(tags.data.first()?.value).isEqualTo(listOf("a", "b"))
+    }
+
   @Test
   fun `a discarded change drops out for good`() = runTest {
     val (store, query) = tags(online = false)

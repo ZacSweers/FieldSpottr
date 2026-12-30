@@ -348,6 +348,52 @@ internal class BlockFailure(command: Int) : Exception("The block of command $com
  * per key at a time, in call order, and none for a command that a newer one replaced. A call is
  * rejected exactly while its reject key is held, and never joins across a command it can't pass.
  * The model test also compares [observe] with a Lean model after every step.
+ *
+ * These rules were first written from the engine's behavior. Each one below names the public
+ * sentence that states it, where one does. Of the 20 rules, 14 have a public sentence that says the
+ * same, 2 ask for more than their sentence says, 3 have none and 1 differs from its sentence. The
+ * checks don't carry these numbers.
+ * 1. At most one block holds a key at a time. (`Ordering.Keyed`)
+ * 2. A key's blocks start in call order. (`ActionRunner`, `Ordering.Serial`)
+ * 3. A command that was replaced, or cancelled while it waited, never starts. (`ActionRunner`,
+ *    `CancellableOperation.cancel`)
+ * 4. No block starts after the owner stopped. (`ActionRunner.run`; it says a stop ends a command,
+ *    and the rule adds calls made after the stop)
+ * 5. A `Supersede` command replaces the waiting `Supersede` commands ahead of it only up to the
+ *    first waiting command of another mode. An older one behind that command still runs.
+ *    (`OnPrevious.Supersede`, `ActionRunner`) The KDoc says it replaces every waiting command of
+ *    the same mode, "so only the newest queued command runs", and names no such stop.
+ * 6. A `Cancel` command replaces the waiting `Cancel` commands and cancels a running one, also past
+ *    waiting commands of other modes. (`ActionRunner`, `OnPrevious.Cancel`)
+ * 7. The next command waits until a cancelled block's cleanup ends. (`CancellableOperation.cancel`,
+ *    `ConflatedActionRunner`)
+ * 8. A call is rejected exactly while an unsettled command holds its reject key. The key is free as
+ *    soon as that command's handle settles. (`ActionRunner.run`)
+ * 9. A join returns only the newest unsettled command on its key and never crosses another one.
+ *    (`ActionRunner.run`)
+ * 10. Commands on different keys don't wait for each other, and a command without a key waits for
+ *     nothing. (`ActionRunner`, `Ordering.Concurrent`)
+ * 11. The oldest command on a key has its turn once nothing ahead of it holds the key.
+ *     (`ActionRunner`)
+ * 12. A waiting command settles at once when it's replaced or cancelled. A running one that's
+ *     cancelled stops or is in its cleanup. (`CancellableOperation.cancel`)
+ * 13. A handle shows how its block ended and never settles early. A late cancel changes nothing.
+ *     (`OperationState`, `CancellableOperation.cancel`)
+ * 14. Each block that fails is reported once, and nothing else is reported. (`ActionRunner`,
+ *     `CancellableOperation.cancel`)
+ * 15. A command that awaits its own handle, or one queued behind it on its key, fails at once.
+ *     Other waits don't fail. (`Operation.await`)
+ * 16. A handle that follows its replacement settles as that command does, also through several
+ *     replacements. (`DataQuery`, which states it for a query's fetches)
+ * 17. A tagged `runOrJoin` call joins or cancels a command only past the ones it may pass. (no
+ *     public sentence; the engine's own comment in `RealActionRunner.kt` states it)
+ * 18. Once a command gave up its key, the next one starts beside it and later ones leave it alone.
+ *     (`QueryListener`, `DataQuery.save`; they say later work doesn't wait, and the rule adds that
+ *     a newer command never cancels it)
+ * 19. The runner holds exactly the keys in use, and none at the end. (no public sentence; a check
+ *     that finished work leaves nothing behind)
+ * 20. While a command is pending, some step can move it, and every handle has settled at the end.
+ *     (no public sentence; a check that waiting work can always move)
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class RunnerWorld(

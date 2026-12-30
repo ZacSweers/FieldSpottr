@@ -1,0 +1,1897 @@
+world || two entries with an insert and an apply that throw || entries=2 maxAttempts=3 delay=10 tick=10 fails=0 rejects=1 lostInserts=1 lostApplies=1 lostWaits=0 lostCommits=0 stops=0 retries=0 discards=0 reattaches=0
+state || 0 || ! || t=0 att empty e0=- r0/0 a0/0 c0 h e1=- r0/0 a0/0 c0 h || enqueue0>1,enqueueLost0>2,enqueueUnapplied0>3
+state || 1 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=- r0/0 a0/0 c0 h || accept0>4,reject0>5,enqueue1>6,enqueueLost1>7,enqueueUnapplied1>8
+state || 2 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hff e1=- r0/0 a0/0 c0 h || enqueue1>9,enqueueUnapplied1>10
+state || 3 || ! || t=0 att empty e0=- r0/0 a1/0 c0 hff e1=- r0/0 a0/0 c0 h || enqueue1>11,enqueueLost1>12
+state || 4 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a0/0 c0 h || enqueue1>13,enqueueLost1>14,enqueueUnapplied1>15
+state || 5 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r0/0 a0/0 c0 h || enqueue1>16,enqueueLost1>17,enqueueUnapplied1>18
+state || 6 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=q0 r0/0 a1/0 c0 hps || accept0>13,reject0>16
+state || 7 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=- r0/0 a1/1 c0 hff || accept0>14,reject0>17
+state || 8 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=- r0/0 a1/0 c0 hff || accept0>15,reject0>18
+state || 9 || ! || t=0 att ready e0=- r0/0 a1/1 c0 hff e1=s0 r1/0 a1/0 c0 hps || accept1>19,reject1>20
+state || 10 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hff e1=- r0/0 a1/0 c0 hff || -
+state || 11 || ! || t=0 att ready e0=- r0/0 a1/0 c0 hff e1=s0 r1/0 a1/0 c0 hps || accept1>21,reject1>22
+state || 12 || ! || t=0 att empty e0=- r0/0 a1/0 c0 hff e1=- r0/0 a1/1 c0 hff || -
+state || 13 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s0 r1/0 a1/0 c0 hps || accept1>23,reject1>24
+state || 14 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a1/1 c0 hff || -
+state || 15 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a1/0 c0 hff || -
+state || 16 || ! || t=0 att ready e0=f1 r1/0 a1/1 c0 hfs e1=s0 r1/0 a1/0 c0 hps || accept1>25
+state || 17 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r0/0 a1/1 c0 hff || -
+state || 18 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r0/0 a1/0 c0 hff || -
+state || 19 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hff e1=- r1/1 a1/0 c1 hss || -
+state || 20 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hff e1=f1 r1/0 a1/1 c0 hfs || -
+state || 21 || ! || t=0 att empty e0=- r0/0 a1/0 c0 hff e1=- r1/1 a1/0 c1 hss || -
+state || 22 || ! || t=0 att empty e0=- r0/0 a1/0 c0 hff e1=f1 r1/0 a1/1 c0 hfs || -
+state || 23 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss || -
+state || 24 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=f1 r1/0 a1/1 c0 hfs || -
+state || 25 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r1/1 a1/0 c1 hss || -
+world || two entries across two stops || entries=2 maxAttempts=3 delay=10 tick=10 fails=0 rejects=0 lostInserts=0 lostApplies=0 lostWaits=0 lostCommits=0 stops=2 retries=0 discards=0 reattaches=0
+state || 0 || ! || t=0 att empty e0=- r0/0 a0/0 c0 h e1=- r0/0 a0/0 c0 h || enqueue0>1,stop>2
+state || 1 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=- r0/0 a0/0 c0 h || accept0>3,enqueue1>4,stop>5
+state || 2 || ! || t=0 off empty e0=- r0/0 a0/0 c0 h e1=- r0/0 a0/0 c0 h || start>6
+state || 3 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a0/0 c0 h || enqueue1>7,stop>8
+state || 4 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=q0 r0/0 a1/0 c0 hps || accept0>7,stop>9
+state || 5 || ! || t=0 off empty e0=? r1/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || start>10
+state || 6 || ! || t=0 on empty e0=- r0/0 a0/0 c0 h e1=- r0/0 a0/0 c0 h || stop>11,attach>12
+state || 7 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s0 r1/0 a1/0 c0 hps || accept1>13,stop>14
+state || 8 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a0/0 c0 h || start>15
+state || 9 || ! || t=0 off empty e0=? r1/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || start>16
+state || 10 || ! || t=0 on ready e0=s? r2/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || accept0>17,stop>18,attach>19
+state || 11 || ! || t=0 off empty e0=- r0/0 a0/0 c0 h e1=- r0/0 a0/0 c0 h || start>20
+state || 12 || ! || t=0 att empty e0=- r0/0 a0/0 c0 h e1=- r0/0 a0/0 c0 h || enqueue0>21,stop>11
+state || 13 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss || stop>22
+state || 14 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=? r1/0 a1/0 c0 hcs || start>23
+state || 15 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a0/0 c0 h || stop>24,attach>25
+state || 16 || ! || t=0 on ready e0=s? r2/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || accept0>26,stop>27,attach>28
+state || 17 || ! || t=0 on empty e0=d r2/1 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || stop>29,attach>30
+state || 18 || ! || t=0 off empty e0=? r2/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || start>31
+state || 19 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || accept0>30,enqueue1>32,stop>18
+state || 20 || ! || t=0 on empty e0=- r0/0 a0/0 c0 h e1=- r0/0 a0/0 c0 h || attach>33
+state || 21 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=- r0/0 a0/0 c0 h || accept0>25,enqueue1>34,stop>35
+state || 22 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss || start>36
+state || 23 || ! || t=0 on ready e0=- r1/1 a1/0 c1 hss e1=s? r2/0 a1/0 c0 hcs || accept1>37,stop>38,attach>39
+state || 24 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a0/0 c0 h || start>40
+state || 25 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a0/0 c0 h || enqueue1>41,stop>24
+state || 26 || ! || t=0 on ready e0=d r2/1 a1/0 c0 hcs e1=s0 r1/0 a1/0 c0 hcs || accept1>42,stop>43
+state || 27 || ! || t=0 off empty e0=? r2/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || start>44
+state || 28 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || accept0>45,stop>27
+state || 29 || ! || t=0 off empty e0=d r2/1 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || start>46
+state || 30 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r0/0 a0/0 c0 h || enqueue1>47,stop>48
+state || 31 || ! || t=0 on ready e0=s? r3/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || accept0>49,attach>50
+state || 32 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hps || accept0>47,stop>27
+state || 33 || ! || t=0 att empty e0=- r0/0 a0/0 c0 h e1=- r0/0 a0/0 c0 h || enqueue0>51
+state || 34 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=q0 r0/0 a1/0 c0 hps || accept0>41,stop>52
+state || 35 || ! || t=0 off empty e0=? r1/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || start>53
+state || 36 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss || stop>54,attach>55
+state || 37 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=d r2/1 a1/0 c0 hcs || stop>56,attach>57
+state || 38 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=? r2/0 a1/0 c0 hcs || start>58
+state || 39 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s? r2/0 a1/0 c0 hcs || accept1>57,stop>38
+state || 40 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a0/0 c0 h || attach>59
+state || 41 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s0 r1/0 a1/0 c0 hps || accept1>55,stop>60
+state || 42 || ! || t=0 on empty e0=d r2/1 a1/0 c0 hcs e1=d r1/1 a1/0 c0 hcs || stop>61,attach>62
+state || 43 || ! || t=0 off empty e0=d r2/1 a1/0 c0 hcs e1=? r1/0 a1/0 c0 hcs || start>63
+state || 44 || ! || t=0 on ready e0=s? r3/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || accept0>64,attach>65
+state || 45 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcs e1=s0 r1/0 a1/0 c0 hcs || accept1>62,stop>66
+state || 46 || ! || t=0 on empty e0=d r2/1 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || attach>67
+state || 47 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcs e1=s0 r1/0 a1/0 c0 hps || accept1>68,stop>66
+state || 48 || ! || t=0 off empty e0=- r2/1 a1/0 c1 hcs e1=- r0/0 a0/0 c0 h || start>69
+state || 49 || ! || t=0 on empty e0=d r3/1 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || attach>70
+state || 50 || ! || t=0 att ready e0=s? r3/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || accept0>70,enqueue1>71
+state || 51 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=- r0/0 a0/0 c0 h || accept0>59,enqueue1>72
+state || 52 || ! || t=0 off empty e0=? r1/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || start>73
+state || 53 || ! || t=0 on ready e0=s? r2/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || accept0>46,attach>74
+state || 54 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss || start>75
+state || 55 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss || stop>54
+state || 56 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=d r2/1 a1/0 c0 hcs || start>76
+state || 57 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r2/1 a1/0 c1 hcs || stop>77
+state || 58 || ! || t=0 on ready e0=- r1/1 a1/0 c1 hss e1=s? r3/0 a1/0 c0 hcs || accept1>78,attach>79
+state || 59 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a0/0 c0 h || enqueue1>80
+state || 60 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=? r1/0 a1/0 c0 hcs || start>81
+state || 61 || ! || t=0 off empty e0=d r2/1 a1/0 c0 hcs e1=d r1/1 a1/0 c0 hcs || start>82
+state || 62 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hcs || stop>83
+state || 63 || ! || t=0 on ready e0=d r2/1 a1/0 c0 hcs e1=s? r2/0 a1/0 c0 hcs || accept1>84
+state || 64 || ! || t=0 on ready e0=d r3/1 a1/0 c0 hcs e1=s0 r1/0 a1/0 c0 hcs || accept1>85
+state || 65 || ! || t=0 att ready e0=s? r3/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || accept0>86
+state || 66 || ! || t=0 off empty e0=- r2/1 a1/0 c1 hcs e1=? r1/0 a1/0 c0 hcs || start>87
+state || 67 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r0/0 a0/0 c0 h || enqueue1>88
+state || 68 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hss || stop>89
+state || 69 || ! || t=0 on empty e0=- r2/1 a1/0 c1 hcs e1=- r0/0 a0/0 c0 h || attach>67
+state || 70 || ! || t=0 att empty e0=- r3/1 a1/0 c1 hcs e1=- r0/0 a0/0 c0 h || enqueue1>90
+state || 71 || ! || t=0 att ready e0=s? r3/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hps || accept0>90
+state || 72 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=q0 r0/0 a1/0 c0 hps || accept0>80
+state || 73 || ! || t=0 on ready e0=s? r2/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || accept0>91,attach>92
+state || 74 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || accept0>67,enqueue1>93
+state || 75 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss || attach>94
+state || 76 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=d r2/1 a1/0 c0 hcs || attach>95
+state || 77 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=- r2/1 a1/0 c1 hcs || start>96
+state || 78 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=d r3/1 a1/0 c0 hcs || attach>97
+state || 79 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s? r3/0 a1/0 c0 hcs || accept1>97
+state || 80 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s0 r1/0 a1/0 c0 hps || accept1>94
+state || 81 || ! || t=0 on ready e0=- r1/1 a1/0 c1 hss e1=s? r2/0 a1/0 c0 hcs || accept1>76,attach>98
+state || 82 || ! || t=0 on empty e0=d r2/1 a1/0 c0 hcs e1=d r1/1 a1/0 c0 hcs || attach>99
+state || 83 || ! || t=0 off empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hcs || start>100
+state || 84 || ! || t=0 on empty e0=d r2/1 a1/0 c0 hcs e1=d r2/1 a1/0 c0 hcs || attach>101
+state || 85 || ! || t=0 on empty e0=d r3/1 a1/0 c0 hcs e1=d r1/1 a1/0 c0 hcs || attach>102
+state || 86 || ! || t=0 att ready e0=- r3/1 a1/0 c1 hcs e1=s0 r1/0 a1/0 c0 hcs || accept1>102
+state || 87 || ! || t=0 on ready e0=- r2/1 a1/0 c1 hcs e1=s? r2/0 a1/0 c0 hcs || accept1>103,attach>104
+state || 88 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcs e1=s0 r1/0 a1/0 c0 hps || accept1>105
+state || 89 || ! || t=0 off empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hss || start>106
+state || 90 || ! || t=0 att ready e0=- r3/1 a1/0 c1 hcs e1=s0 r1/0 a1/0 c0 hps || accept1>107
+state || 91 || ! || t=0 on ready e0=d r2/1 a1/0 c0 hcs e1=s0 r1/0 a1/0 c0 hcs || accept1>82
+state || 92 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || accept0>108
+state || 93 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hps || accept0>88
+state || 94 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss || -
+state || 95 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r2/1 a1/0 c1 hcs || -
+state || 96 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=- r2/1 a1/0 c1 hcs || attach>95
+state || 97 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r3/1 a1/0 c1 hcs || -
+state || 98 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s? r2/0 a1/0 c0 hcs || accept1>95
+state || 99 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hcs || -
+state || 100 || ! || t=0 on empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hcs || attach>99
+state || 101 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r2/1 a1/0 c1 hcs || -
+state || 102 || ! || t=0 att empty e0=- r3/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hcs || -
+state || 103 || ! || t=0 on empty e0=- r2/1 a1/0 c1 hcs e1=d r2/1 a1/0 c0 hcs || attach>101
+state || 104 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcs e1=s? r2/0 a1/0 c0 hcs || accept1>101
+state || 105 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hss || -
+state || 106 || ! || t=0 on empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hss || attach>105
+state || 107 || ! || t=0 att empty e0=- r3/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hss || -
+state || 108 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcs e1=s0 r1/0 a1/0 c0 hcs || accept1>99
+world || one entry whose stored backoff outlives a stop with a short tick || entries=1 maxAttempts=3 delay=10 tick=4 fails=2 rejects=0 lostInserts=0 lostApplies=0 lostWaits=0 lostCommits=0 stops=2 retries=0 discards=0 reattaches=0
+state || 0 || ! || t=0 att empty e0=- r0/0 a0/0 c0 h || enqueue0>1,stop>2
+state || 1 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps || accept0>3,fail0>4,stop>5
+state || 2 || ! || t=0 off empty e0=- r0/0 a0/0 c0 h || start>6
+state || 3 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss || stop>7
+state || 4 || ! || t=0 att wait@10 e0=q1@10 r1/0 a1/0 c0 hps || tick>8,stop>9
+state || 5 || ! || t=0 off empty e0=? r1/0 a1/0 c0 hcs || start>10
+state || 6 || ! || t=0 on empty e0=- r0/0 a0/0 c0 h || stop>11,attach>12
+state || 7 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss || start>13
+state || 8 || ! || t=4 att wait@10 e0=q1@10 r1/0 a1/0 c0 hps || tick>14,stop>15
+state || 9 || ! || t=0 off empty e0=q1@10 r1/0 a1/0 c0 hcs || tick>15,start>16
+state || 10 || ! || t=0 on ready e0=s? r2/0 a1/0 c0 hcs || accept0>17,stop>18,attach>19
+state || 11 || ! || t=0 off empty e0=- r0/0 a0/0 c0 h || start>20
+state || 12 || ! || t=0 att empty e0=- r0/0 a0/0 c0 h || enqueue0>21,stop>11
+state || 13 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss || stop>22,attach>23
+state || 14 || ! || t=8 att wait@10 e0=q1@10 r1/0 a1/0 c0 hps || tick>24,stop>25
+state || 15 || ! || t=4 off empty e0=q1@10 r1/0 a1/0 c0 hcs || tick>25,start>26
+state || 16 || ! || t=0 on wait@10 e0=q1@10 r1/0 a1/0 c0 hcs || tick>26,stop>27,attach>28
+state || 17 || ! || t=0 on empty e0=d r2/1 a1/0 c0 hcs || stop>29,attach>30
+state || 18 || ! || t=0 off empty e0=? r2/0 a1/0 c0 hcs || start>31
+state || 19 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcs || accept0>30,stop>18
+state || 20 || ! || t=0 on empty e0=- r0/0 a0/0 c0 h || attach>32
+state || 21 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps || accept0>23,fail0>33,stop>34
+state || 22 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss || start>35
+state || 23 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss || stop>22
+state || 24 || ! || t=10 att ready e0=s1 r2/0 a1/0 c0 hps || accept0>36,fail0>37,stop>38
+state || 25 || ! || t=8 off empty e0=q1@10 r1/0 a1/0 c0 hcs || tick>39,start>40
+state || 26 || ! || t=4 on wait@10 e0=q1@10 r1/0 a1/0 c0 hcs || tick>40,stop>41,attach>42
+state || 27 || ! || t=0 off empty e0=q1@10 r1/0 a1/0 c0 hcs || tick>41,start>43
+state || 28 || ! || t=0 att wait@10 e0=q1@10 r1/0 a1/0 c0 hcs || tick>42,stop>27
+state || 29 || ! || t=0 off empty e0=d r2/1 a1/0 c0 hcs || start>44
+state || 30 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs || stop>45
+state || 31 || ! || t=0 on ready e0=s? r3/0 a1/0 c0 hcs || accept0>46,attach>47
+state || 32 || ! || t=0 att empty e0=- r0/0 a0/0 c0 h || enqueue0>48
+state || 33 || ! || t=0 att wait@10 e0=q1@10 r1/0 a1/0 c0 hps || tick>49,stop>27
+state || 34 || ! || t=0 off empty e0=? r1/0 a1/0 c0 hcs || start>50
+state || 35 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss || attach>51
+state || 36 || ! || t=10 att empty e0=- r2/1 a1/0 c1 hss || stop>52
+state || 37 || ! || t=10 att wait@20 e0=q2@20 r2/0 a1/0 c0 hps || tick>53,stop>54
+state || 38 || ! || t=10 off empty e0=? r2/0 a1/0 c0 hcs || start>55
+state || 39 || ! || t=10 off empty e0=q1 r1/0 a1/0 c0 hcs || start>56
+state || 40 || ! || t=8 on wait@10 e0=q1@10 r1/0 a1/0 c0 hcs || tick>56,stop>57,attach>58
+state || 41 || ! || t=4 off empty e0=q1@10 r1/0 a1/0 c0 hcs || tick>57,start>59
+state || 42 || ! || t=4 att wait@10 e0=q1@10 r1/0 a1/0 c0 hcs || tick>58,stop>41
+state || 43 || ! || t=0 on wait@10 e0=q1@10 r1/0 a1/0 c0 hcs || tick>59,attach>60
+state || 44 || ! || t=0 on empty e0=d r2/1 a1/0 c0 hcs || attach>61
+state || 45 || ! || t=0 off empty e0=- r2/1 a1/0 c1 hcs || start>62
+state || 46 || ! || t=0 on empty e0=d r3/1 a1/0 c0 hcs || attach>63
+state || 47 || ! || t=0 att ready e0=s? r3/0 a1/0 c0 hcs || accept0>63
+state || 48 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps || accept0>51,fail0>64
+state || 49 || ! || t=4 att wait@10 e0=q1@10 r1/0 a1/0 c0 hps || tick>65,stop>41
+state || 50 || ! || t=0 on ready e0=s? r2/0 a1/0 c0 hcs || accept0>44,attach>66
+state || 51 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss || -
+state || 52 || ! || t=10 off empty e0=- r2/1 a1/0 c1 hss || start>67
+state || 53 || ! || t=14 att wait@20 e0=q2@20 r2/0 a1/0 c0 hps || tick>68,stop>69
+state || 54 || ! || t=10 off empty e0=q2@20 r2/0 a1/0 c0 hcs || tick>69,start>70
+state || 55 || ! || t=10 on ready e0=s? r3/0 a1/0 c0 hcs || accept0>71,stop>72,attach>73
+state || 56 || ! || t=10 on ready e0=s1 r2/0 a1/0 c0 hcs || accept0>74,fail0>70,stop>75,attach>76
+state || 57 || ! || t=8 off empty e0=q1@10 r1/0 a1/0 c0 hcs || tick>77,start>78
+state || 58 || ! || t=8 att wait@10 e0=q1@10 r1/0 a1/0 c0 hcs || tick>76,stop>57
+state || 59 || ! || t=4 on wait@10 e0=q1@10 r1/0 a1/0 c0 hcs || tick>78,attach>79
+state || 60 || ! || t=0 att wait@10 e0=q1@10 r1/0 a1/0 c0 hcs || tick>79
+state || 61 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs || -
+state || 62 || ! || t=0 on empty e0=- r2/1 a1/0 c1 hcs || attach>61
+state || 63 || ! || t=0 att empty e0=- r3/1 a1/0 c1 hcs || -
+state || 64 || ! || t=0 att wait@10 e0=q1@10 r1/0 a1/0 c0 hps || tick>80
+state || 65 || ! || t=8 att wait@10 e0=q1@10 r1/0 a1/0 c0 hps || tick>81,stop>57
+state || 66 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcs || accept0>61
+state || 67 || ! || t=10 on empty e0=- r2/1 a1/0 c1 hss || stop>82,attach>83
+state || 68 || ! || t=18 att wait@20 e0=q2@20 r2/0 a1/0 c0 hps || tick>84,stop>85
+state || 69 || ! || t=14 off empty e0=q2@20 r2/0 a1/0 c0 hcs || tick>85,start>86
+state || 70 || ! || t=10 on wait@20 e0=q2@20 r2/0 a1/0 c0 hcs || tick>86,stop>87,attach>88
+state || 71 || ! || t=10 on empty e0=d r3/1 a1/0 c0 hcs || stop>89,attach>90
+state || 72 || ! || t=10 off empty e0=? r3/0 a1/0 c0 hcs || start>91
+state || 73 || ! || t=10 att ready e0=s? r3/0 a1/0 c0 hcs || accept0>90,stop>72
+state || 74 || ! || t=10 on empty e0=d r2/1 a1/0 c0 hcs || stop>92,attach>93
+state || 75 || ! || t=10 off empty e0=? r2/0 a1/0 c0 hcs || start>94
+state || 76 || ! || t=10 att ready e0=s1 r2/0 a1/0 c0 hcs || accept0>93,fail0>88,stop>75
+state || 77 || ! || t=10 off empty e0=q1 r1/0 a1/0 c0 hcs || start>95
+state || 78 || ! || t=8 on wait@10 e0=q1@10 r1/0 a1/0 c0 hcs || tick>95,attach>96
+state || 79 || ! || t=4 att wait@10 e0=q1@10 r1/0 a1/0 c0 hcs || tick>96
+state || 80 || ! || t=4 att wait@10 e0=q1@10 r1/0 a1/0 c0 hps || tick>97
+state || 81 || ! || t=10 att ready e0=s1 r2/0 a1/0 c0 hps || accept0>83,fail0>98,stop>75
+state || 82 || ! || t=10 off empty e0=- r2/1 a1/0 c1 hss || start>99
+state || 83 || ! || t=10 att empty e0=- r2/1 a1/0 c1 hss || stop>82
+state || 84 || ! || t=20 att ready e0=s2 r3/0 a1/0 c0 hps || accept0>100,stop>101
+state || 85 || ! || t=18 off empty e0=q2@20 r2/0 a1/0 c0 hcs || tick>102,start>103
+state || 86 || ! || t=14 on wait@20 e0=q2@20 r2/0 a1/0 c0 hcs || tick>103,stop>104,attach>105
+state || 87 || ! || t=10 off empty e0=q2@20 r2/0 a1/0 c0 hcs || tick>104,start>106
+state || 88 || ! || t=10 att wait@20 e0=q2@20 r2/0 a1/0 c0 hcs || tick>105,stop>87
+state || 89 || ! || t=10 off empty e0=d r3/1 a1/0 c0 hcs || start>107
+state || 90 || ! || t=10 att empty e0=- r3/1 a1/0 c1 hcs || stop>108
+state || 91 || ! || t=10 on ready e0=s? r4/0 a1/0 c0 hcs || accept0>109,attach>110
+state || 92 || ! || t=10 off empty e0=d r2/1 a1/0 c0 hcs || start>111
+state || 93 || ! || t=10 att empty e0=- r2/1 a1/0 c1 hcs || stop>112
+state || 94 || ! || t=10 on ready e0=s? r3/0 a1/0 c0 hcs || accept0>107,attach>113
+state || 95 || ! || t=10 on ready e0=s1 r2/0 a1/0 c0 hcs || accept0>111,fail0>106,attach>114
+state || 96 || ! || t=8 att wait@10 e0=q1@10 r1/0 a1/0 c0 hcs || tick>114
+state || 97 || ! || t=8 att wait@10 e0=q1@10 r1/0 a1/0 c0 hps || tick>115
+state || 98 || ! || t=10 att wait@20 e0=q2@20 r2/0 a1/0 c0 hps || tick>116,stop>87
+state || 99 || ! || t=10 on empty e0=- r2/1 a1/0 c1 hss || attach>117
+state || 100 || ! || t=20 att empty e0=- r3/1 a1/0 c1 hss || stop>118
+state || 101 || ! || t=20 off empty e0=? r3/0 a1/0 c0 hcs || start>119
+state || 102 || ! || t=20 off empty e0=q2 r2/0 a1/0 c0 hcs || start>120
+state || 103 || ! || t=18 on wait@20 e0=q2@20 r2/0 a1/0 c0 hcs || tick>120,stop>121,attach>122
+state || 104 || ! || t=14 off empty e0=q2@20 r2/0 a1/0 c0 hcs || tick>121,start>123
+state || 105 || ! || t=14 att wait@20 e0=q2@20 r2/0 a1/0 c0 hcs || tick>122,stop>104
+state || 106 || ! || t=10 on wait@20 e0=q2@20 r2/0 a1/0 c0 hcs || tick>123,attach>124
+state || 107 || ! || t=10 on empty e0=d r3/1 a1/0 c0 hcs || attach>125
+state || 108 || ! || t=10 off empty e0=- r3/1 a1/0 c1 hcs || start>126
+state || 109 || ! || t=10 on empty e0=d r4/1 a1/0 c0 hcs || attach>127
+state || 110 || ! || t=10 att ready e0=s? r4/0 a1/0 c0 hcs || accept0>127
+state || 111 || ! || t=10 on empty e0=d r2/1 a1/0 c0 hcs || attach>128
+state || 112 || ! || t=10 off empty e0=- r2/1 a1/0 c1 hcs || start>129
+state || 113 || ! || t=10 att ready e0=s? r3/0 a1/0 c0 hcs || accept0>125
+state || 114 || ! || t=10 att ready e0=s1 r2/0 a1/0 c0 hcs || accept0>128,fail0>124
+state || 115 || ! || t=10 att ready e0=s1 r2/0 a1/0 c0 hps || accept0>117,fail0>130
+state || 116 || ! || t=14 att wait@20 e0=q2@20 r2/0 a1/0 c0 hps || tick>131,stop>104
+state || 117 || ! || t=10 att empty e0=- r2/1 a1/0 c1 hss || -
+state || 118 || ! || t=20 off empty e0=- r3/1 a1/0 c1 hss || start>132
+state || 119 || ! || t=20 on ready e0=s? r4/0 a1/0 c0 hcs || accept0>133,stop>134,attach>135
+state || 120 || ! || t=20 on ready e0=s2 r3/0 a1/0 c0 hcs || accept0>136,stop>137,attach>138
+state || 121 || ! || t=18 off empty e0=q2@20 r2/0 a1/0 c0 hcs || tick>139,start>140
+state || 122 || ! || t=18 att wait@20 e0=q2@20 r2/0 a1/0 c0 hcs || tick>138,stop>121
+state || 123 || ! || t=14 on wait@20 e0=q2@20 r2/0 a1/0 c0 hcs || tick>140,attach>141
+state || 124 || ! || t=10 att wait@20 e0=q2@20 r2/0 a1/0 c0 hcs || tick>141
+state || 125 || ! || t=10 att empty e0=- r3/1 a1/0 c1 hcs || -
+state || 126 || ! || t=10 on empty e0=- r3/1 a1/0 c1 hcs || attach>125
+state || 127 || ! || t=10 att empty e0=- r4/1 a1/0 c1 hcs || -
+state || 128 || ! || t=10 att empty e0=- r2/1 a1/0 c1 hcs || -
+state || 129 || ! || t=10 on empty e0=- r2/1 a1/0 c1 hcs || attach>128
+state || 130 || ! || t=10 att wait@20 e0=q2@20 r2/0 a1/0 c0 hps || tick>142
+state || 131 || ! || t=18 att wait@20 e0=q2@20 r2/0 a1/0 c0 hps || tick>143,stop>121
+state || 132 || ! || t=20 on empty e0=- r3/1 a1/0 c1 hss || stop>144,attach>145
+state || 133 || ! || t=20 on empty e0=d r4/1 a1/0 c0 hcs || stop>146,attach>147
+state || 134 || ! || t=20 off empty e0=? r4/0 a1/0 c0 hcs || start>148
+state || 135 || ! || t=20 att ready e0=s? r4/0 a1/0 c0 hcs || accept0>147,stop>134
+state || 136 || ! || t=20 on empty e0=d r3/1 a1/0 c0 hcs || stop>149,attach>150
+state || 137 || ! || t=20 off empty e0=? r3/0 a1/0 c0 hcs || start>151
+state || 138 || ! || t=20 att ready e0=s2 r3/0 a1/0 c0 hcs || accept0>150,stop>137
+state || 139 || ! || t=20 off empty e0=q2 r2/0 a1/0 c0 hcs || start>152
+state || 140 || ! || t=18 on wait@20 e0=q2@20 r2/0 a1/0 c0 hcs || tick>152,attach>153
+state || 141 || ! || t=14 att wait@20 e0=q2@20 r2/0 a1/0 c0 hcs || tick>153
+state || 142 || ! || t=14 att wait@20 e0=q2@20 r2/0 a1/0 c0 hps || tick>154
+state || 143 || ! || t=20 att ready e0=s2 r3/0 a1/0 c0 hps || accept0>145,stop>137
+state || 144 || ! || t=20 off empty e0=- r3/1 a1/0 c1 hss || start>155
+state || 145 || ! || t=20 att empty e0=- r3/1 a1/0 c1 hss || stop>144
+state || 146 || ! || t=20 off empty e0=d r4/1 a1/0 c0 hcs || start>156
+state || 147 || ! || t=20 att empty e0=- r4/1 a1/0 c1 hcs || stop>157
+state || 148 || ! || t=20 on ready e0=s? r5/0 a1/0 c0 hcs || accept0>158,attach>159
+state || 149 || ! || t=20 off empty e0=d r3/1 a1/0 c0 hcs || start>160
+state || 150 || ! || t=20 att empty e0=- r3/1 a1/0 c1 hcs || stop>161
+state || 151 || ! || t=20 on ready e0=s? r4/0 a1/0 c0 hcs || accept0>156,attach>162
+state || 152 || ! || t=20 on ready e0=s2 r3/0 a1/0 c0 hcs || accept0>160,attach>163
+state || 153 || ! || t=18 att wait@20 e0=q2@20 r2/0 a1/0 c0 hcs || tick>163
+state || 154 || ! || t=18 att wait@20 e0=q2@20 r2/0 a1/0 c0 hps || tick>164
+state || 155 || ! || t=20 on empty e0=- r3/1 a1/0 c1 hss || attach>165
+state || 156 || ! || t=20 on empty e0=d r4/1 a1/0 c0 hcs || attach>166
+state || 157 || ! || t=20 off empty e0=- r4/1 a1/0 c1 hcs || start>167
+state || 158 || ! || t=20 on empty e0=d r5/1 a1/0 c0 hcs || attach>168
+state || 159 || ! || t=20 att ready e0=s? r5/0 a1/0 c0 hcs || accept0>168
+state || 160 || ! || t=20 on empty e0=d r3/1 a1/0 c0 hcs || attach>169
+state || 161 || ! || t=20 off empty e0=- r3/1 a1/0 c1 hcs || start>170
+state || 162 || ! || t=20 att ready e0=s? r4/0 a1/0 c0 hcs || accept0>166
+state || 163 || ! || t=20 att ready e0=s2 r3/0 a1/0 c0 hcs || accept0>169
+state || 164 || ! || t=20 att ready e0=s2 r3/0 a1/0 c0 hps || accept0>165
+state || 165 || ! || t=20 att empty e0=- r3/1 a1/0 c1 hss || -
+state || 166 || ! || t=20 att empty e0=- r4/1 a1/0 c1 hcs || -
+state || 167 || ! || t=20 on empty e0=- r4/1 a1/0 c1 hcs || attach>166
+state || 168 || ! || t=20 att empty e0=- r5/1 a1/0 c1 hcs || -
+state || 169 || ! || t=20 att empty e0=- r3/1 a1/0 c1 hcs || -
+state || 170 || ! || t=20 on empty e0=- r3/1 a1/0 c1 hcs || attach>169
+world || two entries that fail for good with and without a handle || entries=2 maxAttempts=2 delay=10 tick=10 fails=2 rejects=1 lostInserts=0 lostApplies=0 lostWaits=0 lostCommits=0 stops=1 retries=0 discards=0 reattaches=0
+state || 0 || ! || t=0 att empty e0=- r0/0 a0/0 c0 h e1=- r0/0 a0/0 c0 h || enqueue0>1,stop>2
+state || 1 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=- r0/0 a0/0 c0 h || accept0>3,fail0>4,reject0>5,enqueue1>6,stop>7
+state || 2 || ! || t=0 off empty e0=- r0/0 a0/0 c0 h e1=- r0/0 a0/0 c0 h || start>8
+state || 3 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a0/0 c0 h || enqueue1>9,stop>10
+state || 4 || ! || t=0 att wait@10 e0=q1@10 r1/0 a1/0 c0 hps e1=- r0/0 a0/0 c0 h || enqueue1>11,tick>12,stop>13
+state || 5 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r0/0 a0/0 c0 h || enqueue1>14,stop>15
+state || 6 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=q0 r0/0 a1/0 c0 hps || accept0>9,fail0>11,reject0>14,stop>16
+state || 7 || ! || t=0 off empty e0=? r1/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || start>17
+state || 8 || ! || t=0 on empty e0=- r0/0 a0/0 c0 h e1=- r0/0 a0/0 c0 h || attach>18
+state || 9 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s0 r1/0 a1/0 c0 hps || accept1>19,fail1>20,reject1>21,stop>22
+state || 10 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a0/0 c0 h || start>23
+state || 11 || ! || t=0 att wait@10 e0=q1@10 r1/0 a1/0 c0 hps e1=q0 r0/0 a1/0 c0 hps || tick>24,stop>25
+state || 12 || ! || t=10 att ready e0=s1 r2/0 a1/0 c0 hps e1=- r0/0 a0/0 c0 h || accept0>26,fail0>27,reject0>28,enqueue1>24,stop>29
+state || 13 || ! || t=0 off empty e0=q1@10 r1/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || tick>30,start>31
+state || 14 || ! || t=0 att ready e0=f1 r1/0 a1/1 c0 hfs e1=s0 r1/0 a1/0 c0 hps || accept1>32,fail1>33,stop>34
+state || 15 || ! || t=0 off empty e0=f1 r1/0 a1/1 c0 hfs e1=- r0/0 a0/0 c0 h || start>35
+state || 16 || ! || t=0 off empty e0=? r1/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || start>36
+state || 17 || ! || t=0 on ready e0=s? r2/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || accept0>37,reject0>38,attach>39
+state || 18 || ! || t=0 att empty e0=- r0/0 a0/0 c0 h e1=- r0/0 a0/0 c0 h || enqueue0>40
+state || 19 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss || stop>41
+state || 20 || ! || t=0 att wait@10 e0=- r1/1 a1/0 c1 hss e1=q1@10 r1/0 a1/0 c0 hps || tick>42,stop>43
+state || 21 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=f1 r1/0 a1/1 c0 hfs || stop>44
+state || 22 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=? r1/0 a1/0 c0 hcs || start>45
+state || 23 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a0/0 c0 h || attach>46
+state || 24 || ! || t=10 att ready e0=s1 r2/0 a1/0 c0 hps e1=q0 r0/0 a1/0 c0 hps || accept0>47,fail0>48,reject0>49,stop>50
+state || 25 || ! || t=0 off empty e0=q1@10 r1/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || tick>51,start>52
+state || 26 || ! || t=10 att empty e0=- r2/1 a1/0 c1 hss e1=- r0/0 a0/0 c0 h || enqueue1>47,stop>53
+state || 27 || ! || t=10 att empty e0=f2 r2/0 a1/1 c0 hfs e1=- r0/0 a0/0 c0 h || enqueue1>48,stop>54
+state || 28 || ! || t=10 att empty e0=f2 r2/0 a1/1 c0 hfs e1=- r0/0 a0/0 c0 h || enqueue1>49,stop>55
+state || 29 || ! || t=10 off empty e0=? r2/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || start>56
+state || 30 || ! || t=10 off empty e0=q1 r1/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || start>57
+state || 31 || ! || t=0 on wait@10 e0=q1@10 r1/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || tick>57,attach>58
+state || 32 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r1/1 a1/0 c1 hss || stop>59
+state || 33 || ! || t=0 att wait@10 e0=f1 r1/0 a1/1 c0 hfs e1=q1@10 r1/0 a1/0 c0 hps || tick>60,stop>61
+state || 34 || ! || t=0 off empty e0=f1 r1/0 a1/1 c0 hfs e1=? r1/0 a1/0 c0 hcs || start>62
+state || 35 || ! || t=0 on empty e0=f1 r1/0 a1/1 c0 hfs e1=- r0/0 a0/0 c0 h || attach>63
+state || 36 || ! || t=0 on ready e0=s? r2/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || accept0>64,reject0>65,attach>66
+state || 37 || ! || t=0 on empty e0=d r2/1 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || attach>67
+state || 38 || ! || t=0 on empty e0=f? r2/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || attach>68
+state || 39 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || accept0>67,reject0>68,enqueue1>69
+state || 40 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=- r0/0 a0/0 c0 h || accept0>46,fail0>70,reject0>63,enqueue1>71
+state || 41 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss || start>72
+state || 42 || ! || t=10 att ready e0=- r1/1 a1/0 c1 hss e1=s1 r2/0 a1/0 c0 hps || accept1>73,fail1>74,reject1>74,stop>75
+state || 43 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=q1@10 r1/0 a1/0 c0 hcs || tick>76,start>77
+state || 44 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=f1 r1/0 a1/1 c0 hfs || start>78
+state || 45 || ! || t=0 on ready e0=- r1/1 a1/0 c1 hss e1=s? r2/0 a1/0 c0 hcs || accept1>79,reject1>80,attach>81
+state || 46 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a0/0 c0 h || enqueue1>82
+state || 47 || ! || t=10 att ready e0=- r2/1 a1/0 c1 hss e1=s0 r1/0 a1/0 c0 hps || accept1>83,fail1>84,reject1>85,stop>86
+state || 48 || ! || t=10 att ready e0=f2 r2/0 a1/1 c0 hfs e1=s0 r1/0 a1/0 c0 hps || accept1>87,reject1>88,stop>89
+state || 49 || ! || t=10 att ready e0=f2 r2/0 a1/1 c0 hfs e1=s0 r1/0 a1/0 c0 hps || accept1>87,fail1>90,stop>91
+state || 50 || ! || t=10 off empty e0=? r2/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || start>92
+state || 51 || ! || t=10 off empty e0=q1 r1/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || start>93
+state || 52 || ! || t=0 on wait@10 e0=q1@10 r1/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || tick>93,attach>94
+state || 53 || ! || t=10 off empty e0=- r2/1 a1/0 c1 hss e1=- r0/0 a0/0 c0 h || start>95
+state || 54 || ! || t=10 off empty e0=f2 r2/0 a1/1 c0 hfs e1=- r0/0 a0/0 c0 h || start>96
+state || 55 || ! || t=10 off empty e0=f2 r2/0 a1/1 c0 hfs e1=- r0/0 a0/0 c0 h || start>97
+state || 56 || ! || t=10 on ready e0=s? r3/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || accept0>98,reject0>99,attach>100
+state || 57 || ! || t=10 on ready e0=s1 r2/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || accept0>101,fail0>102,reject0>103,attach>104
+state || 58 || ! || t=0 att wait@10 e0=q1@10 r1/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || enqueue1>105,tick>104
+state || 59 || ! || t=0 off empty e0=f1 r1/0 a1/1 c0 hfs e1=- r1/1 a1/0 c1 hss || start>106
+state || 60 || ! || t=10 att ready e0=f1 r1/0 a1/1 c0 hfs e1=s1 r2/0 a1/0 c0 hps || accept1>107,fail1>108,stop>109
+state || 61 || ! || t=0 off empty e0=f1 r1/0 a1/1 c0 hfs e1=q1@10 r1/0 a1/0 c0 hcs || tick>110,start>111
+state || 62 || ! || t=0 on ready e0=f1 r1/0 a1/1 c0 hfs e1=s? r2/0 a1/0 c0 hcs || accept1>112,attach>113
+state || 63 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r0/0 a0/0 c0 h || enqueue1>114
+state || 64 || ! || t=0 on ready e0=d r2/1 a1/0 c0 hcs e1=s0 r1/0 a1/0 c0 hcs || accept1>115,fail1>116,reject1>117
+state || 65 || ! || t=0 on ready e0=f? r2/0 a1/0 c0 hcs e1=s0 r1/0 a1/0 c0 hcs || accept1>118,fail1>119
+state || 66 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || accept0>120,reject0>121
+state || 67 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r0/0 a0/0 c0 h || enqueue1>122
+state || 68 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcs e1=- r0/0 a0/0 c0 h || enqueue1>123
+state || 69 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hps || accept0>122,reject0>123
+state || 70 || ! || t=0 att wait@10 e0=q1@10 r1/0 a1/0 c0 hps e1=- r0/0 a0/0 c0 h || enqueue1>124,tick>125
+state || 71 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=q0 r0/0 a1/0 c0 hps || accept0>82,fail0>124,reject0>114
+state || 72 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss || attach>126
+state || 73 || ! || t=10 att empty e0=- r1/1 a1/0 c1 hss e1=- r2/1 a1/0 c1 hss || stop>127
+state || 74 || ! || t=10 att empty e0=- r1/1 a1/0 c1 hss e1=f2 r2/0 a1/1 c0 hfs || stop>128
+state || 75 || ! || t=10 off empty e0=- r1/1 a1/0 c1 hss e1=? r2/0 a1/0 c0 hcs || start>129
+state || 76 || ! || t=10 off empty e0=- r1/1 a1/0 c1 hss e1=q1 r1/0 a1/0 c0 hcs || start>130
+state || 77 || ! || t=0 on wait@10 e0=- r1/1 a1/0 c1 hss e1=q1@10 r1/0 a1/0 c0 hcs || tick>130,attach>131
+state || 78 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=f1 r1/0 a1/1 c0 hfs || attach>132
+state || 79 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=d r2/1 a1/0 c0 hcs || attach>133
+state || 80 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=f? r2/0 a1/0 c0 hcs || attach>134
+state || 81 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s? r2/0 a1/0 c0 hcs || accept1>133,reject1>134
+state || 82 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s0 r1/0 a1/0 c0 hps || accept1>126,fail1>135,reject1>132
+state || 83 || ! || t=10 att empty e0=- r2/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss || stop>136
+state || 84 || ! || t=10 att wait@20 e0=- r2/1 a1/0 c1 hss e1=q1@20 r1/0 a1/0 c0 hps || tick>137,stop>138
+state || 85 || ! || t=10 att empty e0=- r2/1 a1/0 c1 hss e1=f1 r1/0 a1/1 c0 hfs || stop>139
+state || 86 || ! || t=10 off empty e0=- r2/1 a1/0 c1 hss e1=? r1/0 a1/0 c0 hcs || start>140
+state || 87 || ! || t=10 att empty e0=f2 r2/0 a1/1 c0 hfs e1=- r1/1 a1/0 c1 hss || stop>141
+state || 88 || ! || t=10 att empty e0=f2 r2/0 a1/1 c0 hfs e1=f1 r1/0 a1/1 c0 hfs || stop>142
+state || 89 || ! || t=10 off empty e0=f2 r2/0 a1/1 c0 hfs e1=? r1/0 a1/0 c0 hcs || start>143
+state || 90 || ! || t=10 att wait@20 e0=f2 r2/0 a1/1 c0 hfs e1=q1@20 r1/0 a1/0 c0 hps || tick>144,stop>145
+state || 91 || ! || t=10 off empty e0=f2 r2/0 a1/1 c0 hfs e1=? r1/0 a1/0 c0 hcs || start>146
+state || 92 || ! || t=10 on ready e0=s? r3/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || accept0>147,reject0>148,attach>149
+state || 93 || ! || t=10 on ready e0=s1 r2/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || accept0>150,fail0>151,reject0>152,attach>153
+state || 94 || ! || t=0 att wait@10 e0=q1@10 r1/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || tick>153
+state || 95 || ! || t=10 on empty e0=- r2/1 a1/0 c1 hss e1=- r0/0 a0/0 c0 h || attach>154
+state || 96 || ! || t=10 on empty e0=f2 r2/0 a1/1 c0 hfs e1=- r0/0 a0/0 c0 h || attach>155
+state || 97 || ! || t=10 on empty e0=f2 r2/0 a1/1 c0 hfs e1=- r0/0 a0/0 c0 h || attach>156
+state || 98 || ! || t=10 on empty e0=d r3/1 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || attach>157
+state || 99 || ! || t=10 on empty e0=f? r3/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || attach>158
+state || 100 || ! || t=10 att ready e0=s? r3/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || accept0>157,reject0>158,enqueue1>159
+state || 101 || ! || t=10 on empty e0=d r2/1 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || attach>160
+state || 102 || ! || t=10 on empty e0=f2 r2/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || attach>161
+state || 103 || ! || t=10 on empty e0=f2 r2/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || attach>162
+state || 104 || ! || t=10 att ready e0=s1 r2/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || accept0>160,fail0>161,reject0>162,enqueue1>163
+state || 105 || ! || t=0 att wait@10 e0=q1@10 r1/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hps || tick>163
+state || 106 || ! || t=0 on empty e0=f1 r1/0 a1/1 c0 hfs e1=- r1/1 a1/0 c1 hss || attach>164
+state || 107 || ! || t=10 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r2/1 a1/0 c1 hss || stop>165
+state || 108 || ! || t=10 att empty e0=f1 r1/0 a1/1 c0 hfs e1=f2 r2/0 a1/1 c0 hfs || stop>166
+state || 109 || ! || t=10 off empty e0=f1 r1/0 a1/1 c0 hfs e1=? r2/0 a1/0 c0 hcs || start>167
+state || 110 || ! || t=10 off empty e0=f1 r1/0 a1/1 c0 hfs e1=q1 r1/0 a1/0 c0 hcs || start>168
+state || 111 || ! || t=0 on wait@10 e0=f1 r1/0 a1/1 c0 hfs e1=q1@10 r1/0 a1/0 c0 hcs || tick>168,attach>169
+state || 112 || ! || t=0 on empty e0=f1 r1/0 a1/1 c0 hfs e1=d r2/1 a1/0 c0 hcs || attach>170
+state || 113 || ! || t=0 att ready e0=f1 r1/0 a1/1 c0 hfs e1=s? r2/0 a1/0 c0 hcs || accept1>170
+state || 114 || ! || t=0 att ready e0=f1 r1/0 a1/1 c0 hfs e1=s0 r1/0 a1/0 c0 hps || accept1>164,fail1>171
+state || 115 || ! || t=0 on empty e0=d r2/1 a1/0 c0 hcs e1=d r1/1 a1/0 c0 hcs || attach>172
+state || 116 || ! || t=0 on wait@10 e0=d r2/1 a1/0 c0 hcs e1=q1@10 r1/0 a1/0 c0 hcs || tick>173,attach>174
+state || 117 || ! || t=0 on empty e0=d r2/1 a1/0 c0 hcs e1=f1 r1/0 a1/0 c0 hcs || attach>175
+state || 118 || ! || t=0 on empty e0=f? r2/0 a1/0 c0 hcs e1=d r1/1 a1/0 c0 hcs || attach>176
+state || 119 || ! || t=0 on wait@10 e0=f? r2/0 a1/0 c0 hcs e1=q1@10 r1/0 a1/0 c0 hcs || tick>177,attach>178
+state || 120 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcs e1=s0 r1/0 a1/0 c0 hcs || accept1>172,fail1>174,reject1>175
+state || 121 || ! || t=0 att ready e0=f? r2/0 a1/1 c0 hcs e1=s0 r1/0 a1/0 c0 hcs || accept1>176,fail1>178
+state || 122 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcs e1=s0 r1/0 a1/0 c0 hps || accept1>179,fail1>180,reject1>181
+state || 123 || ! || t=0 att ready e0=f? r2/0 a1/1 c0 hcs e1=s0 r1/0 a1/0 c0 hps || accept1>182,fail1>183
+state || 124 || ! || t=0 att wait@10 e0=q1@10 r1/0 a1/0 c0 hps e1=q0 r0/0 a1/0 c0 hps || tick>184
+state || 125 || ! || t=10 att ready e0=s1 r2/0 a1/0 c0 hps e1=- r0/0 a0/0 c0 h || accept0>154,fail0>155,reject0>156,enqueue1>184
+state || 126 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss || -
+state || 127 || ! || t=10 off empty e0=- r1/1 a1/0 c1 hss e1=- r2/1 a1/0 c1 hss || start>185
+state || 128 || ! || t=10 off empty e0=- r1/1 a1/0 c1 hss e1=f2 r2/0 a1/1 c0 hfs || start>186
+state || 129 || ! || t=10 on ready e0=- r1/1 a1/0 c1 hss e1=s? r3/0 a1/0 c0 hcs || accept1>187,reject1>188,attach>189
+state || 130 || ! || t=10 on ready e0=- r1/1 a1/0 c1 hss e1=s1 r2/0 a1/0 c0 hcs || accept1>190,fail1>191,reject1>191,attach>192
+state || 131 || ! || t=0 att wait@10 e0=- r1/1 a1/0 c1 hss e1=q1@10 r1/0 a1/0 c0 hcs || tick>192
+state || 132 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=f1 r1/0 a1/1 c0 hfs || -
+state || 133 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r2/1 a1/0 c1 hcs || -
+state || 134 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=f? r2/0 a1/1 c0 hcs || -
+state || 135 || ! || t=0 att wait@10 e0=- r1/1 a1/0 c1 hss e1=q1@10 r1/0 a1/0 c0 hps || tick>193
+state || 136 || ! || t=10 off empty e0=- r2/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss || start>194
+state || 137 || ! || t=20 att ready e0=- r2/1 a1/0 c1 hss e1=s1 r2/0 a1/0 c0 hps || accept1>195,reject1>196,stop>197
+state || 138 || ! || t=10 off empty e0=- r2/1 a1/0 c1 hss e1=q1@20 r1/0 a1/0 c0 hcs || tick>198,start>199
+state || 139 || ! || t=10 off empty e0=- r2/1 a1/0 c1 hss e1=f1 r1/0 a1/1 c0 hfs || start>200
+state || 140 || ! || t=10 on ready e0=- r2/1 a1/0 c1 hss e1=s? r2/0 a1/0 c0 hcs || accept1>201,reject1>202,attach>203
+state || 141 || ! || t=10 off empty e0=f2 r2/0 a1/1 c0 hfs e1=- r1/1 a1/0 c1 hss || start>204
+state || 142 || ! || t=10 off empty e0=f2 r2/0 a1/1 c0 hfs e1=f1 r1/0 a1/1 c0 hfs || start>205
+state || 143 || ! || t=10 on ready e0=f2 r2/0 a1/1 c0 hfs e1=s? r2/0 a1/0 c0 hcs || accept1>206,reject1>207,attach>208
+state || 144 || ! || t=20 att ready e0=f2 r2/0 a1/1 c0 hfs e1=s1 r2/0 a1/0 c0 hps || accept1>209,stop>210
+state || 145 || ! || t=10 off empty e0=f2 r2/0 a1/1 c0 hfs e1=q1@20 r1/0 a1/0 c0 hcs || tick>211,start>212
+state || 146 || ! || t=10 on ready e0=f2 r2/0 a1/1 c0 hfs e1=s? r2/0 a1/0 c0 hcs || accept1>206,attach>213
+state || 147 || ! || t=10 on ready e0=d r3/1 a1/0 c0 hcs e1=s0 r1/0 a1/0 c0 hcs || accept1>214,fail1>215,reject1>216
+state || 148 || ! || t=10 on ready e0=f? r3/0 a1/0 c0 hcs e1=s0 r1/0 a1/0 c0 hcs || accept1>217,fail1>218
+state || 149 || ! || t=10 att ready e0=s? r3/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || accept0>219,reject0>220
+state || 150 || ! || t=10 on ready e0=d r2/1 a1/0 c0 hcs e1=s0 r1/0 a1/0 c0 hcs || accept1>221,fail1>222,reject1>223
+state || 151 || ! || t=10 on ready e0=f2 r2/0 a1/0 c0 hcs e1=s0 r1/0 a1/0 c0 hcs || accept1>224,reject1>225
+state || 152 || ! || t=10 on ready e0=f2 r2/0 a1/0 c0 hcs e1=s0 r1/0 a1/0 c0 hcs || accept1>224,fail1>226
+state || 153 || ! || t=10 att ready e0=s1 r2/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || accept0>227,fail0>228,reject0>229
+state || 154 || ! || t=10 att empty e0=- r2/1 a1/0 c1 hss e1=- r0/0 a0/0 c0 h || enqueue1>230
+state || 155 || ! || t=10 att empty e0=f2 r2/0 a1/1 c0 hfs e1=- r0/0 a0/0 c0 h || enqueue1>231
+state || 156 || ! || t=10 att empty e0=f2 r2/0 a1/1 c0 hfs e1=- r0/0 a0/0 c0 h || enqueue1>232
+state || 157 || ! || t=10 att empty e0=- r3/1 a1/0 c1 hcs e1=- r0/0 a0/0 c0 h || enqueue1>233
+state || 158 || ! || t=10 att empty e0=f? r3/0 a1/1 c0 hcs e1=- r0/0 a0/0 c0 h || enqueue1>234
+state || 159 || ! || t=10 att ready e0=s? r3/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hps || accept0>233,reject0>234
+state || 160 || ! || t=10 att empty e0=- r2/1 a1/0 c1 hcs e1=- r0/0 a0/0 c0 h || enqueue1>235
+state || 161 || ! || t=10 att empty e0=f2 r2/0 a1/1 c0 hcs e1=- r0/0 a0/0 c0 h || enqueue1>236
+state || 162 || ! || t=10 att empty e0=f2 r2/0 a1/1 c0 hcs e1=- r0/0 a0/0 c0 h || enqueue1>237
+state || 163 || ! || t=10 att ready e0=s1 r2/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hps || accept0>235,fail0>236,reject0>237
+state || 164 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r1/1 a1/0 c1 hss || -
+state || 165 || ! || t=10 off empty e0=f1 r1/0 a1/1 c0 hfs e1=- r2/1 a1/0 c1 hss || start>238
+state || 166 || ! || t=10 off empty e0=f1 r1/0 a1/1 c0 hfs e1=f2 r2/0 a1/1 c0 hfs || start>239
+state || 167 || ! || t=10 on ready e0=f1 r1/0 a1/1 c0 hfs e1=s? r3/0 a1/0 c0 hcs || accept1>240,attach>241
+state || 168 || ! || t=10 on ready e0=f1 r1/0 a1/1 c0 hfs e1=s1 r2/0 a1/0 c0 hcs || accept1>242,fail1>243,attach>244
+state || 169 || ! || t=0 att wait@10 e0=f1 r1/0 a1/1 c0 hfs e1=q1@10 r1/0 a1/0 c0 hcs || tick>244
+state || 170 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r2/1 a1/0 c1 hcs || -
+state || 171 || ! || t=0 att wait@10 e0=f1 r1/0 a1/1 c0 hfs e1=q1@10 r1/0 a1/0 c0 hps || tick>245
+state || 172 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hcs || -
+state || 173 || ! || t=10 on ready e0=d r2/1 a1/0 c0 hcs e1=s1 r2/0 a1/0 c0 hcs || accept1>246,fail1>247,reject1>247
+state || 174 || ! || t=0 att wait@10 e0=- r2/1 a1/0 c1 hcs e1=q1@10 r1/0 a1/0 c0 hcs || tick>248
+state || 175 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=f1 r1/0 a1/1 c0 hcs || -
+state || 176 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcs e1=- r1/1 a1/0 c1 hcs || -
+state || 177 || ! || t=10 on ready e0=f? r2/0 a1/0 c0 hcs e1=s1 r2/0 a1/0 c0 hcs || accept1>249,fail1>250
+state || 178 || ! || t=0 att wait@10 e0=f? r2/0 a1/1 c0 hcs e1=q1@10 r1/0 a1/0 c0 hcs || tick>251
+state || 179 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hss || -
+state || 180 || ! || t=0 att wait@10 e0=- r2/1 a1/0 c1 hcs e1=q1@10 r1/0 a1/0 c0 hps || tick>252
+state || 181 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=f1 r1/0 a1/1 c0 hfs || -
+state || 182 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcs e1=- r1/1 a1/0 c1 hss || -
+state || 183 || ! || t=0 att wait@10 e0=f? r2/0 a1/1 c0 hcs e1=q1@10 r1/0 a1/0 c0 hps || tick>253
+state || 184 || ! || t=10 att ready e0=s1 r2/0 a1/0 c0 hps e1=q0 r0/0 a1/0 c0 hps || accept0>230,fail0>231,reject0>232
+state || 185 || ! || t=10 on empty e0=- r1/1 a1/0 c1 hss e1=- r2/1 a1/0 c1 hss || attach>254
+state || 186 || ! || t=10 on empty e0=- r1/1 a1/0 c1 hss e1=f2 r2/0 a1/1 c0 hfs || attach>255
+state || 187 || ! || t=10 on empty e0=- r1/1 a1/0 c1 hss e1=d r3/1 a1/0 c0 hcs || attach>256
+state || 188 || ! || t=10 on empty e0=- r1/1 a1/0 c1 hss e1=f? r3/0 a1/0 c0 hcs || attach>257
+state || 189 || ! || t=10 att ready e0=- r1/1 a1/0 c1 hss e1=s? r3/0 a1/0 c0 hcs || accept1>256,reject1>257
+state || 190 || ! || t=10 on empty e0=- r1/1 a1/0 c1 hss e1=d r2/1 a1/0 c0 hcs || attach>258
+state || 191 || ! || t=10 on empty e0=- r1/1 a1/0 c1 hss e1=f2 r2/0 a1/0 c0 hcs || attach>259
+state || 192 || ! || t=10 att ready e0=- r1/1 a1/0 c1 hss e1=s1 r2/0 a1/0 c0 hcs || accept1>258,fail1>259,reject1>259
+state || 193 || ! || t=10 att ready e0=- r1/1 a1/0 c1 hss e1=s1 r2/0 a1/0 c0 hps || accept1>254,fail1>255,reject1>255
+state || 194 || ! || t=10 on empty e0=- r2/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss || attach>260
+state || 195 || ! || t=20 att empty e0=- r2/1 a1/0 c1 hss e1=- r2/1 a1/0 c1 hss || stop>261
+state || 196 || ! || t=20 att empty e0=- r2/1 a1/0 c1 hss e1=f2 r2/0 a1/1 c0 hfs || stop>262
+state || 197 || ! || t=20 off empty e0=- r2/1 a1/0 c1 hss e1=? r2/0 a1/0 c0 hcs || start>263
+state || 198 || ! || t=20 off empty e0=- r2/1 a1/0 c1 hss e1=q1 r1/0 a1/0 c0 hcs || start>264
+state || 199 || ! || t=10 on wait@20 e0=- r2/1 a1/0 c1 hss e1=q1@20 r1/0 a1/0 c0 hcs || tick>264,attach>265
+state || 200 || ! || t=10 on empty e0=- r2/1 a1/0 c1 hss e1=f1 r1/0 a1/1 c0 hfs || attach>266
+state || 201 || ! || t=10 on empty e0=- r2/1 a1/0 c1 hss e1=d r2/1 a1/0 c0 hcs || attach>267
+state || 202 || ! || t=10 on empty e0=- r2/1 a1/0 c1 hss e1=f? r2/0 a1/0 c0 hcs || attach>268
+state || 203 || ! || t=10 att ready e0=- r2/1 a1/0 c1 hss e1=s? r2/0 a1/0 c0 hcs || accept1>267,reject1>268
+state || 204 || ! || t=10 on empty e0=f2 r2/0 a1/1 c0 hfs e1=- r1/1 a1/0 c1 hss || attach>269
+state || 205 || ! || t=10 on empty e0=f2 r2/0 a1/1 c0 hfs e1=f1 r1/0 a1/1 c0 hfs || attach>270
+state || 206 || ! || t=10 on empty e0=f2 r2/0 a1/1 c0 hfs e1=d r2/1 a1/0 c0 hcs || attach>271
+state || 207 || ! || t=10 on empty e0=f2 r2/0 a1/1 c0 hfs e1=f? r2/0 a1/0 c0 hcs || attach>272
+state || 208 || ! || t=10 att ready e0=f2 r2/0 a1/1 c0 hfs e1=s? r2/0 a1/0 c0 hcs || accept1>271,reject1>272
+state || 209 || ! || t=20 att empty e0=f2 r2/0 a1/1 c0 hfs e1=- r2/1 a1/0 c1 hss || stop>273
+state || 210 || ! || t=20 off empty e0=f2 r2/0 a1/1 c0 hfs e1=? r2/0 a1/0 c0 hcs || start>274
+state || 211 || ! || t=20 off empty e0=f2 r2/0 a1/1 c0 hfs e1=q1 r1/0 a1/0 c0 hcs || start>275
+state || 212 || ! || t=10 on wait@20 e0=f2 r2/0 a1/1 c0 hfs e1=q1@20 r1/0 a1/0 c0 hcs || tick>275,attach>276
+state || 213 || ! || t=10 att ready e0=f2 r2/0 a1/1 c0 hfs e1=s? r2/0 a1/0 c0 hcs || accept1>271
+state || 214 || ! || t=10 on empty e0=d r3/1 a1/0 c0 hcs e1=d r1/1 a1/0 c0 hcs || attach>277
+state || 215 || ! || t=10 on wait@20 e0=d r3/1 a1/0 c0 hcs e1=q1@20 r1/0 a1/0 c0 hcs || tick>278,attach>279
+state || 216 || ! || t=10 on empty e0=d r3/1 a1/0 c0 hcs e1=f1 r1/0 a1/0 c0 hcs || attach>280
+state || 217 || ! || t=10 on empty e0=f? r3/0 a1/0 c0 hcs e1=d r1/1 a1/0 c0 hcs || attach>281
+state || 218 || ! || t=10 on wait@20 e0=f? r3/0 a1/0 c0 hcs e1=q1@20 r1/0 a1/0 c0 hcs || tick>282,attach>283
+state || 219 || ! || t=10 att ready e0=- r3/1 a1/0 c1 hcs e1=s0 r1/0 a1/0 c0 hcs || accept1>277,fail1>279,reject1>280
+state || 220 || ! || t=10 att ready e0=f? r3/0 a1/1 c0 hcs e1=s0 r1/0 a1/0 c0 hcs || accept1>281,fail1>283
+state || 221 || ! || t=10 on empty e0=d r2/1 a1/0 c0 hcs e1=d r1/1 a1/0 c0 hcs || attach>284
+state || 222 || ! || t=10 on wait@20 e0=d r2/1 a1/0 c0 hcs e1=q1@20 r1/0 a1/0 c0 hcs || tick>285,attach>286
+state || 223 || ! || t=10 on empty e0=d r2/1 a1/0 c0 hcs e1=f1 r1/0 a1/0 c0 hcs || attach>287
+state || 224 || ! || t=10 on empty e0=f2 r2/0 a1/0 c0 hcs e1=d r1/1 a1/0 c0 hcs || attach>288
+state || 225 || ! || t=10 on empty e0=f2 r2/0 a1/0 c0 hcs e1=f1 r1/0 a1/0 c0 hcs || attach>289
+state || 226 || ! || t=10 on wait@20 e0=f2 r2/0 a1/0 c0 hcs e1=q1@20 r1/0 a1/0 c0 hcs || tick>290,attach>291
+state || 227 || ! || t=10 att ready e0=- r2/1 a1/0 c1 hcs e1=s0 r1/0 a1/0 c0 hcs || accept1>284,fail1>286,reject1>287
+state || 228 || ! || t=10 att ready e0=f2 r2/0 a1/1 c0 hcs e1=s0 r1/0 a1/0 c0 hcs || accept1>288,reject1>289
+state || 229 || ! || t=10 att ready e0=f2 r2/0 a1/1 c0 hcs e1=s0 r1/0 a1/0 c0 hcs || accept1>288,fail1>291
+state || 230 || ! || t=10 att ready e0=- r2/1 a1/0 c1 hss e1=s0 r1/0 a1/0 c0 hps || accept1>260,fail1>292,reject1>266
+state || 231 || ! || t=10 att ready e0=f2 r2/0 a1/1 c0 hfs e1=s0 r1/0 a1/0 c0 hps || accept1>269,reject1>270
+state || 232 || ! || t=10 att ready e0=f2 r2/0 a1/1 c0 hfs e1=s0 r1/0 a1/0 c0 hps || accept1>269,fail1>293
+state || 233 || ! || t=10 att ready e0=- r3/1 a1/0 c1 hcs e1=s0 r1/0 a1/0 c0 hps || accept1>294,fail1>295,reject1>296
+state || 234 || ! || t=10 att ready e0=f? r3/0 a1/1 c0 hcs e1=s0 r1/0 a1/0 c0 hps || accept1>297,fail1>298
+state || 235 || ! || t=10 att ready e0=- r2/1 a1/0 c1 hcs e1=s0 r1/0 a1/0 c0 hps || accept1>299,fail1>300,reject1>301
+state || 236 || ! || t=10 att ready e0=f2 r2/0 a1/1 c0 hcs e1=s0 r1/0 a1/0 c0 hps || accept1>302,reject1>303
+state || 237 || ! || t=10 att ready e0=f2 r2/0 a1/1 c0 hcs e1=s0 r1/0 a1/0 c0 hps || accept1>302,fail1>304
+state || 238 || ! || t=10 on empty e0=f1 r1/0 a1/1 c0 hfs e1=- r2/1 a1/0 c1 hss || attach>305
+state || 239 || ! || t=10 on empty e0=f1 r1/0 a1/1 c0 hfs e1=f2 r2/0 a1/1 c0 hfs || attach>306
+state || 240 || ! || t=10 on empty e0=f1 r1/0 a1/1 c0 hfs e1=d r3/1 a1/0 c0 hcs || attach>307
+state || 241 || ! || t=10 att ready e0=f1 r1/0 a1/1 c0 hfs e1=s? r3/0 a1/0 c0 hcs || accept1>307
+state || 242 || ! || t=10 on empty e0=f1 r1/0 a1/1 c0 hfs e1=d r2/1 a1/0 c0 hcs || attach>308
+state || 243 || ! || t=10 on empty e0=f1 r1/0 a1/1 c0 hfs e1=f2 r2/0 a1/0 c0 hcs || attach>309
+state || 244 || ! || t=10 att ready e0=f1 r1/0 a1/1 c0 hfs e1=s1 r2/0 a1/0 c0 hcs || accept1>308,fail1>309
+state || 245 || ! || t=10 att ready e0=f1 r1/0 a1/1 c0 hfs e1=s1 r2/0 a1/0 c0 hps || accept1>305,fail1>306
+state || 246 || ! || t=10 on empty e0=d r2/1 a1/0 c0 hcs e1=d r2/1 a1/0 c0 hcs || attach>310
+state || 247 || ! || t=10 on empty e0=d r2/1 a1/0 c0 hcs e1=f2 r2/0 a1/0 c0 hcs || attach>311
+state || 248 || ! || t=10 att ready e0=- r2/1 a1/0 c1 hcs e1=s1 r2/0 a1/0 c0 hcs || accept1>310,fail1>311,reject1>311
+state || 249 || ! || t=10 on empty e0=f? r2/0 a1/0 c0 hcs e1=d r2/1 a1/0 c0 hcs || attach>312
+state || 250 || ! || t=10 on empty e0=f? r2/0 a1/0 c0 hcs e1=f2 r2/0 a1/0 c0 hcs || attach>313
+state || 251 || ! || t=10 att ready e0=f? r2/0 a1/1 c0 hcs e1=s1 r2/0 a1/0 c0 hcs || accept1>312,fail1>313
+state || 252 || ! || t=10 att ready e0=- r2/1 a1/0 c1 hcs e1=s1 r2/0 a1/0 c0 hps || accept1>314,fail1>315,reject1>315
+state || 253 || ! || t=10 att ready e0=f? r2/0 a1/1 c0 hcs e1=s1 r2/0 a1/0 c0 hps || accept1>316,fail1>317
+state || 254 || ! || t=10 att empty e0=- r1/1 a1/0 c1 hss e1=- r2/1 a1/0 c1 hss || -
+state || 255 || ! || t=10 att empty e0=- r1/1 a1/0 c1 hss e1=f2 r2/0 a1/1 c0 hfs || -
+state || 256 || ! || t=10 att empty e0=- r1/1 a1/0 c1 hss e1=- r3/1 a1/0 c1 hcs || -
+state || 257 || ! || t=10 att empty e0=- r1/1 a1/0 c1 hss e1=f? r3/0 a1/1 c0 hcs || -
+state || 258 || ! || t=10 att empty e0=- r1/1 a1/0 c1 hss e1=- r2/1 a1/0 c1 hcs || -
+state || 259 || ! || t=10 att empty e0=- r1/1 a1/0 c1 hss e1=f2 r2/0 a1/1 c0 hcs || -
+state || 260 || ! || t=10 att empty e0=- r2/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss || -
+state || 261 || ! || t=20 off empty e0=- r2/1 a1/0 c1 hss e1=- r2/1 a1/0 c1 hss || start>318
+state || 262 || ! || t=20 off empty e0=- r2/1 a1/0 c1 hss e1=f2 r2/0 a1/1 c0 hfs || start>319
+state || 263 || ! || t=20 on ready e0=- r2/1 a1/0 c1 hss e1=s? r3/0 a1/0 c0 hcs || accept1>320,reject1>321,attach>322
+state || 264 || ! || t=20 on ready e0=- r2/1 a1/0 c1 hss e1=s1 r2/0 a1/0 c0 hcs || accept1>323,reject1>324,attach>325
+state || 265 || ! || t=10 att wait@20 e0=- r2/1 a1/0 c1 hss e1=q1@20 r1/0 a1/0 c0 hcs || tick>325
+state || 266 || ! || t=10 att empty e0=- r2/1 a1/0 c1 hss e1=f1 r1/0 a1/1 c0 hfs || -
+state || 267 || ! || t=10 att empty e0=- r2/1 a1/0 c1 hss e1=- r2/1 a1/0 c1 hcs || -
+state || 268 || ! || t=10 att empty e0=- r2/1 a1/0 c1 hss e1=f? r2/0 a1/1 c0 hcs || -
+state || 269 || ! || t=10 att empty e0=f2 r2/0 a1/1 c0 hfs e1=- r1/1 a1/0 c1 hss || -
+state || 270 || ! || t=10 att empty e0=f2 r2/0 a1/1 c0 hfs e1=f1 r1/0 a1/1 c0 hfs || -
+state || 271 || ! || t=10 att empty e0=f2 r2/0 a1/1 c0 hfs e1=- r2/1 a1/0 c1 hcs || -
+state || 272 || ! || t=10 att empty e0=f2 r2/0 a1/1 c0 hfs e1=f? r2/0 a1/1 c0 hcs || -
+state || 273 || ! || t=20 off empty e0=f2 r2/0 a1/1 c0 hfs e1=- r2/1 a1/0 c1 hss || start>326
+state || 274 || ! || t=20 on ready e0=f2 r2/0 a1/1 c0 hfs e1=s? r3/0 a1/0 c0 hcs || accept1>327,attach>328
+state || 275 || ! || t=20 on ready e0=f2 r2/0 a1/1 c0 hfs e1=s1 r2/0 a1/0 c0 hcs || accept1>329,attach>330
+state || 276 || ! || t=10 att wait@20 e0=f2 r2/0 a1/1 c0 hfs e1=q1@20 r1/0 a1/0 c0 hcs || tick>330
+state || 277 || ! || t=10 att empty e0=- r3/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hcs || -
+state || 278 || ! || t=20 on ready e0=d r3/1 a1/0 c0 hcs e1=s1 r2/0 a1/0 c0 hcs || accept1>331,reject1>332
+state || 279 || ! || t=10 att wait@20 e0=- r3/1 a1/0 c1 hcs e1=q1@20 r1/0 a1/0 c0 hcs || tick>333
+state || 280 || ! || t=10 att empty e0=- r3/1 a1/0 c1 hcs e1=f1 r1/0 a1/1 c0 hcs || -
+state || 281 || ! || t=10 att empty e0=f? r3/0 a1/1 c0 hcs e1=- r1/1 a1/0 c1 hcs || -
+state || 282 || ! || t=20 on ready e0=f? r3/0 a1/0 c0 hcs e1=s1 r2/0 a1/0 c0 hcs || accept1>334
+state || 283 || ! || t=10 att wait@20 e0=f? r3/0 a1/1 c0 hcs e1=q1@20 r1/0 a1/0 c0 hcs || tick>335
+state || 284 || ! || t=10 att empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hcs || -
+state || 285 || ! || t=20 on ready e0=d r2/1 a1/0 c0 hcs e1=s1 r2/0 a1/0 c0 hcs || accept1>336,reject1>337
+state || 286 || ! || t=10 att wait@20 e0=- r2/1 a1/0 c1 hcs e1=q1@20 r1/0 a1/0 c0 hcs || tick>338
+state || 287 || ! || t=10 att empty e0=- r2/1 a1/0 c1 hcs e1=f1 r1/0 a1/1 c0 hcs || -
+state || 288 || ! || t=10 att empty e0=f2 r2/0 a1/1 c0 hcs e1=- r1/1 a1/0 c1 hcs || -
+state || 289 || ! || t=10 att empty e0=f2 r2/0 a1/1 c0 hcs e1=f1 r1/0 a1/1 c0 hcs || -
+state || 290 || ! || t=20 on ready e0=f2 r2/0 a1/0 c0 hcs e1=s1 r2/0 a1/0 c0 hcs || accept1>339
+state || 291 || ! || t=10 att wait@20 e0=f2 r2/0 a1/1 c0 hcs e1=q1@20 r1/0 a1/0 c0 hcs || tick>340
+state || 292 || ! || t=10 att wait@20 e0=- r2/1 a1/0 c1 hss e1=q1@20 r1/0 a1/0 c0 hps || tick>341
+state || 293 || ! || t=10 att wait@20 e0=f2 r2/0 a1/1 c0 hfs e1=q1@20 r1/0 a1/0 c0 hps || tick>342
+state || 294 || ! || t=10 att empty e0=- r3/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hss || -
+state || 295 || ! || t=10 att wait@20 e0=- r3/1 a1/0 c1 hcs e1=q1@20 r1/0 a1/0 c0 hps || tick>343
+state || 296 || ! || t=10 att empty e0=- r3/1 a1/0 c1 hcs e1=f1 r1/0 a1/1 c0 hfs || -
+state || 297 || ! || t=10 att empty e0=f? r3/0 a1/1 c0 hcs e1=- r1/1 a1/0 c1 hss || -
+state || 298 || ! || t=10 att wait@20 e0=f? r3/0 a1/1 c0 hcs e1=q1@20 r1/0 a1/0 c0 hps || tick>344
+state || 299 || ! || t=10 att empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hss || -
+state || 300 || ! || t=10 att wait@20 e0=- r2/1 a1/0 c1 hcs e1=q1@20 r1/0 a1/0 c0 hps || tick>345
+state || 301 || ! || t=10 att empty e0=- r2/1 a1/0 c1 hcs e1=f1 r1/0 a1/1 c0 hfs || -
+state || 302 || ! || t=10 att empty e0=f2 r2/0 a1/1 c0 hcs e1=- r1/1 a1/0 c1 hss || -
+state || 303 || ! || t=10 att empty e0=f2 r2/0 a1/1 c0 hcs e1=f1 r1/0 a1/1 c0 hfs || -
+state || 304 || ! || t=10 att wait@20 e0=f2 r2/0 a1/1 c0 hcs e1=q1@20 r1/0 a1/0 c0 hps || tick>346
+state || 305 || ! || t=10 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r2/1 a1/0 c1 hss || -
+state || 306 || ! || t=10 att empty e0=f1 r1/0 a1/1 c0 hfs e1=f2 r2/0 a1/1 c0 hfs || -
+state || 307 || ! || t=10 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r3/1 a1/0 c1 hcs || -
+state || 308 || ! || t=10 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r2/1 a1/0 c1 hcs || -
+state || 309 || ! || t=10 att empty e0=f1 r1/0 a1/1 c0 hfs e1=f2 r2/0 a1/1 c0 hcs || -
+state || 310 || ! || t=10 att empty e0=- r2/1 a1/0 c1 hcs e1=- r2/1 a1/0 c1 hcs || -
+state || 311 || ! || t=10 att empty e0=- r2/1 a1/0 c1 hcs e1=f2 r2/0 a1/1 c0 hcs || -
+state || 312 || ! || t=10 att empty e0=f? r2/0 a1/1 c0 hcs e1=- r2/1 a1/0 c1 hcs || -
+state || 313 || ! || t=10 att empty e0=f? r2/0 a1/1 c0 hcs e1=f2 r2/0 a1/1 c0 hcs || -
+state || 314 || ! || t=10 att empty e0=- r2/1 a1/0 c1 hcs e1=- r2/1 a1/0 c1 hss || -
+state || 315 || ! || t=10 att empty e0=- r2/1 a1/0 c1 hcs e1=f2 r2/0 a1/1 c0 hfs || -
+state || 316 || ! || t=10 att empty e0=f? r2/0 a1/1 c0 hcs e1=- r2/1 a1/0 c1 hss || -
+state || 317 || ! || t=10 att empty e0=f? r2/0 a1/1 c0 hcs e1=f2 r2/0 a1/1 c0 hfs || -
+state || 318 || ! || t=20 on empty e0=- r2/1 a1/0 c1 hss e1=- r2/1 a1/0 c1 hss || attach>347
+state || 319 || ! || t=20 on empty e0=- r2/1 a1/0 c1 hss e1=f2 r2/0 a1/1 c0 hfs || attach>348
+state || 320 || ! || t=20 on empty e0=- r2/1 a1/0 c1 hss e1=d r3/1 a1/0 c0 hcs || attach>349
+state || 321 || ! || t=20 on empty e0=- r2/1 a1/0 c1 hss e1=f? r3/0 a1/0 c0 hcs || attach>350
+state || 322 || ! || t=20 att ready e0=- r2/1 a1/0 c1 hss e1=s? r3/0 a1/0 c0 hcs || accept1>349,reject1>350
+state || 323 || ! || t=20 on empty e0=- r2/1 a1/0 c1 hss e1=d r2/1 a1/0 c0 hcs || attach>351
+state || 324 || ! || t=20 on empty e0=- r2/1 a1/0 c1 hss e1=f2 r2/0 a1/0 c0 hcs || attach>352
+state || 325 || ! || t=20 att ready e0=- r2/1 a1/0 c1 hss e1=s1 r2/0 a1/0 c0 hcs || accept1>351,reject1>352
+state || 326 || ! || t=20 on empty e0=f2 r2/0 a1/1 c0 hfs e1=- r2/1 a1/0 c1 hss || attach>353
+state || 327 || ! || t=20 on empty e0=f2 r2/0 a1/1 c0 hfs e1=d r3/1 a1/0 c0 hcs || attach>354
+state || 328 || ! || t=20 att ready e0=f2 r2/0 a1/1 c0 hfs e1=s? r3/0 a1/0 c0 hcs || accept1>354
+state || 329 || ! || t=20 on empty e0=f2 r2/0 a1/1 c0 hfs e1=d r2/1 a1/0 c0 hcs || attach>355
+state || 330 || ! || t=20 att ready e0=f2 r2/0 a1/1 c0 hfs e1=s1 r2/0 a1/0 c0 hcs || accept1>355
+state || 331 || ! || t=20 on empty e0=d r3/1 a1/0 c0 hcs e1=d r2/1 a1/0 c0 hcs || attach>356
+state || 332 || ! || t=20 on empty e0=d r3/1 a1/0 c0 hcs e1=f2 r2/0 a1/0 c0 hcs || attach>357
+state || 333 || ! || t=20 att ready e0=- r3/1 a1/0 c1 hcs e1=s1 r2/0 a1/0 c0 hcs || accept1>356,reject1>357
+state || 334 || ! || t=20 on empty e0=f? r3/0 a1/0 c0 hcs e1=d r2/1 a1/0 c0 hcs || attach>358
+state || 335 || ! || t=20 att ready e0=f? r3/0 a1/1 c0 hcs e1=s1 r2/0 a1/0 c0 hcs || accept1>358
+state || 336 || ! || t=20 on empty e0=d r2/1 a1/0 c0 hcs e1=d r2/1 a1/0 c0 hcs || attach>359
+state || 337 || ! || t=20 on empty e0=d r2/1 a1/0 c0 hcs e1=f2 r2/0 a1/0 c0 hcs || attach>360
+state || 338 || ! || t=20 att ready e0=- r2/1 a1/0 c1 hcs e1=s1 r2/0 a1/0 c0 hcs || accept1>359,reject1>360
+state || 339 || ! || t=20 on empty e0=f2 r2/0 a1/0 c0 hcs e1=d r2/1 a1/0 c0 hcs || attach>361
+state || 340 || ! || t=20 att ready e0=f2 r2/0 a1/1 c0 hcs e1=s1 r2/0 a1/0 c0 hcs || accept1>361
+state || 341 || ! || t=20 att ready e0=- r2/1 a1/0 c1 hss e1=s1 r2/0 a1/0 c0 hps || accept1>347,reject1>348
+state || 342 || ! || t=20 att ready e0=f2 r2/0 a1/1 c0 hfs e1=s1 r2/0 a1/0 c0 hps || accept1>353
+state || 343 || ! || t=20 att ready e0=- r3/1 a1/0 c1 hcs e1=s1 r2/0 a1/0 c0 hps || accept1>362,reject1>363
+state || 344 || ! || t=20 att ready e0=f? r3/0 a1/1 c0 hcs e1=s1 r2/0 a1/0 c0 hps || accept1>364
+state || 345 || ! || t=20 att ready e0=- r2/1 a1/0 c1 hcs e1=s1 r2/0 a1/0 c0 hps || accept1>365,reject1>366
+state || 346 || ! || t=20 att ready e0=f2 r2/0 a1/1 c0 hcs e1=s1 r2/0 a1/0 c0 hps || accept1>367
+state || 347 || ! || t=20 att empty e0=- r2/1 a1/0 c1 hss e1=- r2/1 a1/0 c1 hss || -
+state || 348 || ! || t=20 att empty e0=- r2/1 a1/0 c1 hss e1=f2 r2/0 a1/1 c0 hfs || -
+state || 349 || ! || t=20 att empty e0=- r2/1 a1/0 c1 hss e1=- r3/1 a1/0 c1 hcs || -
+state || 350 || ! || t=20 att empty e0=- r2/1 a1/0 c1 hss e1=f? r3/0 a1/1 c0 hcs || -
+state || 351 || ! || t=20 att empty e0=- r2/1 a1/0 c1 hss e1=- r2/1 a1/0 c1 hcs || -
+state || 352 || ! || t=20 att empty e0=- r2/1 a1/0 c1 hss e1=f2 r2/0 a1/1 c0 hcs || -
+state || 353 || ! || t=20 att empty e0=f2 r2/0 a1/1 c0 hfs e1=- r2/1 a1/0 c1 hss || -
+state || 354 || ! || t=20 att empty e0=f2 r2/0 a1/1 c0 hfs e1=- r3/1 a1/0 c1 hcs || -
+state || 355 || ! || t=20 att empty e0=f2 r2/0 a1/1 c0 hfs e1=- r2/1 a1/0 c1 hcs || -
+state || 356 || ! || t=20 att empty e0=- r3/1 a1/0 c1 hcs e1=- r2/1 a1/0 c1 hcs || -
+state || 357 || ! || t=20 att empty e0=- r3/1 a1/0 c1 hcs e1=f2 r2/0 a1/1 c0 hcs || -
+state || 358 || ! || t=20 att empty e0=f? r3/0 a1/1 c0 hcs e1=- r2/1 a1/0 c1 hcs || -
+state || 359 || ! || t=20 att empty e0=- r2/1 a1/0 c1 hcs e1=- r2/1 a1/0 c1 hcs || -
+state || 360 || ! || t=20 att empty e0=- r2/1 a1/0 c1 hcs e1=f2 r2/0 a1/1 c0 hcs || -
+state || 361 || ! || t=20 att empty e0=f2 r2/0 a1/1 c0 hcs e1=- r2/1 a1/0 c1 hcs || -
+state || 362 || ! || t=20 att empty e0=- r3/1 a1/0 c1 hcs e1=- r2/1 a1/0 c1 hss || -
+state || 363 || ! || t=20 att empty e0=- r3/1 a1/0 c1 hcs e1=f2 r2/0 a1/1 c0 hfs || -
+state || 364 || ! || t=20 att empty e0=f? r3/0 a1/1 c0 hcs e1=- r2/1 a1/0 c1 hss || -
+state || 365 || ! || t=20 att empty e0=- r2/1 a1/0 c1 hcs e1=- r2/1 a1/0 c1 hss || -
+state || 366 || ! || t=20 att empty e0=- r2/1 a1/0 c1 hcs e1=f2 r2/0 a1/1 c0 hfs || -
+state || 367 || ! || t=20 att empty e0=f2 r2/0 a1/1 c0 hcs e1=- r2/1 a1/0 c1 hss || -
+world || two entries with retries and a discard on a later owner || entries=2 maxAttempts=3 delay=10 tick=10 fails=0 rejects=2 lostInserts=0 lostApplies=0 lostWaits=0 lostCommits=0 stops=1 retries=2 discards=1 reattaches=0
+state || 0 || ! || t=0 att empty e0=- r0/0 a0/0 c0 h e1=- r0/0 a0/0 c0 h || enqueue0>1,stop>2
+state || 1 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=- r0/0 a0/0 c0 h || accept0>3,reject0>4,enqueue1>5,stop>6
+state || 2 || ! || t=0 off empty e0=- r0/0 a0/0 c0 h e1=- r0/0 a0/0 c0 h || start>7
+state || 3 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a0/0 c0 h || enqueue1>8,stop>9
+state || 4 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r0/0 a0/0 c0 h || retry0>10,discard0>11,enqueue1>12,stop>13
+state || 5 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=q0 r0/0 a1/0 c0 hps || accept0>8,reject0>12,discard1>14,stop>15
+state || 6 || ! || t=0 off empty e0=? r1/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || start>16
+state || 7 || ! || t=0 on empty e0=- r0/0 a0/0 c0 h e1=- r0/0 a0/0 c0 h || attach>17
+state || 8 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s0 r1/0 a1/0 c0 hps || accept1>18,reject1>19,stop>20
+state || 9 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a0/0 c0 h || start>21
+state || 10 || ! || t=0 att ready e0=s0 r2/0 a2/1 c0 hfsp e1=- r0/0 a0/0 c0 h || accept0>22,reject0>23,enqueue1>24,stop>25
+state || 11 || ! || t=0 att empty e0=- r1/0 a1/1 c0 hfss e1=- r0/0 a0/0 c0 h || enqueue1>26,stop>27
+state || 12 || ! || t=0 att ready e0=f1 r1/0 a1/1 c0 hfs e1=s0 r1/0 a1/0 c0 hps || retry0>28,discard0>26,accept1>29,reject1>30,stop>31
+state || 13 || ! || t=0 off empty e0=f1 r1/0 a1/1 c0 hfs e1=- r0/0 a0/0 c0 h || start>32
+state || 14 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=- r0/0 a1/1 c0 hcss || accept0>33,reject0>34,stop>35
+state || 15 || ! || t=0 off empty e0=? r1/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || start>36
+state || 16 || ! || t=0 on ready e0=s? r2/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || accept0>37,reject0>38,attach>39
+state || 17 || ! || t=0 att empty e0=- r0/0 a0/0 c0 h e1=- r0/0 a0/0 c0 h || enqueue0>40
+state || 18 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss || stop>41
+state || 19 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=f1 r1/0 a1/1 c0 hfs || retry1>42,discard1>43,stop>44
+state || 20 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=? r1/0 a1/0 c0 hcs || start>45
+state || 21 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a0/0 c0 h || attach>46
+state || 22 || ! || t=0 att empty e0=- r2/1 a2/1 c1 hfss e1=- r0/0 a0/0 c0 h || enqueue1>47,stop>48
+state || 23 || ! || t=0 att empty e0=f1 r2/0 a2/2 c0 hfsf e1=- r0/0 a0/0 c0 h || retry0>49,discard0>50,enqueue1>51,stop>52
+state || 24 || ! || t=0 att ready e0=s0 r2/0 a2/1 c0 hfsp e1=q0 r0/0 a1/0 c0 hps || accept0>47,reject0>51,discard1>53,stop>54
+state || 25 || ! || t=0 off empty e0=? r2/0 a2/1 c0 hfsc e1=- r0/0 a0/0 c0 h || start>55
+state || 26 || ! || t=0 att ready e0=- r1/0 a1/1 c0 hfss e1=s0 r1/0 a1/0 c0 hps || accept1>56,reject1>57,stop>58
+state || 27 || ! || t=0 off empty e0=- r1/0 a1/1 c0 hfss e1=- r0/0 a0/0 c0 h || start>59
+state || 28 || ! || t=0 att ready e0=q0 r1/0 a2/1 c0 hfsp e1=s0 r1/0 a1/0 c0 hps || discard0>60,accept1>61,reject1>62,stop>63
+state || 29 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r1/1 a1/0 c1 hss || retry0>61,discard0>56,stop>64
+state || 30 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=f1 r1/0 a1/1 c0 hfs || retry0>62,discard0>57,retry1>65,discard1>66,stop>67
+state || 31 || ! || t=0 off empty e0=f1 r1/0 a1/1 c0 hfs e1=? r1/0 a1/0 c0 hcs || start>68
+state || 32 || ! || t=0 on empty e0=f1 r1/0 a1/1 c0 hfs e1=- r0/0 a0/0 c0 h || attach>69
+state || 33 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a1/1 c0 hcss || stop>70
+state || 34 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r0/0 a1/1 c0 hcss || retry0>53,stop>71
+state || 35 || ! || t=0 off empty e0=? r1/0 a1/0 c0 hcs e1=- r0/0 a1/1 c0 hcss || start>72
+state || 36 || ! || t=0 on ready e0=s? r2/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || accept0>73,reject0>74,attach>75
+state || 37 || ! || t=0 on empty e0=d r2/1 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || attach>76
+state || 38 || ! || t=0 on empty e0=f? r2/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || attach>77
+state || 39 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || accept0>76,reject0>77,enqueue1>78
+state || 40 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=- r0/0 a0/0 c0 h || accept0>46,reject0>69,enqueue1>79
+state || 41 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss || start>80
+state || 42 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s0 r2/0 a2/1 c0 hfsp || accept1>81,reject1>82,stop>83
+state || 43 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r1/0 a1/1 c0 hfss || stop>84
+state || 44 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=f1 r1/0 a1/1 c0 hfs || start>85
+state || 45 || ! || t=0 on ready e0=- r1/1 a1/0 c1 hss e1=s? r2/0 a1/0 c0 hcs || accept1>86,reject1>87,attach>88
+state || 46 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a0/0 c0 h || enqueue1>89
+state || 47 || ! || t=0 att ready e0=- r2/1 a2/1 c1 hfss e1=s0 r1/0 a1/0 c0 hps || accept1>90,reject1>91,stop>92
+state || 48 || ! || t=0 off empty e0=- r2/1 a2/1 c1 hfss e1=- r0/0 a0/0 c0 h || start>93
+state || 49 || ! || t=0 att ready e0=s0 r3/0 a3/2 c0 hfsfp e1=- r0/0 a0/0 c0 h || accept0>94,enqueue1>95,stop>96
+state || 50 || ! || t=0 att empty e0=- r2/0 a2/2 c0 hfsfs e1=- r0/0 a0/0 c0 h || enqueue1>97,stop>98
+state || 51 || ! || t=0 att ready e0=f1 r2/0 a2/2 c0 hfsf e1=s0 r1/0 a1/0 c0 hps || retry0>99,discard0>97,accept1>100,stop>101
+state || 52 || ! || t=0 off empty e0=f1 r2/0 a2/2 c0 hfsf e1=- r0/0 a0/0 c0 h || start>102
+state || 53 || ! || t=0 att ready e0=s0 r2/0 a2/1 c0 hfsp e1=- r0/0 a1/1 c0 hcss || accept0>103,reject0>104,stop>105
+state || 54 || ! || t=0 off empty e0=? r2/0 a2/1 c0 hfsc e1=q0 r0/0 a1/0 c0 hcs || start>106
+state || 55 || ! || t=0 on ready e0=s? r3/0 a2/1 c0 hfsc e1=- r0/0 a0/0 c0 h || accept0>107,reject0>108,attach>109
+state || 56 || ! || t=0 att empty e0=- r1/0 a1/1 c0 hfss e1=- r1/1 a1/0 c1 hss || stop>110
+state || 57 || ! || t=0 att empty e0=- r1/0 a1/1 c0 hfss e1=f1 r1/0 a1/1 c0 hfs || retry1>111,stop>112
+state || 58 || ! || t=0 off empty e0=- r1/0 a1/1 c0 hfss e1=? r1/0 a1/0 c0 hcs || start>113
+state || 59 || ! || t=0 on empty e0=- r1/0 a1/1 c0 hfss e1=- r0/0 a0/0 c0 h || attach>114
+state || 60 || ! || t=0 att ready e0=- r1/0 a2/2 c0 hfscs e1=s0 r1/0 a1/0 c0 hps || accept1>115,reject1>116,stop>117
+state || 61 || ! || t=0 att ready e0=s0 r2/0 a2/1 c0 hfsp e1=- r1/1 a1/0 c1 hss || accept0>90,reject0>100,stop>118
+state || 62 || ! || t=0 att ready e0=s0 r2/0 a2/1 c0 hfsp e1=f1 r1/0 a1/1 c0 hfs || accept0>91,retry1>119,discard1>120,stop>121
+state || 63 || ! || t=0 off empty e0=q0 r1/0 a2/1 c0 hfsc e1=? r1/0 a1/0 c0 hcs || start>122
+state || 64 || ! || t=0 off empty e0=f1 r1/0 a1/1 c0 hfs e1=- r1/1 a1/0 c1 hss || start>123
+state || 65 || ! || t=0 att ready e0=f1 r1/0 a1/1 c0 hfs e1=s0 r2/0 a2/1 c0 hfsp || retry0>124,discard0>111,accept1>125,stop>126
+state || 66 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r1/0 a1/1 c0 hfss || retry0>120,stop>127
+state || 67 || ! || t=0 off empty e0=f1 r1/0 a1/1 c0 hfs e1=f1 r1/0 a1/1 c0 hfs || start>128
+state || 68 || ! || t=0 on ready e0=f1 r1/0 a1/1 c0 hfs e1=s? r2/0 a1/0 c0 hcs || accept1>129,reject1>130,attach>131
+state || 69 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r0/0 a0/0 c0 h || retry0>132,discard0>114,enqueue1>133
+state || 70 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a1/1 c0 hcss || start>134
+state || 71 || ! || t=0 off empty e0=f1 r1/0 a1/1 c0 hfs e1=- r0/0 a1/1 c0 hcss || start>135
+state || 72 || ! || t=0 on ready e0=s? r2/0 a1/0 c0 hcs e1=- r0/0 a1/1 c0 hcss || accept0>136,reject0>137,attach>138
+state || 73 || ! || t=0 on ready e0=d r2/1 a1/0 c0 hcs e1=s0 r1/0 a1/0 c0 hcs || accept1>139,reject1>140
+state || 74 || ! || t=0 on ready e0=f? r2/0 a1/0 c0 hcs e1=s0 r1/0 a1/0 c0 hcs || accept1>141,reject1>142
+state || 75 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || accept0>143,reject0>144,discard1>138
+state || 76 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r0/0 a0/0 c0 h || enqueue1>145
+state || 77 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcs e1=- r0/0 a0/0 c0 h || retry0>146,discard0>147,enqueue1>148
+state || 78 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hps || accept0>145,reject0>148,discard1>138
+state || 79 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=q0 r0/0 a1/0 c0 hps || accept0>89,reject0>133,discard1>149
+state || 80 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss || attach>150
+state || 81 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r2/1 a2/1 c1 hfss || stop>151
+state || 82 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=f1 r2/0 a2/2 c0 hfsf || retry1>152,discard1>153,stop>154
+state || 83 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=? r2/0 a2/1 c0 hfsc || start>155
+state || 84 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=- r1/0 a1/1 c0 hfss || start>156
+state || 85 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=f1 r1/0 a1/1 c0 hfs || attach>157
+state || 86 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=d r2/1 a1/0 c0 hcs || attach>158
+state || 87 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=f? r2/0 a1/0 c0 hcs || attach>159
+state || 88 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s? r2/0 a1/0 c0 hcs || accept1>158,reject1>159
+state || 89 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s0 r1/0 a1/0 c0 hps || accept1>150,reject1>157
+state || 90 || ! || t=0 att empty e0=- r2/1 a2/1 c1 hfss e1=- r1/1 a1/0 c1 hss || stop>160
+state || 91 || ! || t=0 att empty e0=- r2/1 a2/1 c1 hfss e1=f1 r1/0 a1/1 c0 hfs || retry1>161,discard1>162,stop>163
+state || 92 || ! || t=0 off empty e0=- r2/1 a2/1 c1 hfss e1=? r1/0 a1/0 c0 hcs || start>164
+state || 93 || ! || t=0 on empty e0=- r2/1 a2/1 c1 hfss e1=- r0/0 a0/0 c0 h || attach>165
+state || 94 || ! || t=0 att empty e0=- r3/1 a3/2 c1 hfsfs e1=- r0/0 a0/0 c0 h || enqueue1>166,stop>167
+state || 95 || ! || t=0 att ready e0=s0 r3/0 a3/2 c0 hfsfp e1=q0 r0/0 a1/0 c0 hps || accept0>166,discard1>168,stop>169
+state || 96 || ! || t=0 off empty e0=? r3/0 a3/2 c0 hfsfc e1=- r0/0 a0/0 c0 h || start>170
+state || 97 || ! || t=0 att ready e0=- r2/0 a2/2 c0 hfsfs e1=s0 r1/0 a1/0 c0 hps || accept1>171,stop>172
+state || 98 || ! || t=0 off empty e0=- r2/0 a2/2 c0 hfsfs e1=- r0/0 a0/0 c0 h || start>173
+state || 99 || ! || t=0 att ready e0=q0 r2/0 a3/2 c0 hfsfp e1=s0 r1/0 a1/0 c0 hps || discard0>174,accept1>175,stop>176
+state || 100 || ! || t=0 att empty e0=f1 r2/0 a2/2 c0 hfsf e1=- r1/1 a1/0 c1 hss || retry0>175,discard0>171,stop>177
+state || 101 || ! || t=0 off empty e0=f1 r2/0 a2/2 c0 hfsf e1=? r1/0 a1/0 c0 hcs || start>178
+state || 102 || ! || t=0 on empty e0=f1 r2/0 a2/2 c0 hfsf e1=- r0/0 a0/0 c0 h || attach>179
+state || 103 || ! || t=0 att empty e0=- r2/1 a2/1 c1 hfss e1=- r0/0 a1/1 c0 hcss || stop>180
+state || 104 || ! || t=0 att empty e0=f1 r2/0 a2/2 c0 hfsf e1=- r0/0 a1/1 c0 hcss || retry0>168,stop>181
+state || 105 || ! || t=0 off empty e0=? r2/0 a2/1 c0 hfsc e1=- r0/0 a1/1 c0 hcss || start>182
+state || 106 || ! || t=0 on ready e0=s? r3/0 a2/1 c0 hfsc e1=q0 r0/0 a1/0 c0 hcs || accept0>183,reject0>184,attach>185
+state || 107 || ! || t=0 on empty e0=d r3/1 a2/1 c0 hfsc e1=- r0/0 a0/0 c0 h || attach>186
+state || 108 || ! || t=0 on empty e0=f? r3/0 a2/1 c0 hfsc e1=- r0/0 a0/0 c0 h || attach>187
+state || 109 || ! || t=0 att ready e0=s? r3/0 a2/1 c0 hfsc e1=- r0/0 a0/0 c0 h || accept0>186,reject0>187,enqueue1>188
+state || 110 || ! || t=0 off empty e0=- r1/0 a1/1 c0 hfss e1=- r1/1 a1/0 c1 hss || start>189
+state || 111 || ! || t=0 att ready e0=- r1/0 a1/1 c0 hfss e1=s0 r2/0 a2/1 c0 hfsp || accept1>190,stop>191
+state || 112 || ! || t=0 off empty e0=- r1/0 a1/1 c0 hfss e1=f1 r1/0 a1/1 c0 hfs || start>192
+state || 113 || ! || t=0 on ready e0=- r1/0 a1/1 c0 hfss e1=s? r2/0 a1/0 c0 hcs || accept1>193,reject1>194,attach>195
+state || 114 || ! || t=0 att empty e0=- r1/0 a1/1 c0 hfss e1=- r0/0 a0/0 c0 h || enqueue1>196
+state || 115 || ! || t=0 att empty e0=- r1/0 a2/2 c0 hfscs e1=- r1/1 a1/0 c1 hss || stop>197
+state || 116 || ! || t=0 att empty e0=- r1/0 a2/2 c0 hfscs e1=f1 r1/0 a1/1 c0 hfs || retry1>198,stop>199
+state || 117 || ! || t=0 off empty e0=- r1/0 a2/2 c0 hfscs e1=? r1/0 a1/0 c0 hcs || start>200
+state || 118 || ! || t=0 off empty e0=? r2/0 a2/1 c0 hfsc e1=- r1/1 a1/0 c1 hss || start>201
+state || 119 || ! || t=0 att ready e0=s0 r2/0 a2/1 c0 hfsp e1=q0 r1/0 a2/1 c0 hfsp || accept0>161,discard1>202,stop>203
+state || 120 || ! || t=0 att ready e0=s0 r2/0 a2/1 c0 hfsp e1=- r1/0 a1/1 c0 hfss || accept0>162,stop>204
+state || 121 || ! || t=0 off empty e0=? r2/0 a2/1 c0 hfsc e1=f1 r1/0 a1/1 c0 hfs || start>205
+state || 122 || ! || t=0 on ready e0=s0 r2/0 a2/1 c0 hfsc e1=? r1/0 a1/0 c0 hcs || accept0>206,reject0>207,attach>208
+state || 123 || ! || t=0 on empty e0=f1 r1/0 a1/1 c0 hfs e1=- r1/1 a1/0 c1 hss || attach>209
+state || 124 || ! || t=0 att ready e0=q0 r1/0 a2/1 c0 hfsp e1=s0 r2/0 a2/1 c0 hfsp || discard0>198,accept1>210,stop>211
+state || 125 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r2/1 a2/1 c1 hfss || retry0>210,discard0>190,stop>212
+state || 126 || ! || t=0 off empty e0=f1 r1/0 a1/1 c0 hfs e1=? r2/0 a2/1 c0 hfsc || start>213
+state || 127 || ! || t=0 off empty e0=f1 r1/0 a1/1 c0 hfs e1=- r1/0 a1/1 c0 hfss || start>214
+state || 128 || ! || t=0 on empty e0=f1 r1/0 a1/1 c0 hfs e1=f1 r1/0 a1/1 c0 hfs || attach>215
+state || 129 || ! || t=0 on empty e0=f1 r1/0 a1/1 c0 hfs e1=d r2/1 a1/0 c0 hcs || attach>216
+state || 130 || ! || t=0 on empty e0=f1 r1/0 a1/1 c0 hfs e1=f? r2/0 a1/0 c0 hcs || attach>217
+state || 131 || ! || t=0 att ready e0=f1 r1/0 a1/1 c0 hfs e1=s? r2/0 a1/0 c0 hcs || retry0>218,discard0>195,accept1>216,reject1>217
+state || 132 || ! || t=0 att ready e0=s0 r2/0 a2/1 c0 hfsp e1=- r0/0 a0/0 c0 h || accept0>165,reject0>179,enqueue1>219
+state || 133 || ! || t=0 att ready e0=f1 r1/0 a1/1 c0 hfs e1=s0 r1/0 a1/0 c0 hps || retry0>220,discard0>196,accept1>209,reject1>215
+state || 134 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a1/1 c0 hcss || attach>221
+state || 135 || ! || t=0 on empty e0=f1 r1/0 a1/1 c0 hfs e1=- r0/0 a1/1 c0 hcss || attach>222
+state || 136 || ! || t=0 on empty e0=d r2/1 a1/0 c0 hcs e1=- r0/0 a1/1 c0 hcss || attach>223
+state || 137 || ! || t=0 on empty e0=f? r2/0 a1/0 c0 hcs e1=- r0/0 a1/1 c0 hcss || attach>224
+state || 138 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcs e1=- r0/0 a1/1 c0 hcss || accept0>223,reject0>224
+state || 139 || ! || t=0 on empty e0=d r2/1 a1/0 c0 hcs e1=d r1/1 a1/0 c0 hcs || attach>225
+state || 140 || ! || t=0 on empty e0=d r2/1 a1/0 c0 hcs e1=f1 r1/0 a1/0 c0 hcs || attach>226
+state || 141 || ! || t=0 on empty e0=f? r2/0 a1/0 c0 hcs e1=d r1/1 a1/0 c0 hcs || attach>227
+state || 142 || ! || t=0 on empty e0=f? r2/0 a1/0 c0 hcs e1=f1 r1/0 a1/0 c0 hcs || attach>228
+state || 143 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcs e1=s0 r1/0 a1/0 c0 hcs || accept1>225,reject1>226
+state || 144 || ! || t=0 att ready e0=f? r2/0 a1/1 c0 hcs e1=s0 r1/0 a1/0 c0 hcs || retry0>229,discard0>230,accept1>227,reject1>228
+state || 145 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcs e1=s0 r1/0 a1/0 c0 hps || accept1>231,reject1>232
+state || 146 || ! || t=0 att ready e0=s0 r3/0 a2/1 c0 hcsp e1=- r0/0 a0/0 c0 h || accept0>233,reject0>234,enqueue1>235
+state || 147 || ! || t=0 att empty e0=- r2/0 a1/1 c0 hcss e1=- r0/0 a0/0 c0 h || enqueue1>236
+state || 148 || ! || t=0 att ready e0=f? r2/0 a1/1 c0 hcs e1=s0 r1/0 a1/0 c0 hps || retry0>237,discard0>236,accept1>238,reject1>239
+state || 149 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=- r0/0 a1/1 c0 hcss || accept0>221,reject0>222
+state || 150 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss || -
+state || 151 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=- r2/1 a2/1 c1 hfss || start>240
+state || 152 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s0 r3/0 a3/2 c0 hfsfp || accept1>241,stop>242
+state || 153 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r2/0 a2/2 c0 hfsfs || stop>243
+state || 154 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=f1 r2/0 a2/2 c0 hfsf || start>244
+state || 155 || ! || t=0 on ready e0=- r1/1 a1/0 c1 hss e1=s? r3/0 a2/1 c0 hfsc || accept1>245,reject1>246,attach>247
+state || 156 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=- r1/0 a1/1 c0 hfss || attach>248
+state || 157 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=f1 r1/0 a1/1 c0 hfs || retry1>249,discard1>248
+state || 158 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r2/1 a1/0 c1 hcs || -
+state || 159 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=f? r2/0 a1/1 c0 hcs || retry1>250,discard1>251
+state || 160 || ! || t=0 off empty e0=- r2/1 a2/1 c1 hfss e1=- r1/1 a1/0 c1 hss || start>252
+state || 161 || ! || t=0 att ready e0=- r2/1 a2/1 c1 hfss e1=s0 r2/0 a2/1 c0 hfsp || accept1>253,stop>254
+state || 162 || ! || t=0 att empty e0=- r2/1 a2/1 c1 hfss e1=- r1/0 a1/1 c0 hfss || stop>255
+state || 163 || ! || t=0 off empty e0=- r2/1 a2/1 c1 hfss e1=f1 r1/0 a1/1 c0 hfs || start>256
+state || 164 || ! || t=0 on ready e0=- r2/1 a2/1 c1 hfss e1=s? r2/0 a1/0 c0 hcs || accept1>257,reject1>258,attach>259
+state || 165 || ! || t=0 att empty e0=- r2/1 a2/1 c1 hfss e1=- r0/0 a0/0 c0 h || enqueue1>260
+state || 166 || ! || t=0 att ready e0=- r3/1 a3/2 c1 hfsfs e1=s0 r1/0 a1/0 c0 hps || accept1>261,stop>262
+state || 167 || ! || t=0 off empty e0=- r3/1 a3/2 c1 hfsfs e1=- r0/0 a0/0 c0 h || start>263
+state || 168 || ! || t=0 att ready e0=s0 r3/0 a3/2 c0 hfsfp e1=- r0/0 a1/1 c0 hcss || accept0>264,stop>265
+state || 169 || ! || t=0 off empty e0=? r3/0 a3/2 c0 hfsfc e1=q0 r0/0 a1/0 c0 hcs || start>266
+state || 170 || ! || t=0 on ready e0=s? r4/0 a3/2 c0 hfsfc e1=- r0/0 a0/0 c0 h || accept0>267,attach>268
+state || 171 || ! || t=0 att empty e0=- r2/0 a2/2 c0 hfsfs e1=- r1/1 a1/0 c1 hss || stop>269
+state || 172 || ! || t=0 off empty e0=- r2/0 a2/2 c0 hfsfs e1=? r1/0 a1/0 c0 hcs || start>270
+state || 173 || ! || t=0 on empty e0=- r2/0 a2/2 c0 hfsfs e1=- r0/0 a0/0 c0 h || attach>271
+state || 174 || ! || t=0 att ready e0=- r2/0 a3/3 c0 hfsfcs e1=s0 r1/0 a1/0 c0 hps || accept1>272,stop>273
+state || 175 || ! || t=0 att ready e0=s0 r3/0 a3/2 c0 hfsfp e1=- r1/1 a1/0 c1 hss || accept0>261,stop>274
+state || 176 || ! || t=0 off empty e0=q0 r2/0 a3/2 c0 hfsfc e1=? r1/0 a1/0 c0 hcs || start>275
+state || 177 || ! || t=0 off empty e0=f1 r2/0 a2/2 c0 hfsf e1=- r1/1 a1/0 c1 hss || start>276
+state || 178 || ! || t=0 on ready e0=f1 r2/0 a2/2 c0 hfsf e1=s? r2/0 a1/0 c0 hcs || accept1>277,attach>278
+state || 179 || ! || t=0 att empty e0=f1 r2/0 a2/2 c0 hfsf e1=- r0/0 a0/0 c0 h || retry0>279,discard0>271,enqueue1>280
+state || 180 || ! || t=0 off empty e0=- r2/1 a2/1 c1 hfss e1=- r0/0 a1/1 c0 hcss || start>281
+state || 181 || ! || t=0 off empty e0=f1 r2/0 a2/2 c0 hfsf e1=- r0/0 a1/1 c0 hcss || start>282
+state || 182 || ! || t=0 on ready e0=s? r3/0 a2/1 c0 hfsc e1=- r0/0 a1/1 c0 hcss || accept0>283,reject0>284,attach>285
+state || 183 || ! || t=0 on ready e0=d r3/1 a2/1 c0 hfsc e1=s0 r1/0 a1/0 c0 hcs || accept1>286,reject1>287
+state || 184 || ! || t=0 on ready e0=f? r3/0 a2/1 c0 hfsc e1=s0 r1/0 a1/0 c0 hcs || accept1>288
+state || 185 || ! || t=0 att ready e0=s? r3/0 a2/1 c0 hfsc e1=q0 r0/0 a1/0 c0 hcs || accept0>289,reject0>290,discard1>285
+state || 186 || ! || t=0 att empty e0=- r3/1 a2/1 c1 hfsc e1=- r0/0 a0/0 c0 h || enqueue1>291
+state || 187 || ! || t=0 att empty e0=f? r3/0 a2/2 c0 hfsc e1=- r0/0 a0/0 c0 h || retry0>292,discard0>293,enqueue1>294
+state || 188 || ! || t=0 att ready e0=s? r3/0 a2/1 c0 hfsc e1=q0 r0/0 a1/0 c0 hps || accept0>291,reject0>294,discard1>285
+state || 189 || ! || t=0 on empty e0=- r1/0 a1/1 c0 hfss e1=- r1/1 a1/0 c1 hss || attach>295
+state || 190 || ! || t=0 att empty e0=- r1/0 a1/1 c0 hfss e1=- r2/1 a2/1 c1 hfss || stop>296
+state || 191 || ! || t=0 off empty e0=- r1/0 a1/1 c0 hfss e1=? r2/0 a2/1 c0 hfsc || start>297
+state || 192 || ! || t=0 on empty e0=- r1/0 a1/1 c0 hfss e1=f1 r1/0 a1/1 c0 hfs || attach>298
+state || 193 || ! || t=0 on empty e0=- r1/0 a1/1 c0 hfss e1=d r2/1 a1/0 c0 hcs || attach>299
+state || 194 || ! || t=0 on empty e0=- r1/0 a1/1 c0 hfss e1=f? r2/0 a1/0 c0 hcs || attach>300
+state || 195 || ! || t=0 att ready e0=- r1/0 a1/1 c0 hfss e1=s? r2/0 a1/0 c0 hcs || accept1>299,reject1>300
+state || 196 || ! || t=0 att ready e0=- r1/0 a1/1 c0 hfss e1=s0 r1/0 a1/0 c0 hps || accept1>295,reject1>298
+state || 197 || ! || t=0 off empty e0=- r1/0 a2/2 c0 hfscs e1=- r1/1 a1/0 c1 hss || start>301
+state || 198 || ! || t=0 att ready e0=- r1/0 a2/2 c0 hfscs e1=s0 r2/0 a2/1 c0 hfsp || accept1>302,stop>303
+state || 199 || ! || t=0 off empty e0=- r1/0 a2/2 c0 hfscs e1=f1 r1/0 a1/1 c0 hfs || start>304
+state || 200 || ! || t=0 on ready e0=- r1/0 a2/2 c0 hfscs e1=s? r2/0 a1/0 c0 hcs || accept1>305,reject1>306,attach>307
+state || 201 || ! || t=0 on ready e0=s? r3/0 a2/1 c0 hfsc e1=- r1/1 a1/0 c1 hss || accept0>308,reject0>309,attach>310
+state || 202 || ! || t=0 att ready e0=s0 r2/0 a2/1 c0 hfsp e1=- r1/0 a2/2 c0 hfscs || accept0>311,stop>312
+state || 203 || ! || t=0 off empty e0=? r2/0 a2/1 c0 hfsc e1=q0 r1/0 a2/1 c0 hfsc || start>313
+state || 204 || ! || t=0 off empty e0=? r2/0 a2/1 c0 hfsc e1=- r1/0 a1/1 c0 hfss || start>314
+state || 205 || ! || t=0 on ready e0=s? r3/0 a2/1 c0 hfsc e1=f1 r1/0 a1/1 c0 hfs || accept0>315,attach>316
+state || 206 || ! || t=0 on ready e0=d r2/1 a2/1 c0 hfsc e1=s? r2/0 a1/0 c0 hcs || accept1>317,reject1>318
+state || 207 || ! || t=0 on ready e0=f1 r2/0 a2/1 c0 hfsc e1=s? r2/0 a1/0 c0 hcs || accept1>319
+state || 208 || ! || t=0 att ready e0=s0 r2/0 a2/1 c0 hfsc e1=? r1/0 a1/0 c0 hcs || accept0>320,reject0>321
+state || 209 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r1/1 a1/0 c1 hss || retry0>322,discard0>295
+state || 210 || ! || t=0 att ready e0=s0 r2/0 a2/1 c0 hfsp e1=- r2/1 a2/1 c1 hfss || accept0>253,stop>323
+state || 211 || ! || t=0 off empty e0=q0 r1/0 a2/1 c0 hfsc e1=? r2/0 a2/1 c0 hfsc || start>324
+state || 212 || ! || t=0 off empty e0=f1 r1/0 a1/1 c0 hfs e1=- r2/1 a2/1 c1 hfss || start>325
+state || 213 || ! || t=0 on ready e0=f1 r1/0 a1/1 c0 hfs e1=s? r3/0 a2/1 c0 hfsc || accept1>326,attach>327
+state || 214 || ! || t=0 on empty e0=f1 r1/0 a1/1 c0 hfs e1=- r1/0 a1/1 c0 hfss || attach>328
+state || 215 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=f1 r1/0 a1/1 c0 hfs || retry0>329,discard0>298,retry1>330,discard1>328
+state || 216 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r2/1 a1/0 c1 hcs || retry0>331,discard0>299
+state || 217 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=f? r2/0 a1/1 c0 hcs || retry0>332,discard0>300,retry1>333,discard1>334
+state || 218 || ! || t=0 att ready e0=q0 r1/0 a2/1 c0 hfsp e1=s? r2/0 a1/0 c0 hcs || discard0>307,accept1>331,reject1>332
+state || 219 || ! || t=0 att ready e0=s0 r2/0 a2/1 c0 hfsp e1=q0 r0/0 a1/0 c0 hps || accept0>260,reject0>280,discard1>335
+state || 220 || ! || t=0 att ready e0=q0 r1/0 a2/1 c0 hfsp e1=s0 r1/0 a1/0 c0 hps || discard0>336,accept1>322,reject1>329
+state || 221 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a1/1 c0 hcss || -
+state || 222 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r0/0 a1/1 c0 hcss || retry0>335
+state || 223 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r0/0 a1/1 c0 hcss || -
+state || 224 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcs e1=- r0/0 a1/1 c0 hcss || retry0>337
+state || 225 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hcs || -
+state || 226 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=f1 r1/0 a1/1 c0 hcs || retry1>338,discard1>339
+state || 227 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcs e1=- r1/1 a1/0 c1 hcs || retry0>340,discard0>341
+state || 228 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcs e1=f1 r1/0 a1/1 c0 hcs || retry0>342,discard0>343,retry1>344,discard1>345
+state || 229 || ! || t=0 att ready e0=q0 r2/0 a2/1 c0 hcsp e1=s0 r1/0 a1/0 c0 hcs || discard0>346,accept1>340,reject1>342
+state || 230 || ! || t=0 att ready e0=- r2/0 a1/1 c0 hcss e1=s0 r1/0 a1/0 c0 hcs || accept1>341,reject1>343
+state || 231 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hss || -
+state || 232 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=f1 r1/0 a1/1 c0 hfs || retry1>347,discard1>348
+state || 233 || ! || t=0 att empty e0=- r3/1 a2/1 c1 hcss e1=- r0/0 a0/0 c0 h || enqueue1>349
+state || 234 || ! || t=0 att empty e0=f1 r3/0 a2/2 c0 hcsf e1=- r0/0 a0/0 c0 h || retry0>350,discard0>351,enqueue1>352
+state || 235 || ! || t=0 att ready e0=s0 r3/0 a2/1 c0 hcsp e1=q0 r0/0 a1/0 c0 hps || accept0>349,reject0>352,discard1>337
+state || 236 || ! || t=0 att ready e0=- r2/0 a1/1 c0 hcss e1=s0 r1/0 a1/0 c0 hps || accept1>353,reject1>354
+state || 237 || ! || t=0 att ready e0=q0 r2/0 a2/1 c0 hcsp e1=s0 r1/0 a1/0 c0 hps || discard0>355,accept1>356,reject1>357
+state || 238 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcs e1=- r1/1 a1/0 c1 hss || retry0>356,discard0>353
+state || 239 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcs e1=f1 r1/0 a1/1 c0 hfs || retry0>357,discard0>354,retry1>358,discard1>359
+state || 240 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=- r2/1 a2/1 c1 hfss || attach>360
+state || 241 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r3/1 a3/2 c1 hfsfs || stop>361
+state || 242 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=? r3/0 a3/2 c0 hfsfc || start>362
+state || 243 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=- r2/0 a2/2 c0 hfsfs || start>363
+state || 244 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=f1 r2/0 a2/2 c0 hfsf || attach>364
+state || 245 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=d r3/1 a2/1 c0 hfsc || attach>365
+state || 246 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=f? r3/0 a2/1 c0 hfsc || attach>366
+state || 247 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s? r3/0 a2/1 c0 hfsc || accept1>365,reject1>366
+state || 248 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r1/0 a1/1 c0 hfss || -
+state || 249 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s0 r2/0 a2/1 c0 hfsp || accept1>360,reject1>364
+state || 250 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s0 r3/0 a2/1 c0 hcsp || accept1>367,reject1>368
+state || 251 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r2/0 a1/1 c0 hcss || -
+state || 252 || ! || t=0 on empty e0=- r2/1 a2/1 c1 hfss e1=- r1/1 a1/0 c1 hss || attach>369
+state || 253 || ! || t=0 att empty e0=- r2/1 a2/1 c1 hfss e1=- r2/1 a2/1 c1 hfss || stop>370
+state || 254 || ! || t=0 off empty e0=- r2/1 a2/1 c1 hfss e1=? r2/0 a2/1 c0 hfsc || start>371
+state || 255 || ! || t=0 off empty e0=- r2/1 a2/1 c1 hfss e1=- r1/0 a1/1 c0 hfss || start>372
+state || 256 || ! || t=0 on empty e0=- r2/1 a2/1 c1 hfss e1=f1 r1/0 a1/1 c0 hfs || attach>373
+state || 257 || ! || t=0 on empty e0=- r2/1 a2/1 c1 hfss e1=d r2/1 a1/0 c0 hcs || attach>374
+state || 258 || ! || t=0 on empty e0=- r2/1 a2/1 c1 hfss e1=f? r2/0 a1/0 c0 hcs || attach>375
+state || 259 || ! || t=0 att ready e0=- r2/1 a2/1 c1 hfss e1=s? r2/0 a1/0 c0 hcs || accept1>374,reject1>375
+state || 260 || ! || t=0 att ready e0=- r2/1 a2/1 c1 hfss e1=s0 r1/0 a1/0 c0 hps || accept1>369,reject1>373
+state || 261 || ! || t=0 att empty e0=- r3/1 a3/2 c1 hfsfs e1=- r1/1 a1/0 c1 hss || stop>376
+state || 262 || ! || t=0 off empty e0=- r3/1 a3/2 c1 hfsfs e1=? r1/0 a1/0 c0 hcs || start>377
+state || 263 || ! || t=0 on empty e0=- r3/1 a3/2 c1 hfsfs e1=- r0/0 a0/0 c0 h || attach>378
+state || 264 || ! || t=0 att empty e0=- r3/1 a3/2 c1 hfsfs e1=- r0/0 a1/1 c0 hcss || stop>379
+state || 265 || ! || t=0 off empty e0=? r3/0 a3/2 c0 hfsfc e1=- r0/0 a1/1 c0 hcss || start>380
+state || 266 || ! || t=0 on ready e0=s? r4/0 a3/2 c0 hfsfc e1=q0 r0/0 a1/0 c0 hcs || accept0>381,attach>382
+state || 267 || ! || t=0 on empty e0=d r4/1 a3/2 c0 hfsfc e1=- r0/0 a0/0 c0 h || attach>383
+state || 268 || ! || t=0 att ready e0=s? r4/0 a3/2 c0 hfsfc e1=- r0/0 a0/0 c0 h || accept0>383,enqueue1>384
+state || 269 || ! || t=0 off empty e0=- r2/0 a2/2 c0 hfsfs e1=- r1/1 a1/0 c1 hss || start>385
+state || 270 || ! || t=0 on ready e0=- r2/0 a2/2 c0 hfsfs e1=s? r2/0 a1/0 c0 hcs || accept1>386,attach>387
+state || 271 || ! || t=0 att empty e0=- r2/0 a2/2 c0 hfsfs e1=- r0/0 a0/0 c0 h || enqueue1>388
+state || 272 || ! || t=0 att empty e0=- r2/0 a3/3 c0 hfsfcs e1=- r1/1 a1/0 c1 hss || stop>389
+state || 273 || ! || t=0 off empty e0=- r2/0 a3/3 c0 hfsfcs e1=? r1/0 a1/0 c0 hcs || start>390
+state || 274 || ! || t=0 off empty e0=? r3/0 a3/2 c0 hfsfc e1=- r1/1 a1/0 c1 hss || start>391
+state || 275 || ! || t=0 on ready e0=s0 r3/0 a3/2 c0 hfsfc e1=? r1/0 a1/0 c0 hcs || accept0>392,attach>393
+state || 276 || ! || t=0 on empty e0=f1 r2/0 a2/2 c0 hfsf e1=- r1/1 a1/0 c1 hss || attach>394
+state || 277 || ! || t=0 on empty e0=f1 r2/0 a2/2 c0 hfsf e1=d r2/1 a1/0 c0 hcs || attach>395
+state || 278 || ! || t=0 att ready e0=f1 r2/0 a2/2 c0 hfsf e1=s? r2/0 a1/0 c0 hcs || retry0>396,discard0>387,accept1>395
+state || 279 || ! || t=0 att ready e0=s0 r3/0 a3/2 c0 hfsfp e1=- r0/0 a0/0 c0 h || accept0>378,enqueue1>397
+state || 280 || ! || t=0 att ready e0=f1 r2/0 a2/2 c0 hfsf e1=s0 r1/0 a1/0 c0 hps || retry0>398,discard0>388,accept1>394
+state || 281 || ! || t=0 on empty e0=- r2/1 a2/1 c1 hfss e1=- r0/0 a1/1 c0 hcss || attach>399
+state || 282 || ! || t=0 on empty e0=f1 r2/0 a2/2 c0 hfsf e1=- r0/0 a1/1 c0 hcss || attach>400
+state || 283 || ! || t=0 on empty e0=d r3/1 a2/1 c0 hfsc e1=- r0/0 a1/1 c0 hcss || attach>401
+state || 284 || ! || t=0 on empty e0=f? r3/0 a2/1 c0 hfsc e1=- r0/0 a1/1 c0 hcss || attach>402
+state || 285 || ! || t=0 att ready e0=s? r3/0 a2/1 c0 hfsc e1=- r0/0 a1/1 c0 hcss || accept0>401,reject0>402
+state || 286 || ! || t=0 on empty e0=d r3/1 a2/1 c0 hfsc e1=d r1/1 a1/0 c0 hcs || attach>403
+state || 287 || ! || t=0 on empty e0=d r3/1 a2/1 c0 hfsc e1=f1 r1/0 a1/0 c0 hcs || attach>404
+state || 288 || ! || t=0 on empty e0=f? r3/0 a2/1 c0 hfsc e1=d r1/1 a1/0 c0 hcs || attach>405
+state || 289 || ! || t=0 att ready e0=- r3/1 a2/1 c1 hfsc e1=s0 r1/0 a1/0 c0 hcs || accept1>403,reject1>404
+state || 290 || ! || t=0 att ready e0=f? r3/0 a2/2 c0 hfsc e1=s0 r1/0 a1/0 c0 hcs || retry0>406,discard0>407,accept1>405
+state || 291 || ! || t=0 att ready e0=- r3/1 a2/1 c1 hfsc e1=s0 r1/0 a1/0 c0 hps || accept1>408,reject1>409
+state || 292 || ! || t=0 att ready e0=s0 r4/0 a3/2 c0 hfscp e1=- r0/0 a0/0 c0 h || accept0>410,enqueue1>411
+state || 293 || ! || t=0 att empty e0=- r3/0 a2/2 c0 hfscs e1=- r0/0 a0/0 c0 h || enqueue1>412
+state || 294 || ! || t=0 att ready e0=f? r3/0 a2/2 c0 hfsc e1=s0 r1/0 a1/0 c0 hps || retry0>413,discard0>412,accept1>414
+state || 295 || ! || t=0 att empty e0=- r1/0 a1/1 c0 hfss e1=- r1/1 a1/0 c1 hss || -
+state || 296 || ! || t=0 off empty e0=- r1/0 a1/1 c0 hfss e1=- r2/1 a2/1 c1 hfss || start>415
+state || 297 || ! || t=0 on ready e0=- r1/0 a1/1 c0 hfss e1=s? r3/0 a2/1 c0 hfsc || accept1>416,attach>417
+state || 298 || ! || t=0 att empty e0=- r1/0 a1/1 c0 hfss e1=f1 r1/0 a1/1 c0 hfs || retry1>418
+state || 299 || ! || t=0 att empty e0=- r1/0 a1/1 c0 hfss e1=- r2/1 a1/0 c1 hcs || -
+state || 300 || ! || t=0 att empty e0=- r1/0 a1/1 c0 hfss e1=f? r2/0 a1/1 c0 hcs || retry1>419
+state || 301 || ! || t=0 on empty e0=- r1/0 a2/2 c0 hfscs e1=- r1/1 a1/0 c1 hss || attach>420
+state || 302 || ! || t=0 att empty e0=- r1/0 a2/2 c0 hfscs e1=- r2/1 a2/1 c1 hfss || stop>421
+state || 303 || ! || t=0 off empty e0=- r1/0 a2/2 c0 hfscs e1=? r2/0 a2/1 c0 hfsc || start>422
+state || 304 || ! || t=0 on empty e0=- r1/0 a2/2 c0 hfscs e1=f1 r1/0 a1/1 c0 hfs || attach>423
+state || 305 || ! || t=0 on empty e0=- r1/0 a2/2 c0 hfscs e1=d r2/1 a1/0 c0 hcs || attach>424
+state || 306 || ! || t=0 on empty e0=- r1/0 a2/2 c0 hfscs e1=f? r2/0 a1/0 c0 hcs || attach>425
+state || 307 || ! || t=0 att ready e0=- r1/0 a2/2 c0 hfscs e1=s? r2/0 a1/0 c0 hcs || accept1>424,reject1>425
+state || 308 || ! || t=0 on empty e0=d r3/1 a2/1 c0 hfsc e1=- r1/1 a1/0 c1 hss || attach>408
+state || 309 || ! || t=0 on empty e0=f? r3/0 a2/1 c0 hfsc e1=- r1/1 a1/0 c1 hss || attach>414
+state || 310 || ! || t=0 att ready e0=s? r3/0 a2/1 c0 hfsc e1=- r1/1 a1/0 c1 hss || accept0>408,reject0>414
+state || 311 || ! || t=0 att empty e0=- r2/1 a2/1 c1 hfss e1=- r1/0 a2/2 c0 hfscs || stop>426
+state || 312 || ! || t=0 off empty e0=? r2/0 a2/1 c0 hfsc e1=- r1/0 a2/2 c0 hfscs || start>427
+state || 313 || ! || t=0 on ready e0=s? r3/0 a2/1 c0 hfsc e1=q0 r1/0 a2/1 c0 hfsc || accept0>428,attach>429
+state || 314 || ! || t=0 on ready e0=s? r3/0 a2/1 c0 hfsc e1=- r1/0 a1/1 c0 hfss || accept0>430,attach>431
+state || 315 || ! || t=0 on empty e0=d r3/1 a2/1 c0 hfsc e1=f1 r1/0 a1/1 c0 hfs || attach>409
+state || 316 || ! || t=0 att ready e0=s? r3/0 a2/1 c0 hfsc e1=f1 r1/0 a1/1 c0 hfs || accept0>409,retry1>432,discard1>431
+state || 317 || ! || t=0 on empty e0=d r2/1 a2/1 c0 hfsc e1=d r2/1 a1/0 c0 hcs || attach>433
+state || 318 || ! || t=0 on empty e0=d r2/1 a2/1 c0 hfsc e1=f? r2/0 a1/0 c0 hcs || attach>434
+state || 319 || ! || t=0 on empty e0=f1 r2/0 a2/1 c0 hfsc e1=d r2/1 a1/0 c0 hcs || attach>435
+state || 320 || ! || t=0 att ready e0=- r2/1 a2/1 c1 hfsc e1=s? r2/0 a1/0 c0 hcs || accept1>433,reject1>434
+state || 321 || ! || t=0 att ready e0=f1 r2/0 a2/2 c0 hfsc e1=s? r2/0 a1/0 c0 hcs || retry0>436,discard0>437,accept1>435
+state || 322 || ! || t=0 att ready e0=s0 r2/0 a2/1 c0 hfsp e1=- r1/1 a1/0 c1 hss || accept0>369,reject0>394
+state || 323 || ! || t=0 off empty e0=? r2/0 a2/1 c0 hfsc e1=- r2/1 a2/1 c1 hfss || start>438
+state || 324 || ! || t=0 on ready e0=s0 r2/0 a2/1 c0 hfsc e1=? r2/0 a2/1 c0 hfsc || accept0>439,attach>440
+state || 325 || ! || t=0 on empty e0=f1 r1/0 a1/1 c0 hfs e1=- r2/1 a2/1 c1 hfss || attach>441
+state || 326 || ! || t=0 on empty e0=f1 r1/0 a1/1 c0 hfs e1=d r3/1 a2/1 c0 hfsc || attach>442
+state || 327 || ! || t=0 att ready e0=f1 r1/0 a1/1 c0 hfs e1=s? r3/0 a2/1 c0 hfsc || retry0>443,discard0>417,accept1>442
+state || 328 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r1/0 a1/1 c0 hfss || retry0>444
+state || 329 || ! || t=0 att ready e0=s0 r2/0 a2/1 c0 hfsp e1=f1 r1/0 a1/1 c0 hfs || accept0>373,retry1>445,discard1>444
+state || 330 || ! || t=0 att ready e0=f1 r1/0 a1/1 c0 hfs e1=s0 r2/0 a2/1 c0 hfsp || retry0>446,discard0>418,accept1>441
+state || 331 || ! || t=0 att ready e0=s0 r2/0 a2/1 c0 hfsp e1=- r2/1 a1/0 c1 hcs || accept0>374,reject0>395
+state || 332 || ! || t=0 att ready e0=s0 r2/0 a2/1 c0 hfsp e1=f? r2/0 a1/1 c0 hcs || accept0>375,retry1>447,discard1>448
+state || 333 || ! || t=0 att ready e0=f1 r1/0 a1/1 c0 hfs e1=s0 r3/0 a2/1 c0 hcsp || retry0>449,discard0>419,accept1>450
+state || 334 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r2/0 a1/1 c0 hcss || retry0>448
+state || 335 || ! || t=0 att ready e0=s0 r2/0 a2/1 c0 hfsp e1=- r0/0 a1/1 c0 hcss || accept0>399,reject0>400
+state || 336 || ! || t=0 att ready e0=- r1/0 a2/2 c0 hfscs e1=s0 r1/0 a1/0 c0 hps || accept1>420,reject1>423
+state || 337 || ! || t=0 att ready e0=s0 r3/0 a2/1 c0 hcsp e1=- r0/0 a1/1 c0 hcss || accept0>451,reject0>452
+state || 338 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcs e1=s0 r2/0 a2/1 c0 hcsp || accept1>453,reject1>454
+state || 339 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r1/0 a1/1 c0 hcss || -
+state || 340 || ! || t=0 att ready e0=s0 r3/0 a2/1 c0 hcsp e1=- r1/1 a1/0 c1 hcs || accept0>455,reject0>456
+state || 341 || ! || t=0 att empty e0=- r2/0 a1/1 c0 hcss e1=- r1/1 a1/0 c1 hcs || -
+state || 342 || ! || t=0 att ready e0=s0 r3/0 a2/1 c0 hcsp e1=f1 r1/0 a1/1 c0 hcs || accept0>457,retry1>458,discard1>459
+state || 343 || ! || t=0 att empty e0=- r2/0 a1/1 c0 hcss e1=f1 r1/0 a1/1 c0 hcs || retry1>460
+state || 344 || ! || t=0 att ready e0=f? r2/0 a1/1 c0 hcs e1=s0 r2/0 a2/1 c0 hcsp || retry0>461,discard0>460,accept1>462
+state || 345 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcs e1=- r1/0 a1/1 c0 hcss || retry0>459
+state || 346 || ! || t=0 att ready e0=- r2/0 a2/2 c0 hcscs e1=s0 r1/0 a1/0 c0 hcs || accept1>463,reject1>464
+state || 347 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcs e1=s0 r2/0 a2/1 c0 hfsp || accept1>465,reject1>466
+state || 348 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r1/0 a1/1 c0 hfss || -
+state || 349 || ! || t=0 att ready e0=- r3/1 a2/1 c1 hcss e1=s0 r1/0 a1/0 c0 hps || accept1>467,reject1>468
+state || 350 || ! || t=0 att ready e0=s0 r4/0 a3/2 c0 hcsfp e1=- r0/0 a0/0 c0 h || accept0>469,enqueue1>470
+state || 351 || ! || t=0 att empty e0=- r3/0 a2/2 c0 hcsfs e1=- r0/0 a0/0 c0 h || enqueue1>471
+state || 352 || ! || t=0 att ready e0=f1 r3/0 a2/2 c0 hcsf e1=s0 r1/0 a1/0 c0 hps || retry0>472,discard0>471,accept1>473
+state || 353 || ! || t=0 att empty e0=- r2/0 a1/1 c0 hcss e1=- r1/1 a1/0 c1 hss || -
+state || 354 || ! || t=0 att empty e0=- r2/0 a1/1 c0 hcss e1=f1 r1/0 a1/1 c0 hfs || retry1>474
+state || 355 || ! || t=0 att ready e0=- r2/0 a2/2 c0 hcscs e1=s0 r1/0 a1/0 c0 hps || accept1>475,reject1>476
+state || 356 || ! || t=0 att ready e0=s0 r3/0 a2/1 c0 hcsp e1=- r1/1 a1/0 c1 hss || accept0>467,reject0>473
+state || 357 || ! || t=0 att ready e0=s0 r3/0 a2/1 c0 hcsp e1=f1 r1/0 a1/1 c0 hfs || accept0>468,retry1>477,discard1>478
+state || 358 || ! || t=0 att ready e0=f? r2/0 a1/1 c0 hcs e1=s0 r2/0 a2/1 c0 hfsp || retry0>479,discard0>474,accept1>480
+state || 359 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcs e1=- r1/0 a1/1 c0 hfss || retry0>478
+state || 360 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r2/1 a2/1 c1 hfss || -
+state || 361 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=- r3/1 a3/2 c1 hfsfs || start>481
+state || 362 || ! || t=0 on ready e0=- r1/1 a1/0 c1 hss e1=s? r4/0 a3/2 c0 hfsfc || accept1>482,attach>483
+state || 363 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=- r2/0 a2/2 c0 hfsfs || attach>484
+state || 364 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=f1 r2/0 a2/2 c0 hfsf || retry1>485,discard1>484
+state || 365 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r3/1 a2/1 c1 hfsc || -
+state || 366 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=f? r3/0 a2/2 c0 hfsc || retry1>486,discard1>487
+state || 367 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r3/1 a2/1 c1 hcss || -
+state || 368 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=f1 r3/0 a2/2 c0 hcsf || retry1>488,discard1>489
+state || 369 || ! || t=0 att empty e0=- r2/1 a2/1 c1 hfss e1=- r1/1 a1/0 c1 hss || -
+state || 370 || ! || t=0 off empty e0=- r2/1 a2/1 c1 hfss e1=- r2/1 a2/1 c1 hfss || start>490
+state || 371 || ! || t=0 on ready e0=- r2/1 a2/1 c1 hfss e1=s? r3/0 a2/1 c0 hfsc || accept1>491,attach>492
+state || 372 || ! || t=0 on empty e0=- r2/1 a2/1 c1 hfss e1=- r1/0 a1/1 c0 hfss || attach>493
+state || 373 || ! || t=0 att empty e0=- r2/1 a2/1 c1 hfss e1=f1 r1/0 a1/1 c0 hfs || retry1>494,discard1>493
+state || 374 || ! || t=0 att empty e0=- r2/1 a2/1 c1 hfss e1=- r2/1 a1/0 c1 hcs || -
+state || 375 || ! || t=0 att empty e0=- r2/1 a2/1 c1 hfss e1=f? r2/0 a1/1 c0 hcs || retry1>495,discard1>496
+state || 376 || ! || t=0 off empty e0=- r3/1 a3/2 c1 hfsfs e1=- r1/1 a1/0 c1 hss || start>497
+state || 377 || ! || t=0 on ready e0=- r3/1 a3/2 c1 hfsfs e1=s? r2/0 a1/0 c0 hcs || accept1>498,attach>499
+state || 378 || ! || t=0 att empty e0=- r3/1 a3/2 c1 hfsfs e1=- r0/0 a0/0 c0 h || enqueue1>500
+state || 379 || ! || t=0 off empty e0=- r3/1 a3/2 c1 hfsfs e1=- r0/0 a1/1 c0 hcss || start>501
+state || 380 || ! || t=0 on ready e0=s? r4/0 a3/2 c0 hfsfc e1=- r0/0 a1/1 c0 hcss || accept0>502,attach>503
+state || 381 || ! || t=0 on ready e0=d r4/1 a3/2 c0 hfsfc e1=s0 r1/0 a1/0 c0 hcs || accept1>504
+state || 382 || ! || t=0 att ready e0=s? r4/0 a3/2 c0 hfsfc e1=q0 r0/0 a1/0 c0 hcs || accept0>505,discard1>503
+state || 383 || ! || t=0 att empty e0=- r4/1 a3/2 c1 hfsfc e1=- r0/0 a0/0 c0 h || enqueue1>506
+state || 384 || ! || t=0 att ready e0=s? r4/0 a3/2 c0 hfsfc e1=q0 r0/0 a1/0 c0 hps || accept0>506,discard1>503
+state || 385 || ! || t=0 on empty e0=- r2/0 a2/2 c0 hfsfs e1=- r1/1 a1/0 c1 hss || attach>507
+state || 386 || ! || t=0 on empty e0=- r2/0 a2/2 c0 hfsfs e1=d r2/1 a1/0 c0 hcs || attach>508
+state || 387 || ! || t=0 att ready e0=- r2/0 a2/2 c0 hfsfs e1=s? r2/0 a1/0 c0 hcs || accept1>508
+state || 388 || ! || t=0 att ready e0=- r2/0 a2/2 c0 hfsfs e1=s0 r1/0 a1/0 c0 hps || accept1>507
+state || 389 || ! || t=0 off empty e0=- r2/0 a3/3 c0 hfsfcs e1=- r1/1 a1/0 c1 hss || start>509
+state || 390 || ! || t=0 on ready e0=- r2/0 a3/3 c0 hfsfcs e1=s? r2/0 a1/0 c0 hcs || accept1>510,attach>511
+state || 391 || ! || t=0 on ready e0=s? r4/0 a3/2 c0 hfsfc e1=- r1/1 a1/0 c1 hss || accept0>512,attach>513
+state || 392 || ! || t=0 on ready e0=d r3/1 a3/2 c0 hfsfc e1=s? r2/0 a1/0 c0 hcs || accept1>514
+state || 393 || ! || t=0 att ready e0=s0 r3/0 a3/2 c0 hfsfc e1=? r1/0 a1/0 c0 hcs || accept0>515
+state || 394 || ! || t=0 att empty e0=f1 r2/0 a2/2 c0 hfsf e1=- r1/1 a1/0 c1 hss || retry0>516,discard0>507
+state || 395 || ! || t=0 att empty e0=f1 r2/0 a2/2 c0 hfsf e1=- r2/1 a1/0 c1 hcs || retry0>517,discard0>508
+state || 396 || ! || t=0 att ready e0=q0 r2/0 a3/2 c0 hfsfp e1=s? r2/0 a1/0 c0 hcs || discard0>511,accept1>517
+state || 397 || ! || t=0 att ready e0=s0 r3/0 a3/2 c0 hfsfp e1=q0 r0/0 a1/0 c0 hps || accept0>500,discard1>518
+state || 398 || ! || t=0 att ready e0=q0 r2/0 a3/2 c0 hfsfp e1=s0 r1/0 a1/0 c0 hps || discard0>519,accept1>516
+state || 399 || ! || t=0 att empty e0=- r2/1 a2/1 c1 hfss e1=- r0/0 a1/1 c0 hcss || -
+state || 400 || ! || t=0 att empty e0=f1 r2/0 a2/2 c0 hfsf e1=- r0/0 a1/1 c0 hcss || retry0>518
+state || 401 || ! || t=0 att empty e0=- r3/1 a2/1 c1 hfsc e1=- r0/0 a1/1 c0 hcss || -
+state || 402 || ! || t=0 att empty e0=f? r3/0 a2/2 c0 hfsc e1=- r0/0 a1/1 c0 hcss || retry0>520
+state || 403 || ! || t=0 att empty e0=- r3/1 a2/1 c1 hfsc e1=- r1/1 a1/0 c1 hcs || -
+state || 404 || ! || t=0 att empty e0=- r3/1 a2/1 c1 hfsc e1=f1 r1/0 a1/1 c0 hcs || retry1>521,discard1>522
+state || 405 || ! || t=0 att empty e0=f? r3/0 a2/2 c0 hfsc e1=- r1/1 a1/0 c1 hcs || retry0>523,discard0>524
+state || 406 || ! || t=0 att ready e0=q0 r3/0 a3/2 c0 hfscp e1=s0 r1/0 a1/0 c0 hcs || discard0>525,accept1>523
+state || 407 || ! || t=0 att ready e0=- r3/0 a2/2 c0 hfscs e1=s0 r1/0 a1/0 c0 hcs || accept1>524
+state || 408 || ! || t=0 att empty e0=- r3/1 a2/1 c1 hfsc e1=- r1/1 a1/0 c1 hss || -
+state || 409 || ! || t=0 att empty e0=- r3/1 a2/1 c1 hfsc e1=f1 r1/0 a1/1 c0 hfs || retry1>526,discard1>527
+state || 410 || ! || t=0 att empty e0=- r4/1 a3/2 c1 hfscs e1=- r0/0 a0/0 c0 h || enqueue1>528
+state || 411 || ! || t=0 att ready e0=s0 r4/0 a3/2 c0 hfscp e1=q0 r0/0 a1/0 c0 hps || accept0>528,discard1>520
+state || 412 || ! || t=0 att ready e0=- r3/0 a2/2 c0 hfscs e1=s0 r1/0 a1/0 c0 hps || accept1>529
+state || 413 || ! || t=0 att ready e0=q0 r3/0 a3/2 c0 hfscp e1=s0 r1/0 a1/0 c0 hps || discard0>530,accept1>531
+state || 414 || ! || t=0 att empty e0=f? r3/0 a2/2 c0 hfsc e1=- r1/1 a1/0 c1 hss || retry0>531,discard0>529
+state || 415 || ! || t=0 on empty e0=- r1/0 a1/1 c0 hfss e1=- r2/1 a2/1 c1 hfss || attach>532
+state || 416 || ! || t=0 on empty e0=- r1/0 a1/1 c0 hfss e1=d r3/1 a2/1 c0 hfsc || attach>533
+state || 417 || ! || t=0 att ready e0=- r1/0 a1/1 c0 hfss e1=s? r3/0 a2/1 c0 hfsc || accept1>533
+state || 418 || ! || t=0 att ready e0=- r1/0 a1/1 c0 hfss e1=s0 r2/0 a2/1 c0 hfsp || accept1>532
+state || 419 || ! || t=0 att ready e0=- r1/0 a1/1 c0 hfss e1=s0 r3/0 a2/1 c0 hcsp || accept1>534
+state || 420 || ! || t=0 att empty e0=- r1/0 a2/2 c0 hfscs e1=- r1/1 a1/0 c1 hss || -
+state || 421 || ! || t=0 off empty e0=- r1/0 a2/2 c0 hfscs e1=- r2/1 a2/1 c1 hfss || start>535
+state || 422 || ! || t=0 on ready e0=- r1/0 a2/2 c0 hfscs e1=s? r3/0 a2/1 c0 hfsc || accept1>536,attach>537
+state || 423 || ! || t=0 att empty e0=- r1/0 a2/2 c0 hfscs e1=f1 r1/0 a1/1 c0 hfs || retry1>538
+state || 424 || ! || t=0 att empty e0=- r1/0 a2/2 c0 hfscs e1=- r2/1 a1/0 c1 hcs || -
+state || 425 || ! || t=0 att empty e0=- r1/0 a2/2 c0 hfscs e1=f? r2/0 a1/1 c0 hcs || retry1>539
+state || 426 || ! || t=0 off empty e0=- r2/1 a2/1 c1 hfss e1=- r1/0 a2/2 c0 hfscs || start>540
+state || 427 || ! || t=0 on ready e0=s? r3/0 a2/1 c0 hfsc e1=- r1/0 a2/2 c0 hfscs || accept0>541,attach>542
+state || 428 || ! || t=0 on ready e0=d r3/1 a2/1 c0 hfsc e1=s0 r2/0 a2/1 c0 hfsc || accept1>543
+state || 429 || ! || t=0 att ready e0=s? r3/0 a2/1 c0 hfsc e1=q0 r1/0 a2/1 c0 hfsc || accept0>544,discard1>542
+state || 430 || ! || t=0 on empty e0=d r3/1 a2/1 c0 hfsc e1=- r1/0 a1/1 c0 hfss || attach>527
+state || 431 || ! || t=0 att ready e0=s? r3/0 a2/1 c0 hfsc e1=- r1/0 a1/1 c0 hfss || accept0>527
+state || 432 || ! || t=0 att ready e0=s? r3/0 a2/1 c0 hfsc e1=q0 r1/0 a2/1 c0 hfsp || accept0>526,discard1>542
+state || 433 || ! || t=0 att empty e0=- r2/1 a2/1 c1 hfsc e1=- r2/1 a1/0 c1 hcs || -
+state || 434 || ! || t=0 att empty e0=- r2/1 a2/1 c1 hfsc e1=f? r2/0 a1/1 c0 hcs || retry1>545,discard1>546
+state || 435 || ! || t=0 att empty e0=f1 r2/0 a2/2 c0 hfsc e1=- r2/1 a1/0 c1 hcs || retry0>547,discard0>548
+state || 436 || ! || t=0 att ready e0=q0 r2/0 a3/2 c0 hfscp e1=s? r2/0 a1/0 c0 hcs || discard0>549,accept1>547
+state || 437 || ! || t=0 att ready e0=- r2/0 a2/2 c0 hfscs e1=s? r2/0 a1/0 c0 hcs || accept1>548
+state || 438 || ! || t=0 on ready e0=s? r3/0 a2/1 c0 hfsc e1=- r2/1 a2/1 c1 hfss || accept0>550,attach>551
+state || 439 || ! || t=0 on ready e0=d r2/1 a2/1 c0 hfsc e1=s? r3/0 a2/1 c0 hfsc || accept1>552
+state || 440 || ! || t=0 att ready e0=s0 r2/0 a2/1 c0 hfsc e1=? r2/0 a2/1 c0 hfsc || accept0>553
+state || 441 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r2/1 a2/1 c1 hfss || retry0>554,discard0>532
+state || 442 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r3/1 a2/1 c1 hfsc || retry0>555,discard0>533
+state || 443 || ! || t=0 att ready e0=q0 r1/0 a2/1 c0 hfsp e1=s? r3/0 a2/1 c0 hfsc || discard0>537,accept1>555
+state || 444 || ! || t=0 att ready e0=s0 r2/0 a2/1 c0 hfsp e1=- r1/0 a1/1 c0 hfss || accept0>493
+state || 445 || ! || t=0 att ready e0=s0 r2/0 a2/1 c0 hfsp e1=q0 r1/0 a2/1 c0 hfsp || accept0>494,discard1>556
+state || 446 || ! || t=0 att ready e0=q0 r1/0 a2/1 c0 hfsp e1=s0 r2/0 a2/1 c0 hfsp || discard0>538,accept1>554
+state || 447 || ! || t=0 att ready e0=s0 r2/0 a2/1 c0 hfsp e1=q0 r2/0 a2/1 c0 hcsp || accept0>495,discard1>557
+state || 448 || ! || t=0 att ready e0=s0 r2/0 a2/1 c0 hfsp e1=- r2/0 a1/1 c0 hcss || accept0>496
+state || 449 || ! || t=0 att ready e0=q0 r1/0 a2/1 c0 hfsp e1=s0 r3/0 a2/1 c0 hcsp || discard0>539,accept1>558
+state || 450 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r3/1 a2/1 c1 hcss || retry0>558,discard0>534
+state || 451 || ! || t=0 att empty e0=- r3/1 a2/1 c1 hcss e1=- r0/0 a1/1 c0 hcss || -
+state || 452 || ! || t=0 att empty e0=f1 r3/0 a2/2 c0 hcsf e1=- r0/0 a1/1 c0 hcss || retry0>559
+state || 453 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r2/1 a2/1 c1 hcss || -
+state || 454 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=f1 r2/0 a2/2 c0 hcsf || retry1>560,discard1>561
+state || 455 || ! || t=0 att empty e0=- r3/1 a2/1 c1 hcss e1=- r1/1 a1/0 c1 hcs || -
+state || 456 || ! || t=0 att empty e0=f1 r3/0 a2/2 c0 hcsf e1=- r1/1 a1/0 c1 hcs || retry0>562,discard0>563
+state || 457 || ! || t=0 att empty e0=- r3/1 a2/1 c1 hcss e1=f1 r1/0 a1/1 c0 hcs || retry1>564,discard1>565
+state || 458 || ! || t=0 att ready e0=s0 r3/0 a2/1 c0 hcsp e1=q0 r1/0 a2/1 c0 hcsp || accept0>564,discard1>566
+state || 459 || ! || t=0 att ready e0=s0 r3/0 a2/1 c0 hcsp e1=- r1/0 a1/1 c0 hcss || accept0>565
+state || 460 || ! || t=0 att ready e0=- r2/0 a1/1 c0 hcss e1=s0 r2/0 a2/1 c0 hcsp || accept1>567
+state || 461 || ! || t=0 att ready e0=q0 r2/0 a2/1 c0 hcsp e1=s0 r2/0 a2/1 c0 hcsp || discard0>568,accept1>569
+state || 462 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcs e1=- r2/1 a2/1 c1 hcss || retry0>569,discard0>567
+state || 463 || ! || t=0 att empty e0=- r2/0 a2/2 c0 hcscs e1=- r1/1 a1/0 c1 hcs || -
+state || 464 || ! || t=0 att empty e0=- r2/0 a2/2 c0 hcscs e1=f1 r1/0 a1/1 c0 hcs || retry1>568
+state || 465 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r2/1 a2/1 c1 hfss || -
+state || 466 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=f1 r2/0 a2/2 c0 hfsf || retry1>570,discard1>571
+state || 467 || ! || t=0 att empty e0=- r3/1 a2/1 c1 hcss e1=- r1/1 a1/0 c1 hss || -
+state || 468 || ! || t=0 att empty e0=- r3/1 a2/1 c1 hcss e1=f1 r1/0 a1/1 c0 hfs || retry1>572,discard1>573
+state || 469 || ! || t=0 att empty e0=- r4/1 a3/2 c1 hcsfs e1=- r0/0 a0/0 c0 h || enqueue1>574
+state || 470 || ! || t=0 att ready e0=s0 r4/0 a3/2 c0 hcsfp e1=q0 r0/0 a1/0 c0 hps || accept0>574,discard1>559
+state || 471 || ! || t=0 att ready e0=- r3/0 a2/2 c0 hcsfs e1=s0 r1/0 a1/0 c0 hps || accept1>575
+state || 472 || ! || t=0 att ready e0=q0 r3/0 a3/2 c0 hcsfp e1=s0 r1/0 a1/0 c0 hps || discard0>576,accept1>577
+state || 473 || ! || t=0 att empty e0=f1 r3/0 a2/2 c0 hcsf e1=- r1/1 a1/0 c1 hss || retry0>577,discard0>575
+state || 474 || ! || t=0 att ready e0=- r2/0 a1/1 c0 hcss e1=s0 r2/0 a2/1 c0 hfsp || accept1>578
+state || 475 || ! || t=0 att empty e0=- r2/0 a2/2 c0 hcscs e1=- r1/1 a1/0 c1 hss || -
+state || 476 || ! || t=0 att empty e0=- r2/0 a2/2 c0 hcscs e1=f1 r1/0 a1/1 c0 hfs || retry1>579
+state || 477 || ! || t=0 att ready e0=s0 r3/0 a2/1 c0 hcsp e1=q0 r1/0 a2/1 c0 hfsp || accept0>572,discard1>580
+state || 478 || ! || t=0 att ready e0=s0 r3/0 a2/1 c0 hcsp e1=- r1/0 a1/1 c0 hfss || accept0>573
+state || 479 || ! || t=0 att ready e0=q0 r2/0 a2/1 c0 hcsp e1=s0 r2/0 a2/1 c0 hfsp || discard0>579,accept1>581
+state || 480 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcs e1=- r2/1 a2/1 c1 hfss || retry0>581,discard0>578
+state || 481 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=- r3/1 a3/2 c1 hfsfs || attach>582
+state || 482 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=d r4/1 a3/2 c0 hfsfc || attach>583
+state || 483 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s? r4/0 a3/2 c0 hfsfc || accept1>583
+state || 484 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r2/0 a2/2 c0 hfsfs || -
+state || 485 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s0 r3/0 a3/2 c0 hfsfp || accept1>582
+state || 486 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s0 r4/0 a3/2 c0 hfscp || accept1>584
+state || 487 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r3/0 a2/2 c0 hfscs || -
+state || 488 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s0 r4/0 a3/2 c0 hcsfp || accept1>585
+state || 489 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r3/0 a2/2 c0 hcsfs || -
+state || 490 || ! || t=0 on empty e0=- r2/1 a2/1 c1 hfss e1=- r2/1 a2/1 c1 hfss || attach>586
+state || 491 || ! || t=0 on empty e0=- r2/1 a2/1 c1 hfss e1=d r3/1 a2/1 c0 hfsc || attach>587
+state || 492 || ! || t=0 att ready e0=- r2/1 a2/1 c1 hfss e1=s? r3/0 a2/1 c0 hfsc || accept1>587
+state || 493 || ! || t=0 att empty e0=- r2/1 a2/1 c1 hfss e1=- r1/0 a1/1 c0 hfss || -
+state || 494 || ! || t=0 att ready e0=- r2/1 a2/1 c1 hfss e1=s0 r2/0 a2/1 c0 hfsp || accept1>586
+state || 495 || ! || t=0 att ready e0=- r2/1 a2/1 c1 hfss e1=s0 r3/0 a2/1 c0 hcsp || accept1>588
+state || 496 || ! || t=0 att empty e0=- r2/1 a2/1 c1 hfss e1=- r2/0 a1/1 c0 hcss || -
+state || 497 || ! || t=0 on empty e0=- r3/1 a3/2 c1 hfsfs e1=- r1/1 a1/0 c1 hss || attach>589
+state || 498 || ! || t=0 on empty e0=- r3/1 a3/2 c1 hfsfs e1=d r2/1 a1/0 c0 hcs || attach>590
+state || 499 || ! || t=0 att ready e0=- r3/1 a3/2 c1 hfsfs e1=s? r2/0 a1/0 c0 hcs || accept1>590
+state || 500 || ! || t=0 att ready e0=- r3/1 a3/2 c1 hfsfs e1=s0 r1/0 a1/0 c0 hps || accept1>589
+state || 501 || ! || t=0 on empty e0=- r3/1 a3/2 c1 hfsfs e1=- r0/0 a1/1 c0 hcss || attach>591
+state || 502 || ! || t=0 on empty e0=d r4/1 a3/2 c0 hfsfc e1=- r0/0 a1/1 c0 hcss || attach>592
+state || 503 || ! || t=0 att ready e0=s? r4/0 a3/2 c0 hfsfc e1=- r0/0 a1/1 c0 hcss || accept0>592
+state || 504 || ! || t=0 on empty e0=d r4/1 a3/2 c0 hfsfc e1=d r1/1 a1/0 c0 hcs || attach>593
+state || 505 || ! || t=0 att ready e0=- r4/1 a3/2 c1 hfsfc e1=s0 r1/0 a1/0 c0 hcs || accept1>593
+state || 506 || ! || t=0 att ready e0=- r4/1 a3/2 c1 hfsfc e1=s0 r1/0 a1/0 c0 hps || accept1>594
+state || 507 || ! || t=0 att empty e0=- r2/0 a2/2 c0 hfsfs e1=- r1/1 a1/0 c1 hss || -
+state || 508 || ! || t=0 att empty e0=- r2/0 a2/2 c0 hfsfs e1=- r2/1 a1/0 c1 hcs || -
+state || 509 || ! || t=0 on empty e0=- r2/0 a3/3 c0 hfsfcs e1=- r1/1 a1/0 c1 hss || attach>595
+state || 510 || ! || t=0 on empty e0=- r2/0 a3/3 c0 hfsfcs e1=d r2/1 a1/0 c0 hcs || attach>596
+state || 511 || ! || t=0 att ready e0=- r2/0 a3/3 c0 hfsfcs e1=s? r2/0 a1/0 c0 hcs || accept1>596
+state || 512 || ! || t=0 on empty e0=d r4/1 a3/2 c0 hfsfc e1=- r1/1 a1/0 c1 hss || attach>594
+state || 513 || ! || t=0 att ready e0=s? r4/0 a3/2 c0 hfsfc e1=- r1/1 a1/0 c1 hss || accept0>594
+state || 514 || ! || t=0 on empty e0=d r3/1 a3/2 c0 hfsfc e1=d r2/1 a1/0 c0 hcs || attach>597
+state || 515 || ! || t=0 att ready e0=- r3/1 a3/2 c1 hfsfc e1=s? r2/0 a1/0 c0 hcs || accept1>597
+state || 516 || ! || t=0 att ready e0=s0 r3/0 a3/2 c0 hfsfp e1=- r1/1 a1/0 c1 hss || accept0>589
+state || 517 || ! || t=0 att ready e0=s0 r3/0 a3/2 c0 hfsfp e1=- r2/1 a1/0 c1 hcs || accept0>590
+state || 518 || ! || t=0 att ready e0=s0 r3/0 a3/2 c0 hfsfp e1=- r0/0 a1/1 c0 hcss || accept0>591
+state || 519 || ! || t=0 att ready e0=- r2/0 a3/3 c0 hfsfcs e1=s0 r1/0 a1/0 c0 hps || accept1>595
+state || 520 || ! || t=0 att ready e0=s0 r4/0 a3/2 c0 hfscp e1=- r0/0 a1/1 c0 hcss || accept0>598
+state || 521 || ! || t=0 att ready e0=- r3/1 a2/1 c1 hfsc e1=s0 r2/0 a2/1 c0 hcsp || accept1>599
+state || 522 || ! || t=0 att empty e0=- r3/1 a2/1 c1 hfsc e1=- r1/0 a1/1 c0 hcss || -
+state || 523 || ! || t=0 att ready e0=s0 r4/0 a3/2 c0 hfscp e1=- r1/1 a1/0 c1 hcs || accept0>600
+state || 524 || ! || t=0 att empty e0=- r3/0 a2/2 c0 hfscs e1=- r1/1 a1/0 c1 hcs || -
+state || 525 || ! || t=0 att ready e0=- r3/0 a3/3 c0 hfsccs e1=s0 r1/0 a1/0 c0 hcs || accept1>601
+state || 526 || ! || t=0 att ready e0=- r3/1 a2/1 c1 hfsc e1=s0 r2/0 a2/1 c0 hfsp || accept1>602
+state || 527 || ! || t=0 att empty e0=- r3/1 a2/1 c1 hfsc e1=- r1/0 a1/1 c0 hfss || -
+state || 528 || ! || t=0 att ready e0=- r4/1 a3/2 c1 hfscs e1=s0 r1/0 a1/0 c0 hps || accept1>603
+state || 529 || ! || t=0 att empty e0=- r3/0 a2/2 c0 hfscs e1=- r1/1 a1/0 c1 hss || -
+state || 530 || ! || t=0 att ready e0=- r3/0 a3/3 c0 hfsccs e1=s0 r1/0 a1/0 c0 hps || accept1>604
+state || 531 || ! || t=0 att ready e0=s0 r4/0 a3/2 c0 hfscp e1=- r1/1 a1/0 c1 hss || accept0>603
+state || 532 || ! || t=0 att empty e0=- r1/0 a1/1 c0 hfss e1=- r2/1 a2/1 c1 hfss || -
+state || 533 || ! || t=0 att empty e0=- r1/0 a1/1 c0 hfss e1=- r3/1 a2/1 c1 hfsc || -
+state || 534 || ! || t=0 att empty e0=- r1/0 a1/1 c0 hfss e1=- r3/1 a2/1 c1 hcss || -
+state || 535 || ! || t=0 on empty e0=- r1/0 a2/2 c0 hfscs e1=- r2/1 a2/1 c1 hfss || attach>605
+state || 536 || ! || t=0 on empty e0=- r1/0 a2/2 c0 hfscs e1=d r3/1 a2/1 c0 hfsc || attach>606
+state || 537 || ! || t=0 att ready e0=- r1/0 a2/2 c0 hfscs e1=s? r3/0 a2/1 c0 hfsc || accept1>606
+state || 538 || ! || t=0 att ready e0=- r1/0 a2/2 c0 hfscs e1=s0 r2/0 a2/1 c0 hfsp || accept1>605
+state || 539 || ! || t=0 att ready e0=- r1/0 a2/2 c0 hfscs e1=s0 r3/0 a2/1 c0 hcsp || accept1>607
+state || 540 || ! || t=0 on empty e0=- r2/1 a2/1 c1 hfss e1=- r1/0 a2/2 c0 hfscs || attach>608
+state || 541 || ! || t=0 on empty e0=d r3/1 a2/1 c0 hfsc e1=- r1/0 a2/2 c0 hfscs || attach>609
+state || 542 || ! || t=0 att ready e0=s? r3/0 a2/1 c0 hfsc e1=- r1/0 a2/2 c0 hfscs || accept0>609
+state || 543 || ! || t=0 on empty e0=d r3/1 a2/1 c0 hfsc e1=d r2/1 a2/1 c0 hfsc || attach>610
+state || 544 || ! || t=0 att ready e0=- r3/1 a2/1 c1 hfsc e1=s0 r2/0 a2/1 c0 hfsc || accept1>610
+state || 545 || ! || t=0 att ready e0=- r2/1 a2/1 c1 hfsc e1=s0 r3/0 a2/1 c0 hcsp || accept1>611
+state || 546 || ! || t=0 att empty e0=- r2/1 a2/1 c1 hfsc e1=- r2/0 a1/1 c0 hcss || -
+state || 547 || ! || t=0 att ready e0=s0 r3/0 a3/2 c0 hfscp e1=- r2/1 a1/0 c1 hcs || accept0>612
+state || 548 || ! || t=0 att empty e0=- r2/0 a2/2 c0 hfscs e1=- r2/1 a1/0 c1 hcs || -
+state || 549 || ! || t=0 att ready e0=- r2/0 a3/3 c0 hfsccs e1=s? r2/0 a1/0 c0 hcs || accept1>613
+state || 550 || ! || t=0 on empty e0=d r3/1 a2/1 c0 hfsc e1=- r2/1 a2/1 c1 hfss || attach>602
+state || 551 || ! || t=0 att ready e0=s? r3/0 a2/1 c0 hfsc e1=- r2/1 a2/1 c1 hfss || accept0>602
+state || 552 || ! || t=0 on empty e0=d r2/1 a2/1 c0 hfsc e1=d r3/1 a2/1 c0 hfsc || attach>614
+state || 553 || ! || t=0 att ready e0=- r2/1 a2/1 c1 hfsc e1=s? r3/0 a2/1 c0 hfsc || accept1>614
+state || 554 || ! || t=0 att ready e0=s0 r2/0 a2/1 c0 hfsp e1=- r2/1 a2/1 c1 hfss || accept0>586
+state || 555 || ! || t=0 att ready e0=s0 r2/0 a2/1 c0 hfsp e1=- r3/1 a2/1 c1 hfsc || accept0>587
+state || 556 || ! || t=0 att ready e0=s0 r2/0 a2/1 c0 hfsp e1=- r1/0 a2/2 c0 hfscs || accept0>608
+state || 557 || ! || t=0 att ready e0=s0 r2/0 a2/1 c0 hfsp e1=- r2/0 a2/2 c0 hcscs || accept0>615
+state || 558 || ! || t=0 att ready e0=s0 r2/0 a2/1 c0 hfsp e1=- r3/1 a2/1 c1 hcss || accept0>588
+state || 559 || ! || t=0 att ready e0=s0 r4/0 a3/2 c0 hcsfp e1=- r0/0 a1/1 c0 hcss || accept0>616
+state || 560 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcs e1=s0 r3/0 a3/2 c0 hcsfp || accept1>617
+state || 561 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r2/0 a2/2 c0 hcsfs || -
+state || 562 || ! || t=0 att ready e0=s0 r4/0 a3/2 c0 hcsfp e1=- r1/1 a1/0 c1 hcs || accept0>618
+state || 563 || ! || t=0 att empty e0=- r3/0 a2/2 c0 hcsfs e1=- r1/1 a1/0 c1 hcs || -
+state || 564 || ! || t=0 att ready e0=- r3/1 a2/1 c1 hcss e1=s0 r2/0 a2/1 c0 hcsp || accept1>619
+state || 565 || ! || t=0 att empty e0=- r3/1 a2/1 c1 hcss e1=- r1/0 a1/1 c0 hcss || -
+state || 566 || ! || t=0 att ready e0=s0 r3/0 a2/1 c0 hcsp e1=- r1/0 a2/2 c0 hcscs || accept0>620
+state || 567 || ! || t=0 att empty e0=- r2/0 a1/1 c0 hcss e1=- r2/1 a2/1 c1 hcss || -
+state || 568 || ! || t=0 att ready e0=- r2/0 a2/2 c0 hcscs e1=s0 r2/0 a2/1 c0 hcsp || accept1>621
+state || 569 || ! || t=0 att ready e0=s0 r3/0 a2/1 c0 hcsp e1=- r2/1 a2/1 c1 hcss || accept0>619
+state || 570 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcs e1=s0 r3/0 a3/2 c0 hfsfp || accept1>622
+state || 571 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r2/0 a2/2 c0 hfsfs || -
+state || 572 || ! || t=0 att ready e0=- r3/1 a2/1 c1 hcss e1=s0 r2/0 a2/1 c0 hfsp || accept1>623
+state || 573 || ! || t=0 att empty e0=- r3/1 a2/1 c1 hcss e1=- r1/0 a1/1 c0 hfss || -
+state || 574 || ! || t=0 att ready e0=- r4/1 a3/2 c1 hcsfs e1=s0 r1/0 a1/0 c0 hps || accept1>624
+state || 575 || ! || t=0 att empty e0=- r3/0 a2/2 c0 hcsfs e1=- r1/1 a1/0 c1 hss || -
+state || 576 || ! || t=0 att ready e0=- r3/0 a3/3 c0 hcsfcs e1=s0 r1/0 a1/0 c0 hps || accept1>625
+state || 577 || ! || t=0 att ready e0=s0 r4/0 a3/2 c0 hcsfp e1=- r1/1 a1/0 c1 hss || accept0>624
+state || 578 || ! || t=0 att empty e0=- r2/0 a1/1 c0 hcss e1=- r2/1 a2/1 c1 hfss || -
+state || 579 || ! || t=0 att ready e0=- r2/0 a2/2 c0 hcscs e1=s0 r2/0 a2/1 c0 hfsp || accept1>626
+state || 580 || ! || t=0 att ready e0=s0 r3/0 a2/1 c0 hcsp e1=- r1/0 a2/2 c0 hfscs || accept0>627
+state || 581 || ! || t=0 att ready e0=s0 r3/0 a2/1 c0 hcsp e1=- r2/1 a2/1 c1 hfss || accept0>623
+state || 582 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r3/1 a3/2 c1 hfsfs || -
+state || 583 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r4/1 a3/2 c1 hfsfc || -
+state || 584 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r4/1 a3/2 c1 hfscs || -
+state || 585 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r4/1 a3/2 c1 hcsfs || -
+state || 586 || ! || t=0 att empty e0=- r2/1 a2/1 c1 hfss e1=- r2/1 a2/1 c1 hfss || -
+state || 587 || ! || t=0 att empty e0=- r2/1 a2/1 c1 hfss e1=- r3/1 a2/1 c1 hfsc || -
+state || 588 || ! || t=0 att empty e0=- r2/1 a2/1 c1 hfss e1=- r3/1 a2/1 c1 hcss || -
+state || 589 || ! || t=0 att empty e0=- r3/1 a3/2 c1 hfsfs e1=- r1/1 a1/0 c1 hss || -
+state || 590 || ! || t=0 att empty e0=- r3/1 a3/2 c1 hfsfs e1=- r2/1 a1/0 c1 hcs || -
+state || 591 || ! || t=0 att empty e0=- r3/1 a3/2 c1 hfsfs e1=- r0/0 a1/1 c0 hcss || -
+state || 592 || ! || t=0 att empty e0=- r4/1 a3/2 c1 hfsfc e1=- r0/0 a1/1 c0 hcss || -
+state || 593 || ! || t=0 att empty e0=- r4/1 a3/2 c1 hfsfc e1=- r1/1 a1/0 c1 hcs || -
+state || 594 || ! || t=0 att empty e0=- r4/1 a3/2 c1 hfsfc e1=- r1/1 a1/0 c1 hss || -
+state || 595 || ! || t=0 att empty e0=- r2/0 a3/3 c0 hfsfcs e1=- r1/1 a1/0 c1 hss || -
+state || 596 || ! || t=0 att empty e0=- r2/0 a3/3 c0 hfsfcs e1=- r2/1 a1/0 c1 hcs || -
+state || 597 || ! || t=0 att empty e0=- r3/1 a3/2 c1 hfsfc e1=- r2/1 a1/0 c1 hcs || -
+state || 598 || ! || t=0 att empty e0=- r4/1 a3/2 c1 hfscs e1=- r0/0 a1/1 c0 hcss || -
+state || 599 || ! || t=0 att empty e0=- r3/1 a2/1 c1 hfsc e1=- r2/1 a2/1 c1 hcss || -
+state || 600 || ! || t=0 att empty e0=- r4/1 a3/2 c1 hfscs e1=- r1/1 a1/0 c1 hcs || -
+state || 601 || ! || t=0 att empty e0=- r3/0 a3/3 c0 hfsccs e1=- r1/1 a1/0 c1 hcs || -
+state || 602 || ! || t=0 att empty e0=- r3/1 a2/1 c1 hfsc e1=- r2/1 a2/1 c1 hfss || -
+state || 603 || ! || t=0 att empty e0=- r4/1 a3/2 c1 hfscs e1=- r1/1 a1/0 c1 hss || -
+state || 604 || ! || t=0 att empty e0=- r3/0 a3/3 c0 hfsccs e1=- r1/1 a1/0 c1 hss || -
+state || 605 || ! || t=0 att empty e0=- r1/0 a2/2 c0 hfscs e1=- r2/1 a2/1 c1 hfss || -
+state || 606 || ! || t=0 att empty e0=- r1/0 a2/2 c0 hfscs e1=- r3/1 a2/1 c1 hfsc || -
+state || 607 || ! || t=0 att empty e0=- r1/0 a2/2 c0 hfscs e1=- r3/1 a2/1 c1 hcss || -
+state || 608 || ! || t=0 att empty e0=- r2/1 a2/1 c1 hfss e1=- r1/0 a2/2 c0 hfscs || -
+state || 609 || ! || t=0 att empty e0=- r3/1 a2/1 c1 hfsc e1=- r1/0 a2/2 c0 hfscs || -
+state || 610 || ! || t=0 att empty e0=- r3/1 a2/1 c1 hfsc e1=- r2/1 a2/1 c1 hfsc || -
+state || 611 || ! || t=0 att empty e0=- r2/1 a2/1 c1 hfsc e1=- r3/1 a2/1 c1 hcss || -
+state || 612 || ! || t=0 att empty e0=- r3/1 a3/2 c1 hfscs e1=- r2/1 a1/0 c1 hcs || -
+state || 613 || ! || t=0 att empty e0=- r2/0 a3/3 c0 hfsccs e1=- r2/1 a1/0 c1 hcs || -
+state || 614 || ! || t=0 att empty e0=- r2/1 a2/1 c1 hfsc e1=- r3/1 a2/1 c1 hfsc || -
+state || 615 || ! || t=0 att empty e0=- r2/1 a2/1 c1 hfss e1=- r2/0 a2/2 c0 hcscs || -
+state || 616 || ! || t=0 att empty e0=- r4/1 a3/2 c1 hcsfs e1=- r0/0 a1/1 c0 hcss || -
+state || 617 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r3/1 a3/2 c1 hcsfs || -
+state || 618 || ! || t=0 att empty e0=- r4/1 a3/2 c1 hcsfs e1=- r1/1 a1/0 c1 hcs || -
+state || 619 || ! || t=0 att empty e0=- r3/1 a2/1 c1 hcss e1=- r2/1 a2/1 c1 hcss || -
+state || 620 || ! || t=0 att empty e0=- r3/1 a2/1 c1 hcss e1=- r1/0 a2/2 c0 hcscs || -
+state || 621 || ! || t=0 att empty e0=- r2/0 a2/2 c0 hcscs e1=- r2/1 a2/1 c1 hcss || -
+state || 622 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r3/1 a3/2 c1 hfsfs || -
+state || 623 || ! || t=0 att empty e0=- r3/1 a2/1 c1 hcss e1=- r2/1 a2/1 c1 hfss || -
+state || 624 || ! || t=0 att empty e0=- r4/1 a3/2 c1 hcsfs e1=- r1/1 a1/0 c1 hss || -
+state || 625 || ! || t=0 att empty e0=- r3/0 a3/3 c0 hcsfcs e1=- r1/1 a1/0 c1 hss || -
+state || 626 || ! || t=0 att empty e0=- r2/0 a2/2 c0 hcscs e1=- r2/1 a2/1 c1 hfss || -
+state || 627 || ! || t=0 att empty e0=- r3/1 a2/1 c1 hcss e1=- r1/0 a2/2 c0 hfscs || -
+world || two entries with operations asked for by id on a later owner || entries=2 maxAttempts=3 delay=10 tick=10 fails=0 rejects=1 lostInserts=1 lostApplies=0 lostWaits=0 lostCommits=0 stops=1 retries=0 discards=0 reattaches=2
+state || 0 || ! || t=0 att empty e0=- r0/0 a0/0 c0 h e1=- r0/0 a0/0 c0 h || enqueue0>1,enqueueLost0>2,stop>3
+state || 1 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=- r0/0 a0/0 c0 h || accept0>4,reject0>5,enqueue1>6,enqueueLost1>7,stop>8
+state || 2 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hff e1=- r0/0 a0/0 c0 h || enqueue1>9,stop>10
+state || 3 || ! || t=0 off empty e0=- r0/0 a0/0 c0 h e1=- r0/0 a0/0 c0 h || start>11
+state || 4 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a0/0 c0 h || enqueue1>12,enqueueLost1>13,stop>14
+state || 5 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r0/0 a0/0 c0 h || enqueue1>15,enqueueLost1>16,stop>17
+state || 6 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=q0 r0/0 a1/0 c0 hps || accept0>12,reject0>15,stop>18
+state || 7 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=- r0/0 a1/1 c0 hff || accept0>13,reject0>16,stop>19
+state || 8 || ! || t=0 off empty e0=? r1/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || start>20
+state || 9 || ! || t=0 att ready e0=- r0/0 a1/1 c0 hff e1=s0 r1/0 a1/0 c0 hps || accept1>21,reject1>22,stop>23
+state || 10 || ! || t=0 off empty e0=- r0/0 a1/1 c0 hff e1=- r0/0 a0/0 c0 h || start>24
+state || 11 || ! || t=0 on empty e0=- r0/0 a0/0 c0 h e1=- r0/0 a0/0 c0 h || attach>25
+state || 12 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s0 r1/0 a1/0 c0 hps || accept1>26,reject1>27,stop>28
+state || 13 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a1/1 c0 hff || stop>29
+state || 14 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a0/0 c0 h || start>30
+state || 15 || ! || t=0 att ready e0=f1 r1/0 a1/1 c0 hfs e1=s0 r1/0 a1/0 c0 hps || accept1>31,stop>32
+state || 16 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r0/0 a1/1 c0 hff || stop>33
+state || 17 || ! || t=0 off empty e0=f1 r1/0 a1/1 c0 hfs e1=- r0/0 a0/0 c0 h || start>34
+state || 18 || ! || t=0 off empty e0=? r1/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || start>35
+state || 19 || ! || t=0 off empty e0=? r1/0 a1/0 c0 hcs e1=- r0/0 a1/1 c0 hff || start>36
+state || 20 || ! || t=0 on ready e0=s? r2/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || accept0>37,reject0>38,attach>39
+state || 21 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hff e1=- r1/1 a1/0 c1 hss || stop>40
+state || 22 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hff e1=f1 r1/0 a1/1 c0 hfs || stop>41
+state || 23 || ! || t=0 off empty e0=- r0/0 a1/1 c0 hff e1=? r1/0 a1/0 c0 hcs || start>42
+state || 24 || ! || t=0 on empty e0=- r0/0 a1/1 c0 hff e1=- r0/0 a0/0 c0 h || attach>43
+state || 25 || ! || t=0 att empty e0=- r0/0 a0/0 c0 h e1=- r0/0 a0/0 c0 h || enqueue0>44,enqueueLost0>43
+state || 26 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss || stop>45
+state || 27 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=f1 r1/0 a1/1 c0 hfs || stop>46
+state || 28 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=? r1/0 a1/0 c0 hcs || start>47
+state || 29 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a1/1 c0 hff || start>48
+state || 30 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a0/0 c0 h || attach>49
+state || 31 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r1/1 a1/0 c1 hss || stop>50
+state || 32 || ! || t=0 off empty e0=f1 r1/0 a1/1 c0 hfs e1=? r1/0 a1/0 c0 hcs || start>51
+state || 33 || ! || t=0 off empty e0=f1 r1/0 a1/1 c0 hfs e1=- r0/0 a1/1 c0 hff || start>52
+state || 34 || ! || t=0 on empty e0=f1 r1/0 a1/1 c0 hfs e1=- r0/0 a0/0 c0 h || attach>53
+state || 35 || ! || t=0 on ready e0=s? r2/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || accept0>54,reject0>55,attach>56
+state || 36 || ! || t=0 on ready e0=s? r2/0 a1/0 c0 hcs e1=- r0/0 a1/1 c0 hff || accept0>57,reject0>58,attach>59
+state || 37 || ! || t=0 on empty e0=d r2/1 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || attach>60
+state || 38 || ! || t=0 on empty e0=f? r2/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || attach>61
+state || 39 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || accept0>60,reject0>61,reattach0>62,enqueue1>63,enqueueLost1>59
+state || 40 || ! || t=0 off empty e0=- r0/0 a1/1 c0 hff e1=- r1/1 a1/0 c1 hss || start>64
+state || 41 || ! || t=0 off empty e0=- r0/0 a1/1 c0 hff e1=f1 r1/0 a1/1 c0 hfs || start>65
+state || 42 || ! || t=0 on ready e0=- r0/0 a1/1 c0 hff e1=s? r2/0 a1/0 c0 hcs || accept1>66,reject1>67,attach>68
+state || 43 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hff e1=- r0/0 a0/0 c0 h || reattach0>69,enqueue1>70
+state || 44 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=- r0/0 a0/0 c0 h || accept0>49,reject0>53,reattach0>71,enqueue1>72,enqueueLost1>73
+state || 45 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss || start>74
+state || 46 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=f1 r1/0 a1/1 c0 hfs || start>75
+state || 47 || ! || t=0 on ready e0=- r1/1 a1/0 c1 hss e1=s? r2/0 a1/0 c0 hcs || accept1>76,reject1>77,attach>78
+state || 48 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a1/1 c0 hff || attach>79
+state || 49 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a0/0 c0 h || reattach0>80,enqueue1>81,enqueueLost1>79
+state || 50 || ! || t=0 off empty e0=f1 r1/0 a1/1 c0 hfs e1=- r1/1 a1/0 c1 hss || start>82
+state || 51 || ! || t=0 on ready e0=f1 r1/0 a1/1 c0 hfs e1=s? r2/0 a1/0 c0 hcs || accept1>83,attach>84
+state || 52 || ! || t=0 on empty e0=f1 r1/0 a1/1 c0 hfs e1=- r0/0 a1/1 c0 hff || attach>85
+state || 53 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r0/0 a0/0 c0 h || reattach0>86,enqueue1>87,enqueueLost1>85
+state || 54 || ! || t=0 on ready e0=d r2/1 a1/0 c0 hcs e1=s0 r1/0 a1/0 c0 hcs || accept1>88,reject1>89
+state || 55 || ! || t=0 on ready e0=f? r2/0 a1/0 c0 hcs e1=s0 r1/0 a1/0 c0 hcs || accept1>90
+state || 56 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || accept0>91,reject0>92,reattach0>93,reattach1>94
+state || 57 || ! || t=0 on empty e0=d r2/1 a1/0 c0 hcs e1=- r0/0 a1/1 c0 hff || attach>95
+state || 58 || ! || t=0 on empty e0=f? r2/0 a1/0 c0 hcs e1=- r0/0 a1/1 c0 hff || attach>96
+state || 59 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcs e1=- r0/0 a1/1 c0 hff || accept0>95,reject0>96,reattach0>97,reattach1>98
+state || 60 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r0/0 a0/0 c0 h || reattach0>99,enqueue1>100,enqueueLost1>95
+state || 61 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcs e1=- r0/0 a0/0 c0 h || reattach0>101,enqueue1>102,enqueueLost1>96
+state || 62 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcsp e1=- r0/0 a0/0 c0 h || accept0>103,reject0>101,reattach0>104,enqueue1>105,enqueueLost1>97
+state || 63 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hps || accept0>100,reject0>102,reattach0>105,reattach1>106
+state || 64 || ! || t=0 on empty e0=- r0/0 a1/1 c0 hff e1=- r1/1 a1/0 c1 hss || attach>107
+state || 65 || ! || t=0 on empty e0=- r0/0 a1/1 c0 hff e1=f1 r1/0 a1/1 c0 hfs || attach>108
+state || 66 || ! || t=0 on empty e0=- r0/0 a1/1 c0 hff e1=d r2/1 a1/0 c0 hcs || attach>109
+state || 67 || ! || t=0 on empty e0=- r0/0 a1/1 c0 hff e1=f? r2/0 a1/0 c0 hcs || attach>110
+state || 68 || ! || t=0 att ready e0=- r0/0 a1/1 c0 hff e1=s? r2/0 a1/0 c0 hcs || reattach0>111,accept1>109,reject1>110,reattach1>112
+state || 69 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hffc e1=- r0/0 a0/0 c0 h || reattach0>113,enqueue1>114
+state || 70 || ! || t=0 att ready e0=- r0/0 a1/1 c0 hff e1=s0 r1/0 a1/0 c0 hps || reattach0>114,accept1>107,reject1>108,reattach1>115
+state || 71 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hpsp e1=- r0/0 a0/0 c0 h || accept0>116,reject0>86,reattach0>117,enqueue1>118,enqueueLost1>119
+state || 72 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=q0 r0/0 a1/0 c0 hps || accept0>81,reject0>87,reattach0>118,reattach1>120
+state || 73 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=- r0/0 a1/1 c0 hff || accept0>79,reject0>85,reattach0>119,reattach1>121
+state || 74 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss || attach>122
+state || 75 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=f1 r1/0 a1/1 c0 hfs || attach>123
+state || 76 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=d r2/1 a1/0 c0 hcs || attach>124
+state || 77 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=f? r2/0 a1/0 c0 hcs || attach>125
+state || 78 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s? r2/0 a1/0 c0 hcs || reattach0>126,accept1>124,reject1>125,reattach1>127
+state || 79 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a1/1 c0 hff || reattach0>128,reattach1>129
+state || 80 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss? e1=- r0/0 a0/0 c0 h || reattach0>130,enqueue1>131,enqueueLost1>128
+state || 81 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s0 r1/0 a1/0 c0 hps || reattach0>131,accept1>122,reject1>123,reattach1>132
+state || 82 || ! || t=0 on empty e0=f1 r1/0 a1/1 c0 hfs e1=- r1/1 a1/0 c1 hss || attach>133
+state || 83 || ! || t=0 on empty e0=f1 r1/0 a1/1 c0 hfs e1=d r2/1 a1/0 c0 hcs || attach>134
+state || 84 || ! || t=0 att ready e0=f1 r1/0 a1/1 c0 hfs e1=s? r2/0 a1/0 c0 hcs || reattach0>135,accept1>134,reattach1>136
+state || 85 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r0/0 a1/1 c0 hff || reattach0>137,reattach1>138
+state || 86 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfsf e1=- r0/0 a0/0 c0 h || reattach0>139,enqueue1>140,enqueueLost1>137
+state || 87 || ! || t=0 att ready e0=f1 r1/0 a1/1 c0 hfs e1=s0 r1/0 a1/0 c0 hps || reattach0>140,accept1>133,reattach1>141
+state || 88 || ! || t=0 on empty e0=d r2/1 a1/0 c0 hcs e1=d r1/1 a1/0 c0 hcs || attach>142
+state || 89 || ! || t=0 on empty e0=d r2/1 a1/0 c0 hcs e1=f1 r1/0 a1/0 c0 hcs || attach>143
+state || 90 || ! || t=0 on empty e0=f? r2/0 a1/0 c0 hcs e1=d r1/1 a1/0 c0 hcs || attach>144
+state || 91 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcs e1=s0 r1/0 a1/0 c0 hcs || reattach0>145,accept1>142,reject1>143,reattach1>146
+state || 92 || ! || t=0 att ready e0=f? r2/0 a1/1 c0 hcs e1=s0 r1/0 a1/0 c0 hcs || reattach0>147,accept1>144,reattach1>148
+state || 93 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcsp e1=q0 r0/0 a1/0 c0 hcs || accept0>149,reject0>147,reattach0>150,reattach1>151
+state || 94 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcsp || accept0>146,reject0>148,reattach0>151,reattach1>152
+state || 95 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r0/0 a1/1 c0 hff || reattach0>153,reattach1>154
+state || 96 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcs e1=- r0/0 a1/1 c0 hff || reattach0>155,reattach1>156
+state || 97 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcsp e1=- r0/0 a1/1 c0 hff || accept0>157,reject0>155,reattach0>158,reattach1>159
+state || 98 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcs e1=- r0/0 a1/1 c0 hffc || accept0>154,reject0>156,reattach0>159,reattach1>160
+state || 99 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs? e1=- r0/0 a0/0 c0 h || reattach0>161,enqueue1>162,enqueueLost1>153
+state || 100 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcs e1=s0 r1/0 a1/0 c0 hps || reattach0>162,accept1>163,reject1>164,reattach1>165
+state || 101 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcsf e1=- r0/0 a0/0 c0 h || reattach0>166,enqueue1>167,enqueueLost1>155
+state || 102 || ! || t=0 att ready e0=f? r2/0 a1/1 c0 hcs e1=s0 r1/0 a1/0 c0 hps || reattach0>167,accept1>168,reattach1>169
+state || 103 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcss e1=- r0/0 a0/0 c0 h || reattach0>170,enqueue1>171,enqueueLost1>157
+state || 104 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcspp e1=- r0/0 a0/0 c0 h || accept0>172,reject0>166,enqueue1>173,enqueueLost1>158
+state || 105 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcsp e1=q0 r0/0 a1/0 c0 hps || accept0>171,reject0>167,reattach0>173,reattach1>174
+state || 106 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hpsp || accept0>165,reject0>169,reattach0>174,reattach1>175
+state || 107 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hff e1=- r1/1 a1/0 c1 hss || reattach0>176,reattach1>177
+state || 108 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hff e1=f1 r1/0 a1/1 c0 hfs || reattach0>178,reattach1>179
+state || 109 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hff e1=- r2/1 a1/0 c1 hcs || reattach0>180,reattach1>181
+state || 110 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hff e1=f? r2/0 a1/1 c0 hcs || reattach0>182,reattach1>183
+state || 111 || ! || t=0 att ready e0=- r0/0 a1/1 c0 hffc e1=s? r2/0 a1/0 c0 hcs || reattach0>184,accept1>180,reject1>182,reattach1>185
+state || 112 || ! || t=0 att ready e0=- r0/0 a1/1 c0 hff e1=s? r2/0 a1/0 c0 hcsp || reattach0>185,accept1>186,reject1>183,reattach1>187
+state || 113 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hffcc e1=- r0/0 a0/0 c0 h || enqueue1>188
+state || 114 || ! || t=0 att ready e0=- r0/0 a1/1 c0 hffc e1=s0 r1/0 a1/0 c0 hps || reattach0>188,accept1>176,reject1>178,reattach1>189
+state || 115 || ! || t=0 att ready e0=- r0/0 a1/1 c0 hff e1=s0 r1/0 a1/0 c0 hpsp || reattach0>189,accept1>190,reject1>179,reattach1>191
+state || 116 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hsss e1=- r0/0 a0/0 c0 h || reattach0>192,enqueue1>193,enqueueLost1>194
+state || 117 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hpspp e1=- r0/0 a0/0 c0 h || accept0>195,reject0>139,enqueue1>196,enqueueLost1>197
+state || 118 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hpsp e1=q0 r0/0 a1/0 c0 hps || accept0>193,reject0>140,reattach0>196,reattach1>198
+state || 119 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hpsp e1=- r0/0 a1/1 c0 hff || accept0>194,reject0>137,reattach0>197,reattach1>199
+state || 120 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=q0 r0/0 a1/0 c0 hpsp || accept0>132,reject0>141,reattach0>198,reattach1>200
+state || 121 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=- r0/0 a1/1 c0 hffc || accept0>129,reject0>138,reattach0>199,reattach1>201
+state || 122 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss || reattach0>202,reattach1>203
+state || 123 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=f1 r1/0 a1/1 c0 hfs || reattach0>204,reattach1>205
+state || 124 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r2/1 a1/0 c1 hcs || reattach0>206,reattach1>207
+state || 125 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=f? r2/0 a1/1 c0 hcs || reattach0>208,reattach1>209
+state || 126 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss? e1=s? r2/0 a1/0 c0 hcs || reattach0>210,accept1>206,reject1>208,reattach1>211
+state || 127 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s? r2/0 a1/0 c0 hcsp || reattach0>211,accept1>212,reject1>209,reattach1>213
+state || 128 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss? e1=- r0/0 a1/1 c0 hff || reattach0>214,reattach1>215
+state || 129 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a1/1 c0 hffc || reattach0>215,reattach1>216
+state || 130 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss?? e1=- r0/0 a0/0 c0 h || enqueue1>217,enqueueLost1>214
+state || 131 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss? e1=s0 r1/0 a1/0 c0 hps || reattach0>217,accept1>202,reject1>204,reattach1>218
+state || 132 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s0 r1/0 a1/0 c0 hpsp || reattach0>218,accept1>219,reject1>205,reattach1>220
+state || 133 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r1/1 a1/0 c1 hss || reattach0>221,reattach1>222
+state || 134 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r2/1 a1/0 c1 hcs || reattach0>223,reattach1>224
+state || 135 || ! || t=0 att ready e0=f1 r1/0 a1/1 c0 hfsf e1=s? r2/0 a1/0 c0 hcs || reattach0>225,accept1>223,reattach1>226
+state || 136 || ! || t=0 att ready e0=f1 r1/0 a1/1 c0 hfs e1=s? r2/0 a1/0 c0 hcsp || reattach0>226,accept1>227,reattach1>228
+state || 137 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfsf e1=- r0/0 a1/1 c0 hff || reattach0>229,reattach1>230
+state || 138 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r0/0 a1/1 c0 hffc || reattach0>230,reattach1>231
+state || 139 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfsff e1=- r0/0 a0/0 c0 h || enqueue1>232,enqueueLost1>229
+state || 140 || ! || t=0 att ready e0=f1 r1/0 a1/1 c0 hfsf e1=s0 r1/0 a1/0 c0 hps || reattach0>232,accept1>221,reattach1>233
+state || 141 || ! || t=0 att ready e0=f1 r1/0 a1/1 c0 hfs e1=s0 r1/0 a1/0 c0 hpsp || reattach0>233,accept1>234,reattach1>235
+state || 142 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hcs || reattach0>236,reattach1>237
+state || 143 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=f1 r1/0 a1/1 c0 hcs || reattach0>238,reattach1>239
+state || 144 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcs e1=- r1/1 a1/0 c1 hcs || reattach0>240,reattach1>241
+state || 145 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcs? e1=s0 r1/0 a1/0 c0 hcs || reattach0>242,accept1>236,reject1>238,reattach1>243
+state || 146 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcs e1=s0 r1/0 a1/0 c0 hcsp || reattach0>243,accept1>244,reject1>239,reattach1>245
+state || 147 || ! || t=0 att ready e0=f? r2/0 a1/1 c0 hcsf e1=s0 r1/0 a1/0 c0 hcs || reattach0>246,accept1>240,reattach1>247
+state || 148 || ! || t=0 att ready e0=f? r2/0 a1/1 c0 hcs e1=s0 r1/0 a1/0 c0 hcsp || reattach0>247,accept1>248,reattach1>249
+state || 149 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcss e1=s0 r1/0 a1/0 c0 hcs || reattach0>250,accept1>251,reject1>252,reattach1>253
+state || 150 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcspp e1=q0 r0/0 a1/0 c0 hcs || accept0>254,reject0>246
+state || 151 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcsp e1=q0 r0/0 a1/0 c0 hcsp || accept0>253,reject0>247
+state || 152 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcspp || accept0>245,reject0>249
+state || 153 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs? e1=- r0/0 a1/1 c0 hff || reattach0>255,reattach1>256
+state || 154 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r0/0 a1/1 c0 hffc || reattach0>256,reattach1>257
+state || 155 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcsf e1=- r0/0 a1/1 c0 hff || reattach0>258,reattach1>259
+state || 156 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcs e1=- r0/0 a1/1 c0 hffc || reattach0>259,reattach1>260
+state || 157 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcss e1=- r0/0 a1/1 c0 hff || reattach0>261,reattach1>262
+state || 158 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcspp e1=- r0/0 a1/1 c0 hff || accept0>263,reject0>258
+state || 159 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcsp e1=- r0/0 a1/1 c0 hffc || accept0>262,reject0>259
+state || 160 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcs e1=- r0/0 a1/1 c0 hffcc || accept0>257,reject0>260
+state || 161 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs?? e1=- r0/0 a0/0 c0 h || enqueue1>264,enqueueLost1>255
+state || 162 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcs? e1=s0 r1/0 a1/0 c0 hps || reattach0>264,accept1>265,reject1>266,reattach1>267
+state || 163 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hss || reattach0>265,reattach1>268
+state || 164 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=f1 r1/0 a1/1 c0 hfs || reattach0>266,reattach1>269
+state || 165 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcs e1=s0 r1/0 a1/0 c0 hpsp || reattach0>267,accept1>270,reject1>269,reattach1>271
+state || 166 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcsff e1=- r0/0 a0/0 c0 h || enqueue1>272,enqueueLost1>258
+state || 167 || ! || t=0 att ready e0=f? r2/0 a1/1 c0 hcsf e1=s0 r1/0 a1/0 c0 hps || reattach0>272,accept1>273,reattach1>274
+state || 168 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcs e1=- r1/1 a1/0 c1 hss || reattach0>273,reattach1>275
+state || 169 || ! || t=0 att ready e0=f? r2/0 a1/1 c0 hcs e1=s0 r1/0 a1/0 c0 hpsp || reattach0>274,accept1>276,reattach1>277
+state || 170 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcss? e1=- r0/0 a0/0 c0 h || enqueue1>278,enqueueLost1>261
+state || 171 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcss e1=s0 r1/0 a1/0 c0 hps || reattach0>278,accept1>279,reject1>280,reattach1>281
+state || 172 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcsss e1=- r0/0 a0/0 c0 h || enqueue1>282,enqueueLost1>263
+state || 173 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcspp e1=q0 r0/0 a1/0 c0 hps || accept0>282,reject0>272
+state || 174 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcsp e1=q0 r0/0 a1/0 c0 hpsp || accept0>281,reject0>274
+state || 175 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hpspp || accept0>271,reject0>277
+state || 176 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hffc e1=- r1/1 a1/0 c1 hss || reattach0>283,reattach1>284
+state || 177 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hff e1=- r1/1 a1/0 c1 hss? || reattach0>284,reattach1>285
+state || 178 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hffc e1=f1 r1/0 a1/1 c0 hfs || reattach0>286,reattach1>287
+state || 179 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hff e1=f1 r1/0 a1/1 c0 hfsf || reattach0>287,reattach1>288
+state || 180 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hffc e1=- r2/1 a1/0 c1 hcs || reattach0>289,reattach1>290
+state || 181 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hff e1=- r2/1 a1/0 c1 hcs? || reattach0>290,reattach1>291
+state || 182 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hffc e1=f? r2/0 a1/1 c0 hcs || reattach0>292,reattach1>293
+state || 183 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hff e1=f? r2/0 a1/1 c0 hcsf || reattach0>293,reattach1>294
+state || 184 || ! || t=0 att ready e0=- r0/0 a1/1 c0 hffcc e1=s? r2/0 a1/0 c0 hcs || accept1>289,reject1>292
+state || 185 || ! || t=0 att ready e0=- r0/0 a1/1 c0 hffc e1=s? r2/0 a1/0 c0 hcsp || accept1>295,reject1>293
+state || 186 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hff e1=- r2/1 a1/0 c1 hcss || reattach0>295,reattach1>296
+state || 187 || ! || t=0 att ready e0=- r0/0 a1/1 c0 hff e1=s? r2/0 a1/0 c0 hcspp || accept1>297,reject1>294
+state || 188 || ! || t=0 att ready e0=- r0/0 a1/1 c0 hffcc e1=s0 r1/0 a1/0 c0 hps || accept1>283,reject1>286
+state || 189 || ! || t=0 att ready e0=- r0/0 a1/1 c0 hffc e1=s0 r1/0 a1/0 c0 hpsp || accept1>298,reject1>287
+state || 190 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hff e1=- r1/1 a1/0 c1 hsss || reattach0>298,reattach1>299
+state || 191 || ! || t=0 att ready e0=- r0/0 a1/1 c0 hff e1=s0 r1/0 a1/0 c0 hpspp || accept1>300,reject1>288
+state || 192 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hsss? e1=- r0/0 a0/0 c0 h || enqueue1>301,enqueueLost1>302
+state || 193 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hsss e1=s0 r1/0 a1/0 c0 hps || reattach0>301,accept1>303,reject1>304,reattach1>305
+state || 194 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hsss e1=- r0/0 a1/1 c0 hff || reattach0>302,reattach1>306
+state || 195 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hssss e1=- r0/0 a0/0 c0 h || enqueue1>307,enqueueLost1>308
+state || 196 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hpspp e1=q0 r0/0 a1/0 c0 hps || accept0>307,reject0>232
+state || 197 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hpspp e1=- r0/0 a1/1 c0 hff || accept0>308,reject0>229
+state || 198 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hpsp e1=q0 r0/0 a1/0 c0 hpsp || accept0>305,reject0>233
+state || 199 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hpsp e1=- r0/0 a1/1 c0 hffc || accept0>306,reject0>230
+state || 200 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=q0 r0/0 a1/0 c0 hpspp || accept0>220,reject0>235
+state || 201 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=- r0/0 a1/1 c0 hffcc || accept0>216,reject0>231
+state || 202 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss? e1=- r1/1 a1/0 c1 hss || reattach0>309,reattach1>310
+state || 203 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss? || reattach0>310,reattach1>311
+state || 204 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss? e1=f1 r1/0 a1/1 c0 hfs || reattach0>312,reattach1>313
+state || 205 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=f1 r1/0 a1/1 c0 hfsf || reattach0>313,reattach1>314
+state || 206 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss? e1=- r2/1 a1/0 c1 hcs || reattach0>315,reattach1>316
+state || 207 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r2/1 a1/0 c1 hcs? || reattach0>316,reattach1>317
+state || 208 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss? e1=f? r2/0 a1/1 c0 hcs || reattach0>318,reattach1>319
+state || 209 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=f? r2/0 a1/1 c0 hcsf || reattach0>319,reattach1>320
+state || 210 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss?? e1=s? r2/0 a1/0 c0 hcs || accept1>315,reject1>318
+state || 211 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss? e1=s? r2/0 a1/0 c0 hcsp || accept1>321,reject1>319
+state || 212 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r2/1 a1/0 c1 hcss || reattach0>321,reattach1>322
+state || 213 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s? r2/0 a1/0 c0 hcspp || accept1>323,reject1>320
+state || 214 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss?? e1=- r0/0 a1/1 c0 hff || -
+state || 215 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss? e1=- r0/0 a1/1 c0 hffc || -
+state || 216 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a1/1 c0 hffcc || -
+state || 217 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss?? e1=s0 r1/0 a1/0 c0 hps || accept1>309,reject1>312
+state || 218 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss? e1=s0 r1/0 a1/0 c0 hpsp || accept1>324,reject1>313
+state || 219 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hsss || reattach0>324,reattach1>325
+state || 220 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s0 r1/0 a1/0 c0 hpspp || accept1>326,reject1>314
+state || 221 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfsf e1=- r1/1 a1/0 c1 hss || reattach0>327,reattach1>328
+state || 222 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r1/1 a1/0 c1 hss? || reattach0>328,reattach1>329
+state || 223 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfsf e1=- r2/1 a1/0 c1 hcs || reattach0>330,reattach1>331
+state || 224 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r2/1 a1/0 c1 hcs? || reattach0>331,reattach1>332
+state || 225 || ! || t=0 att ready e0=f1 r1/0 a1/1 c0 hfsff e1=s? r2/0 a1/0 c0 hcs || accept1>330
+state || 226 || ! || t=0 att ready e0=f1 r1/0 a1/1 c0 hfsf e1=s? r2/0 a1/0 c0 hcsp || accept1>333
+state || 227 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r2/1 a1/0 c1 hcss || reattach0>333,reattach1>334
+state || 228 || ! || t=0 att ready e0=f1 r1/0 a1/1 c0 hfs e1=s? r2/0 a1/0 c0 hcspp || accept1>335
+state || 229 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfsff e1=- r0/0 a1/1 c0 hff || -
+state || 230 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfsf e1=- r0/0 a1/1 c0 hffc || -
+state || 231 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r0/0 a1/1 c0 hffcc || -
+state || 232 || ! || t=0 att ready e0=f1 r1/0 a1/1 c0 hfsff e1=s0 r1/0 a1/0 c0 hps || accept1>327
+state || 233 || ! || t=0 att ready e0=f1 r1/0 a1/1 c0 hfsf e1=s0 r1/0 a1/0 c0 hpsp || accept1>336
+state || 234 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r1/1 a1/0 c1 hsss || reattach0>336,reattach1>337
+state || 235 || ! || t=0 att ready e0=f1 r1/0 a1/1 c0 hfs e1=s0 r1/0 a1/0 c0 hpspp || accept1>338
+state || 236 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs? e1=- r1/1 a1/0 c1 hcs || reattach0>339,reattach1>340
+state || 237 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hcs? || reattach0>340,reattach1>341
+state || 238 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs? e1=f1 r1/0 a1/1 c0 hcs || reattach0>342,reattach1>343
+state || 239 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=f1 r1/0 a1/1 c0 hcsf || reattach0>343,reattach1>344
+state || 240 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcsf e1=- r1/1 a1/0 c1 hcs || reattach0>345,reattach1>346
+state || 241 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcs e1=- r1/1 a1/0 c1 hcs? || reattach0>346,reattach1>347
+state || 242 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcs?? e1=s0 r1/0 a1/0 c0 hcs || accept1>339,reject1>342
+state || 243 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcs? e1=s0 r1/0 a1/0 c0 hcsp || accept1>348,reject1>343
+state || 244 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hcss || reattach0>348,reattach1>349
+state || 245 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcs e1=s0 r1/0 a1/0 c0 hcspp || accept1>350,reject1>344
+state || 246 || ! || t=0 att ready e0=f? r2/0 a1/1 c0 hcsff e1=s0 r1/0 a1/0 c0 hcs || accept1>345
+state || 247 || ! || t=0 att ready e0=f? r2/0 a1/1 c0 hcsf e1=s0 r1/0 a1/0 c0 hcsp || accept1>351
+state || 248 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcs e1=- r1/1 a1/0 c1 hcss || reattach0>351,reattach1>352
+state || 249 || ! || t=0 att ready e0=f? r2/0 a1/1 c0 hcs e1=s0 r1/0 a1/0 c0 hcspp || accept1>353
+state || 250 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcss? e1=s0 r1/0 a1/0 c0 hcs || accept1>354,reject1>355
+state || 251 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcss e1=- r1/1 a1/0 c1 hcs || reattach0>354,reattach1>356
+state || 252 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcss e1=f1 r1/0 a1/1 c0 hcs || reattach0>355,reattach1>357
+state || 253 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcss e1=s0 r1/0 a1/0 c0 hcsp || accept1>358,reject1>357
+state || 254 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcsss e1=s0 r1/0 a1/0 c0 hcs || accept1>359,reject1>360
+state || 255 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs?? e1=- r0/0 a1/1 c0 hff || -
+state || 256 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs? e1=- r0/0 a1/1 c0 hffc || -
+state || 257 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r0/0 a1/1 c0 hffcc || -
+state || 258 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcsff e1=- r0/0 a1/1 c0 hff || -
+state || 259 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcsf e1=- r0/0 a1/1 c0 hffc || -
+state || 260 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcs e1=- r0/0 a1/1 c0 hffcc || -
+state || 261 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcss? e1=- r0/0 a1/1 c0 hff || -
+state || 262 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcss e1=- r0/0 a1/1 c0 hffc || -
+state || 263 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcsss e1=- r0/0 a1/1 c0 hff || -
+state || 264 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcs?? e1=s0 r1/0 a1/0 c0 hps || accept1>361,reject1>362
+state || 265 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs? e1=- r1/1 a1/0 c1 hss || reattach0>361,reattach1>363
+state || 266 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs? e1=f1 r1/0 a1/1 c0 hfs || reattach0>362,reattach1>364
+state || 267 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcs? e1=s0 r1/0 a1/0 c0 hpsp || accept1>365,reject1>364
+state || 268 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hss? || reattach0>363,reattach1>366
+state || 269 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=f1 r1/0 a1/1 c0 hfsf || reattach0>364,reattach1>367
+state || 270 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hsss || reattach0>365,reattach1>368
+state || 271 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcs e1=s0 r1/0 a1/0 c0 hpspp || accept1>369,reject1>367
+state || 272 || ! || t=0 att ready e0=f? r2/0 a1/1 c0 hcsff e1=s0 r1/0 a1/0 c0 hps || accept1>370
+state || 273 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcsf e1=- r1/1 a1/0 c1 hss || reattach0>370,reattach1>371
+state || 274 || ! || t=0 att ready e0=f? r2/0 a1/1 c0 hcsf e1=s0 r1/0 a1/0 c0 hpsp || accept1>372
+state || 275 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcs e1=- r1/1 a1/0 c1 hss? || reattach0>371,reattach1>373
+state || 276 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcs e1=- r1/1 a1/0 c1 hsss || reattach0>372,reattach1>374
+state || 277 || ! || t=0 att ready e0=f? r2/0 a1/1 c0 hcs e1=s0 r1/0 a1/0 c0 hpspp || accept1>375
+state || 278 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcss? e1=s0 r1/0 a1/0 c0 hps || accept1>376,reject1>377
+state || 279 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcss e1=- r1/1 a1/0 c1 hss || reattach0>376,reattach1>378
+state || 280 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcss e1=f1 r1/0 a1/1 c0 hfs || reattach0>377,reattach1>379
+state || 281 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcss e1=s0 r1/0 a1/0 c0 hpsp || accept1>380,reject1>379
+state || 282 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcsss e1=s0 r1/0 a1/0 c0 hps || accept1>381,reject1>382
+state || 283 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hffcc e1=- r1/1 a1/0 c1 hss || -
+state || 284 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hffc e1=- r1/1 a1/0 c1 hss? || -
+state || 285 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hff e1=- r1/1 a1/0 c1 hss?? || -
+state || 286 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hffcc e1=f1 r1/0 a1/1 c0 hfs || -
+state || 287 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hffc e1=f1 r1/0 a1/1 c0 hfsf || -
+state || 288 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hff e1=f1 r1/0 a1/1 c0 hfsff || -
+state || 289 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hffcc e1=- r2/1 a1/0 c1 hcs || -
+state || 290 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hffc e1=- r2/1 a1/0 c1 hcs? || -
+state || 291 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hff e1=- r2/1 a1/0 c1 hcs?? || -
+state || 292 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hffcc e1=f? r2/0 a1/1 c0 hcs || -
+state || 293 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hffc e1=f? r2/0 a1/1 c0 hcsf || -
+state || 294 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hff e1=f? r2/0 a1/1 c0 hcsff || -
+state || 295 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hffc e1=- r2/1 a1/0 c1 hcss || -
+state || 296 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hff e1=- r2/1 a1/0 c1 hcss? || -
+state || 297 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hff e1=- r2/1 a1/0 c1 hcsss || -
+state || 298 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hffc e1=- r1/1 a1/0 c1 hsss || -
+state || 299 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hff e1=- r1/1 a1/0 c1 hsss? || -
+state || 300 || ! || t=0 att empty e0=- r0/0 a1/1 c0 hff e1=- r1/1 a1/0 c1 hssss || -
+state || 301 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hsss? e1=s0 r1/0 a1/0 c0 hps || accept1>383,reject1>384
+state || 302 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hsss? e1=- r0/0 a1/1 c0 hff || -
+state || 303 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hsss e1=- r1/1 a1/0 c1 hss || reattach0>383,reattach1>385
+state || 304 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hsss e1=f1 r1/0 a1/1 c0 hfs || reattach0>384,reattach1>386
+state || 305 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hsss e1=s0 r1/0 a1/0 c0 hpsp || accept1>387,reject1>386
+state || 306 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hsss e1=- r0/0 a1/1 c0 hffc || -
+state || 307 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hssss e1=s0 r1/0 a1/0 c0 hps || accept1>388,reject1>389
+state || 308 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hssss e1=- r0/0 a1/1 c0 hff || -
+state || 309 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss?? e1=- r1/1 a1/0 c1 hss || -
+state || 310 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss? e1=- r1/1 a1/0 c1 hss? || -
+state || 311 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss?? || -
+state || 312 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss?? e1=f1 r1/0 a1/1 c0 hfs || -
+state || 313 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss? e1=f1 r1/0 a1/1 c0 hfsf || -
+state || 314 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=f1 r1/0 a1/1 c0 hfsff || -
+state || 315 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss?? e1=- r2/1 a1/0 c1 hcs || -
+state || 316 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss? e1=- r2/1 a1/0 c1 hcs? || -
+state || 317 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r2/1 a1/0 c1 hcs?? || -
+state || 318 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss?? e1=f? r2/0 a1/1 c0 hcs || -
+state || 319 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss? e1=f? r2/0 a1/1 c0 hcsf || -
+state || 320 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=f? r2/0 a1/1 c0 hcsff || -
+state || 321 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss? e1=- r2/1 a1/0 c1 hcss || -
+state || 322 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r2/1 a1/0 c1 hcss? || -
+state || 323 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r2/1 a1/0 c1 hcsss || -
+state || 324 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss? e1=- r1/1 a1/0 c1 hsss || -
+state || 325 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hsss? || -
+state || 326 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hssss || -
+state || 327 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfsff e1=- r1/1 a1/0 c1 hss || -
+state || 328 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfsf e1=- r1/1 a1/0 c1 hss? || -
+state || 329 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r1/1 a1/0 c1 hss?? || -
+state || 330 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfsff e1=- r2/1 a1/0 c1 hcs || -
+state || 331 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfsf e1=- r2/1 a1/0 c1 hcs? || -
+state || 332 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r2/1 a1/0 c1 hcs?? || -
+state || 333 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfsf e1=- r2/1 a1/0 c1 hcss || -
+state || 334 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r2/1 a1/0 c1 hcss? || -
+state || 335 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r2/1 a1/0 c1 hcsss || -
+state || 336 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfsf e1=- r1/1 a1/0 c1 hsss || -
+state || 337 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r1/1 a1/0 c1 hsss? || -
+state || 338 || ! || t=0 att empty e0=f1 r1/0 a1/1 c0 hfs e1=- r1/1 a1/0 c1 hssss || -
+state || 339 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs?? e1=- r1/1 a1/0 c1 hcs || -
+state || 340 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs? e1=- r1/1 a1/0 c1 hcs? || -
+state || 341 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hcs?? || -
+state || 342 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs?? e1=f1 r1/0 a1/1 c0 hcs || -
+state || 343 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs? e1=f1 r1/0 a1/1 c0 hcsf || -
+state || 344 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=f1 r1/0 a1/1 c0 hcsff || -
+state || 345 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcsff e1=- r1/1 a1/0 c1 hcs || -
+state || 346 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcsf e1=- r1/1 a1/0 c1 hcs? || -
+state || 347 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcs e1=- r1/1 a1/0 c1 hcs?? || -
+state || 348 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs? e1=- r1/1 a1/0 c1 hcss || -
+state || 349 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hcss? || -
+state || 350 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hcsss || -
+state || 351 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcsf e1=- r1/1 a1/0 c1 hcss || -
+state || 352 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcs e1=- r1/1 a1/0 c1 hcss? || -
+state || 353 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcs e1=- r1/1 a1/0 c1 hcsss || -
+state || 354 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcss? e1=- r1/1 a1/0 c1 hcs || -
+state || 355 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcss? e1=f1 r1/0 a1/1 c0 hcs || -
+state || 356 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcss e1=- r1/1 a1/0 c1 hcs? || -
+state || 357 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcss e1=f1 r1/0 a1/1 c0 hcsf || -
+state || 358 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcss e1=- r1/1 a1/0 c1 hcss || -
+state || 359 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcsss e1=- r1/1 a1/0 c1 hcs || -
+state || 360 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcsss e1=f1 r1/0 a1/1 c0 hcs || -
+state || 361 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs?? e1=- r1/1 a1/0 c1 hss || -
+state || 362 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs?? e1=f1 r1/0 a1/1 c0 hfs || -
+state || 363 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs? e1=- r1/1 a1/0 c1 hss? || -
+state || 364 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs? e1=f1 r1/0 a1/1 c0 hfsf || -
+state || 365 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs? e1=- r1/1 a1/0 c1 hsss || -
+state || 366 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hss?? || -
+state || 367 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=f1 r1/0 a1/1 c0 hfsff || -
+state || 368 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hsss? || -
+state || 369 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hssss || -
+state || 370 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcsff e1=- r1/1 a1/0 c1 hss || -
+state || 371 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcsf e1=- r1/1 a1/0 c1 hss? || -
+state || 372 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcsf e1=- r1/1 a1/0 c1 hsss || -
+state || 373 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcs e1=- r1/1 a1/0 c1 hss?? || -
+state || 374 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcs e1=- r1/1 a1/0 c1 hsss? || -
+state || 375 || ! || t=0 att empty e0=f? r2/0 a1/1 c0 hcs e1=- r1/1 a1/0 c1 hssss || -
+state || 376 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcss? e1=- r1/1 a1/0 c1 hss || -
+state || 377 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcss? e1=f1 r1/0 a1/1 c0 hfs || -
+state || 378 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcss e1=- r1/1 a1/0 c1 hss? || -
+state || 379 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcss e1=f1 r1/0 a1/1 c0 hfsf || -
+state || 380 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcss e1=- r1/1 a1/0 c1 hsss || -
+state || 381 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcsss e1=- r1/1 a1/0 c1 hss || -
+state || 382 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcsss e1=f1 r1/0 a1/1 c0 hfs || -
+state || 383 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hsss? e1=- r1/1 a1/0 c1 hss || -
+state || 384 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hsss? e1=f1 r1/0 a1/1 c0 hfs || -
+state || 385 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hsss e1=- r1/1 a1/0 c1 hss? || -
+state || 386 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hsss e1=f1 r1/0 a1/1 c0 hfsf || -
+state || 387 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hsss e1=- r1/1 a1/0 c1 hsss || -
+state || 388 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hssss e1=- r1/1 a1/0 c1 hss || -
+state || 389 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hssss e1=f1 r1/0 a1/1 c0 hfs || -
+world || two entries with a commit that fails as a handle attaches || entries=2 maxAttempts=3 delay=10 tick=10 fails=0 rejects=0 lostInserts=0 lostApplies=0 lostWaits=0 lostCommits=1 stops=2 retries=0 discards=0 reattaches=0
+state || 0 || ! || t=0 att empty e0=- r0/0 a0/0 c0 h e1=- r0/0 a0/0 c0 h || enqueue0>1,stop>2
+state || 1 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=- r0/0 a0/0 c0 h || accept0>3,enqueue1>4,stop>5
+state || 2 || ! || t=0 off empty e0=- r0/0 a0/0 c0 h e1=- r0/0 a0/0 c0 h || start>6
+state || 3 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a0/0 c0 h || enqueue1>7,stop>8
+state || 4 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=q0 r0/0 a1/0 c0 hps || accept0>7,stop>9
+state || 5 || ! || t=0 off empty e0=? r1/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || start>10
+state || 6 || ! || t=0 on empty e0=- r0/0 a0/0 c0 h e1=- r0/0 a0/0 c0 h || stop>11,attach>12
+state || 7 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s0 r1/0 a1/0 c0 hps || accept1>13,stop>14
+state || 8 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a0/0 c0 h || start>15
+state || 9 || ! || t=0 off empty e0=? r1/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || start>16
+state || 10 || ! || t=0 on ready e0=s? r2/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || accept0>17,stop>18,attach>19
+state || 11 || ! || t=0 off empty e0=- r0/0 a0/0 c0 h e1=- r0/0 a0/0 c0 h || start>20
+state || 12 || ! || t=0 att empty e0=- r0/0 a0/0 c0 h e1=- r0/0 a0/0 c0 h || enqueue0>21,stop>11
+state || 13 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss || stop>22
+state || 14 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=? r1/0 a1/0 c0 hcs || start>23
+state || 15 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a0/0 c0 h || stop>24,attach>25
+state || 16 || ! || t=0 on ready e0=s? r2/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || accept0>26,stop>27,attach>28
+state || 17 || ! || t=0 on empty e0=d r2/1 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || stop>29,attach>30,attachUncommitted>31
+state || 18 || ! || t=0 off empty e0=? r2/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || start>32
+state || 19 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || accept0>30,enqueue1>33,stop>18
+state || 20 || ! || t=0 on empty e0=- r0/0 a0/0 c0 h e1=- r0/0 a0/0 c0 h || attach>34
+state || 21 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=- r0/0 a0/0 c0 h || accept0>25,enqueue1>35,stop>36
+state || 22 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss || start>37
+state || 23 || ! || t=0 on ready e0=- r1/1 a1/0 c1 hss e1=s? r2/0 a1/0 c0 hcs || accept1>38,stop>39,attach>40
+state || 24 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a0/0 c0 h || start>41
+state || 25 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a0/0 c0 h || enqueue1>42,stop>24
+state || 26 || ! || t=0 on ready e0=d r2/1 a1/0 c0 hcs e1=s0 r1/0 a1/0 c0 hcs || accept1>43,stop>44
+state || 27 || ! || t=0 off empty e0=? r2/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || start>45
+state || 28 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || accept0>46,stop>27
+state || 29 || ! || t=0 off empty e0=d r2/1 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || start>47
+state || 30 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r0/0 a0/0 c0 h || enqueue1>48,stop>49
+state || 31 || ! || t=0 att empty e0=d r2/1 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || enqueue1>50,tick>51,stop>52
+state || 32 || ! || t=0 on ready e0=s? r3/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || accept0>53,attach>54
+state || 33 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hps || accept0>48,stop>27
+state || 34 || ! || t=0 att empty e0=- r0/0 a0/0 c0 h e1=- r0/0 a0/0 c0 h || enqueue0>55
+state || 35 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=q0 r0/0 a1/0 c0 hps || accept0>42,stop>56
+state || 36 || ! || t=0 off empty e0=? r1/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || start>57
+state || 37 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss || stop>58,attach>59
+state || 38 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=d r2/1 a1/0 c0 hcs || stop>60,attach>61,attachUncommitted>62
+state || 39 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=? r2/0 a1/0 c0 hcs || start>63
+state || 40 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s? r2/0 a1/0 c0 hcs || accept1>61,stop>39
+state || 41 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a0/0 c0 h || attach>64
+state || 42 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s0 r1/0 a1/0 c0 hps || accept1>59,stop>65
+state || 43 || ! || t=0 on empty e0=d r2/1 a1/0 c0 hcs e1=d r1/1 a1/0 c0 hcs || stop>66,attach>67,attachUncommitted>68
+state || 44 || ! || t=0 off empty e0=d r2/1 a1/0 c0 hcs e1=? r1/0 a1/0 c0 hcs || start>69
+state || 45 || ! || t=0 on ready e0=s? r3/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || accept0>70,attach>71
+state || 46 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcs e1=s0 r1/0 a1/0 c0 hcs || accept1>67,stop>72
+state || 47 || ! || t=0 on empty e0=d r2/1 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || attach>73,attachUncommitted>74
+state || 48 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcs e1=s0 r1/0 a1/0 c0 hps || accept1>75,stop>72
+state || 49 || ! || t=0 off empty e0=- r2/1 a1/0 c1 hcs e1=- r0/0 a0/0 c0 h || start>76
+state || 50 || ! || t=0 att ready e0=d r2/1 a1/0 c0 hcs e1=s0 r1/0 a1/0 c0 hps || accept1>77,tick>78,stop>79
+state || 51 || ! || t=10 att empty e0=? r2/1 a1/0 c? hcs e1=- r0/0 a0/0 c0 h || enqueue1>78,stop>80
+state || 52 || ! || t=0 off empty e0=d r2/1 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || start>81
+state || 53 || ! || t=0 on empty e0=d r3/1 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || attach>82,attachUncommitted>83
+state || 54 || ! || t=0 att ready e0=s? r3/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || accept0>82,enqueue1>84
+state || 55 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=- r0/0 a0/0 c0 h || accept0>64,enqueue1>85
+state || 56 || ! || t=0 off empty e0=? r1/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || start>86
+state || 57 || ! || t=0 on ready e0=s? r2/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || accept0>47,attach>87
+state || 58 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss || start>88
+state || 59 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss || stop>58
+state || 60 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=d r2/1 a1/0 c0 hcs || start>89
+state || 61 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r2/1 a1/0 c1 hcs || stop>90
+state || 62 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=d r2/1 a1/0 c0 hcs || tick>91,stop>92
+state || 63 || ! || t=0 on ready e0=- r1/1 a1/0 c1 hss e1=s? r3/0 a1/0 c0 hcs || accept1>93,attach>94
+state || 64 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r0/0 a0/0 c0 h || enqueue1>95
+state || 65 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=? r1/0 a1/0 c0 hcs || start>96
+state || 66 || ! || t=0 off empty e0=d r2/1 a1/0 c0 hcs e1=d r1/1 a1/0 c0 hcs || start>97
+state || 67 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hcs || stop>98
+state || 68 || ! || t=0 att empty e0=d r2/1 a1/0 c0 hcs e1=d r1/1 a1/0 c0 hcs || tick>99,stop>100
+state || 69 || ! || t=0 on ready e0=d r2/1 a1/0 c0 hcs e1=s? r2/0 a1/0 c0 hcs || accept1>101
+state || 70 || ! || t=0 on ready e0=d r3/1 a1/0 c0 hcs e1=s0 r1/0 a1/0 c0 hcs || accept1>102
+state || 71 || ! || t=0 att ready e0=s? r3/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || accept0>103
+state || 72 || ! || t=0 off empty e0=- r2/1 a1/0 c1 hcs e1=? r1/0 a1/0 c0 hcs || start>104
+state || 73 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r0/0 a0/0 c0 h || enqueue1>105
+state || 74 || ! || t=0 att empty e0=d r2/1 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || enqueue1>106,tick>107
+state || 75 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hss || stop>108
+state || 76 || ! || t=0 on empty e0=- r2/1 a1/0 c1 hcs e1=- r0/0 a0/0 c0 h || attach>73
+state || 77 || ! || t=0 att empty e0=d r2/1 a1/0 c0 hcs e1=d r1/1 a1/0 c0 hss || tick>109,stop>110
+state || 78 || ! || t=10 att ready e0=? r2/1 a1/0 c? hcs e1=s0 r1/0 a1/0 c0 hps || accept1>109,stop>111
+state || 79 || ! || t=0 off empty e0=d r2/1 a1/0 c0 hcs e1=? r1/0 a1/0 c0 hcs || start>112
+state || 80 || ! || t=10 off empty e0=? r2/1 a1/0 c? hcs e1=- r0/0 a0/0 c0 h || start>113
+state || 81 || ! || t=0 on empty e0=d r2/1 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || attach>73
+state || 82 || ! || t=0 att empty e0=- r3/1 a1/0 c1 hcs e1=- r0/0 a0/0 c0 h || enqueue1>114
+state || 83 || ! || t=0 att empty e0=d r3/1 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || enqueue1>115,tick>116
+state || 84 || ! || t=0 att ready e0=s? r3/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hps || accept0>114
+state || 85 || ! || t=0 att ready e0=s0 r1/0 a1/0 c0 hps e1=q0 r0/0 a1/0 c0 hps || accept0>95
+state || 86 || ! || t=0 on ready e0=s? r2/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || accept0>117,attach>118
+state || 87 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcs e1=- r0/0 a0/0 c0 h || accept0>73,enqueue1>119
+state || 88 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss || attach>120
+state || 89 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=d r2/1 a1/0 c0 hcs || attach>121,attachUncommitted>122
+state || 90 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=- r2/1 a1/0 c1 hcs || start>123
+state || 91 || ! || t=10 att empty e0=- r1/1 a1/0 c1 hss e1=? r2/1 a1/0 c? hcs || stop>124
+state || 92 || ! || t=0 off empty e0=- r1/1 a1/0 c1 hss e1=d r2/1 a1/0 c0 hcs || start>125
+state || 93 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=d r3/1 a1/0 c0 hcs || attach>126,attachUncommitted>127
+state || 94 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s? r3/0 a1/0 c0 hcs || accept1>126
+state || 95 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s0 r1/0 a1/0 c0 hps || accept1>120
+state || 96 || ! || t=0 on ready e0=- r1/1 a1/0 c1 hss e1=s? r2/0 a1/0 c0 hcs || accept1>89,attach>128
+state || 97 || ! || t=0 on empty e0=d r2/1 a1/0 c0 hcs e1=d r1/1 a1/0 c0 hcs || attach>129,attachUncommitted>130
+state || 98 || ! || t=0 off empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hcs || start>131
+state || 99 || ! || t=10 att empty e0=? r2/1 a1/0 c? hcs e1=? r1/1 a1/0 c? hcs || stop>132
+state || 100 || ! || t=0 off empty e0=d r2/1 a1/0 c0 hcs e1=d r1/1 a1/0 c0 hcs || start>133
+state || 101 || ! || t=0 on empty e0=d r2/1 a1/0 c0 hcs e1=d r2/1 a1/0 c0 hcs || attach>134,attachUncommitted>135
+state || 102 || ! || t=0 on empty e0=d r3/1 a1/0 c0 hcs e1=d r1/1 a1/0 c0 hcs || attach>136,attachUncommitted>137
+state || 103 || ! || t=0 att ready e0=- r3/1 a1/0 c1 hcs e1=s0 r1/0 a1/0 c0 hcs || accept1>136
+state || 104 || ! || t=0 on ready e0=- r2/1 a1/0 c1 hcs e1=s? r2/0 a1/0 c0 hcs || accept1>138,attach>139
+state || 105 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcs e1=s0 r1/0 a1/0 c0 hps || accept1>140
+state || 106 || ! || t=0 att ready e0=d r2/1 a1/0 c0 hcs e1=s0 r1/0 a1/0 c0 hps || accept1>141,tick>142
+state || 107 || ! || t=10 att empty e0=? r2/1 a1/0 c? hcs e1=- r0/0 a0/0 c0 h || enqueue1>142
+state || 108 || ! || t=0 off empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hss || start>143
+state || 109 || ! || t=10 att empty e0=? r2/1 a1/0 c? hcs e1=? r1/1 a1/0 c? hss || stop>144
+state || 110 || ! || t=0 off empty e0=d r2/1 a1/0 c0 hcs e1=d r1/1 a1/0 c0 hss || start>145
+state || 111 || ! || t=10 off empty e0=? r2/1 a1/0 c? hcs e1=? r1/0 a1/0 c0 hcs || start>146
+state || 112 || ! || t=0 on ready e0=d r2/1 a1/0 c0 hcs e1=s? r2/0 a1/0 c0 hcs || accept1>147
+state || 113 || ! || t=10 on empty e0=? r2/1 a1/0 c? hcs e1=- r0/0 a0/0 c0 h || attach>148
+state || 114 || ! || t=0 att ready e0=- r3/1 a1/0 c1 hcs e1=s0 r1/0 a1/0 c0 hps || accept1>149
+state || 115 || ! || t=0 att ready e0=d r3/1 a1/0 c0 hcs e1=s0 r1/0 a1/0 c0 hps || accept1>150,tick>151
+state || 116 || ! || t=10 att empty e0=? r3/1 a1/0 c? hcs e1=- r0/0 a0/0 c0 h || enqueue1>151
+state || 117 || ! || t=0 on ready e0=d r2/1 a1/0 c0 hcs e1=s0 r1/0 a1/0 c0 hcs || accept1>97
+state || 118 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hcs || accept0>152
+state || 119 || ! || t=0 att ready e0=s? r2/0 a1/0 c0 hcs e1=q0 r0/0 a1/0 c0 hps || accept0>105
+state || 120 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r1/1 a1/0 c1 hss || -
+state || 121 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r2/1 a1/0 c1 hcs || -
+state || 122 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=d r2/1 a1/0 c0 hcs || tick>153
+state || 123 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=- r2/1 a1/0 c1 hcs || attach>121
+state || 124 || ! || t=10 off empty e0=- r1/1 a1/0 c1 hss e1=? r2/1 a1/0 c? hcs || start>154
+state || 125 || ! || t=0 on empty e0=- r1/1 a1/0 c1 hss e1=d r2/1 a1/0 c0 hcs || attach>121
+state || 126 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=- r3/1 a1/0 c1 hcs || -
+state || 127 || ! || t=0 att empty e0=- r1/1 a1/0 c1 hss e1=d r3/1 a1/0 c0 hcs || tick>155
+state || 128 || ! || t=0 att ready e0=- r1/1 a1/0 c1 hss e1=s? r2/0 a1/0 c0 hcs || accept1>121
+state || 129 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hcs || -
+state || 130 || ! || t=0 att empty e0=d r2/1 a1/0 c0 hcs e1=d r1/1 a1/0 c0 hcs || tick>156
+state || 131 || ! || t=0 on empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hcs || attach>129
+state || 132 || ! || t=10 off empty e0=? r2/1 a1/0 c? hcs e1=? r1/1 a1/0 c? hcs || start>157
+state || 133 || ! || t=0 on empty e0=d r2/1 a1/0 c0 hcs e1=d r1/1 a1/0 c0 hcs || attach>129
+state || 134 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r2/1 a1/0 c1 hcs || -
+state || 135 || ! || t=0 att empty e0=d r2/1 a1/0 c0 hcs e1=d r2/1 a1/0 c0 hcs || tick>158
+state || 136 || ! || t=0 att empty e0=- r3/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hcs || -
+state || 137 || ! || t=0 att empty e0=d r3/1 a1/0 c0 hcs e1=d r1/1 a1/0 c0 hcs || tick>159
+state || 138 || ! || t=0 on empty e0=- r2/1 a1/0 c1 hcs e1=d r2/1 a1/0 c0 hcs || attach>134,attachUncommitted>160
+state || 139 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcs e1=s? r2/0 a1/0 c0 hcs || accept1>134
+state || 140 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hss || -
+state || 141 || ! || t=0 att empty e0=d r2/1 a1/0 c0 hcs e1=d r1/1 a1/0 c0 hss || tick>161
+state || 142 || ! || t=10 att ready e0=? r2/1 a1/0 c? hcs e1=s0 r1/0 a1/0 c0 hps || accept1>161
+state || 143 || ! || t=0 on empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hss || attach>140
+state || 144 || ! || t=10 off empty e0=? r2/1 a1/0 c? hcs e1=? r1/1 a1/0 c? hss || start>162
+state || 145 || ! || t=0 on empty e0=d r2/1 a1/0 c0 hcs e1=d r1/1 a1/0 c0 hss || attach>140
+state || 146 || ! || t=10 on ready e0=? r2/1 a1/0 c? hcs e1=s? r2/0 a1/0 c0 hcs || accept1>163
+state || 147 || ! || t=0 on empty e0=d r2/1 a1/0 c0 hcs e1=d r2/1 a1/0 c0 hcs || attach>134
+state || 148 || ! || t=10 att empty e0=- r2/1 a1/0 c1 hcs e1=- r0/0 a0/0 c0 h || enqueue1>164
+state || 149 || ! || t=0 att empty e0=- r3/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hss || -
+state || 150 || ! || t=0 att empty e0=d r3/1 a1/0 c0 hcs e1=d r1/1 a1/0 c0 hss || tick>165
+state || 151 || ! || t=10 att ready e0=? r3/1 a1/0 c? hcs e1=s0 r1/0 a1/0 c0 hps || accept1>165
+state || 152 || ! || t=0 att ready e0=- r2/1 a1/0 c1 hcs e1=s0 r1/0 a1/0 c0 hcs || accept1>129
+state || 153 || ! || t=10 att empty e0=- r1/1 a1/0 c1 hss e1=? r2/1 a1/0 c? hcs || -
+state || 154 || ! || t=10 on empty e0=- r1/1 a1/0 c1 hss e1=? r2/1 a1/0 c? hcs || attach>166
+state || 155 || ! || t=10 att empty e0=- r1/1 a1/0 c1 hss e1=? r3/1 a1/0 c? hcs || -
+state || 156 || ! || t=10 att empty e0=? r2/1 a1/0 c? hcs e1=? r1/1 a1/0 c? hcs || -
+state || 157 || ! || t=10 on empty e0=? r2/1 a1/0 c? hcs e1=? r1/1 a1/0 c? hcs || attach>167
+state || 158 || ! || t=10 att empty e0=? r2/1 a1/0 c? hcs e1=? r2/1 a1/0 c? hcs || -
+state || 159 || ! || t=10 att empty e0=? r3/1 a1/0 c? hcs e1=? r1/1 a1/0 c? hcs || -
+state || 160 || ! || t=0 att empty e0=- r2/1 a1/0 c1 hcs e1=d r2/1 a1/0 c0 hcs || tick>168
+state || 161 || ! || t=10 att empty e0=? r2/1 a1/0 c? hcs e1=? r1/1 a1/0 c? hss || -
+state || 162 || ! || t=10 on empty e0=? r2/1 a1/0 c? hcs e1=? r1/1 a1/0 c? hss || attach>169
+state || 163 || ! || t=10 on empty e0=? r2/1 a1/0 c? hcs e1=d r2/1 a1/0 c0 hcs || attach>170
+state || 164 || ! || t=10 att ready e0=- r2/1 a1/0 c1 hcs e1=s0 r1/0 a1/0 c0 hps || accept1>169
+state || 165 || ! || t=10 att empty e0=? r3/1 a1/0 c? hcs e1=? r1/1 a1/0 c? hss || -
+state || 166 || ! || t=10 att empty e0=- r1/1 a1/0 c1 hss e1=- r2/1 a1/0 c1 hcs || -
+state || 167 || ! || t=10 att empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hcs || -
+state || 168 || ! || t=10 att empty e0=- r2/1 a1/0 c1 hcs e1=? r2/1 a1/0 c? hcs || -
+state || 169 || ! || t=10 att empty e0=- r2/1 a1/0 c1 hcs e1=- r1/1 a1/0 c1 hss || -
+state || 170 || ! || t=10 att empty e0=- r2/1 a1/0 c1 hcs e1=- r2/1 a1/0 c1 hcs || -
+cover || an insert threw and its change was undone || 125
+cover || an apply threw and nothing was undone || 9
+cover || an entry waits in the store while no owner runs || 44
+cover || a stop cut a send off || 92
+cover || an entry that a stop cut off is with the server again || 221
+cover || an entry sends with no handle attached || 127
+cover || a stored backoff runs while no owner does || 18
+cover || a stored deadline passed while no owner ran || 10
+cover || an entry was sent with no handle attached and waits for one || 169
+cover || an entry failed for good with no handle attached and its revert waits || 67
+cover || a later owner's handle committed an entry of an earlier owner || 347
+cover || a commit failed as a handle attached || 17
+cover || time passed after a commit failed || 28
+cover || a retried entry failed again and was reverted again || 40
+cover || operation(id) follows an entry that isn't sent yet || 19
+cover || operation(id) for an id that was never stored is cancelled || 42
+cover || operation(id) has no known outcome for a sent or discarded entry || 102
+cover || a later owner took a new entry || 191
+cover || a new owner starts partway through a stored backoff || 8
+cover || a handle attaches after an entry failed without one and runs its revert || 56
+cover || a handle attaches with two reverts owed || 3
+cover || a handle attaches with a revert and a commit owed || 22
+cover || an entry was sent while a commit before it waited || 6
+cover || an owner stopped in the instant a commit failed || 5
+cover || a failed entry was retried under a later owner || 82
+cover || a waiting entry was discarded under a later owner || 33
+total || 1863

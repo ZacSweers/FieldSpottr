@@ -161,6 +161,53 @@ internal class GatedReadStore<T>(
  * The world counts the `invalidate()` calls made so far and notes that count when each server call
  * starts and when it reads. So a check can say "this value was read after the newest invalidate()
  * call" without knowing how the query keeps track.
+ *
+ * These rules were first written from the engine's behavior. Each one below names the public
+ * sentence that states it, where one does. Of the 21 rules, 14 have a public sentence that says the
+ * same, 5 ask for more than their sentence says, 1 has none and 1 differs from its sentence. The
+ * checks don't carry these numbers.
+ * 1. A request that succeeds leaves a value that was read no earlier than the newest `invalidate()`
+ *    call before the request. (`DataQuery.invalidate`; it says which fetch a request can't join,
+ *    and the rule adds what's stored once the request settles)
+ * 2. A request doesn't succeed before the write of a save called ahead of it has ended.
+ *    (`DataQuery.requestFetch`, README "When requests overlap")
+ * 3. A value whose server call began before an `invalidate()` call is stored already marked stale.
+ *    (`DataQuery.invalidate`)
+ * 4. A stale mark always has a cause, and an `invalidate()` call never marks a value newer than
+ *    itself. (`Fetched.invalidated`, `DataQuery.invalidate`)
+ * 5. While a fetch from after an `invalidate()` call runs, an older value shows as stale.
+ *    (`DataQuery.invalidate`; it lets observers see the unmarked value until the mark runs, and the
+ *    rule adds that this ends once the later fetch runs)
+ * 6. A forced request never cancels a fetch that a queued save waits for.
+ *    (`KeyedDataQueries.invalidateAndRefresh`) That KDoc says a later call for the key stops this
+ *    call's fetch, and it makes no exception for a save queued between the two calls.
+ * 7. No handle is `Cancelled` while the owner runs. No fetch or save here cancels itself.
+ *    (`DataQuery`)
+ * 8. When a newer forced fetch replaces a forced fetch, the older handle follows the newer one.
+ *    (`DataQuery`, `DataQuery.requestFetch`)
+ * 9. An unforced request shares the newest command when that's a check or a forced fetch, also a
+ *    collector's check. (`DataQuery`; it says requests can share a fetch, and the rule adds exactly
+ *    when)
+ * 10. A forced request takes over a check that has started, even while the check still reads the
+ *     store. (`DataQuery`, `DataQuery.requestFetch`; they say it can replace an unforced request,
+ *     and the rule adds that both callers get the same command)
+ * 11. At most one request or write is in flight at a time. (README "When requests overlap")
+ * 12. The status is `Fetching` exactly while a request is in flight. (`FetchStatus`)
+ * 13. The listener hears one `fetchEnd` for each `fetchStart`. (`QueryListener.fetchEnd`)
+ * 14. Each failed request and each failed save is reported once. (`DataQuery.save`,
+ *     `DataScope.query`)
+ * 15. Each save that wrote gets one follow-up, and no other save does. Follow-ups run one at a
+ *     time, in the order of their saves' store writes. (`DataQuery.save`)
+ * 16. No follow-up starts after the owner stopped. (`DataQuery.save`; it gives the handle's
+ *     outcome, and the rule adds that a waiting follow-up never starts)
+ * 17. No fetch or save waits for a follow-up. (`DataQuery.save`)
+ * 18. A check that finds fresh data doesn't fetch. (README "When a record is stale")
+ * 19. A failed save marks the stored value stale. (`DataQuery.save`)
+ * 20. `isSaving` is true until the save's store write and false at the end. (`QueryState`,
+ *     `DataQuery.save`)
+ * 21. While work is pending, some step can move it. At the end every handle has settled, the query
+ *     is idle and one more forced request succeeds. (no public sentence; a check that waiting work
+ *     can always move)
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class QueryWorld(

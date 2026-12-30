@@ -66,7 +66,7 @@ data class PendingMutation<out M>(
   val id: EntryId,
   val mutation: M,
   val status: OutboxStatus.Unsettled,
-  /** Failed sends so far, the last one included when the change has failed. */
+  /** Failed sends so far, counted as [OutboxEntry.attempts] describes. */
   val attempts: Int = 0,
   val lastError: String? = null,
   /** When the current backoff ends, or null when not backing off. */
