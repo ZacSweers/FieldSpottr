@@ -201,11 +201,11 @@ class OutboxSupersedeTest {
 
   /**
    * a fails for good, which reverts it, and the caller retries it while offline. A newer
-   * superseding entry discards the retried a. The discard doesn't revert a again, since its row
-   * keeps the reverted mark.
+   * superseding entry discards the retried a. The retry applied a's change again, so the discard
+   * reverts it again.
    */
   @Test
-  fun `a retried failed superseding entry is superseded without a second revert`() = runTest {
+  fun `superseding a retried entry reverts the change its retry applied`() = runTest {
     val data = dataOver(InMemoryOutboxStores().open(Rows.name, String.serializer()), online = true)
     val outbox = data.outbox(Rows, revert = send::revert)
     // Offline once the send ends, so the drain stops before it reads the line again
@@ -226,7 +226,7 @@ class OutboxSupersedeTest {
     runCurrent()
 
     assertThat(send.sent).containsExactly("b")
-    assertThat(send.reverted).containsExactly("a")
+    assertThat(send.reverted).containsExactly("a", "a")
     assertThat(outbox.keysSuperseding).isEqualTo(0)
     assertThat(outbox.rowsFollowed).isEqualTo(0)
   }

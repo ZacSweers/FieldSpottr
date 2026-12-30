@@ -255,8 +255,8 @@ internal class RealOptimisticQueryStores<K : Any, T, M>(
   private val outbox: OwnedRows<KeyedMutation<K, M>> = attach(Owner())
 
   /**
-   * This set as the handle of its outbox. It makes no change on insert and undoes none on revert,
-   * since views read both from the rows. It commits each sent change into the truth.
+   * This set as the handle of its outbox. It makes no change on insert or retry and undoes none on
+   * revert, since views read them from the rows. It commits each sent change into the truth.
    *
    * A live commit runs right after the send, before the engine marks the row Sent. If the engine
    * sent a row while no handle was attached, like in a background drain, this set commits the row

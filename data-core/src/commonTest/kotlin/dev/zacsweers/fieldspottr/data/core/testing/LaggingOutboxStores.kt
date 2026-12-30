@@ -36,6 +36,8 @@ import kotlinx.serialization.json.Json
  * - With [failCommittedWrite], a write that marks a Sent row committed throws and writes nothing,
  *   like a process that dies between a commit and its row write.
  * - With [failDiscards], a write that discards a row throws and writes nothing, like a disk error.
+ * - With [failRequeues], a write that requeues a Failed row throws and writes nothing, like a disk
+ *   error.
  */
 class LaggingOutboxStores(
   private val insertStartsAfter: Duration = Duration.ZERO,
@@ -54,6 +56,8 @@ class LaggingOutboxStores(
 
   @Volatile var failDiscards = false
 
+  @Volatile var failRequeues = false
+
   override fun <E> open(name: String, serializer: KSerializer<E>): OutboxStore<E> {
     val rows = delegate.open(name, serializer)
     return object : OutboxStore<E> by rows {
@@ -69,6 +73,9 @@ class LaggingOutboxStores(
           "The process died before the row was marked committed"
         }
         check(!failDiscards || entry.status != OutboxStatus.Discarded) { "Disk error" }
+        check(!failRequeues || expected !is OutboxStatus.Failed || !entry.status.isSendable) {
+          "Disk error"
+        }
         return rows.update(entry, expected)
       }
 

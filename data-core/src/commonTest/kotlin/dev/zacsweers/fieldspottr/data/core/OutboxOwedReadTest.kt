@@ -860,6 +860,54 @@ class OutboxOwedReadTest {
   }
 
   /**
+   * The handle is attached and not ready when the send fails, so the row is stored owed and its
+   * revert waits on a held read. The change still shows then, so a retry must not apply it again.
+   */
+  @Test
+  fun `a retry of a failed row whose revert has not run applies nothing`() = runTest {
+    val attaching = CompletableDeferred<Unit>()
+    val settling = CompletableDeferred<Unit>()
+    try {
+      textRows.nextAllRead = { attaching.await() }
+      var rejecting = true
+      val sender =
+        Rows.sender(store = textRows) { payload, _ ->
+          if (rejecting) {
+            textRows.nextKeyRead = { settling.await() }
+            throw PermanentFailure("Rejected $payload")
+          }
+        }
+      val log = mutableListOf<String>()
+      val outbox =
+        dataScope(sender)
+          .outbox(
+            Rows,
+            apply = { payload, _ -> log += "apply $payload" },
+            revert = { payload, _ -> log += "revert $payload" },
+          )
+      val handle = outbox.enqueue("a", key = "k")
+      runCurrent()
+      handle.assertFailed<PermanentFailure>()
+      assertThat(textRows.row(handle.id).isOwed).isTrue()
+
+      rejecting = false
+      val retried = outbox.retry(handle.id)
+      runCurrent()
+      assertThat(textRows.row(handle.id).status).isEqualTo(OutboxStatus.Queued)
+      settling.complete(Unit)
+      attaching.complete(Unit)
+      runCurrent()
+
+      retried.assertSucceeded()
+      assertThat(log).containsExactly("apply a")
+    } finally {
+      attaching.complete(Unit)
+      settling.complete(Unit)
+      ownerJob.cancel()
+    }
+  }
+
+  /**
    * [rows] with a hook before each kind of owed read and before a row update. A hook runs once,
    * before the next such call, and a hook that throws fails that call. [failKeyReads] fails every
    * read of one key.
