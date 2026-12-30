@@ -1,0 +1,473 @@
+world || two changes with a commit that fails after its send || entries=2 tick=10 rejects=0 lostCommits=1 stops=0 retries=0
+state || 0 || ! || t=0 att base=- stale=- shows=- pending=- e0=r0/0 c0 h e1=r0/0 c0 h || mutate0>1
+state || 1 || ! || t=0 att base=- stale=- shows=0 pending=0s e0=r1/0 c0 hps e1=r0/0 c0 h || accept0>2,acceptUncommitted0>3,mutate1>4
+state || 2 || ! || t=0 att base=0 stale=- shows=0 pending=- e0=r1/1 c1 hss e1=r0/0 c0 h || mutate1>5
+state || 3 || ! || t=0 att base=- stale=- shows=0 pending=- e0=r1/1 c0 hss e1=r0/0 c0 h || mutate1>6,tick>7
+state || 4 || ! || t=0 att base=- stale=- shows=01 pending=0s,1q e0=r1/0 c0 hps e1=r0/0 c0 hps || accept0>5,acceptUncommitted0>6
+state || 5 || ! || t=0 att base=0 stale=- shows=01 pending=1s e0=r1/1 c1 hss e1=r1/0 c0 hps || accept1>8,acceptUncommitted1>9
+state || 6 || ! || t=0 att base=- stale=- shows=01 pending=1s e0=r1/1 c0 hss e1=r1/0 c0 hps || accept1>10,tick>11
+state || 7 || ! || t=10 att base=? stale=- shows=0 pending=- e0=r1/1 c? hss e1=r0/0 c0 h || mutate1>11
+state || 8 || ! || t=0 att base=01 stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r1/1 c1 hss || -
+state || 9 || ! || t=0 att base=0 stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r1/1 c0 hss || tick>12
+state || 10 || ! || t=0 att base=- stale=- shows=01 pending=- e0=r1/1 c0 hss e1=r1/1 c0 hss || tick>13
+state || 11 || ! || t=10 att base=? stale=- shows=01 pending=1s e0=r1/1 c? hss e1=r1/0 c0 hps || accept1>13
+state || 12 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r1/1 c? hss || -
+state || 13 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r1/1 c? hss e1=r1/1 c? hss || -
+world || three changes with a rejection beside a commit that fails || entries=3 tick=10 rejects=1 lostCommits=1 stops=0 retries=0
+state || 0 || ! || t=0 att base=- stale=- shows=- pending=- e0=r0/0 c0 h e1=r0/0 c0 h e2=r0/0 c0 h || mutate0>1
+state || 1 || ! || t=0 att base=- stale=- shows=0 pending=0s e0=r1/0 c0 hps e1=r0/0 c0 h e2=r0/0 c0 h || accept0>2,acceptUncommitted0>3,reject0>4,mutate1>5
+state || 2 || ! || t=0 att base=0 stale=- shows=0 pending=- e0=r1/1 c1 hss e1=r0/0 c0 h e2=r0/0 c0 h || mutate1>6
+state || 3 || ! || t=0 att base=- stale=- shows=0 pending=- e0=r1/1 c0 hss e1=r0/0 c0 h e2=r0/0 c0 h || mutate1>7,tick>8
+state || 4 || ! || t=0 att base=- stale=- shows=- pending=0f e0=r1/0 c0 hfs e1=r0/0 c0 h e2=r0/0 c0 h || mutate1>9
+state || 5 || ! || t=0 att base=- stale=- shows=01 pending=0s,1q e0=r1/0 c0 hps e1=r0/0 c0 hps e2=r0/0 c0 h || accept0>6,acceptUncommitted0>7,reject0>9,mutate2>10
+state || 6 || ! || t=0 att base=0 stale=- shows=01 pending=1s e0=r1/1 c1 hss e1=r1/0 c0 hps e2=r0/0 c0 h || accept1>11,acceptUncommitted1>12,reject1>13,mutate2>14
+state || 7 || ! || t=0 att base=- stale=- shows=01 pending=1s e0=r1/1 c0 hss e1=r1/0 c0 hps e2=r0/0 c0 h || accept1>15,reject1>16,mutate2>17,tick>18
+state || 8 || ! || t=10 att base=? stale=- shows=0 pending=- e0=r1/1 c? hss e1=r0/0 c0 h e2=r0/0 c0 h || mutate1>18
+state || 9 || ! || t=0 att base=- stale=- shows=1 pending=0f,1s e0=r1/0 c0 hfs e1=r1/0 c0 hps e2=r0/0 c0 h || accept1>19,acceptUncommitted1>20,mutate2>21
+state || 10 || ! || t=0 att base=- stale=- shows=012 pending=0s,1q,2q e0=r1/0 c0 hps e1=r0/0 c0 hps e2=r0/0 c0 hps || accept0>14,acceptUncommitted0>17,reject0>21
+state || 11 || ! || t=0 att base=01 stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r1/1 c1 hss e2=r0/0 c0 h || mutate2>22
+state || 12 || ! || t=0 att base=0 stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r1/1 c0 hss e2=r0/0 c0 h || mutate2>23,tick>24
+state || 13 || ! || t=0 att base=0 stale=- shows=0 pending=1f e0=r1/1 c1 hss e1=r1/0 c0 hfs e2=r0/0 c0 h || mutate2>25
+state || 14 || ! || t=0 att base=0 stale=- shows=012 pending=1s,2q e0=r1/1 c1 hss e1=r1/0 c0 hps e2=r0/0 c0 hps || accept1>22,acceptUncommitted1>23,reject1>25
+state || 15 || ! || t=0 att base=- stale=- shows=01 pending=- e0=r1/1 c0 hss e1=r1/1 c0 hss e2=r0/0 c0 h || mutate2>26,tick>27
+state || 16 || ! || t=0 att base=- stale=- shows=0 pending=1f e0=r1/1 c0 hss e1=r1/0 c0 hfs e2=r0/0 c0 h || mutate2>28,tick>29
+state || 17 || ! || t=0 att base=- stale=- shows=012 pending=1s,2q e0=r1/1 c0 hss e1=r1/0 c0 hps e2=r0/0 c0 hps || accept1>26,reject1>28,tick>30
+state || 18 || ! || t=10 att base=? stale=- shows=01 pending=1s e0=r1/1 c? hss e1=r1/0 c0 hps e2=r0/0 c0 h || accept1>27,reject1>29,mutate2>30
+state || 19 || ! || t=0 att base=1 stale=- shows=1 pending=0f e0=r1/0 c0 hfs e1=r1/1 c1 hss e2=r0/0 c0 h || mutate2>31
+state || 20 || ! || t=0 att base=- stale=- shows=1 pending=0f e0=r1/0 c0 hfs e1=r1/1 c0 hss e2=r0/0 c0 h || mutate2>32,tick>33
+state || 21 || ! || t=0 att base=- stale=- shows=12 pending=0f,1s,2q e0=r1/0 c0 hfs e1=r1/0 c0 hps e2=r0/0 c0 hps || accept1>31,acceptUncommitted1>32
+state || 22 || ! || t=0 att base=01 stale=- shows=012 pending=2s e0=r1/1 c1 hss e1=r1/1 c1 hss e2=r1/0 c0 hps || accept2>34,acceptUncommitted2>35,reject2>36
+state || 23 || ! || t=0 att base=0 stale=- shows=012 pending=2s e0=r1/1 c1 hss e1=r1/1 c0 hss e2=r1/0 c0 hps || accept2>37,reject2>38,tick>39
+state || 24 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r1/1 c? hss e2=r0/0 c0 h || mutate2>39
+state || 25 || ! || t=0 att base=0 stale=- shows=02 pending=1f,2s e0=r1/1 c1 hss e1=r1/0 c0 hfs e2=r1/0 c0 hps || accept2>40,acceptUncommitted2>41
+state || 26 || ! || t=0 att base=- stale=- shows=012 pending=2s e0=r1/1 c0 hss e1=r1/1 c0 hss e2=r1/0 c0 hps || accept2>42,reject2>43,tick>44
+state || 27 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r1/1 c? hss e1=r1/1 c? hss e2=r0/0 c0 h || mutate2>44
+state || 28 || ! || t=0 att base=- stale=- shows=02 pending=1f,2s e0=r1/1 c0 hss e1=r1/0 c0 hfs e2=r1/0 c0 hps || accept2>45,tick>46
+state || 29 || ! || t=10 att base=? stale=- shows=0 pending=1f e0=r1/1 c? hss e1=r1/0 c0 hfs e2=r0/0 c0 h || mutate2>46
+state || 30 || ! || t=10 att base=? stale=- shows=012 pending=1s,2q e0=r1/1 c? hss e1=r1/0 c0 hps e2=r0/0 c0 hps || accept1>44,reject1>46
+state || 31 || ! || t=0 att base=1 stale=- shows=12 pending=0f,2s e0=r1/0 c0 hfs e1=r1/1 c1 hss e2=r1/0 c0 hps || accept2>47,acceptUncommitted2>48
+state || 32 || ! || t=0 att base=- stale=- shows=12 pending=0f,2s e0=r1/0 c0 hfs e1=r1/1 c0 hss e2=r1/0 c0 hps || accept2>49,tick>50
+state || 33 || ! || t=10 att base=? stale=- shows=1 pending=0f e0=r1/0 c0 hfs e1=r1/1 c? hss e2=r0/0 c0 h || mutate2>50
+state || 34 || ! || t=0 att base=012 stale=- shows=012 pending=- e0=r1/1 c1 hss e1=r1/1 c1 hss e2=r1/1 c1 hss || -
+state || 35 || ! || t=0 att base=01 stale=- shows=012 pending=- e0=r1/1 c1 hss e1=r1/1 c1 hss e2=r1/1 c0 hss || tick>51
+state || 36 || ! || t=0 att base=01 stale=- shows=01 pending=2f e0=r1/1 c1 hss e1=r1/1 c1 hss e2=r1/0 c0 hfs || -
+state || 37 || ! || t=0 att base=0 stale=- shows=012 pending=- e0=r1/1 c1 hss e1=r1/1 c0 hss e2=r1/1 c0 hss || tick>52
+state || 38 || ! || t=0 att base=0 stale=- shows=01 pending=2f e0=r1/1 c1 hss e1=r1/1 c0 hss e2=r1/0 c0 hfs || tick>53
+state || 39 || ! || t=10 att base=? stale=- shows=012 pending=2s e0=r1/1 c1 hss e1=r1/1 c? hss e2=r1/0 c0 hps || accept2>52,reject2>53
+state || 40 || ! || t=0 att base=02 stale=- shows=02 pending=1f e0=r1/1 c1 hss e1=r1/0 c0 hfs e2=r1/1 c1 hss || -
+state || 41 || ! || t=0 att base=0 stale=- shows=02 pending=1f e0=r1/1 c1 hss e1=r1/0 c0 hfs e2=r1/1 c0 hss || tick>54
+state || 42 || ! || t=0 att base=- stale=- shows=012 pending=- e0=r1/1 c0 hss e1=r1/1 c0 hss e2=r1/1 c0 hss || tick>55
+state || 43 || ! || t=0 att base=- stale=- shows=01 pending=2f e0=r1/1 c0 hss e1=r1/1 c0 hss e2=r1/0 c0 hfs || tick>56
+state || 44 || ! || t=10 att base=? stale=- shows=012 pending=2s e0=r1/1 c? hss e1=r1/1 c? hss e2=r1/0 c0 hps || accept2>55,reject2>56
+state || 45 || ! || t=0 att base=- stale=- shows=02 pending=1f e0=r1/1 c0 hss e1=r1/0 c0 hfs e2=r1/1 c0 hss || tick>57
+state || 46 || ! || t=10 att base=? stale=- shows=02 pending=1f,2s e0=r1/1 c? hss e1=r1/0 c0 hfs e2=r1/0 c0 hps || accept2>57
+state || 47 || ! || t=0 att base=12 stale=- shows=12 pending=0f e0=r1/0 c0 hfs e1=r1/1 c1 hss e2=r1/1 c1 hss || -
+state || 48 || ! || t=0 att base=1 stale=- shows=12 pending=0f e0=r1/0 c0 hfs e1=r1/1 c1 hss e2=r1/1 c0 hss || tick>58
+state || 49 || ! || t=0 att base=- stale=- shows=12 pending=0f e0=r1/0 c0 hfs e1=r1/1 c0 hss e2=r1/1 c0 hss || tick>59
+state || 50 || ! || t=10 att base=? stale=- shows=12 pending=0f,2s e0=r1/0 c0 hfs e1=r1/1 c? hss e2=r1/0 c0 hps || accept2>59
+state || 51 || ! || t=10 att base=? stale=- shows=012 pending=- e0=r1/1 c1 hss e1=r1/1 c1 hss e2=r1/1 c? hss || -
+state || 52 || ! || t=10 att base=? stale=- shows=012 pending=- e0=r1/1 c1 hss e1=r1/1 c? hss e2=r1/1 c? hss || -
+state || 53 || ! || t=10 att base=? stale=- shows=01 pending=2f e0=r1/1 c1 hss e1=r1/1 c? hss e2=r1/0 c0 hfs || -
+state || 54 || ! || t=10 att base=? stale=- shows=02 pending=1f e0=r1/1 c1 hss e1=r1/0 c0 hfs e2=r1/1 c? hss || -
+state || 55 || ! || t=10 att base=? stale=- shows=012 pending=- e0=r1/1 c? hss e1=r1/1 c? hss e2=r1/1 c? hss || -
+state || 56 || ! || t=10 att base=? stale=- shows=01 pending=2f e0=r1/1 c? hss e1=r1/1 c? hss e2=r1/0 c0 hfs || -
+state || 57 || ! || t=10 att base=? stale=- shows=02 pending=1f e0=r1/1 c? hss e1=r1/0 c0 hfs e2=r1/1 c? hss || -
+state || 58 || ! || t=10 att base=? stale=- shows=12 pending=0f e0=r1/0 c0 hfs e1=r1/1 c1 hss e2=r1/1 c? hss || -
+state || 59 || ! || t=10 att base=? stale=- shows=12 pending=0f e0=r1/0 c0 hfs e1=r1/1 c? hss e2=r1/1 c? hss || -
+world || two changes with a retry of one whose commit failed || entries=2 tick=10 rejects=0 lostCommits=1 stops=0 retries=1
+state || 0 || ! || t=0 att base=- stale=- shows=- pending=- e0=r0/0 c0 h e1=r0/0 c0 h || mutate0>1
+state || 1 || ! || t=0 att base=- stale=- shows=0 pending=0s e0=r1/0 c0 hps e1=r0/0 c0 h || accept0>2,acceptUncommitted0>3,mutate1>4
+state || 2 || ! || t=0 att base=0 stale=- shows=0 pending=- e0=r1/1 c1 hss e1=r0/0 c0 h || mutate1>5
+state || 3 || ! || t=0 att base=- stale=- shows=0 pending=- e0=r1/1 c0 hss e1=r0/0 c0 h || retry0>6,mutate1>7,tick>8
+state || 4 || ! || t=0 att base=- stale=- shows=01 pending=0s,1q e0=r1/0 c0 hps e1=r0/0 c0 hps || accept0>5,acceptUncommitted0>7
+state || 5 || ! || t=0 att base=0 stale=- shows=01 pending=1s e0=r1/1 c1 hss e1=r1/0 c0 hps || accept1>9,acceptUncommitted1>10
+state || 6 || ! || t=0 att base=? stale=- shows=0 pending=- e0=r1/1 c? hsss e1=r0/0 c0 h || mutate1>11
+state || 7 || ! || t=0 att base=- stale=- shows=01 pending=1s e0=r1/1 c0 hss e1=r1/0 c0 hps || retry0>11,accept1>12,tick>13
+state || 8 || ! || t=10 att base=? stale=- shows=0 pending=- e0=r1/1 c? hss e1=r0/0 c0 h || mutate1>13
+state || 9 || ! || t=0 att base=01 stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r1/1 c1 hss || -
+state || 10 || ! || t=0 att base=0 stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r1/1 c0 hss || retry1>14,tick>15
+state || 11 || ! || t=0 att base=? stale=- shows=01 pending=1s e0=r1/1 c? hsss e1=r1/0 c0 hps || accept1>16
+state || 12 || ! || t=0 att base=- stale=- shows=01 pending=- e0=r1/1 c0 hss e1=r1/1 c0 hss || retry0>16,retry1>17,tick>18
+state || 13 || ! || t=10 att base=? stale=- shows=01 pending=1s e0=r1/1 c? hss e1=r1/0 c0 hps || accept1>18
+state || 14 || ! || t=0 att base=? stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r1/1 c? hsss || -
+state || 15 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r1/1 c? hss || -
+state || 16 || ! || t=0 att base=? stale=- shows=01 pending=- e0=r1/1 c? hsss e1=r1/1 c? hss || -
+state || 17 || ! || t=0 att base=? stale=- shows=01 pending=- e0=r1/1 c? hss e1=r1/1 c? hsss || -
+state || 18 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r1/1 c? hss e1=r1/1 c? hss || -
+world || two changes across two stops with a commit that fails || entries=2 tick=10 rejects=0 lostCommits=1 stops=2 retries=0
+state || 0 || ! || t=0 att base=- stale=- shows=- pending=- e0=r0/0 c0 h e1=r0/0 c0 h || mutate0>1,stop>2
+state || 1 || ! || t=0 att base=- stale=- shows=0 pending=0s e0=r1/0 c0 hps e1=r0/0 c0 h || accept0>3,acceptUncommitted0>4,mutate1>5,stop>6
+state || 2 || ! || t=0 off base=- stale=- shows=x pending=x e0=r0/0 c0 h e1=r0/0 c0 h || start>7
+state || 3 || ! || t=0 att base=0 stale=- shows=0 pending=- e0=r1/1 c1 hss e1=r0/0 c0 h || mutate1>8,stop>9
+state || 4 || ! || t=0 att base=- stale=- shows=0 pending=- e0=r1/1 c0 hss e1=r0/0 c0 h || mutate1>10,tick>11,stop>12
+state || 5 || ! || t=0 att base=- stale=- shows=01 pending=0s,1q e0=r1/0 c0 hps e1=r0/0 c0 hps || accept0>8,acceptUncommitted0>10,stop>13
+state || 6 || ! || t=0 off base=- stale=- shows=x pending=x e0=r1/0 c0 hcs e1=r0/0 c0 h || start>14
+state || 7 || ! || t=0 on base=- stale=- shows=x pending=x e0=r0/0 c0 h e1=r0/0 c0 h || stop>15,attach>16
+state || 8 || ! || t=0 att base=0 stale=- shows=01 pending=1s e0=r1/1 c1 hss e1=r1/0 c0 hps || accept1>17,acceptUncommitted1>18,stop>19
+state || 9 || ! || t=0 off base=0 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r0/0 c0 h || start>20
+state || 10 || ! || t=0 att base=- stale=- shows=01 pending=1s e0=r1/1 c0 hss e1=r1/0 c0 hps || accept1>21,tick>22,stop>23
+state || 11 || ! || t=10 att base=? stale=- shows=0 pending=- e0=r1/1 c? hss e1=r0/0 c0 h || mutate1>22,stop>24
+state || 12 || ! || t=0 off base=- stale=- shows=x pending=x e0=r1/1 c0 hss e1=r0/0 c0 h || start>25
+state || 13 || ! || t=0 off base=- stale=- shows=x pending=x e0=r1/0 c0 hcs e1=r0/0 c0 hcs || start>26
+state || 14 || ! || t=0 on base=- stale=- shows=x pending=x e0=r2/0 c0 hcs e1=r0/0 c0 h || accept0>27,stop>28,attach>29
+state || 15 || ! || t=0 off base=- stale=- shows=x pending=x e0=r0/0 c0 h e1=r0/0 c0 h || start>30
+state || 16 || ! || t=0 att base=- stale=- shows=- pending=- e0=r0/0 c0 h e1=r0/0 c0 h || mutate0>31,stop>15
+state || 17 || ! || t=0 att base=01 stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r1/1 c1 hss || stop>32
+state || 18 || ! || t=0 att base=0 stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r1/1 c0 hss || tick>33,stop>34
+state || 19 || ! || t=0 off base=0 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r1/0 c0 hcs || start>35
+state || 20 || ! || t=0 on base=0 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r0/0 c0 h || stop>36,attach>37
+state || 21 || ! || t=0 att base=- stale=- shows=01 pending=- e0=r1/1 c0 hss e1=r1/1 c0 hss || tick>38,stop>39
+state || 22 || ! || t=10 att base=? stale=- shows=01 pending=1s e0=r1/1 c? hss e1=r1/0 c0 hps || accept1>38,stop>40
+state || 23 || ! || t=0 off base=- stale=- shows=x pending=x e0=r1/1 c0 hss e1=r1/0 c0 hcs || start>41
+state || 24 || ! || t=10 off base=? stale=- shows=x pending=x e0=r1/1 c? hss e1=r0/0 c0 h || start>42
+state || 25 || ! || t=0 on base=- stale=- shows=x pending=x e0=r1/1 c0 hss e1=r0/0 c0 h || stop>43,attach>44
+state || 26 || ! || t=0 on base=- stale=- shows=x pending=x e0=r2/0 c0 hcs e1=r0/0 c0 hcs || accept0>45,stop>46,attach>47
+state || 27 || ! || t=0 on base=- stale=- shows=x pending=x e0=r2/1 c0 hcs e1=r0/0 c0 h || stop>48,attach>49,attachUncommitted>50
+state || 28 || ! || t=0 off base=- stale=- shows=x pending=x e0=r2/0 c0 hcs e1=r0/0 c0 h || start>51
+state || 29 || ! || t=0 att base=- stale=- shows=0 pending=0s e0=r2/0 c0 hcs e1=r0/0 c0 h || accept0>52,acceptUncommitted0>53,mutate1>54,stop>28
+state || 30 || ! || t=0 on base=- stale=- shows=x pending=x e0=r0/0 c0 h e1=r0/0 c0 h || attach>55
+state || 31 || ! || t=0 att base=- stale=- shows=0 pending=0s e0=r1/0 c0 hps e1=r0/0 c0 h || accept0>37,acceptUncommitted0>56,mutate1>57,stop>58
+state || 32 || ! || t=0 off base=01 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r1/1 c1 hss || start>59
+state || 33 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r1/1 c? hss || stop>60
+state || 34 || ! || t=0 off base=0 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r1/1 c0 hss || start>61
+state || 35 || ! || t=0 on base=0 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r2/0 c0 hcs || accept1>62,stop>63,attach>64
+state || 36 || ! || t=0 off base=0 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r0/0 c0 h || start>65
+state || 37 || ! || t=0 att base=0 stale=- shows=0 pending=- e0=r1/1 c1 hss e1=r0/0 c0 h || mutate1>66,stop>36
+state || 38 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r1/1 c? hss e1=r1/1 c? hss || stop>67
+state || 39 || ! || t=0 off base=- stale=- shows=x pending=x e0=r1/1 c0 hss e1=r1/1 c0 hss || start>68
+state || 40 || ! || t=10 off base=? stale=- shows=x pending=x e0=r1/1 c? hss e1=r1/0 c0 hcs || start>69
+state || 41 || ! || t=0 on base=- stale=- shows=x pending=x e0=r1/1 c0 hss e1=r2/0 c0 hcs || accept1>70,stop>71
+state || 42 || ! || t=10 on base=? stale=- shows=x pending=x e0=r1/1 c? hss e1=r0/0 c0 h || stop>72,attach>73
+state || 43 || ! || t=0 off base=- stale=- shows=x pending=x e0=r1/1 c0 hss e1=r0/0 c0 h || start>74
+state || 44 || ! || t=0 att base=0 stale=y shows=0 pending=- e0=r1/1 c1 hss e1=r0/0 c0 h || mutate1>75,stop>76
+state || 45 || ! || t=0 on base=- stale=- shows=x pending=x e0=r2/1 c0 hcs e1=r1/0 c0 hcs || accept1>77,stop>78
+state || 46 || ! || t=0 off base=- stale=- shows=x pending=x e0=r2/0 c0 hcs e1=r0/0 c0 hcs || start>79
+state || 47 || ! || t=0 att base=- stale=- shows=01 pending=0s,1q e0=r2/0 c0 hcs e1=r0/0 c0 hcs || accept0>80,acceptUncommitted0>81,stop>46
+state || 48 || ! || t=0 off base=- stale=- shows=x pending=x e0=r2/1 c0 hcs e1=r0/0 c0 h || start>82
+state || 49 || ! || t=0 att base=0 stale=y shows=0 pending=- e0=r2/1 c1 hcs e1=r0/0 c0 h || mutate1>83,stop>84
+state || 50 || ! || t=0 att base=- stale=- shows=0 pending=- e0=r2/1 c0 hcs e1=r0/0 c0 h || mutate1>85,tick>86,stop>87
+state || 51 || ! || t=0 on base=- stale=- shows=x pending=x e0=r3/0 c0 hcs e1=r0/0 c0 h || accept0>88,attach>89
+state || 52 || ! || t=0 att base=0 stale=- shows=0 pending=- e0=r2/1 c1 hcs e1=r0/0 c0 h || mutate1>90,stop>91
+state || 53 || ! || t=0 att base=- stale=- shows=0 pending=- e0=r2/1 c0 hcs e1=r0/0 c0 h || mutate1>92,tick>93,stop>87
+state || 54 || ! || t=0 att base=- stale=- shows=01 pending=0s,1q e0=r2/0 c0 hcs e1=r0/0 c0 hps || accept0>90,acceptUncommitted0>92,stop>46
+state || 55 || ! || t=0 att base=- stale=- shows=- pending=- e0=r0/0 c0 h e1=r0/0 c0 h || mutate0>94
+state || 56 || ! || t=0 att base=- stale=- shows=0 pending=- e0=r1/1 c0 hss e1=r0/0 c0 h || mutate1>95,tick>96,stop>43
+state || 57 || ! || t=0 att base=- stale=- shows=01 pending=0s,1q e0=r1/0 c0 hps e1=r0/0 c0 hps || accept0>66,acceptUncommitted0>95,stop>97
+state || 58 || ! || t=0 off base=- stale=- shows=x pending=x e0=r1/0 c0 hcs e1=r0/0 c0 h || start>98
+state || 59 || ! || t=0 on base=01 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r1/1 c1 hss || stop>99,attach>100
+state || 60 || ! || t=10 off base=? stale=- shows=x pending=x e0=r1/1 c1 hss e1=r1/1 c? hss || start>101
+state || 61 || ! || t=0 on base=0 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r1/1 c0 hss || stop>102,attach>103
+state || 62 || ! || t=0 on base=0 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r2/1 c0 hcs || stop>104,attach>105,attachUncommitted>106
+state || 63 || ! || t=0 off base=0 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r2/0 c0 hcs || start>107
+state || 64 || ! || t=0 att base=0 stale=- shows=01 pending=1s e0=r1/1 c1 hss e1=r2/0 c0 hcs || accept1>108,acceptUncommitted1>109,stop>63
+state || 65 || ! || t=0 on base=0 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r0/0 c0 h || attach>110
+state || 66 || ! || t=0 att base=0 stale=- shows=01 pending=1s e0=r1/1 c1 hss e1=r1/0 c0 hps || accept1>100,acceptUncommitted1>111,stop>112
+state || 67 || ! || t=10 off base=? stale=- shows=x pending=x e0=r1/1 c? hss e1=r1/1 c? hss || start>113
+state || 68 || ! || t=0 on base=- stale=- shows=x pending=x e0=r1/1 c0 hss e1=r1/1 c0 hss || stop>114,attach>103
+state || 69 || ! || t=10 on base=? stale=- shows=x pending=x e0=r1/1 c? hss e1=r2/0 c0 hcs || accept1>115,stop>116
+state || 70 || ! || t=0 on base=- stale=- shows=x pending=x e0=r1/1 c0 hss e1=r2/1 c0 hcs || stop>117,attach>105
+state || 71 || ! || t=0 off base=- stale=- shows=x pending=x e0=r1/1 c0 hss e1=r2/0 c0 hcs || start>118
+state || 72 || ! || t=10 off base=? stale=- shows=x pending=x e0=r1/1 c? hss e1=r0/0 c0 h || start>119
+state || 73 || ! || t=10 att base=0 stale=- shows=0 pending=- e0=r1/1 c1 hss e1=r0/0 c0 h || mutate1>120,stop>121
+state || 74 || ! || t=0 on base=- stale=- shows=x pending=x e0=r1/1 c0 hss e1=r0/0 c0 h || attach>122
+state || 75 || ! || t=0 att base=0 stale=y shows=01 pending=1s e0=r1/1 c1 hss e1=r1/0 c0 hps || accept1>103,stop>123
+state || 76 || ! || t=0 off base=0 stale=y shows=x pending=x e0=r1/1 c1 hss e1=r0/0 c0 h || start>124
+state || 77 || ! || t=0 on base=- stale=- shows=x pending=x e0=r2/1 c0 hcs e1=r1/1 c0 hcs || stop>125,attach>126,attachUncommitted>127
+state || 78 || ! || t=0 off base=- stale=- shows=x pending=x e0=r2/1 c0 hcs e1=r1/0 c0 hcs || start>128
+state || 79 || ! || t=0 on base=- stale=- shows=x pending=x e0=r3/0 c0 hcs e1=r0/0 c0 hcs || accept0>129,attach>130
+state || 80 || ! || t=0 att base=0 stale=- shows=01 pending=1s e0=r2/1 c1 hcs e1=r1/0 c0 hcs || accept1>131,acceptUncommitted1>132,stop>133
+state || 81 || ! || t=0 att base=- stale=- shows=01 pending=1s e0=r2/1 c0 hcs e1=r1/0 c0 hcs || accept1>134,tick>135,stop>136
+state || 82 || ! || t=0 on base=- stale=- shows=x pending=x e0=r2/1 c0 hcs e1=r0/0 c0 h || attach>137,attachUncommitted>138
+state || 83 || ! || t=0 att base=0 stale=y shows=01 pending=1s e0=r2/1 c1 hcs e1=r1/0 c0 hps || accept1>139,acceptUncommitted1>140,stop>141
+state || 84 || ! || t=0 off base=0 stale=y shows=x pending=x e0=r2/1 c1 hcs e1=r0/0 c0 h || start>142
+state || 85 || ! || t=0 att base=- stale=- shows=01 pending=1s e0=r2/1 c0 hcs e1=r1/0 c0 hps || accept1>143,tick>144,stop>136
+state || 86 || ! || t=10 att base=? stale=- shows=0 pending=- e0=r2/1 c? hcs e1=r0/0 c0 h || mutate1>144,stop>145
+state || 87 || ! || t=0 off base=- stale=- shows=x pending=x e0=r2/1 c0 hcs e1=r0/0 c0 h || start>146
+state || 88 || ! || t=0 on base=- stale=- shows=x pending=x e0=r3/1 c0 hcs e1=r0/0 c0 h || attach>147,attachUncommitted>148
+state || 89 || ! || t=0 att base=- stale=- shows=0 pending=0s e0=r3/0 c0 hcs e1=r0/0 c0 h || accept0>149,acceptUncommitted0>148,mutate1>150
+state || 90 || ! || t=0 att base=0 stale=- shows=01 pending=1s e0=r2/1 c1 hcs e1=r1/0 c0 hps || accept1>151,acceptUncommitted1>152,stop>133
+state || 91 || ! || t=0 off base=0 stale=- shows=x pending=x e0=r2/1 c1 hcs e1=r0/0 c0 h || start>153
+state || 92 || ! || t=0 att base=- stale=- shows=01 pending=1s e0=r2/1 c0 hcs e1=r1/0 c0 hps || accept1>154,tick>155,stop>136
+state || 93 || ! || t=10 att base=? stale=- shows=0 pending=- e0=r2/1 c? hcs e1=r0/0 c0 h || mutate1>155,stop>156
+state || 94 || ! || t=0 att base=- stale=- shows=0 pending=0s e0=r1/0 c0 hps e1=r0/0 c0 h || accept0>110,acceptUncommitted0>157,mutate1>158
+state || 95 || ! || t=0 att base=- stale=- shows=01 pending=1s e0=r1/1 c0 hss e1=r1/0 c0 hps || accept1>159,tick>160,stop>161
+state || 96 || ! || t=10 att base=? stale=- shows=0 pending=- e0=r1/1 c? hss e1=r0/0 c0 h || mutate1>160,stop>72
+state || 97 || ! || t=0 off base=- stale=- shows=x pending=x e0=r1/0 c0 hcs e1=r0/0 c0 hcs || start>162
+state || 98 || ! || t=0 on base=- stale=- shows=x pending=x e0=r2/0 c0 hcs e1=r0/0 c0 h || accept0>82,attach>163
+state || 99 || ! || t=0 off base=01 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r1/1 c1 hss || start>164
+state || 100 || ! || t=0 att base=01 stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r1/1 c1 hss || stop>99
+state || 101 || ! || t=10 on base=? stale=- shows=x pending=x e0=r1/1 c1 hss e1=r1/1 c? hss || stop>165,attach>166
+state || 102 || ! || t=0 off base=0 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r1/1 c0 hss || start>167
+state || 103 || ! || t=0 att base=01 stale=y shows=01 pending=- e0=r1/1 c1 hss e1=r1/1 c1 hss || stop>168
+state || 104 || ! || t=0 off base=0 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r2/1 c0 hcs || start>169
+state || 105 || ! || t=0 att base=01 stale=y shows=01 pending=- e0=r1/1 c1 hss e1=r2/1 c1 hcs || stop>170
+state || 106 || ! || t=0 att base=0 stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r2/1 c0 hcs || tick>171,stop>172
+state || 107 || ! || t=0 on base=0 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r3/0 c0 hcs || accept1>173,attach>174
+state || 108 || ! || t=0 att base=01 stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r2/1 c1 hcs || stop>175
+state || 109 || ! || t=0 att base=0 stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r2/1 c0 hcs || tick>176,stop>172
+state || 110 || ! || t=0 att base=0 stale=- shows=0 pending=- e0=r1/1 c1 hss e1=r0/0 c0 h || mutate1>177
+state || 111 || ! || t=0 att base=0 stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r1/1 c0 hss || tick>178,stop>102
+state || 112 || ! || t=0 off base=0 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r1/0 c0 hcs || start>179
+state || 113 || ! || t=10 on base=? stale=- shows=x pending=x e0=r1/1 c? hss e1=r1/1 c? hss || stop>180,attach>166
+state || 114 || ! || t=0 off base=- stale=- shows=x pending=x e0=r1/1 c0 hss e1=r1/1 c0 hss || start>181
+state || 115 || ! || t=10 on base=? stale=- shows=x pending=x e0=r1/1 c? hss e1=r2/1 c0 hcs || stop>182,attach>183
+state || 116 || ! || t=10 off base=? stale=- shows=x pending=x e0=r1/1 c? hss e1=r2/0 c0 hcs || start>184
+state || 117 || ! || t=0 off base=- stale=- shows=x pending=x e0=r1/1 c0 hss e1=r2/1 c0 hcs || start>185
+state || 118 || ! || t=0 on base=- stale=- shows=x pending=x e0=r1/1 c0 hss e1=r3/0 c0 hcs || accept1>186
+state || 119 || ! || t=10 on base=? stale=- shows=x pending=x e0=r1/1 c? hss e1=r0/0 c0 h || attach>187
+state || 120 || ! || t=10 att base=0 stale=- shows=01 pending=1s e0=r1/1 c1 hss e1=r1/0 c0 hps || accept1>166,stop>188
+state || 121 || ! || t=10 off base=0 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r0/0 c0 h || start>189
+state || 122 || ! || t=0 att base=0 stale=y shows=0 pending=- e0=r1/1 c1 hss e1=r0/0 c0 h || mutate1>190
+state || 123 || ! || t=0 off base=0 stale=y shows=x pending=x e0=r1/1 c1 hss e1=r1/0 c0 hcs || start>191
+state || 124 || ! || t=0 on base=0 stale=y shows=x pending=x e0=r1/1 c1 hss e1=r0/0 c0 h || attach>122
+state || 125 || ! || t=0 off base=- stale=- shows=x pending=x e0=r2/1 c0 hcs e1=r1/1 c0 hcs || start>192
+state || 126 || ! || t=0 att base=01 stale=y shows=01 pending=- e0=r2/1 c1 hcs e1=r1/1 c1 hcs || stop>193
+state || 127 || ! || t=0 att base=- stale=- shows=01 pending=- e0=r2/1 c0 hcs e1=r1/1 c0 hcs || tick>194,stop>195
+state || 128 || ! || t=0 on base=- stale=- shows=x pending=x e0=r2/1 c0 hcs e1=r2/0 c0 hcs || accept1>196
+state || 129 || ! || t=0 on base=- stale=- shows=x pending=x e0=r3/1 c0 hcs e1=r1/0 c0 hcs || accept1>197
+state || 130 || ! || t=0 att base=- stale=- shows=01 pending=0s,1q e0=r3/0 c0 hcs e1=r0/0 c0 hcs || accept0>198,acceptUncommitted0>199
+state || 131 || ! || t=0 att base=01 stale=- shows=01 pending=- e0=r2/1 c1 hcs e1=r1/1 c1 hcs || stop>200
+state || 132 || ! || t=0 att base=0 stale=- shows=01 pending=- e0=r2/1 c1 hcs e1=r1/1 c0 hcs || tick>201,stop>202
+state || 133 || ! || t=0 off base=0 stale=- shows=x pending=x e0=r2/1 c1 hcs e1=r1/0 c0 hcs || start>203
+state || 134 || ! || t=0 att base=- stale=- shows=01 pending=- e0=r2/1 c0 hcs e1=r1/1 c0 hcs || tick>204,stop>195
+state || 135 || ! || t=10 att base=? stale=- shows=01 pending=1s e0=r2/1 c? hcs e1=r1/0 c0 hcs || accept1>204,stop>205
+state || 136 || ! || t=0 off base=- stale=- shows=x pending=x e0=r2/1 c0 hcs e1=r1/0 c0 hcs || start>206
+state || 137 || ! || t=0 att base=0 stale=y shows=0 pending=- e0=r2/1 c1 hcs e1=r0/0 c0 h || mutate1>207
+state || 138 || ! || t=0 att base=- stale=- shows=0 pending=- e0=r2/1 c0 hcs e1=r0/0 c0 h || mutate1>208,tick>209
+state || 139 || ! || t=0 att base=01 stale=y shows=01 pending=- e0=r2/1 c1 hcs e1=r1/1 c1 hss || stop>210
+state || 140 || ! || t=0 att base=0 stale=y shows=01 pending=- e0=r2/1 c1 hcs e1=r1/1 c0 hss || tick>211,stop>212
+state || 141 || ! || t=0 off base=0 stale=y shows=x pending=x e0=r2/1 c1 hcs e1=r1/0 c0 hcs || start>213
+state || 142 || ! || t=0 on base=0 stale=y shows=x pending=x e0=r2/1 c1 hcs e1=r0/0 c0 h || attach>137
+state || 143 || ! || t=0 att base=- stale=- shows=01 pending=- e0=r2/1 c0 hcs e1=r1/1 c0 hss || tick>214,stop>215
+state || 144 || ! || t=10 att base=? stale=- shows=01 pending=1s e0=r2/1 c? hcs e1=r1/0 c0 hps || accept1>214,stop>205
+state || 145 || ! || t=10 off base=? stale=- shows=x pending=x e0=r2/1 c? hcs e1=r0/0 c0 h || start>216
+state || 146 || ! || t=0 on base=- stale=- shows=x pending=x e0=r2/1 c0 hcs e1=r0/0 c0 h || attach>217
+state || 147 || ! || t=0 att base=0 stale=y shows=0 pending=- e0=r3/1 c1 hcs e1=r0/0 c0 h || mutate1>218
+state || 148 || ! || t=0 att base=- stale=- shows=0 pending=- e0=r3/1 c0 hcs e1=r0/0 c0 h || mutate1>219,tick>220
+state || 149 || ! || t=0 att base=0 stale=- shows=0 pending=- e0=r3/1 c1 hcs e1=r0/0 c0 h || mutate1>221
+state || 150 || ! || t=0 att base=- stale=- shows=01 pending=0s,1q e0=r3/0 c0 hcs e1=r0/0 c0 hps || accept0>221,acceptUncommitted0>219
+state || 151 || ! || t=0 att base=01 stale=- shows=01 pending=- e0=r2/1 c1 hcs e1=r1/1 c1 hss || stop>222
+state || 152 || ! || t=0 att base=0 stale=- shows=01 pending=- e0=r2/1 c1 hcs e1=r1/1 c0 hss || tick>223,stop>224
+state || 153 || ! || t=0 on base=0 stale=- shows=x pending=x e0=r2/1 c1 hcs e1=r0/0 c0 h || attach>225
+state || 154 || ! || t=0 att base=- stale=- shows=01 pending=- e0=r2/1 c0 hcs e1=r1/1 c0 hss || tick>226,stop>215
+state || 155 || ! || t=10 att base=? stale=- shows=01 pending=1s e0=r2/1 c? hcs e1=r1/0 c0 hps || accept1>226,stop>205
+state || 156 || ! || t=10 off base=? stale=- shows=x pending=x e0=r2/1 c? hcs e1=r0/0 c0 h || start>227
+state || 157 || ! || t=0 att base=- stale=- shows=0 pending=- e0=r1/1 c0 hss e1=r0/0 c0 h || mutate1>228,tick>229
+state || 158 || ! || t=0 att base=- stale=- shows=01 pending=0s,1q e0=r1/0 c0 hps e1=r0/0 c0 hps || accept0>177,acceptUncommitted0>228
+state || 159 || ! || t=0 att base=- stale=- shows=01 pending=- e0=r1/1 c0 hss e1=r1/1 c0 hss || tick>230,stop>114
+state || 160 || ! || t=10 att base=? stale=- shows=01 pending=1s e0=r1/1 c? hss e1=r1/0 c0 hps || accept1>230,stop>231
+state || 161 || ! || t=0 off base=- stale=- shows=x pending=x e0=r1/1 c0 hss e1=r1/0 c0 hcs || start>232
+state || 162 || ! || t=0 on base=- stale=- shows=x pending=x e0=r2/0 c0 hcs e1=r0/0 c0 hcs || accept0>233,attach>234
+state || 163 || ! || t=0 att base=- stale=- shows=0 pending=0s e0=r2/0 c0 hcs e1=r0/0 c0 h || accept0>225,acceptUncommitted0>138,mutate1>235
+state || 164 || ! || t=0 on base=01 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r1/1 c1 hss || attach>236
+state || 165 || ! || t=10 off base=? stale=- shows=x pending=x e0=r1/1 c1 hss e1=r1/1 c? hss || start>237
+state || 166 || ! || t=10 att base=01 stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r1/1 c1 hss || stop>238
+state || 167 || ! || t=0 on base=0 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r1/1 c0 hss || attach>239
+state || 168 || ! || t=0 off base=01 stale=y shows=x pending=x e0=r1/1 c1 hss e1=r1/1 c1 hss || start>240
+state || 169 || ! || t=0 on base=0 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r2/1 c0 hcs || attach>241,attachUncommitted>242
+state || 170 || ! || t=0 off base=01 stale=y shows=x pending=x e0=r1/1 c1 hss e1=r2/1 c1 hcs || start>243
+state || 171 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r2/1 c? hcs || stop>244
+state || 172 || ! || t=0 off base=0 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r2/1 c0 hcs || start>245
+state || 173 || ! || t=0 on base=0 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r3/1 c0 hcs || attach>246,attachUncommitted>247
+state || 174 || ! || t=0 att base=0 stale=- shows=01 pending=1s e0=r1/1 c1 hss e1=r3/0 c0 hcs || accept1>248,acceptUncommitted1>247
+state || 175 || ! || t=0 off base=01 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r2/1 c1 hcs || start>249
+state || 176 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r2/1 c? hcs || stop>250
+state || 177 || ! || t=0 att base=0 stale=- shows=01 pending=1s e0=r1/1 c1 hss e1=r1/0 c0 hps || accept1>236,acceptUncommitted1>251
+state || 178 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r1/1 c? hss || stop>165
+state || 179 || ! || t=0 on base=0 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r2/0 c0 hcs || accept1>169,attach>252
+state || 180 || ! || t=10 off base=? stale=- shows=x pending=x e0=r1/1 c? hss e1=r1/1 c? hss || start>253
+state || 181 || ! || t=0 on base=- stale=- shows=x pending=x e0=r1/1 c0 hss e1=r1/1 c0 hss || attach>239
+state || 182 || ! || t=10 off base=? stale=- shows=x pending=x e0=r1/1 c? hss e1=r2/1 c0 hcs || start>254
+state || 183 || ! || t=10 att base=01 stale=y shows=01 pending=- e0=r1/1 c1 hss e1=r2/1 c1 hcs || stop>255
+state || 184 || ! || t=10 on base=? stale=- shows=x pending=x e0=r1/1 c? hss e1=r3/0 c0 hcs || accept1>256
+state || 185 || ! || t=0 on base=- stale=- shows=x pending=x e0=r1/1 c0 hss e1=r2/1 c0 hcs || attach>241
+state || 186 || ! || t=0 on base=- stale=- shows=x pending=x e0=r1/1 c0 hss e1=r3/1 c0 hcs || attach>246
+state || 187 || ! || t=10 att base=0 stale=- shows=0 pending=- e0=r1/1 c1 hss e1=r0/0 c0 h || mutate1>257
+state || 188 || ! || t=10 off base=0 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r1/0 c0 hcs || start>258
+state || 189 || ! || t=10 on base=0 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r0/0 c0 h || attach>187
+state || 190 || ! || t=0 att base=0 stale=y shows=01 pending=1s e0=r1/1 c1 hss e1=r1/0 c0 hps || accept1>239
+state || 191 || ! || t=0 on base=0 stale=y shows=x pending=x e0=r1/1 c1 hss e1=r2/0 c0 hcs || accept1>259,attach>260
+state || 192 || ! || t=0 on base=- stale=- shows=x pending=x e0=r2/1 c0 hcs e1=r1/1 c0 hcs || attach>261,attachUncommitted>262
+state || 193 || ! || t=0 off base=01 stale=y shows=x pending=x e0=r2/1 c1 hcs e1=r1/1 c1 hcs || start>263
+state || 194 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r2/1 c? hcs e1=r1/1 c? hcs || stop>264
+state || 195 || ! || t=0 off base=- stale=- shows=x pending=x e0=r2/1 c0 hcs e1=r1/1 c0 hcs || start>265
+state || 196 || ! || t=0 on base=- stale=- shows=x pending=x e0=r2/1 c0 hcs e1=r2/1 c0 hcs || attach>266,attachUncommitted>267
+state || 197 || ! || t=0 on base=- stale=- shows=x pending=x e0=r3/1 c0 hcs e1=r1/1 c0 hcs || attach>268,attachUncommitted>269
+state || 198 || ! || t=0 att base=0 stale=- shows=01 pending=1s e0=r3/1 c1 hcs e1=r1/0 c0 hcs || accept1>270,acceptUncommitted1>271
+state || 199 || ! || t=0 att base=- stale=- shows=01 pending=1s e0=r3/1 c0 hcs e1=r1/0 c0 hcs || accept1>269,tick>272
+state || 200 || ! || t=0 off base=01 stale=- shows=x pending=x e0=r2/1 c1 hcs e1=r1/1 c1 hcs || start>273
+state || 201 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r2/1 c1 hcs e1=r1/1 c? hcs || stop>274
+state || 202 || ! || t=0 off base=0 stale=- shows=x pending=x e0=r2/1 c1 hcs e1=r1/1 c0 hcs || start>275
+state || 203 || ! || t=0 on base=0 stale=- shows=x pending=x e0=r2/1 c1 hcs e1=r2/0 c0 hcs || accept1>276,attach>277
+state || 204 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r2/1 c? hcs e1=r1/1 c? hcs || stop>278
+state || 205 || ! || t=10 off base=? stale=- shows=x pending=x e0=r2/1 c? hcs e1=r1/0 c0 hcs || start>279
+state || 206 || ! || t=0 on base=- stale=- shows=x pending=x e0=r2/1 c0 hcs e1=r2/0 c0 hcs || accept1>280
+state || 207 || ! || t=0 att base=0 stale=y shows=01 pending=1s e0=r2/1 c1 hcs e1=r1/0 c0 hps || accept1>281,acceptUncommitted1>282
+state || 208 || ! || t=0 att base=- stale=- shows=01 pending=1s e0=r2/1 c0 hcs e1=r1/0 c0 hps || accept1>283,tick>284
+state || 209 || ! || t=10 att base=? stale=- shows=0 pending=- e0=r2/1 c? hcs e1=r0/0 c0 h || mutate1>284
+state || 210 || ! || t=0 off base=01 stale=y shows=x pending=x e0=r2/1 c1 hcs e1=r1/1 c1 hss || start>285
+state || 211 || ! || t=10 att base=? stale=y shows=01 pending=- e0=r2/1 c1 hcs e1=r1/1 c? hss || stop>286
+state || 212 || ! || t=0 off base=0 stale=y shows=x pending=x e0=r2/1 c1 hcs e1=r1/1 c0 hss || start>287
+state || 213 || ! || t=0 on base=0 stale=y shows=x pending=x e0=r2/1 c1 hcs e1=r2/0 c0 hcs || accept1>288,attach>289
+state || 214 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r2/1 c? hcs e1=r1/1 c? hss || stop>290
+state || 215 || ! || t=0 off base=- stale=- shows=x pending=x e0=r2/1 c0 hcs e1=r1/1 c0 hss || start>291
+state || 216 || ! || t=10 on base=? stale=- shows=x pending=x e0=r2/1 c? hcs e1=r0/0 c0 h || attach>292
+state || 217 || ! || t=0 att base=0 stale=y shows=0 pending=- e0=r2/1 c1 hcs e1=r0/0 c0 h || mutate1>293
+state || 218 || ! || t=0 att base=0 stale=y shows=01 pending=1s e0=r3/1 c1 hcs e1=r1/0 c0 hps || accept1>294,acceptUncommitted1>295
+state || 219 || ! || t=0 att base=- stale=- shows=01 pending=1s e0=r3/1 c0 hcs e1=r1/0 c0 hps || accept1>296,tick>297
+state || 220 || ! || t=10 att base=? stale=- shows=0 pending=- e0=r3/1 c? hcs e1=r0/0 c0 h || mutate1>297
+state || 221 || ! || t=0 att base=0 stale=- shows=01 pending=1s e0=r3/1 c1 hcs e1=r1/0 c0 hps || accept1>298,acceptUncommitted1>299
+state || 222 || ! || t=0 off base=01 stale=- shows=x pending=x e0=r2/1 c1 hcs e1=r1/1 c1 hss || start>300
+state || 223 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r2/1 c1 hcs e1=r1/1 c? hss || stop>301
+state || 224 || ! || t=0 off base=0 stale=- shows=x pending=x e0=r2/1 c1 hcs e1=r1/1 c0 hss || start>302
+state || 225 || ! || t=0 att base=0 stale=- shows=0 pending=- e0=r2/1 c1 hcs e1=r0/0 c0 h || mutate1>303
+state || 226 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r2/1 c? hcs e1=r1/1 c? hss || stop>304
+state || 227 || ! || t=10 on base=? stale=- shows=x pending=x e0=r2/1 c? hcs e1=r0/0 c0 h || attach>305
+state || 228 || ! || t=0 att base=- stale=- shows=01 pending=1s e0=r1/1 c0 hss e1=r1/0 c0 hps || accept1>306,tick>307
+state || 229 || ! || t=10 att base=? stale=- shows=0 pending=- e0=r1/1 c? hss e1=r0/0 c0 h || mutate1>307
+state || 230 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r1/1 c? hss e1=r1/1 c? hss || stop>180
+state || 231 || ! || t=10 off base=? stale=- shows=x pending=x e0=r1/1 c? hss e1=r1/0 c0 hcs || start>308
+state || 232 || ! || t=0 on base=- stale=- shows=x pending=x e0=r1/1 c0 hss e1=r2/0 c0 hcs || accept1>185
+state || 233 || ! || t=0 on base=- stale=- shows=x pending=x e0=r2/1 c0 hcs e1=r1/0 c0 hcs || accept1>192
+state || 234 || ! || t=0 att base=- stale=- shows=01 pending=0s,1q e0=r2/0 c0 hcs e1=r0/0 c0 hcs || accept0>309,acceptUncommitted0>310
+state || 235 || ! || t=0 att base=- stale=- shows=01 pending=0s,1q e0=r2/0 c0 hcs e1=r0/0 c0 hps || accept0>303,acceptUncommitted0>208
+state || 236 || ! || t=0 att base=01 stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r1/1 c1 hss || -
+state || 237 || ! || t=10 on base=? stale=- shows=x pending=x e0=r1/1 c1 hss e1=r1/1 c? hss || attach>311
+state || 238 || ! || t=10 off base=01 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r1/1 c1 hss || start>312
+state || 239 || ! || t=0 att base=01 stale=y shows=01 pending=- e0=r1/1 c1 hss e1=r1/1 c1 hss || -
+state || 240 || ! || t=0 on base=01 stale=y shows=x pending=x e0=r1/1 c1 hss e1=r1/1 c1 hss || attach>239
+state || 241 || ! || t=0 att base=01 stale=y shows=01 pending=- e0=r1/1 c1 hss e1=r2/1 c1 hcs || -
+state || 242 || ! || t=0 att base=0 stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r2/1 c0 hcs || tick>313
+state || 243 || ! || t=0 on base=01 stale=y shows=x pending=x e0=r1/1 c1 hss e1=r2/1 c1 hcs || attach>241
+state || 244 || ! || t=10 off base=? stale=- shows=x pending=x e0=r1/1 c1 hss e1=r2/1 c? hcs || start>314
+state || 245 || ! || t=0 on base=0 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r2/1 c0 hcs || attach>241
+state || 246 || ! || t=0 att base=01 stale=y shows=01 pending=- e0=r1/1 c1 hss e1=r3/1 c1 hcs || -
+state || 247 || ! || t=0 att base=0 stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r3/1 c0 hcs || tick>315
+state || 248 || ! || t=0 att base=01 stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r3/1 c1 hcs || -
+state || 249 || ! || t=0 on base=01 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r2/1 c1 hcs || attach>316
+state || 250 || ! || t=10 off base=? stale=- shows=x pending=x e0=r1/1 c1 hss e1=r2/1 c? hcs || start>317
+state || 251 || ! || t=0 att base=0 stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r1/1 c0 hss || tick>318
+state || 252 || ! || t=0 att base=0 stale=- shows=01 pending=1s e0=r1/1 c1 hss e1=r2/0 c0 hcs || accept1>316,acceptUncommitted1>242
+state || 253 || ! || t=10 on base=? stale=- shows=x pending=x e0=r1/1 c? hss e1=r1/1 c? hss || attach>311
+state || 254 || ! || t=10 on base=? stale=- shows=x pending=x e0=r1/1 c? hss e1=r2/1 c0 hcs || attach>319
+state || 255 || ! || t=10 off base=01 stale=y shows=x pending=x e0=r1/1 c1 hss e1=r2/1 c1 hcs || start>320
+state || 256 || ! || t=10 on base=? stale=- shows=x pending=x e0=r1/1 c? hss e1=r3/1 c0 hcs || attach>321
+state || 257 || ! || t=10 att base=0 stale=- shows=01 pending=1s e0=r1/1 c1 hss e1=r1/0 c0 hps || accept1>311
+state || 258 || ! || t=10 on base=0 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r2/0 c0 hcs || accept1>322,attach>323
+state || 259 || ! || t=0 on base=0 stale=y shows=x pending=x e0=r1/1 c1 hss e1=r2/1 c0 hcs || attach>241
+state || 260 || ! || t=0 att base=0 stale=y shows=01 pending=1s e0=r1/1 c1 hss e1=r2/0 c0 hcs || accept1>241
+state || 261 || ! || t=0 att base=01 stale=y shows=01 pending=- e0=r2/1 c1 hcs e1=r1/1 c1 hcs || -
+state || 262 || ! || t=0 att base=- stale=- shows=01 pending=- e0=r2/1 c0 hcs e1=r1/1 c0 hcs || tick>324
+state || 263 || ! || t=0 on base=01 stale=y shows=x pending=x e0=r2/1 c1 hcs e1=r1/1 c1 hcs || attach>261
+state || 264 || ! || t=10 off base=? stale=- shows=x pending=x e0=r2/1 c? hcs e1=r1/1 c? hcs || start>325
+state || 265 || ! || t=0 on base=- stale=- shows=x pending=x e0=r2/1 c0 hcs e1=r1/1 c0 hcs || attach>261
+state || 266 || ! || t=0 att base=01 stale=y shows=01 pending=- e0=r2/1 c1 hcs e1=r2/1 c1 hcs || -
+state || 267 || ! || t=0 att base=- stale=- shows=01 pending=- e0=r2/1 c0 hcs e1=r2/1 c0 hcs || tick>326
+state || 268 || ! || t=0 att base=01 stale=y shows=01 pending=- e0=r3/1 c1 hcs e1=r1/1 c1 hcs || -
+state || 269 || ! || t=0 att base=- stale=- shows=01 pending=- e0=r3/1 c0 hcs e1=r1/1 c0 hcs || tick>327
+state || 270 || ! || t=0 att base=01 stale=- shows=01 pending=- e0=r3/1 c1 hcs e1=r1/1 c1 hcs || -
+state || 271 || ! || t=0 att base=0 stale=- shows=01 pending=- e0=r3/1 c1 hcs e1=r1/1 c0 hcs || tick>328
+state || 272 || ! || t=10 att base=? stale=- shows=01 pending=1s e0=r3/1 c? hcs e1=r1/0 c0 hcs || accept1>327
+state || 273 || ! || t=0 on base=01 stale=- shows=x pending=x e0=r2/1 c1 hcs e1=r1/1 c1 hcs || attach>329
+state || 274 || ! || t=10 off base=? stale=- shows=x pending=x e0=r2/1 c1 hcs e1=r1/1 c? hcs || start>330
+state || 275 || ! || t=0 on base=0 stale=- shows=x pending=x e0=r2/1 c1 hcs e1=r1/1 c0 hcs || attach>261
+state || 276 || ! || t=0 on base=0 stale=- shows=x pending=x e0=r2/1 c1 hcs e1=r2/1 c0 hcs || attach>266,attachUncommitted>331
+state || 277 || ! || t=0 att base=0 stale=- shows=01 pending=1s e0=r2/1 c1 hcs e1=r2/0 c0 hcs || accept1>332,acceptUncommitted1>331
+state || 278 || ! || t=10 off base=? stale=- shows=x pending=x e0=r2/1 c? hcs e1=r1/1 c? hcs || start>333
+state || 279 || ! || t=10 on base=? stale=- shows=x pending=x e0=r2/1 c? hcs e1=r2/0 c0 hcs || accept1>334
+state || 280 || ! || t=0 on base=- stale=- shows=x pending=x e0=r2/1 c0 hcs e1=r2/1 c0 hcs || attach>266
+state || 281 || ! || t=0 att base=01 stale=y shows=01 pending=- e0=r2/1 c1 hcs e1=r1/1 c1 hss || -
+state || 282 || ! || t=0 att base=0 stale=y shows=01 pending=- e0=r2/1 c1 hcs e1=r1/1 c0 hss || tick>335
+state || 283 || ! || t=0 att base=- stale=- shows=01 pending=- e0=r2/1 c0 hcs e1=r1/1 c0 hss || tick>336
+state || 284 || ! || t=10 att base=? stale=- shows=01 pending=1s e0=r2/1 c? hcs e1=r1/0 c0 hps || accept1>336
+state || 285 || ! || t=0 on base=01 stale=y shows=x pending=x e0=r2/1 c1 hcs e1=r1/1 c1 hss || attach>281
+state || 286 || ! || t=10 off base=? stale=y shows=x pending=x e0=r2/1 c1 hcs e1=r1/1 c? hss || start>337
+state || 287 || ! || t=0 on base=0 stale=y shows=x pending=x e0=r2/1 c1 hcs e1=r1/1 c0 hss || attach>281
+state || 288 || ! || t=0 on base=0 stale=y shows=x pending=x e0=r2/1 c1 hcs e1=r2/1 c0 hcs || attach>266,attachUncommitted>338
+state || 289 || ! || t=0 att base=0 stale=y shows=01 pending=1s e0=r2/1 c1 hcs e1=r2/0 c0 hcs || accept1>266,acceptUncommitted1>338
+state || 290 || ! || t=10 off base=? stale=- shows=x pending=x e0=r2/1 c? hcs e1=r1/1 c? hss || start>339
+state || 291 || ! || t=0 on base=- stale=- shows=x pending=x e0=r2/1 c0 hcs e1=r1/1 c0 hss || attach>281
+state || 292 || ! || t=10 att base=0 stale=y shows=0 pending=- e0=r2/1 c1 hcs e1=r0/0 c0 h || mutate1>340
+state || 293 || ! || t=0 att base=0 stale=y shows=01 pending=1s e0=r2/1 c1 hcs e1=r1/0 c0 hps || accept1>281
+state || 294 || ! || t=0 att base=01 stale=y shows=01 pending=- e0=r3/1 c1 hcs e1=r1/1 c1 hss || -
+state || 295 || ! || t=0 att base=0 stale=y shows=01 pending=- e0=r3/1 c1 hcs e1=r1/1 c0 hss || tick>341
+state || 296 || ! || t=0 att base=- stale=- shows=01 pending=- e0=r3/1 c0 hcs e1=r1/1 c0 hss || tick>342
+state || 297 || ! || t=10 att base=? stale=- shows=01 pending=1s e0=r3/1 c? hcs e1=r1/0 c0 hps || accept1>342
+state || 298 || ! || t=0 att base=01 stale=- shows=01 pending=- e0=r3/1 c1 hcs e1=r1/1 c1 hss || -
+state || 299 || ! || t=0 att base=0 stale=- shows=01 pending=- e0=r3/1 c1 hcs e1=r1/1 c0 hss || tick>343
+state || 300 || ! || t=0 on base=01 stale=- shows=x pending=x e0=r2/1 c1 hcs e1=r1/1 c1 hss || attach>344
+state || 301 || ! || t=10 off base=? stale=- shows=x pending=x e0=r2/1 c1 hcs e1=r1/1 c? hss || start>345
+state || 302 || ! || t=0 on base=0 stale=- shows=x pending=x e0=r2/1 c1 hcs e1=r1/1 c0 hss || attach>281
+state || 303 || ! || t=0 att base=0 stale=- shows=01 pending=1s e0=r2/1 c1 hcs e1=r1/0 c0 hps || accept1>344,acceptUncommitted1>346
+state || 304 || ! || t=10 off base=? stale=- shows=x pending=x e0=r2/1 c? hcs e1=r1/1 c? hss || start>347
+state || 305 || ! || t=10 att base=0 stale=- shows=0 pending=- e0=r2/1 c1 hcs e1=r0/0 c0 h || mutate1>348
+state || 306 || ! || t=0 att base=- stale=- shows=01 pending=- e0=r1/1 c0 hss e1=r1/1 c0 hss || tick>349
+state || 307 || ! || t=10 att base=? stale=- shows=01 pending=1s e0=r1/1 c? hss e1=r1/0 c0 hps || accept1>349
+state || 308 || ! || t=10 on base=? stale=- shows=x pending=x e0=r1/1 c? hss e1=r2/0 c0 hcs || accept1>254
+state || 309 || ! || t=0 att base=0 stale=- shows=01 pending=1s e0=r2/1 c1 hcs e1=r1/0 c0 hcs || accept1>329,acceptUncommitted1>350
+state || 310 || ! || t=0 att base=- stale=- shows=01 pending=1s e0=r2/1 c0 hcs e1=r1/0 c0 hcs || accept1>262,tick>351
+state || 311 || ! || t=10 att base=01 stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r1/1 c1 hss || -
+state || 312 || ! || t=10 on base=01 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r1/1 c1 hss || attach>311
+state || 313 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r2/1 c? hcs || -
+state || 314 || ! || t=10 on base=? stale=- shows=x pending=x e0=r1/1 c1 hss e1=r2/1 c? hcs || attach>319
+state || 315 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r3/1 c? hcs || -
+state || 316 || ! || t=0 att base=01 stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r2/1 c1 hcs || -
+state || 317 || ! || t=10 on base=? stale=- shows=x pending=x e0=r1/1 c1 hss e1=r2/1 c? hcs || attach>352
+state || 318 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r1/1 c? hss || -
+state || 319 || ! || t=10 att base=01 stale=y shows=01 pending=- e0=r1/1 c1 hss e1=r2/1 c1 hcs || -
+state || 320 || ! || t=10 on base=01 stale=y shows=x pending=x e0=r1/1 c1 hss e1=r2/1 c1 hcs || attach>319
+state || 321 || ! || t=10 att base=01 stale=y shows=01 pending=- e0=r1/1 c1 hss e1=r3/1 c1 hcs || -
+state || 322 || ! || t=10 on base=0 stale=- shows=x pending=x e0=r1/1 c1 hss e1=r2/1 c0 hcs || attach>319
+state || 323 || ! || t=10 att base=0 stale=- shows=01 pending=1s e0=r1/1 c1 hss e1=r2/0 c0 hcs || accept1>352
+state || 324 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r2/1 c? hcs e1=r1/1 c? hcs || -
+state || 325 || ! || t=10 on base=? stale=- shows=x pending=x e0=r2/1 c? hcs e1=r1/1 c? hcs || attach>353
+state || 326 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r2/1 c? hcs e1=r2/1 c? hcs || -
+state || 327 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r3/1 c? hcs e1=r1/1 c? hcs || -
+state || 328 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r3/1 c1 hcs e1=r1/1 c? hcs || -
+state || 329 || ! || t=0 att base=01 stale=- shows=01 pending=- e0=r2/1 c1 hcs e1=r1/1 c1 hcs || -
+state || 330 || ! || t=10 on base=? stale=- shows=x pending=x e0=r2/1 c1 hcs e1=r1/1 c? hcs || attach>354
+state || 331 || ! || t=0 att base=0 stale=- shows=01 pending=- e0=r2/1 c1 hcs e1=r2/1 c0 hcs || tick>355
+state || 332 || ! || t=0 att base=01 stale=- shows=01 pending=- e0=r2/1 c1 hcs e1=r2/1 c1 hcs || -
+state || 333 || ! || t=10 on base=? stale=- shows=x pending=x e0=r2/1 c? hcs e1=r1/1 c? hcs || attach>354
+state || 334 || ! || t=10 on base=? stale=- shows=x pending=x e0=r2/1 c? hcs e1=r2/1 c0 hcs || attach>356
+state || 335 || ! || t=10 att base=? stale=y shows=01 pending=- e0=r2/1 c1 hcs e1=r1/1 c? hss || -
+state || 336 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r2/1 c? hcs e1=r1/1 c? hss || -
+state || 337 || ! || t=10 on base=? stale=y shows=x pending=x e0=r2/1 c1 hcs e1=r1/1 c? hss || attach>357
+state || 338 || ! || t=0 att base=0 stale=y shows=01 pending=- e0=r2/1 c1 hcs e1=r2/1 c0 hcs || tick>358
+state || 339 || ! || t=10 on base=? stale=- shows=x pending=x e0=r2/1 c? hcs e1=r1/1 c? hss || attach>357
+state || 340 || ! || t=10 att base=0 stale=y shows=01 pending=1s e0=r2/1 c1 hcs e1=r1/0 c0 hps || accept1>357
+state || 341 || ! || t=10 att base=? stale=y shows=01 pending=- e0=r3/1 c1 hcs e1=r1/1 c? hss || -
+state || 342 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r3/1 c? hcs e1=r1/1 c? hss || -
+state || 343 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r3/1 c1 hcs e1=r1/1 c? hss || -
+state || 344 || ! || t=0 att base=01 stale=- shows=01 pending=- e0=r2/1 c1 hcs e1=r1/1 c1 hss || -
+state || 345 || ! || t=10 on base=? stale=- shows=x pending=x e0=r2/1 c1 hcs e1=r1/1 c? hss || attach>359
+state || 346 || ! || t=0 att base=0 stale=- shows=01 pending=- e0=r2/1 c1 hcs e1=r1/1 c0 hss || tick>360
+state || 347 || ! || t=10 on base=? stale=- shows=x pending=x e0=r2/1 c? hcs e1=r1/1 c? hss || attach>359
+state || 348 || ! || t=10 att base=0 stale=- shows=01 pending=1s e0=r2/1 c1 hcs e1=r1/0 c0 hps || accept1>359
+state || 349 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r1/1 c? hss e1=r1/1 c? hss || -
+state || 350 || ! || t=0 att base=0 stale=- shows=01 pending=- e0=r2/1 c1 hcs e1=r1/1 c0 hcs || tick>361
+state || 351 || ! || t=10 att base=? stale=- shows=01 pending=1s e0=r2/1 c? hcs e1=r1/0 c0 hcs || accept1>324
+state || 352 || ! || t=10 att base=01 stale=- shows=01 pending=- e0=r1/1 c1 hss e1=r2/1 c1 hcs || -
+state || 353 || ! || t=10 att base=01 stale=y shows=01 pending=- e0=r2/1 c1 hcs e1=r1/1 c1 hcs || -
+state || 354 || ! || t=10 att base=01 stale=- shows=01 pending=- e0=r2/1 c1 hcs e1=r1/1 c1 hcs || -
+state || 355 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r2/1 c1 hcs e1=r2/1 c? hcs || -
+state || 356 || ! || t=10 att base=01 stale=y shows=01 pending=- e0=r2/1 c1 hcs e1=r2/1 c1 hcs || -
+state || 357 || ! || t=10 att base=01 stale=y shows=01 pending=- e0=r2/1 c1 hcs e1=r1/1 c1 hss || -
+state || 358 || ! || t=10 att base=? stale=y shows=01 pending=- e0=r2/1 c1 hcs e1=r2/1 c? hcs || -
+state || 359 || ! || t=10 att base=01 stale=- shows=01 pending=- e0=r2/1 c1 hcs e1=r1/1 c1 hss || -
+state || 360 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r2/1 c1 hcs e1=r1/1 c? hss || -
+state || 361 || ! || t=10 att base=? stale=- shows=01 pending=- e0=r2/1 c1 hcs e1=r1/1 c? hcs || -
+cover || a commit failed and its change still shows || 87
+cover || a change was sent in the instant a commit before it failed || 25
+cover || time passed after a commit failed || 142
+cover || a change was sent while a commit before it had failed || 39
+cover || a rejected change stopped showing || 30
+cover || a change whose commit failed was retried || 5
+cover || a stop cut a send off || 24
+cover || the server took a change with no store attached || 78
+cover || a new owner's store committed an earlier owner's change || 92
+cover || a new owner's store shows a change that still has to be sent || 25
+cover || a new owner's commit failed to write the base || 18
+cover || an owner stopped in the instant a commit failed || 24
+cover || an owner stopped with a failed commit that may have run again || 23
+total || 455

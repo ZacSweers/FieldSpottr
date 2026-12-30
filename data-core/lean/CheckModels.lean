@@ -21,6 +21,7 @@ def main : IO UInt32 := do
       Runner.runnerFindings ++ Runner.refinementFindings ++ ReleaseTail.releaseTailFindings ++
         QueryFetch.fetchFindings ++ OutboxLines.linesFindings ++
         OutboxRetries.retriesFindings ++ OutboxStore.storeFindings ++
+        OutboxCommit.commitFindings ++
         QueryGroup.groupFindings ++
         QueryGroup.refinementFindings ++ Projection.lawFindings do
     if finding.ok then

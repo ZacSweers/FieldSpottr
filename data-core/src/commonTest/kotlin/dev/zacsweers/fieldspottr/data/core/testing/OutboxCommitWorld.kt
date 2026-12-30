@@ -49,6 +49,11 @@ internal class CommitConfig(
   init {
     require(entries > 0) { "A world needs a change" }
   }
+
+  /** The bounds in the words `OutboxCommitGraph.lean` prints a world's header in. */
+  override fun toString(): String =
+    "entries=$entries tick=${tick.inWholeSeconds} rejects=$rejects lostCommits=$lostCommits " +
+      "stops=$stops retries=$retries"
 }
 
 /** What the world's base store throws when a step says so. */
@@ -638,7 +643,33 @@ internal class OutboxCommitWorld(
   private fun causes(failure: Throwable): Sequence<Throwable> =
     generateSequence(failure) { it.cause }
 
-  /** What a caller can see, for a failure's message. */
+  private fun letter(state: OperationState): Char =
+    when (state) {
+      OperationState.Succeeded -> 's'
+      is OperationState.Failed -> 'f'
+      OperationState.Cancelled -> 'c'
+      else -> 'p'
+    }
+
+  /** A list of changes as its numbers in a row, or `-` for none. */
+  private fun digits(changes: List<Int>): String =
+    if (changes.isEmpty()) {
+      "-"
+    } else {
+      changes.joinToString("")
+    }
+
+  /**
+   * What a caller can see, in the words the Lean model's `observe` uses: the seconds since the
+   * start and the owner (`off`, `on` with the sender only, `att` with the store), the changes the
+   * base holds, whether the base is stale, the changes the store shows, and `pending` with each
+   * change's status (`q` queued, `s` sending, `f` failed). Then for each change the requests the
+   * server got and took, how often `entryCommitted` reported it, and the state of its handles.
+   *
+   * `x` stands for a store that isn't attached. A `?` stands for something the docs don't say: the
+   * base and a change's commit reports once a failed commit may have run again. The stale mark
+   * prints `-` until rule 54 asks for it, since no rule says the base is fresh.
+   */
   fun observe(): String = buildString {
     append("t=").append((clock.now() - START).inWholeSeconds).append(' ')
     append(
@@ -648,12 +679,64 @@ internal class OutboxCommitWorld(
         else -> "off"
       }
     )
-    append(" base=").append(base.delegate.data.value?.value)
-    append(" visible=").append(visible)
-    append(" pending=").append(pending?.map { "${it.mutation}:${it.status}" })
+    val stored = base.delegate.data.value
+    append(" base=")
+    if ((0 until count).any { commit[it] == Commit.Unknown }) {
+      append('?')
+    } else {
+      append(digits(stored?.value.orEmpty()))
+    }
+    append(" stale=")
+    if (!staleDue) {
+      append('-')
+    } else if (stored?.invalidated == true) {
+      append('y')
+    } else {
+      append('n')
+    }
+    append(" shows=")
+    if (attached) {
+      append(digits(visible.orEmpty()))
+    } else {
+      append('x')
+    }
+    append(" pending=")
+    val listed = pending
+    if (!attached) {
+      append('x')
+    } else if (listed == null) {
+      append("none")
+    } else if (listed.isEmpty()) {
+      append('-')
+    } else {
+      append(
+        listed.joinToString(",") { change ->
+          val status =
+            when (change.status) {
+              OutboxStatus.Queued -> 'q'
+              OutboxStatus.Sending -> 's'
+              is OutboxStatus.Failed -> 'f'
+            }
+          "${change.mutation}$status"
+        }
+      )
+    }
+    val heard = listeners.of("outbox ${Changes.name}")
     for (entry in 0 until count) {
-      append(" e").append(entry).append('=').append(stage[entry]).append('/').append(commit[entry])
-      append(" r").append(requests[entry]).append('/').append(delivered[entry])
+      append(" e").append(entry).append("=r").append(requests[entry]).append('/')
+      append(delivered[entry]).append(" c")
+      if (commit[entry] == Commit.Unknown) {
+        append('?')
+      } else {
+        val id = operations.getOrNull(entry)?.id?.value
+        append(heard.count { it == "committed $id" })
+      }
+      append(" h")
+      for (handle in followed) {
+        if (handle.entry == entry) {
+          append(letter(handle.handle.state.value))
+        }
+      }
     }
   }
 
