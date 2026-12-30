@@ -33,6 +33,8 @@ internal class StoreConfig(
   val entries: Int,
   val maxAttempts: Int = 3,
   val delay: Duration = 10.seconds,
+  /** How far one `tick` moves time at most. A shorter tick stops in the middle of a wait. */
+  val tick: Duration = delay,
   /** Sends that may fail for now. */
   val fails: Int = 0,
   /** Sends the server may reject for good. */
@@ -49,6 +51,8 @@ internal class StoreConfig(
   val stops: Int = 0,
   val retries: Int = 0,
   val discards: Int = 0,
+  /** Whether the caller retries and discards only on an owner after the first. */
+  val callsOnLaterOwnerOnly: Boolean = false,
   /** Calls to `Outbox.operation` on an owner after the first. */
   val reattaches: Int = 0,
 ) {
@@ -58,7 +62,8 @@ internal class StoreConfig(
 
   /** The bounds in the words `OutboxStoreGraph.lean` prints a world's header in. */
   override fun toString(): String =
-    "entries=$entries maxAttempts=$maxAttempts delay=${delay.inWholeSeconds} fails=$fails " +
+    "entries=$entries maxAttempts=$maxAttempts delay=${delay.inWholeSeconds} " +
+      "tick=${tick.inWholeSeconds} fails=$fails " +
       "rejects=$rejects lostInserts=$lostInserts lostApplies=$lostApplies lostWaits=$lostWaits " +
       "lostCommits=$lostCommits stops=$stops retries=$retries discards=$discards " +
       "reattaches=$reattaches"
@@ -714,14 +719,19 @@ internal class OutboxStoreWorld(
   fun canTick(): Boolean = nextDeadline() != null || (running && (0 until count).any(::late))
 
   /**
-   * Time passes up to the next deadline. Once a deadline the store failed to write has passed, time
-   * moves by the policy's delay, until the entry sends.
+   * Time passes up to the next deadline, and no further than the world's tick. Once a deadline the
+   * store failed to write has passed, time moves by the policy's delay, until the entry sends.
    */
   fun tick() {
     val deadline = nextDeadline()
     if (deadline == null) {
       seen += "a wait that couldn't be written ran past its deadline"
       test.advanceTimeBy(config.delay)
+      return
+    }
+    if (deadline - now() > config.tick) {
+      seen += "a tick stopped in the middle of a wait"
+      test.advanceTimeBy(config.tick)
       return
     }
     val first = (0 until count).first { waitUntil[it] == deadline }
@@ -783,6 +793,9 @@ internal class OutboxStoreWorld(
           } else {
             "an owner started after a stored wait ended"
           }
+        if (waits(entry) && checkNotNull(waitUntil[entry]) - now() < config.delay) {
+          seen += "an owner started partway through a stored wait"
+        }
       }
     }
     moved = 35
@@ -846,8 +859,10 @@ internal class OutboxStoreWorld(
     attachHandle()
   }
 
+  private fun mayCall(): Boolean = attached && (owners > 1 || !config.callsOnLaterOwnerOnly)
+
   fun canRetry(entry: Int): Boolean =
-    attached && stage[entry] == Stage.Failed && retries < config.retries
+    mayCall() && stage[entry] == Stage.Failed && retries < config.retries
 
   /** The caller retries the failed [entry]. Rules 12, 13, 21 and 41. */
   fun retry(entry: Int) {
@@ -880,7 +895,7 @@ internal class OutboxStoreWorld(
    * sends again, so whether a discard of it works.
    */
   fun canDiscard(entry: Int): Boolean =
-    attached &&
+    mayCall() &&
       discards < config.discards &&
       !waitLost[entry] &&
       !cutOff[entry] &&
@@ -1172,6 +1187,12 @@ internal class OutboxStoreWorld(
           StoreWrite.Commit -> "a commit couldn't be written"
           else -> "a status write failed"
         }
+    }
+
+    // A step that asks the store to fail a write must see that write within the step. A failure
+    // left armed would hit a later write, and the rule that breaks then would name the wrong step.
+    if (stores.armed.isNotEmpty()) {
+      broken += "the store never got the ${stores.armed} write that this world asked it to fail"
     }
 
     if (running && !attached && attachLeftOut()) {

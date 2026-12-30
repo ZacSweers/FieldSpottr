@@ -59,7 +59,9 @@ internal class FailingOutboxStores : OutboxStores {
   /** The stores without the failures, to read what is stored now. */
   val delegate = InMemoryOutboxStores()
 
-  private val armed = HashSet<StoreWrite>()
+  /** The writes that [failNext] named and the store hasn't met yet. */
+  val armed: Set<StoreWrite>
+    field = HashSet<StoreWrite>()
 
   /** Every failure thrown so far, oldest first. */
   val thrown = ArrayList<StoreFailure>()

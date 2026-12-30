@@ -8,6 +8,7 @@ import dev.zacsweers.fieldspottr.data.core.testing.StoreConfig
 import dev.zacsweers.fieldspottr.data.core.testing.storeActions
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 
@@ -80,6 +81,16 @@ class OutboxStoreSchedulesTest {
   }
 
   @Test
+  fun `a new owner keeps the rest of a stored backoff in every order`() = runTest {
+    explore(
+      StoreConfig(entries = 1, tick = 4.seconds, fails = 2, stops = 2),
+      "a tick stopped in the middle of a wait",
+      "an owner started partway through a stored wait",
+      "an owner started after a stored wait ended",
+    )
+  }
+
+  @Test
   fun `an entry that fails with no handle is reverted once one attaches in every order`() =
     runTest(timeout = 5.minutes) {
       explore(
@@ -100,6 +111,23 @@ class OutboxStoreSchedulesTest {
         "a retried entry failed again",
       )
     }
+
+  @Test
+  fun `retry and discard on a later owner only in every order`() = runTest {
+    explore(
+      StoreConfig(
+        entries = 2,
+        rejects = 2,
+        stops = 1,
+        retries = 1,
+        discards = 1,
+        callsOnLaterOwnerOnly = true,
+      ),
+      "a failed entry was retried on a later owner",
+      "a failed entry was discarded on a later owner",
+      "a retried entry was sent",
+    )
+  }
 
   @Test
   fun `a later owner's handle reattaches by id in every order`() =
