@@ -19,6 +19,7 @@ def files : List (String × Except String String) :=
     ("query_group.txt", QueryGroup.groupFile),
     ("outbox_lines.txt", OutboxLines.linesFile),
     ("outbox_retries.txt", OutboxRetries.retriesFile),
+    ("outbox_store.txt", OutboxStore.storeFile),
     ("runner.txt", Runner.runnerFile),
     ("query_fetch.txt", QueryFetch.fetchFile) ]
 

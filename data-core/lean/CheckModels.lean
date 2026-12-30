@@ -20,7 +20,8 @@ def main : IO UInt32 := do
   for finding in
       Runner.runnerFindings ++ Runner.refinementFindings ++ ReleaseTail.releaseTailFindings ++
         QueryFetch.fetchFindings ++ OutboxLines.linesFindings ++
-        OutboxRetries.retriesFindings ++ QueryGroup.groupFindings ++
+        OutboxRetries.retriesFindings ++ OutboxStore.storeFindings ++
+        QueryGroup.groupFindings ++
         QueryGroup.refinementFindings ++ Projection.lawFindings do
     if finding.ok then
       IO.println s!"ok    {finding.line}"

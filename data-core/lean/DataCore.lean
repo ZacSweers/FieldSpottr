@@ -8,6 +8,9 @@ import DataCore.OutboxLinesRegressions
 import DataCore.OutboxRetries
 import DataCore.OutboxRetriesGraph
 import DataCore.OutboxRetriesRegressions
+import DataCore.OutboxStore
+import DataCore.OutboxStoreGraph
+import DataCore.OutboxStoreRegressions
 import DataCore.Projection
 import DataCore.ProjectionCases
 import DataCore.ProjectionLaws
