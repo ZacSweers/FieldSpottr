@@ -266,8 +266,8 @@ internal class RealOutbox<E>(
   private val owedKeys = AtomicReference(persistentHashSetOf<String>())
   // Keys whose drain stopped because the network was down, until drainWhenBackOnline drains them
   private val offlineKeys = MutableStateFlow(persistentHashSetOf<String>())
-  // Counts the commands that wrote a row. The watcher reads the heads again after each, and every
-  // backlog report carries a count, as BacklogReport explains.
+  // Counts the commands that wrote a row and the backoffs that ended offline. The watcher reads the
+  // heads again after each, and every backlog report carries a count, as BacklogReport explains.
   private val rowWrites = MutableStateFlow(0)
   // Wake-up timers for keys in backoff. The deadline itself is the row's retryAt. A timer that
   // fired stays until a drain claims its row, so a claim that throws doesn't start the wait again.
@@ -1365,6 +1365,11 @@ internal class RealOutbox<E>(
       // Cancelled by retry(), by discard(), by a drain that found it stale, or by a drain once it
       // claimed the row. Each of those drains itself.
       if (cause == null) {
+        // Offline, the drain claims nothing, so no head changes and the watcher would report
+        // nothing. The row's wait is over, so the watcher reads the heads again and reports it.
+        if (!online.value) {
+          rowWrites.update { it + 1 }
+        }
         drain(key)
       } else {
         dropTimer(key, timer)

@@ -112,6 +112,32 @@ class OutboxBacklogTest {
     assertThat(scheduler.calls).containsExactly(Ready, Ready)
   }
 
+  /**
+   * a fails for now and backs off, then the network drops and the deadline passes. The wait is
+   * over, so a can send once the network is back, and the scheduler hears Ready.
+   */
+  @Test
+  fun `a backoff that ends while offline reports ready`() = runTest {
+    send.failTransiently()
+    val factory = factory()
+    val data =
+      factory.create(
+        backgroundScope,
+        setOf(Changes.sender(retry = RetryPolicy(maxAttempts = 3) { 1.minutes }, send = send)),
+      )
+    val outbox = data.outbox(Changes)
+
+    outbox.enqueue("a")
+    factory.backlog.first { it == BackingOff(START + 1.minutes) }
+    data.online.value = false
+    runCurrent()
+    advanceTimeBy(1.minutes)
+    runCurrent()
+
+    assertThat(factory.backlog.first()).isEqualTo(Ready)
+    assertThat(scheduler.calls.last()).isEqualTo(Ready)
+  }
+
   @Test
   fun `a failed send reports when its backoff ends and then reports ready again`() = runTest {
     send.failTransiently()
