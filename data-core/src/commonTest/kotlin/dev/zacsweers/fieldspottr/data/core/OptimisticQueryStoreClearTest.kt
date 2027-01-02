@@ -152,6 +152,34 @@ class OptimisticQueryStoreClearTest {
   }
 
   /**
+   * As above after the owner stopped. The handles settled when it stopped, so no handle tells the
+   * set that the first row is gone, and only the clear itself can drop that change.
+   */
+  @Test
+  fun `a clear cancelled between two discards after its owner stopped drops the first change`() =
+    runTest {
+      val stores = LaggingOutboxStores(updateTakes = 1.seconds, firstListOnly = true)
+      val h = Harness(this, stores)
+      val first = h.tags.mutate(Add("b"))
+      first.stored.await()
+      val second = h.tags.mutate(Add("c"))
+      second.stored.await()
+      backgroundScope.launch { h.tags.data.collect {} }
+      runCurrent()
+      h.owner.cancel()
+      assertThat(first.await()).isEqualTo(OperationState.Cancelled)
+      assertThat(second.await()).isEqualTo(OperationState.Cancelled)
+      runCurrent()
+      val clearing = launch { h.tags.clear() }
+      advanceTimeBy(1.5.seconds)
+      clearing.cancel()
+      runCurrent()
+
+      assertThat(clearing.isCancelled).isTrue()
+      assertThat(h.tags.data.first()?.value).isEqualTo(listOf("c"))
+    }
+
+  /**
    * As above after the owner stopped, with the caller cancelled after the first status write landed
    * and before it returned, as a store that writes on another dispatcher allows. The handles
    * settled when the owner stopped, so no handle tells the set that the row is gone. That row is

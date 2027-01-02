@@ -250,3 +250,5 @@ The module's own tests double as examples:
 - [Delete with undo](src/commonTest/kotlin/dev/zacsweers/fieldspottr/data/core/examples/DeleteWithUndo.kt) keeps the undo window local and rebuilds hidden notes from queued deletes after restart. The test reuses the same in-memory store to model a durable queue.
 
 Run `./gradlew :data-core:jvmTest :data-core:testAndroidHostTest :data-core:compileKotlinIosSimulatorArm64 :data-core-testing:check` from the repository root. You can build and test the two modules without building the application.
+
+If your change touches code that several threads can reach, also run `./gradlew :data-core:lincheckTest`. It puts the race tests through [Lincheck](https://github.com/JetBrains/lincheck)'s model checker, which searches thread schedules and prints the one that fails. It takes about nine minutes, so `check` leaves it out and CI runs it as its own job.

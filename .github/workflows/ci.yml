@@ -68,6 +68,38 @@ jobs:
           path: |
             **/build/reports/**
 
+  # Lincheck's model checker takes minutes over the data-core races, so `check` leaves it out and
+  # it runs here beside the build
+  lincheck:
+    runs-on: ubuntu-latest
+    # A search that hangs would otherwise hold the runner for six hours
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'zulu'
+          java-version: '25'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Model-check the data-core races
+        run: ./gradlew --quiet --no-configuration-cache :data-core:lincheckTest
+
+      # The log is where Lincheck reports a run it couldn't check, and a failed test points at it
+      - name: (Fail-only) Upload reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reports-lincheck
+          path: |
+            data-core/build/reports/**
+            data-core/build/lincheck/**
+
   build-ios:
     # https://github.com/actions/runner-images/blob/main/images/macos
     runs-on: xcode-27

@@ -17,6 +17,8 @@ Quote every `--tests` filter. Test names are backticked sentences with spaces.
 2. `./gradlew :data-core:jvmTest -q` for the whole module (about 1,200 tests).
 3. `./gradlew :data-core:compileTestKotlinIosSimulatorArm64 :shared:compileKotlinJvm -q`. CI compiles no iOS test sources, so this is their only check.
 
+For code that several threads can reach, also run `./gradlew :data-core:lincheckTest --tests '<filter>' -q` for the races near the change. It puts each `raceTest` race and each `*LincheckTest` class through Lincheck's model checker, up to 1,000 schedules a race by default, and prints the interleaving that fails. A race marked `modelChecked = false` runs on real threads there too. The whole task takes about 9 minutes, so `check` leaves it out and CI runs it in its own `lincheck` job. `jvmTest` and `testAndroidHostTest` repeat each race on real threads.
+
 Before a PR, run the full command at the end of `data-core/README.md`.
 
 ## Repositories and SQLDelight in `shared`
