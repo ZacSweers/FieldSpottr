@@ -68,6 +68,43 @@ jobs:
           path: |
             **/build/reports/**
 
+  # Checks the Lean models of data-core. data-core/lean/README.md describes them.
+  lean:
+    name: lean
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Installs the toolchain that lean-toolchain pins. A theorem that no longer holds fails here.
+      - name: Build the models
+        uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: data-core/lean
+          build-args: --wfail
+          test: false
+          lint: false
+
+      - name: Run the bounded searches
+        working-directory: data-core/lean
+        run: lake exe check-models
+
+      # The Kotlin model tests replay these files, so they have to match the models. The files are
+      # removed first, so a file the generator stopped writing shows up as deleted, and
+      # `git status` also lists a file the generator writes that isn't checked in.
+      - name: Check that the generated files are current
+        working-directory: data-core/lean
+        run: |
+          rm -f ../src/jvmTest/resources/lean/*.txt
+          lake exe gen-schedules
+          changed="$(git status --porcelain -- ../src/jvmTest/resources/lean)"
+          if [ -n "$changed" ]; then
+            echo "The generated files differ from what the models generate:"
+            echo "$changed"
+            git diff --stat -- ../src/jvmTest/resources/lean
+            exit 1
+          fi
+
   build-ios:
     # https://github.com/actions/runner-images/blob/main/images/macos
     runs-on: xcode-27

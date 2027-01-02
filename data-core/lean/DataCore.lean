@@ -1,0 +1,22 @@
+-- Copyright (C) 2026 Zac Sweers
+-- SPDX-License-Identifier: Apache-2.0
+import DataCore.Finding
+import DataCore.Lists
+import DataCore.OutboxLines
+import DataCore.OutboxLinesGraph
+import DataCore.OutboxLinesRegressions
+import DataCore.Projection
+import DataCore.ProjectionCases
+import DataCore.ProjectionLaws
+import DataCore.ProjectionRegressions
+import DataCore.QueryGroup
+import DataCore.QueryGroupGraph
+import DataCore.QueryGroupProof
+import DataCore.QueryGroupRefinement
+import DataCore.QueryGroupRegressions
+import DataCore.Search
+
+/-!
+Lean models of data-core rules. Each module models one part of the engine and states what the
+build checks about it.
+-/

@@ -81,3 +81,5 @@ fastlane/release_notes.txt
 fastlane/metadata/android/en-US/changelogs/default.txt
 
 .claude/worktrees
+# Lean build output (nested .gitignore files are ignored above)
+.lake/

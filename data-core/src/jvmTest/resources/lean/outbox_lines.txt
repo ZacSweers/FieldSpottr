@@ -1,0 +1,1720 @@
+world || three superseding entries and a discard || entries=0s,0s,0s discards=1 drops=0 restarts=0 online=true
+state || 0 || ! || up map=0 e0=-0000-- e1=-0000-- e2=-0000-- || enqueue0>1
+state || 1 || ! || up map=0 e0=-1000pp e1=-0000-- e2=-0000-- || insert0>2,enqueue1>3
+state || 2 || ! || up map=1 e0=s1100sp e1=-0000-- e2=-0000-- || send0>4,enqueue1>5
+state || 3 || ! || up map=0 e0=-1000pp e1=-0000pp e2=-0000-- || insert0>5,enqueue2>6
+state || 4 || ! || up map=1 e0=t1110ss e1=-0000-- e2=-0000-- || enqueue1>7,head0>8
+state || 5 || ! || up map=1 e0=s1100sp e1=-1000pp e2=-0000-- || send0>7,insert1>9,enqueue2>10
+state || 6 || ! || up map=0 e0=-1000pp e1=-0000pp e2=-0000pp || insert0>10
+state || 7 || ! || up map=1 e0=t1110ss e1=-1000pp e2=-0000-- || insert1>11,enqueue2>12,head0>13
+state || 8 || ! || up map=0 e0=t1110ss e1=-0000-- e2=-0000-- || enqueue1>13
+state || 9 || ! || up map=1 e0=s1100sp e1=q1000sp e2=-0000-- || send0>11,discard1>14,enqueue2>15
+state || 10 || ! || up map=1 e0=s1100sp e1=-1000pp e2=-0000pp || send0>12,insert1>15
+state || 11 || ! || up map=1 e0=t1110ss e1=q1000sp e2=-0000-- || discard1>16,enqueue2>17,head0>18
+state || 12 || ! || up map=1 e0=t1110ss e1=-1000pp e2=-0000pp || insert1>17,head0>19
+state || 13 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000-- || insert1>18,enqueue2>19
+state || 14 || ! || up map=1 e0=s1100sp e1=d1001sc e2=-0000-- || send0>16,enqueue2>20
+state || 15 || ! || up map=1 e0=s1100sp e1=q1000sp e2=-1000pp || send0>17,discard1>20,insert2>21
+state || 16 || ! || up map=1 e0=t1110ss e1=d1001sc e2=-0000-- || enqueue2>22,head0>23
+state || 17 || ! || up map=1 e0=t1110ss e1=q1000sp e2=-1000pp || discard1>22,insert2>24,head0>25
+state || 18 || ! || up map=1 e0=t1110ss e1=s1100sp e2=-0000-- || send1>26,enqueue2>25
+state || 19 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000pp || insert1>25
+state || 20 || ! || up map=1 e0=s1100sp e1=d1001sc e2=-1000pp || send0>22,insert2>27
+state || 21 || ! || up map=1 e0=s1100sp e1=d1001sc e2=q1000sp || send0>24,discard2>28
+state || 22 || ! || up map=1 e0=t1110ss e1=d1001sc e2=-1000pp || insert2>29,head0>30
+state || 23 || ! || up map=0 e0=t1110ss e1=d1001sc e2=-0000-- || enqueue2>30
+state || 24 || ! || up map=1 e0=t1110ss e1=d1001sc e2=q1000sp || discard2>31,head0>32
+state || 25 || ! || up map=1 e0=t1110ss e1=s1100sp e2=-1000pp || send1>33,insert2>34
+state || 26 || ! || up map=1 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>33,head0>35
+state || 27 || ! || up map=1 e0=s1100sp e1=d1001sc e2=q1000sp || send0>29
+state || 28 || ! || up map=1 e0=s1100sp e1=d1001sc e2=d1001sc || send0>31
+state || 29 || ! || up map=1 e0=t1110ss e1=d1001sc e2=q1000sp || head0>32
+state || 30 || ! || up map=0 e0=t1110ss e1=d1001sc e2=-1000pp || insert2>32
+state || 31 || ! || up map=1 e0=t1110ss e1=d1001sc e2=d1001sc || head0>36
+state || 32 || ! || up map=1 e0=t1110ss e1=d1001sc e2=s1100sp || send2>37
+state || 33 || ! || up map=1 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>38,head0>39
+state || 34 || ! || up map=1 e0=t1110ss e1=s1100sp e2=q1000sp || send1>38,discard2>40
+state || 35 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>39
+state || 36 || ! || up map=0 e0=t1110ss e1=d1001sc e2=d1001sc || -
+state || 37 || ! || up map=1 e0=t1110ss e1=d1001sc e2=t1110ss || head0>41
+state || 38 || ! || up map=1 e0=t1110ss e1=t1110ss e2=q1000sp || discard2>42,head0>43
+state || 39 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>43
+state || 40 || ! || up map=1 e0=t1110ss e1=s1100sp e2=d1001sc || send1>42
+state || 41 || ! || up map=0 e0=t1110ss e1=d1001sc e2=t1110ss || -
+state || 42 || ! || up map=1 e0=t1110ss e1=t1110ss e2=d1001sc || head0>44
+state || 43 || ! || up map=1 e0=t1110ss e1=t1110ss e2=s1100sp || send2>45
+state || 44 || ! || up map=0 e0=t1110ss e1=t1110ss e2=d1001sc || -
+state || 45 || ! || up map=1 e0=t1110ss e1=t1110ss e2=t1110ss || head0>46
+state || 46 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss || -
+world || a keyed entry and two superseding ones with a network drop || entries=0k,0s,0s discards=0 drops=1 restarts=0 online=true
+state || 0 || ! || up map=0 e0=-0000-- e1=-0000-- e2=-0000-- || enqueue0>1,drop>2
+state || 1 || ! || up map=0 e0=-1000pp e1=-0000-- e2=-0000-- || insert0>3,enqueue1>4,drop>5
+state || 2 || ! || down map=0 e0=-0000-- e1=-0000-- e2=-0000-- || enqueue0>5,reconnect>6
+state || 3 || ! || up map=0 e0=s1100sp e1=-0000-- e2=-0000-- || send0>7,enqueue1>8,drop>9
+state || 4 || ! || up map=0 e0=-1000pp e1=-0000pp e2=-0000-- || insert0>8,enqueue2>10,drop>11
+state || 5 || ! || down map=0 e0=-1000pp e1=-0000-- e2=-0000-- || insert0>12,enqueue1>11,reconnect>13
+state || 6 || ! || up map=0 e0=-0000-- e1=-0000-- e2=-0000-- || enqueue0>13
+state || 7 || ! || up map=0 e0=t1110ss e1=-0000-- e2=-0000-- || enqueue1>14,head0>15,drop>16
+state || 8 || ! || up map=0 e0=s1100sp e1=-1000pp e2=-0000-- || send0>14,insert1>17,enqueue2>18,drop>19
+state || 9 || ! || down map=0 e0=s1100sp e1=-0000-- e2=-0000-- || send0>20,enqueue1>19,reconnect>21
+state || 10 || ! || up map=0 e0=-1000pp e1=-0000pp e2=-0000pp || insert0>18,drop>22
+state || 11 || ! || down map=0 e0=-1000pp e1=-0000pp e2=-0000-- || insert0>23,enqueue2>22,reconnect>24
+state || 12 || ! || down map=0 e0=q1000sp e1=-0000-- e2=-0000-- || enqueue1>23,reconnect>21
+state || 13 || ! || up map=0 e0=-1000pp e1=-0000-- e2=-0000-- || insert0>21,enqueue1>24
+state || 14 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000-- || insert1>25,enqueue2>26,head0>27,drop>28
+state || 15 || ! || up map=0 e0=t1110ss e1=-0000-- e2=-0000-- || enqueue1>27,drop>29
+state || 16 || ! || down map=0 e0=t1110ss e1=-0000-- e2=-0000-- || enqueue1>28,head0>29,reconnect>30
+state || 17 || ! || up map=1 e0=s1100sp e1=q1000sp e2=-0000-- || send0>25,enqueue2>31,drop>32
+state || 18 || ! || up map=0 e0=s1100sp e1=-1000pp e2=-0000pp || send0>26,insert1>31,drop>33
+state || 19 || ! || down map=0 e0=s1100sp e1=-1000pp e2=-0000-- || send0>34,insert1>32,enqueue2>33,reconnect>35
+state || 20 || ! || down map=0 e0=t1110ss e1=-0000-- e2=-0000-- || enqueue1>34,reconnect>30
+state || 21 || ! || up map=0 e0=s1100sp e1=-0000-- e2=-0000-- || send0>30,enqueue1>35
+state || 22 || ! || down map=0 e0=-1000pp e1=-0000pp e2=-0000pp || insert0>36,reconnect>37
+state || 23 || ! || down map=0 e0=q1000sp e1=-1000pp e2=-0000-- || insert1>38,enqueue2>36,reconnect>35
+state || 24 || ! || up map=0 e0=-1000pp e1=-0000pp e2=-0000-- || insert0>35,enqueue2>37
+state || 25 || ! || up map=1 e0=t1110ss e1=q1000sp e2=-0000-- || enqueue2>39,head0>40,drop>41
+state || 26 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000pp || insert1>39,head0>42,drop>43
+state || 27 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000-- || insert1>40,enqueue2>42,drop>44
+state || 28 || ! || down map=0 e0=t1110ss e1=-1000pp e2=-0000-- || insert1>41,enqueue2>43,head0>44,reconnect>45
+state || 29 || ! || down map=0 e0=t1110ss e1=-0000-- e2=-0000-- || enqueue1>44,reconnect>46
+state || 30 || ! || up map=0 e0=t1110ss e1=-0000-- e2=-0000-- || enqueue1>45,head0>46
+state || 31 || ! || up map=1 e0=s1100sp e1=q1000sp e2=-1000pp || send0>39,insert2>47,drop>48
+state || 32 || ! || down map=1 e0=s1100sp e1=q1000sp e2=-0000-- || send0>49,enqueue2>48,reconnect>50
+state || 33 || ! || down map=0 e0=s1100sp e1=-1000pp e2=-0000pp || send0>51,insert1>48,reconnect>52
+state || 34 || ! || down map=0 e0=t1110ss e1=-1000pp e2=-0000-- || insert1>49,enqueue2>51,reconnect>45
+state || 35 || ! || up map=0 e0=s1100sp e1=-1000pp e2=-0000-- || send0>45,insert1>50,enqueue2>52
+state || 36 || ! || down map=0 e0=q1000sp e1=-1000pp e2=-0000pp || insert1>53,reconnect>52
+state || 37 || ! || up map=0 e0=-1000pp e1=-0000pp e2=-0000pp || insert0>52
+state || 38 || ! || down map=1 e0=q1000sp e1=q1000sp e2=-0000-- || enqueue2>53,reconnect>50
+state || 39 || ! || up map=1 e0=t1110ss e1=q1000sp e2=-1000pp || insert2>54,head0>55,drop>56
+state || 40 || ! || up map=1 e0=t1110ss e1=s1100sp e2=-0000-- || send1>57,enqueue2>55,drop>58
+state || 41 || ! || down map=1 e0=t1110ss e1=q1000sp e2=-0000-- || enqueue2>56,head0>59,reconnect>60
+state || 42 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000pp || insert1>55,drop>61
+state || 43 || ! || down map=0 e0=t1110ss e1=-1000pp e2=-0000pp || insert1>56,head0>61,reconnect>62
+state || 44 || ! || down map=0 e0=t1110ss e1=-1000pp e2=-0000-- || insert1>59,enqueue2>61,reconnect>63
+state || 45 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000-- || insert1>60,enqueue2>62,head0>63
+state || 46 || ! || up map=0 e0=t1110ss e1=-0000-- e2=-0000-- || enqueue1>63
+state || 47 || ! || up map=1 e0=s1100sp e1=d1001sc e2=q1000sp || send0>54,drop>64
+state || 48 || ! || down map=1 e0=s1100sp e1=q1000sp e2=-1000pp || send0>65,insert2>64,reconnect>66
+state || 49 || ! || down map=1 e0=t1110ss e1=q1000sp e2=-0000-- || enqueue2>65,reconnect>60
+state || 50 || ! || up map=1 e0=s1100sp e1=q1000sp e2=-0000-- || send0>60,enqueue2>66
+state || 51 || ! || down map=0 e0=t1110ss e1=-1000pp e2=-0000pp || insert1>65,reconnect>62
+state || 52 || ! || up map=0 e0=s1100sp e1=-1000pp e2=-0000pp || send0>62,insert1>66
+state || 53 || ! || down map=1 e0=q1000sp e1=q1000sp e2=-1000pp || insert2>67,reconnect>66
+state || 54 || ! || up map=1 e0=t1110ss e1=d1001sc e2=q1000sp || head0>68,drop>69
+state || 55 || ! || up map=1 e0=t1110ss e1=s1100sp e2=-1000pp || send1>70,insert2>71,drop>72
+state || 56 || ! || down map=1 e0=t1110ss e1=q1000sp e2=-1000pp || insert2>69,head0>73,reconnect>74
+state || 57 || ! || up map=1 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>70,head0>75,drop>76
+state || 58 || ! || down map=1 e0=t1110ss e1=s1100sp e2=-0000-- || send1>77,enqueue2>72,reconnect>78
+state || 59 || ! || down map=1 e0=t1110ss e1=q1000sp e2=-0000-- || enqueue2>73,reconnect>78
+state || 60 || ! || up map=1 e0=t1110ss e1=q1000sp e2=-0000-- || enqueue2>74,head0>78
+state || 61 || ! || down map=0 e0=t1110ss e1=-1000pp e2=-0000pp || insert1>73,reconnect>79
+state || 62 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000pp || insert1>74,head0>79
+state || 63 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000-- || insert1>78,enqueue2>79
+state || 64 || ! || down map=1 e0=s1100sp e1=d1001sc e2=q1000sp || send0>80,reconnect>81
+state || 65 || ! || down map=1 e0=t1110ss e1=q1000sp e2=-1000pp || insert2>80,reconnect>74
+state || 66 || ! || up map=1 e0=s1100sp e1=q1000sp e2=-1000pp || send0>74,insert2>81
+state || 67 || ! || down map=1 e0=q1000sp e1=d1001sc e2=q1000sp || reconnect>81
+state || 68 || ! || up map=1 e0=t1110ss e1=d1001sc e2=s1100sp || send2>82,drop>83
+state || 69 || ! || down map=1 e0=t1110ss e1=d1001sc e2=q1000sp || head0>84,reconnect>85
+state || 70 || ! || up map=1 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>86,head0>87,drop>88
+state || 71 || ! || up map=1 e0=t1110ss e1=s1100sp e2=q1000sp || send1>86,drop>89
+state || 72 || ! || down map=1 e0=t1110ss e1=s1100sp e2=-1000pp || send1>90,insert2>89,reconnect>91
+state || 73 || ! || down map=1 e0=t1110ss e1=q1000sp e2=-1000pp || insert2>84,reconnect>91
+state || 74 || ! || up map=1 e0=t1110ss e1=q1000sp e2=-1000pp || insert2>85,head0>91
+state || 75 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>87,drop>92
+state || 76 || ! || down map=1 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>88,head0>92,reconnect>93
+state || 77 || ! || down map=1 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>90,reconnect>93
+state || 78 || ! || up map=1 e0=t1110ss e1=s1100sp e2=-0000-- || send1>93,enqueue2>91
+state || 79 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000pp || insert1>91
+state || 80 || ! || down map=1 e0=t1110ss e1=d1001sc e2=q1000sp || reconnect>85
+state || 81 || ! || up map=1 e0=s1100sp e1=d1001sc e2=q1000sp || send0>85
+state || 82 || ! || up map=1 e0=t1110ss e1=d1001sc e2=t1110ss || head0>94,drop>95
+state || 83 || ! || down map=1 e0=t1110ss e1=d1001sc e2=s1100sp || send2>96,reconnect>97
+state || 84 || ! || down map=1 e0=t1110ss e1=d1001sc e2=q1000sp || reconnect>97
+state || 85 || ! || up map=1 e0=t1110ss e1=d1001sc e2=q1000sp || head0>97
+state || 86 || ! || up map=1 e0=t1110ss e1=t1110ss e2=q1000sp || head0>98,drop>99
+state || 87 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>98,drop>100
+state || 88 || ! || down map=1 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>99,head0>100,reconnect>101
+state || 89 || ! || down map=1 e0=t1110ss e1=s1100sp e2=q1000sp || send1>102,reconnect>103
+state || 90 || ! || down map=1 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>102,reconnect>101
+state || 91 || ! || up map=1 e0=t1110ss e1=s1100sp e2=-1000pp || send1>101,insert2>103
+state || 92 || ! || down map=0 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>100,reconnect>104
+state || 93 || ! || up map=1 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>101,head0>104
+state || 94 || ! || up map=0 e0=t1110ss e1=d1001sc e2=t1110ss || drop>105
+state || 95 || ! || down map=1 e0=t1110ss e1=d1001sc e2=t1110ss || head0>105,reconnect>106
+state || 96 || ! || down map=1 e0=t1110ss e1=d1001sc e2=t1110ss || reconnect>106
+state || 97 || ! || up map=1 e0=t1110ss e1=d1001sc e2=s1100sp || send2>106
+state || 98 || ! || up map=1 e0=t1110ss e1=t1110ss e2=s1100sp || send2>107,drop>108
+state || 99 || ! || down map=1 e0=t1110ss e1=t1110ss e2=q1000sp || head0>109,reconnect>110
+state || 100 || ! || down map=0 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>109,reconnect>111
+state || 101 || ! || up map=1 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>110,head0>111
+state || 102 || ! || down map=1 e0=t1110ss e1=t1110ss e2=q1000sp || reconnect>110
+state || 103 || ! || up map=1 e0=t1110ss e1=s1100sp e2=q1000sp || send1>110
+state || 104 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>111
+state || 105 || ! || down map=0 e0=t1110ss e1=d1001sc e2=t1110ss || reconnect>112
+state || 106 || ! || up map=1 e0=t1110ss e1=d1001sc e2=t1110ss || head0>112
+state || 107 || ! || up map=1 e0=t1110ss e1=t1110ss e2=t1110ss || head0>113,drop>114
+state || 108 || ! || down map=1 e0=t1110ss e1=t1110ss e2=s1100sp || send2>115,reconnect>116
+state || 109 || ! || down map=1 e0=t1110ss e1=t1110ss e2=q1000sp || reconnect>116
+state || 110 || ! || up map=1 e0=t1110ss e1=t1110ss e2=q1000sp || head0>116
+state || 111 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>116
+state || 112 || ! || up map=0 e0=t1110ss e1=d1001sc e2=t1110ss || -
+state || 113 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss || drop>117
+state || 114 || ! || down map=1 e0=t1110ss e1=t1110ss e2=t1110ss || head0>117,reconnect>118
+state || 115 || ! || down map=1 e0=t1110ss e1=t1110ss e2=t1110ss || reconnect>118
+state || 116 || ! || up map=1 e0=t1110ss e1=t1110ss e2=s1100sp || send2>118
+state || 117 || ! || down map=0 e0=t1110ss e1=t1110ss e2=t1110ss || reconnect>119
+state || 118 || ! || up map=1 e0=t1110ss e1=t1110ss e2=t1110ss || head0>119
+state || 119 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss || -
+world || two superseding entries enqueued offline with a discard || entries=0s,0s discards=1 drops=0 restarts=0 online=false
+state || 0 || ! || down map=0 e0=-0000-- e1=-0000-- || enqueue0>1,reconnect>2
+state || 1 || ! || down map=0 e0=-1000pp e1=-0000-- || insert0>3,enqueue1>4,reconnect>5
+state || 2 || ! || up map=0 e0=-0000-- e1=-0000-- || enqueue0>5
+state || 3 || ! || down map=1 e0=q1000sp e1=-0000-- || discard0>6,enqueue1>7,reconnect>8
+state || 4 || ! || down map=0 e0=-1000pp e1=-0000pp || insert0>7,reconnect>9
+state || 5 || ! || up map=0 e0=-1000pp e1=-0000-- || insert0>8,enqueue1>9
+state || 6 || ! || down map=1 e0=d1001sc e1=-0000-- || enqueue1>10,reconnect>11
+state || 7 || ! || down map=1 e0=q1000sp e1=-1000pp || discard0>10,insert1>12,reconnect>13
+state || 8 || ! || up map=1 e0=s1100sp e1=-0000-- || send0>14,enqueue1>13
+state || 9 || ! || up map=0 e0=-1000pp e1=-0000pp || insert0>13
+state || 10 || ! || down map=1 e0=d1001sc e1=-1000pp || insert1>15,reconnect>16
+state || 11 || ! || up map=0 e0=d1001sc e1=-0000-- || enqueue1>16
+state || 12 || ! || down map=1 e0=d1001sc e1=q1000sp || discard1>17,reconnect>18
+state || 13 || ! || up map=1 e0=s1100sp e1=-1000pp || send0>19,insert1>20
+state || 14 || ! || up map=1 e0=t1110ss e1=-0000-- || enqueue1>19,head0>21
+state || 15 || ! || down map=1 e0=d1001sc e1=q1000sp || reconnect>18
+state || 16 || ! || up map=0 e0=d1001sc e1=-1000pp || insert1>18
+state || 17 || ! || down map=1 e0=d1001sc e1=d1001sc || reconnect>22
+state || 18 || ! || up map=1 e0=d1001sc e1=s1100sp || send1>23
+state || 19 || ! || up map=1 e0=t1110ss e1=-1000pp || insert1>24,head0>25
+state || 20 || ! || up map=1 e0=s1100sp e1=q1000sp || send0>24,discard1>26
+state || 21 || ! || up map=0 e0=t1110ss e1=-0000-- || enqueue1>25
+state || 22 || ! || up map=0 e0=d1001sc e1=d1001sc || -
+state || 23 || ! || up map=1 e0=d1001sc e1=t1110ss || head0>27
+state || 24 || ! || up map=1 e0=t1110ss e1=q1000sp || discard1>28,head0>29
+state || 25 || ! || up map=0 e0=t1110ss e1=-1000pp || insert1>29
+state || 26 || ! || up map=1 e0=s1100sp e1=d1001sc || send0>28
+state || 27 || ! || up map=0 e0=d1001sc e1=t1110ss || -
+state || 28 || ! || up map=1 e0=t1110ss e1=d1001sc || head0>30
+state || 29 || ! || up map=1 e0=t1110ss e1=s1100sp || send1>31
+state || 30 || ! || up map=0 e0=t1110ss e1=d1001sc || -
+state || 31 || ! || up map=1 e0=t1110ss e1=t1110ss || head0>32
+state || 32 || ! || up map=0 e0=t1110ss e1=t1110ss || -
+world || a keyed entry between two superseding ones, offline || entries=0s,0k,0s discards=0 drops=0 restarts=0 online=false
+state || 0 || ! || down map=0 e0=-0000-- e1=-0000-- e2=-0000-- || enqueue0>1,reconnect>2
+state || 1 || ! || down map=0 e0=-1000pp e1=-0000-- e2=-0000-- || insert0>3,enqueue1>4,reconnect>5
+state || 2 || ! || up map=0 e0=-0000-- e1=-0000-- e2=-0000-- || enqueue0>5
+state || 3 || ! || down map=1 e0=q1000sp e1=-0000-- e2=-0000-- || enqueue1>6,reconnect>7
+state || 4 || ! || down map=0 e0=-1000pp e1=-0000pp e2=-0000-- || insert0>6,enqueue2>8,reconnect>9
+state || 5 || ! || up map=0 e0=-1000pp e1=-0000-- e2=-0000-- || insert0>7,enqueue1>9
+state || 6 || ! || down map=1 e0=q1000sp e1=-1000pp e2=-0000-- || insert1>10,enqueue2>11,reconnect>12
+state || 7 || ! || up map=1 e0=s1100sp e1=-0000-- e2=-0000-- || send0>13,enqueue1>12
+state || 8 || ! || down map=0 e0=-1000pp e1=-0000pp e2=-0000pp || insert0>11,reconnect>14
+state || 9 || ! || up map=0 e0=-1000pp e1=-0000pp e2=-0000-- || insert0>12,enqueue2>14
+state || 10 || ! || down map=0 e0=q1000sp e1=q1000sp e2=-0000-- || enqueue2>15,reconnect>16
+state || 11 || ! || down map=1 e0=q1000sp e1=-1000pp e2=-0000pp || insert1>15,reconnect>17
+state || 12 || ! || up map=1 e0=s1100sp e1=-1000pp e2=-0000-- || send0>18,insert1>16,enqueue2>17
+state || 13 || ! || up map=1 e0=t1110ss e1=-0000-- e2=-0000-- || enqueue1>18,head0>19
+state || 14 || ! || up map=0 e0=-1000pp e1=-0000pp e2=-0000pp || insert0>17
+state || 15 || ! || down map=0 e0=q1000sp e1=q1000sp e2=-1000pp || insert2>20,reconnect>21
+state || 16 || ! || up map=0 e0=s1100sp e1=q1000sp e2=-0000-- || send0>22,enqueue2>21
+state || 17 || ! || up map=1 e0=s1100sp e1=-1000pp e2=-0000pp || send0>23,insert1>21
+state || 18 || ! || up map=1 e0=t1110ss e1=-1000pp e2=-0000-- || insert1>22,enqueue2>23,head0>24
+state || 19 || ! || up map=0 e0=t1110ss e1=-0000-- e2=-0000-- || enqueue1>24
+state || 20 || ! || down map=1 e0=q1000sp e1=q1000sp e2=q1000sp || reconnect>25
+state || 21 || ! || up map=0 e0=s1100sp e1=q1000sp e2=-1000pp || send0>26,insert2>25
+state || 22 || ! || up map=0 e0=t1110ss e1=q1000sp e2=-0000-- || enqueue2>26,head0>27
+state || 23 || ! || up map=1 e0=t1110ss e1=-1000pp e2=-0000pp || insert1>26,head0>28
+state || 24 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000-- || insert1>27,enqueue2>28
+state || 25 || ! || up map=1 e0=s1100sp e1=q1000sp e2=q1000sp || send0>29
+state || 26 || ! || up map=0 e0=t1110ss e1=q1000sp e2=-1000pp || insert2>29,head0>30
+state || 27 || ! || up map=0 e0=t1110ss e1=s1100sp e2=-0000-- || send1>31,enqueue2>30
+state || 28 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000pp || insert1>30
+state || 29 || ! || up map=1 e0=t1110ss e1=q1000sp e2=q1000sp || head0>32
+state || 30 || ! || up map=0 e0=t1110ss e1=s1100sp e2=-1000pp || send1>33,insert2>32
+state || 31 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>33,head0>34
+state || 32 || ! || up map=1 e0=t1110ss e1=s1100sp e2=q1000sp || send1>35
+state || 33 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>35,head0>36
+state || 34 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>36
+state || 35 || ! || up map=1 e0=t1110ss e1=t1110ss e2=q1000sp || head0>37
+state || 36 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>37
+state || 37 || ! || up map=1 e0=t1110ss e1=t1110ss e2=s1100sp || send2>38
+state || 38 || ! || up map=1 e0=t1110ss e1=t1110ss e2=t1110ss || head0>39
+state || 39 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss || -
+world || three entries with one reject key on two lines || entries=0kr0,1kr0,1kr0 discards=0 drops=0 restarts=0 online=true
+state || 0 || ! || up map=0 e0=-0000-- e1=-0000-- e2=-0000-- || enqueue0>1
+state || 1 || ! || up map=0 e0=-1000pp e1=-0000-- e2=-0000-- || insert0>2,enqueue1>3
+state || 2 || ! || up map=0 e0=s1100sp e1=-0000-- e2=-0000-- || send0>4,enqueue1>5
+state || 3 || ! || up map=0 e0=-1000pp e1=-0000ff e2=-0000-- || insert0>5,enqueue2>6
+state || 4 || ! || up map=0 e0=t1110ss e1=-0000-- e2=-0000-- || enqueue1>7,head0>8
+state || 5 || ! || up map=0 e0=s1100sp e1=-0000ff e2=-0000-- || send0>9,enqueue2>10
+state || 6 || ! || up map=0 e0=-1000pp e1=-0000ff e2=-0000ff || insert0>10
+state || 7 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000-- || insert1>11,enqueue2>12,head0>13
+state || 8 || ! || up map=0 e0=t1110ss e1=-0000-- e2=-0000-- || enqueue1>13
+state || 9 || ! || up map=0 e0=t1110ss e1=-0000ff e2=-0000-- || enqueue2>14,head0>15
+state || 10 || ! || up map=0 e0=s1100sp e1=-0000ff e2=-0000ff || send0>16
+state || 11 || ! || up map=0 e0=t1110ss e1=s1100sp e2=-0000-- || send1>17,enqueue2>18,head0>19
+state || 12 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000ff || insert1>18,head0>20
+state || 13 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000-- || insert1>19,enqueue2>20
+state || 14 || ! || up map=0 e0=t1110ss e1=-0000ff e2=-1000pp || insert2>21,head0>22
+state || 15 || ! || up map=0 e0=t1110ss e1=-0000ff e2=-0000-- || enqueue2>22
+state || 16 || ! || up map=0 e0=t1110ss e1=-0000ff e2=-0000ff || head0>23
+state || 17 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>24,head0>25,head1>26
+state || 18 || ! || up map=0 e0=t1110ss e1=s1100sp e2=-0000ff || send1>27,head0>28
+state || 19 || ! || up map=0 e0=t1110ss e1=s1100sp e2=-0000-- || send1>25,enqueue2>28
+state || 20 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000ff || insert1>28
+state || 21 || ! || up map=0 e0=t1110ss e1=-0000ff e2=s1100sp || send2>29,head0>30
+state || 22 || ! || up map=0 e0=t1110ss e1=-0000ff e2=-1000pp || insert2>30
+state || 23 || ! || up map=0 e0=t1110ss e1=-0000ff e2=-0000ff || -
+state || 24 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>31,head0>32,head1>33
+state || 25 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>32,head1>34
+state || 26 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>33,head0>34
+state || 27 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000ff || head0>35,head1>36
+state || 28 || ! || up map=0 e0=t1110ss e1=s1100sp e2=-0000ff || send1>35
+state || 29 || ! || up map=0 e0=t1110ss e1=-0000ff e2=t1110ss || head0>37,head1>38
+state || 30 || ! || up map=0 e0=t1110ss e1=-0000ff e2=s1100sp || send2>37
+state || 31 || ! || up map=0 e0=t1110ss e1=t1110ss e2=q1000sp || head0>39,head1>40
+state || 32 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>39,head1>41
+state || 33 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>40,head0>41
+state || 34 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>41
+state || 35 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000ff || head1>42
+state || 36 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000ff || head0>42
+state || 37 || ! || up map=0 e0=t1110ss e1=-0000ff e2=t1110ss || head1>43
+state || 38 || ! || up map=0 e0=t1110ss e1=-0000ff e2=t1110ss || head0>43
+state || 39 || ! || up map=0 e0=t1110ss e1=t1110ss e2=q1000sp || head1>44
+state || 40 || ! || up map=0 e0=t1110ss e1=t1110ss e2=s1100sp || send2>45,head0>44
+state || 41 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>44
+state || 42 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000ff || -
+state || 43 || ! || up map=0 e0=t1110ss e1=-0000ff e2=t1110ss || -
+state || 44 || ! || up map=0 e0=t1110ss e1=t1110ss e2=s1100sp || send2>46
+state || 45 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss || head0>46,head1>47
+state || 46 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss || head1>48
+state || 47 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss || head0>48
+state || 48 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss || -
+world || a call rejected for a stored row with another call behind it || entries=0kr0,0k,0kr0,0k discards=0 drops=0 restarts=0 online=true
+state || 0 || ! || up map=0 e0=-0000-- e1=-0000-- e2=-0000-- e3=-0000-- || enqueue0>1
+state || 1 || ! || up map=0 e0=-1000pp e1=-0000-- e2=-0000-- e3=-0000-- || insert0>2,enqueue1>3
+state || 2 || ! || up map=0 e0=s1100sp e1=-0000-- e2=-0000-- e3=-0000-- || send0>4,enqueue1>5
+state || 3 || ! || up map=0 e0=-1000pp e1=-0000pp e2=-0000-- e3=-0000-- || insert0>5,enqueue2>6
+state || 4 || ! || up map=0 e0=t1110ss e1=-0000-- e2=-0000-- e3=-0000-- || enqueue1>7,head0>8
+state || 5 || ! || up map=0 e0=s1100sp e1=-1000pp e2=-0000-- e3=-0000-- || send0>7,insert1>9,enqueue2>10
+state || 6 || ! || up map=0 e0=-1000pp e1=-0000pp e2=-0000ff e3=-0000-- || insert0>11,enqueue3>12
+state || 7 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000-- e3=-0000-- || insert1>13,enqueue2>14,head0>15
+state || 8 || ! || up map=0 e0=t1110ss e1=-0000-- e2=-0000-- e3=-0000-- || enqueue1>15
+state || 9 || ! || up map=0 e0=s1100sp e1=q1000sp e2=-0000-- e3=-0000-- || send0>13,enqueue2>16
+state || 10 || ! || up map=0 e0=s1100sp e1=-1000pp e2=-0000pp e3=-0000-- || send0>14,insert1>16,enqueue3>17
+state || 11 || ! || up map=0 e0=s1100sp e1=-1000pp e2=-0000ff e3=-0000-- || send0>18,insert1>16,enqueue3>19
+state || 12 || ! || up map=0 e0=-1000pp e1=-0000pp e2=-0000ff e3=-0000pp || insert0>19
+state || 13 || ! || up map=0 e0=t1110ss e1=q1000sp e2=-0000-- e3=-0000-- || enqueue2>20,head0>21
+state || 14 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000pp e3=-0000-- || insert1>20,enqueue3>22,head0>23
+state || 15 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000-- e3=-0000-- || insert1>21,enqueue2>23
+state || 16 || ! || up map=0 e0=s1100sp e1=q1000sp e2=-0000ff e3=-0000-- || send0>24,enqueue3>25
+state || 17 || ! || up map=0 e0=s1100sp e1=-1000pp e2=-0000pp e3=-0000pp || send0>22,insert1>25
+state || 18 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000ff e3=-0000-- || insert1>24,enqueue3>26,head0>27
+state || 19 || ! || up map=0 e0=s1100sp e1=-1000pp e2=-0000ff e3=-0000pp || send0>26,insert1>25
+state || 20 || ! || up map=0 e0=t1110ss e1=q1000sp e2=-1000pp e3=-0000-- || insert2>28,enqueue3>29,head0>30
+state || 21 || ! || up map=0 e0=t1110ss e1=s1100sp e2=-0000-- e3=-0000-- || send1>31,enqueue2>30
+state || 22 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000pp e3=-0000pp || insert1>29,head0>32
+state || 23 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000pp e3=-0000-- || insert1>30,enqueue3>32
+state || 24 || ! || up map=0 e0=t1110ss e1=q1000sp e2=-0000ff e3=-0000-- || enqueue3>33,head0>34
+state || 25 || ! || up map=0 e0=s1100sp e1=q1000sp e2=-0000ff e3=-1000pp || send0>33,insert3>35
+state || 26 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000ff e3=-0000pp || insert1>33,head0>36
+state || 27 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000ff e3=-0000-- || insert1>34,enqueue3>36
+state || 28 || ! || up map=0 e0=t1110ss e1=q1000sp e2=q1000sp e3=-0000-- || enqueue3>37,head0>38
+state || 29 || ! || up map=0 e0=t1110ss e1=q1000sp e2=-1000pp e3=-0000pp || insert2>37,head0>39
+state || 30 || ! || up map=0 e0=t1110ss e1=s1100sp e2=-1000pp e3=-0000-- || send1>40,insert2>38,enqueue3>39
+state || 31 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000-- e3=-0000-- || enqueue2>40,head0>41
+state || 32 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000pp e3=-0000pp || insert1>39
+state || 33 || ! || up map=0 e0=t1110ss e1=q1000sp e2=-0000ff e3=-1000pp || insert3>42,head0>43
+state || 34 || ! || up map=0 e0=t1110ss e1=s1100sp e2=-0000ff e3=-0000-- || send1>44,enqueue3>43
+state || 35 || ! || up map=0 e0=s1100sp e1=q1000sp e2=-0000ff e3=q1000sp || send0>42
+state || 36 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000ff e3=-0000pp || insert1>43
+state || 37 || ! || up map=0 e0=t1110ss e1=q1000sp e2=q1000sp e3=-1000pp || insert3>45,head0>46
+state || 38 || ! || up map=0 e0=t1110ss e1=s1100sp e2=q1000sp e3=-0000-- || send1>47,enqueue3>46
+state || 39 || ! || up map=0 e0=t1110ss e1=s1100sp e2=-1000pp e3=-0000pp || send1>48,insert2>46
+state || 40 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-1000pp e3=-0000-- || insert2>47,enqueue3>48,head0>49
+state || 41 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000-- e3=-0000-- || enqueue2>49
+state || 42 || ! || up map=0 e0=t1110ss e1=q1000sp e2=-0000ff e3=q1000sp || head0>50
+state || 43 || ! || up map=0 e0=t1110ss e1=s1100sp e2=-0000ff e3=-1000pp || send1>51,insert3>50
+state || 44 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000ff e3=-0000-- || enqueue3>51,head0>52
+state || 45 || ! || up map=0 e0=t1110ss e1=q1000sp e2=q1000sp e3=q1000sp || head0>53
+state || 46 || ! || up map=0 e0=t1110ss e1=s1100sp e2=q1000sp e3=-1000pp || send1>54,insert3>53
+state || 47 || ! || up map=0 e0=t1110ss e1=t1110ss e2=q1000sp e3=-0000-- || enqueue3>54,head0>55
+state || 48 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-1000pp e3=-0000pp || insert2>54,head0>56
+state || 49 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-1000pp e3=-0000-- || insert2>55,enqueue3>56
+state || 50 || ! || up map=0 e0=t1110ss e1=s1100sp e2=-0000ff e3=q1000sp || send1>57
+state || 51 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000ff e3=-1000pp || insert3>57,head0>58
+state || 52 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000ff e3=-0000-- || enqueue3>58
+state || 53 || ! || up map=0 e0=t1110ss e1=s1100sp e2=q1000sp e3=q1000sp || send1>59
+state || 54 || ! || up map=0 e0=t1110ss e1=t1110ss e2=q1000sp e3=-1000pp || insert3>59,head0>60
+state || 55 || ! || up map=0 e0=t1110ss e1=t1110ss e2=s1100sp e3=-0000-- || send2>61,enqueue3>60
+state || 56 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-1000pp e3=-0000pp || insert2>60
+state || 57 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000ff e3=q1000sp || head0>62
+state || 58 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000ff e3=-1000pp || insert3>62
+state || 59 || ! || up map=0 e0=t1110ss e1=t1110ss e2=q1000sp e3=q1000sp || head0>63
+state || 60 || ! || up map=0 e0=t1110ss e1=t1110ss e2=s1100sp e3=-1000pp || send2>64,insert3>63
+state || 61 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss e3=-0000-- || enqueue3>64,head0>65
+state || 62 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000ff e3=s1100sp || send3>66
+state || 63 || ! || up map=0 e0=t1110ss e1=t1110ss e2=s1100sp e3=q1000sp || send2>67
+state || 64 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss e3=-1000pp || insert3>67,head0>68
+state || 65 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss e3=-0000-- || enqueue3>68
+state || 66 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000ff e3=t1110ss || head0>69
+state || 67 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss e3=q1000sp || head0>70
+state || 68 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss e3=-1000pp || insert3>70
+state || 69 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000ff e3=t1110ss || -
+state || 70 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss e3=s1100sp || send3>71
+state || 71 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss e3=t1110ss || head0>72
+state || 72 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss e3=t1110ss || -
+world || two superseding entries with a network drop and a restart || entries=0s,0s discards=0 drops=1 restarts=1 online=true
+state || 0 || ! || up map=0 e0=-0000-- e1=-0000-- || enqueue0>1,drop>2,restart>3
+state || 1 || ! || up map=0 e0=-1000pp e1=-0000-- || insert0>4,enqueue1>5,drop>6
+state || 2 || ! || down map=0 e0=-0000-- e1=-0000-- || enqueue0>6,reconnect>7,restart>8
+state || 3 || ! || up map=0 e0=-0000-- e1=-0000-- || enqueue0>9,drop>8
+state || 4 || ! || up map=1 e0=s1100sp e1=-0000-- || send0>10,enqueue1>11,drop>12,restart>13
+state || 5 || ! || up map=0 e0=-1000pp e1=-0000pp || insert0>11,drop>14
+state || 6 || ! || down map=0 e0=-1000pp e1=-0000-- || insert0>15,enqueue1>14,reconnect>16
+state || 7 || ! || up map=0 e0=-0000-- e1=-0000-- || enqueue0>16,restart>17
+state || 8 || ! || down map=0 e0=-0000-- e1=-0000-- || enqueue0>18,reconnect>17
+state || 9 || ! || up map=0 e0=-1000pp e1=-0000-- || insert0>19,enqueue1>20,drop>18
+state || 10 || ! || up map=1 e0=t1110ss e1=-0000-- || enqueue1>21,head0>22,drop>23,restart>24
+state || 11 || ! || up map=1 e0=s1100sp e1=-1000pp || send0>21,insert1>25,drop>26
+state || 12 || ! || down map=1 e0=s1100sp e1=-0000-- || send0>27,enqueue1>26,reconnect>28,restart>29
+state || 13 || ! || up map=0 e0=s1200sc e1=-0000-- || send0>30,enqueue1>31,drop>32
+state || 14 || ! || down map=0 e0=-1000pp e1=-0000pp || insert0>33,reconnect>34
+state || 15 || ! || down map=1 e0=q1000sp e1=-0000-- || enqueue1>33,reconnect>28,restart>35
+state || 16 || ! || up map=0 e0=-1000pp e1=-0000-- || insert0>28,enqueue1>34
+state || 17 || ! || up map=0 e0=-0000-- e1=-0000-- || enqueue0>36
+state || 18 || ! || down map=0 e0=-1000pp e1=-0000-- || insert0>37,enqueue1>38,reconnect>36
+state || 19 || ! || up map=1 e0=s1100sp e1=-0000-- || send0>39,enqueue1>40,drop>41
+state || 20 || ! || up map=0 e0=-1000pp e1=-0000pp || insert0>40,drop>38
+state || 21 || ! || up map=1 e0=t1110ss e1=-1000pp || insert1>42,head0>43,drop>44
+state || 22 || ! || up map=0 e0=t1110ss e1=-0000-- || enqueue1>43,drop>45,restart>24
+state || 23 || ! || down map=1 e0=t1110ss e1=-0000-- || enqueue1>44,head0>45,reconnect>46,restart>47
+state || 24 || ! || up map=0 e0=t1110ss e1=-0000-- || enqueue1>48,drop>47
+state || 25 || ! || up map=1 e0=s1100sp e1=q1000sp || send0>42,drop>49,restart>50
+state || 26 || ! || down map=1 e0=s1100sp e1=-1000pp || send0>51,insert1>49,reconnect>52
+state || 27 || ! || down map=1 e0=t1110ss e1=-0000-- || enqueue1>51,reconnect>46,restart>53
+state || 28 || ! || up map=1 e0=s1100sp e1=-0000-- || send0>46,enqueue1>52,restart>54
+state || 29 || ! || down map=0 e0=s1100sc e1=-0000-- || enqueue1>55,reconnect>54
+state || 30 || ! || up map=0 e0=t1210sc e1=-0000-- || enqueue1>56,head0>57,drop>58
+state || 31 || ! || up map=0 e0=s1200sc e1=-1000pp || send0>56,insert1>59,drop>60
+state || 32 || ! || down map=0 e0=s1200sc e1=-0000-- || send0>61,enqueue1>60,reconnect>54
+state || 33 || ! || down map=1 e0=q1000sp e1=-1000pp || insert1>62,reconnect>52
+state || 34 || ! || up map=0 e0=-1000pp e1=-0000pp || insert0>52
+state || 35 || ! || down map=0 e0=q1000sc e1=-0000-- || enqueue1>63,reconnect>64
+state || 36 || ! || up map=0 e0=-1000pp e1=-0000-- || insert0>65,enqueue1>66
+state || 37 || ! || down map=1 e0=q1000sp e1=-0000-- || enqueue1>67,reconnect>65
+state || 38 || ! || down map=0 e0=-1000pp e1=-0000pp || insert0>67,reconnect>66
+state || 39 || ! || up map=1 e0=t1110ss e1=-0000-- || enqueue1>68,head0>24,drop>69
+state || 40 || ! || up map=1 e0=s1100sp e1=-1000pp || send0>68,insert1>70,drop>71
+state || 41 || ! || down map=1 e0=s1100sp e1=-0000-- || send0>72,enqueue1>71,reconnect>65
+state || 42 || ! || up map=1 e0=t1110ss e1=q1000sp || head0>73,drop>74,restart>75
+state || 43 || ! || up map=0 e0=t1110ss e1=-1000pp || insert1>73,drop>76
+state || 44 || ! || down map=1 e0=t1110ss e1=-1000pp || insert1>74,head0>76,reconnect>77
+state || 45 || ! || down map=0 e0=t1110ss e1=-0000-- || enqueue1>76,reconnect>78,restart>47
+state || 46 || ! || up map=1 e0=t1110ss e1=-0000-- || enqueue1>77,head0>78,restart>79
+state || 47 || ! || down map=0 e0=t1110ss e1=-0000-- || enqueue1>80,reconnect>79
+state || 48 || ! || up map=0 e0=t1110ss e1=-1000pp || insert1>81,drop>80
+state || 49 || ! || down map=1 e0=s1100sp e1=q1000sp || send0>82,reconnect>83,restart>84
+state || 50 || ! || up map=0 e0=s1200sc e1=q1000sc || send0>85,drop>86
+state || 51 || ! || down map=1 e0=t1110ss e1=-1000pp || insert1>82,reconnect>77
+state || 52 || ! || up map=1 e0=s1100sp e1=-1000pp || send0>77,insert1>83
+state || 53 || ! || down map=0 e0=t1110ss e1=-0000-- || enqueue1>87,reconnect>88
+state || 54 || ! || up map=0 e0=s1200sc e1=-0000-- || send0>89,enqueue1>90
+state || 55 || ! || down map=0 e0=s1100sc e1=-1000pp || insert1>91,reconnect>90
+state || 56 || ! || up map=0 e0=t1210sc e1=-1000pp || insert1>92,head0>93,drop>94
+state || 57 || ! || up map=0 e0=t1210sc e1=-0000-- || enqueue1>93,drop>95
+state || 58 || ! || down map=0 e0=t1210sc e1=-0000-- || enqueue1>94,head0>95,reconnect>89
+state || 59 || ! || up map=1 e0=s1200sc e1=q1000sp || send0>92,drop>96
+state || 60 || ! || down map=0 e0=s1200sc e1=-1000pp || send0>97,insert1>96,reconnect>90
+state || 61 || ! || down map=0 e0=t1210sc e1=-0000-- || enqueue1>97,reconnect>89
+state || 62 || ! || down map=1 e0=d1001sc e1=q1000sp || reconnect>98,restart>99
+state || 63 || ! || down map=0 e0=q1000sc e1=-1000pp || insert1>100,reconnect>101
+state || 64 || ! || up map=0 e0=s1100sc e1=-0000-- || send0>102,enqueue1>101
+state || 65 || ! || up map=1 e0=s1100sp e1=-0000-- || send0>103,enqueue1>104
+state || 66 || ! || up map=0 e0=-1000pp e1=-0000pp || insert0>104
+state || 67 || ! || down map=1 e0=q1000sp e1=-1000pp || insert1>105,reconnect>104
+state || 68 || ! || up map=1 e0=t1110ss e1=-1000pp || insert1>106,head0>48,drop>107
+state || 69 || ! || down map=1 e0=t1110ss e1=-0000-- || enqueue1>107,head0>47,reconnect>103
+state || 70 || ! || up map=1 e0=s1100sp e1=q1000sp || send0>106,drop>108
+state || 71 || ! || down map=1 e0=s1100sp e1=-1000pp || send0>109,insert1>108,reconnect>104
+state || 72 || ! || down map=1 e0=t1110ss e1=-0000-- || enqueue1>109,reconnect>103
+state || 73 || ! || up map=1 e0=t1110ss e1=s1100sp || send1>110,drop>111,restart>112
+state || 74 || ! || down map=1 e0=t1110ss e1=q1000sp || head0>113,reconnect>114,restart>115
+state || 75 || ! || up map=0 e0=t1110ss e1=s1100sc || send1>116,drop>117
+state || 76 || ! || down map=0 e0=t1110ss e1=-1000pp || insert1>113,reconnect>118
+state || 77 || ! || up map=1 e0=t1110ss e1=-1000pp || insert1>114,head0>118
+state || 78 || ! || up map=0 e0=t1110ss e1=-0000-- || enqueue1>118,restart>79
+state || 79 || ! || up map=0 e0=t1110ss e1=-0000-- || enqueue1>119
+state || 80 || ! || down map=0 e0=t1110ss e1=-1000pp || insert1>120,reconnect>119
+state || 81 || ! || up map=1 e0=t1110ss e1=s1100sp || send1>121,drop>122
+state || 82 || ! || down map=1 e0=t1110ss e1=q1000sp || reconnect>114,restart>123
+state || 83 || ! || up map=1 e0=s1100sp e1=q1000sp || send0>114,restart>124
+state || 84 || ! || down map=0 e0=s1100sc e1=q1000sc || reconnect>124
+state || 85 || ! || up map=0 e0=t1210sc e1=q1000sc || head0>125,drop>126
+state || 86 || ! || down map=0 e0=s1200sc e1=q1000sc || send0>127,reconnect>124
+state || 87 || ! || down map=0 e0=t1110ss e1=-1000pp || insert1>128,reconnect>129
+state || 88 || ! || up map=0 e0=t1110ss e1=-0000-- || enqueue1>129
+state || 89 || ! || up map=0 e0=t1210sc e1=-0000-- || enqueue1>130,head0>131
+state || 90 || ! || up map=0 e0=s1200sc e1=-1000pp || send0>130,insert1>132
+state || 91 || ! || down map=1 e0=s1100sc e1=q1000sp || reconnect>132
+state || 92 || ! || up map=1 e0=t1210sc e1=q1000sp || head0>133,drop>134
+state || 93 || ! || up map=0 e0=t1210sc e1=-1000pp || insert1>133,drop>135
+state || 94 || ! || down map=0 e0=t1210sc e1=-1000pp || insert1>134,head0>135,reconnect>130
+state || 95 || ! || down map=0 e0=t1210sc e1=-0000-- || enqueue1>135,reconnect>131
+state || 96 || ! || down map=1 e0=s1200sc e1=q1000sp || send0>136,reconnect>132
+state || 97 || ! || down map=0 e0=t1210sc e1=-1000pp || insert1>136,reconnect>130
+state || 98 || ! || up map=1 e0=d1001sc e1=s1100sp || send1>137,restart>138
+state || 99 || ! || down map=0 e0=d1001sc e1=q1000sc || reconnect>139
+state || 100 || ! || down map=1 e0=q1000sc e1=q1000sp || reconnect>140
+state || 101 || ! || up map=0 e0=s1100sc e1=-1000pp || send0>141,insert1>140
+state || 102 || ! || up map=0 e0=t1110sc e1=-0000-- || enqueue1>141,head0>142
+state || 103 || ! || up map=1 e0=t1110ss e1=-0000-- || enqueue1>143,head0>79
+state || 104 || ! || up map=1 e0=s1100sp e1=-1000pp || send0>143,insert1>144
+state || 105 || ! || down map=1 e0=d1001sc e1=q1000sp || reconnect>145
+state || 106 || ! || up map=1 e0=t1110ss e1=q1000sp || head0>81,drop>146
+state || 107 || ! || down map=1 e0=t1110ss e1=-1000pp || insert1>146,head0>80,reconnect>143
+state || 108 || ! || down map=1 e0=s1100sp e1=q1000sp || send0>128,reconnect>144
+state || 109 || ! || down map=1 e0=t1110ss e1=-1000pp || insert1>128,reconnect>143
+state || 110 || ! || up map=1 e0=t1110ss e1=t1110ss || head0>147,drop>148,restart>149
+state || 111 || ! || down map=1 e0=t1110ss e1=s1100sp || send1>150,reconnect>151,restart>152
+state || 112 || ! || up map=0 e0=t1110ss e1=s1200sc || send1>153,drop>154
+state || 113 || ! || down map=1 e0=t1110ss e1=q1000sp || reconnect>151,restart>115
+state || 114 || ! || up map=1 e0=t1110ss e1=q1000sp || head0>151,restart>155
+state || 115 || ! || down map=0 e0=t1110ss e1=q1000sc || reconnect>155
+state || 116 || ! || up map=0 e0=t1110ss e1=t1110sc || head0>156,drop>157
+state || 117 || ! || down map=0 e0=t1110ss e1=s1100sc || send1>158,reconnect>155
+state || 118 || ! || up map=0 e0=t1110ss e1=-1000pp || insert1>151
+state || 119 || ! || up map=0 e0=t1110ss e1=-1000pp || insert1>159
+state || 120 || ! || down map=1 e0=t1110ss e1=q1000sp || reconnect>159
+state || 121 || ! || up map=1 e0=t1110ss e1=t1110ss || head0>149,drop>160
+state || 122 || ! || down map=1 e0=t1110ss e1=s1100sp || send1>161,reconnect>159
+state || 123 || ! || down map=0 e0=t1110ss e1=q1000sc || reconnect>162
+state || 124 || ! || up map=0 e0=s1200sc e1=q1000sc || send0>163
+state || 125 || ! || up map=0 e0=t1210sc e1=s1100sc || send1>164,drop>165
+state || 126 || ! || down map=0 e0=t1210sc e1=q1000sc || head0>166,reconnect>163
+state || 127 || ! || down map=0 e0=t1210sc e1=q1000sc || reconnect>163
+state || 128 || ! || down map=1 e0=t1110ss e1=q1000sp || reconnect>167
+state || 129 || ! || up map=0 e0=t1110ss e1=-1000pp || insert1>167
+state || 130 || ! || up map=0 e0=t1210sc e1=-1000pp || insert1>168,head0>169
+state || 131 || ! || up map=0 e0=t1210sc e1=-0000-- || enqueue1>169
+state || 132 || ! || up map=1 e0=s1200sc e1=q1000sp || send0>168
+state || 133 || ! || up map=1 e0=t1210sc e1=s1100sp || send1>170,drop>171
+state || 134 || ! || down map=1 e0=t1210sc e1=q1000sp || head0>172,reconnect>168
+state || 135 || ! || down map=0 e0=t1210sc e1=-1000pp || insert1>172,reconnect>169
+state || 136 || ! || down map=1 e0=t1210sc e1=q1000sp || reconnect>168
+state || 137 || ! || up map=1 e0=d1001sc e1=t1110ss || head0>173,restart>174
+state || 138 || ! || up map=0 e0=d1001sc e1=s1200sc || send1>175
+state || 139 || ! || up map=0 e0=d1001sc e1=s1100sc || send1>176
+state || 140 || ! || up map=1 e0=s1100sc e1=q1000sp || send0>177
+state || 141 || ! || up map=0 e0=t1110sc e1=-1000pp || insert1>177,head0>178
+state || 142 || ! || up map=0 e0=t1110sc e1=-0000-- || enqueue1>178
+state || 143 || ! || up map=1 e0=t1110ss e1=-1000pp || insert1>167,head0>119
+state || 144 || ! || up map=1 e0=s1100sp e1=q1000sp || send0>167
+state || 145 || ! || up map=1 e0=d1001sc e1=s1100sp || send1>179
+state || 146 || ! || down map=1 e0=t1110ss e1=q1000sp || head0>120,reconnect>167
+state || 147 || ! || up map=0 e0=t1110ss e1=t1110ss || drop>180,restart>149
+state || 148 || ! || down map=1 e0=t1110ss e1=t1110ss || head0>180,reconnect>181,restart>182
+state || 149 || ! || up map=0 e0=t1110ss e1=t1110ss || drop>182
+state || 150 || ! || down map=1 e0=t1110ss e1=t1110ss || reconnect>181,restart>182
+state || 151 || ! || up map=1 e0=t1110ss e1=s1100sp || send1>181,restart>183
+state || 152 || ! || down map=0 e0=t1110ss e1=s1100sc || reconnect>183
+state || 153 || ! || up map=0 e0=t1110ss e1=t1210sc || head0>184,drop>185
+state || 154 || ! || down map=0 e0=t1110ss e1=s1200sc || send1>186,reconnect>183
+state || 155 || ! || up map=0 e0=t1110ss e1=s1100sc || send1>187
+state || 156 || ! || up map=0 e0=t1110ss e1=t1110sc || drop>188
+state || 157 || ! || down map=0 e0=t1110ss e1=t1110sc || head0>188,reconnect>187
+state || 158 || ! || down map=0 e0=t1110ss e1=t1110sc || reconnect>187
+state || 159 || ! || up map=1 e0=t1110ss e1=s1100sp || send1>189
+state || 160 || ! || down map=1 e0=t1110ss e1=t1110ss || head0>182,reconnect>189
+state || 161 || ! || down map=1 e0=t1110ss e1=t1110ss || reconnect>189
+state || 162 || ! || up map=0 e0=t1110ss e1=q1000sc || head0>155
+state || 163 || ! || up map=0 e0=t1210sc e1=q1000sc || head0>190
+state || 164 || ! || up map=0 e0=t1210sc e1=t1110sc || head0>191,drop>192
+state || 165 || ! || down map=0 e0=t1210sc e1=s1100sc || send1>193,reconnect>190
+state || 166 || ! || down map=0 e0=t1210sc e1=q1000sc || reconnect>190
+state || 167 || ! || up map=1 e0=t1110ss e1=q1000sp || head0>159
+state || 168 || ! || up map=1 e0=t1210sc e1=q1000sp || head0>194
+state || 169 || ! || up map=0 e0=t1210sc e1=-1000pp || insert1>194
+state || 170 || ! || up map=1 e0=t1210sc e1=t1110ss || head0>195,drop>196
+state || 171 || ! || down map=1 e0=t1210sc e1=s1100sp || send1>197,reconnect>194
+state || 172 || ! || down map=1 e0=t1210sc e1=q1000sp || reconnect>194
+state || 173 || ! || up map=0 e0=d1001sc e1=t1110ss || restart>174
+state || 174 || ! || up map=0 e0=d1001sc e1=t1110ss || -
+state || 175 || ! || up map=0 e0=d1001sc e1=t1210sc || head0>198
+state || 176 || ! || up map=0 e0=d1001sc e1=t1110sc || head0>199
+state || 177 || ! || up map=1 e0=t1110sc e1=q1000sp || head0>200
+state || 178 || ! || up map=0 e0=t1110sc e1=-1000pp || insert1>200
+state || 179 || ! || up map=1 e0=d1001sc e1=t1110ss || head0>174
+state || 180 || ! || down map=0 e0=t1110ss e1=t1110ss || reconnect>201,restart>182
+state || 181 || ! || up map=1 e0=t1110ss e1=t1110ss || head0>201,restart>202
+state || 182 || ! || down map=0 e0=t1110ss e1=t1110ss || reconnect>202
+state || 183 || ! || up map=0 e0=t1110ss e1=s1200sc || send1>203
+state || 184 || ! || up map=0 e0=t1110ss e1=t1210sc || drop>204
+state || 185 || ! || down map=0 e0=t1110ss e1=t1210sc || head0>204,reconnect>203
+state || 186 || ! || down map=0 e0=t1110ss e1=t1210sc || reconnect>203
+state || 187 || ! || up map=0 e0=t1110ss e1=t1110sc || head0>205
+state || 188 || ! || down map=0 e0=t1110ss e1=t1110sc || reconnect>205
+state || 189 || ! || up map=1 e0=t1110ss e1=t1110ss || head0>202
+state || 190 || ! || up map=0 e0=t1210sc e1=s1100sc || send1>206
+state || 191 || ! || up map=0 e0=t1210sc e1=t1110sc || drop>207
+state || 192 || ! || down map=0 e0=t1210sc e1=t1110sc || head0>207,reconnect>206
+state || 193 || ! || down map=0 e0=t1210sc e1=t1110sc || reconnect>206
+state || 194 || ! || up map=1 e0=t1210sc e1=s1100sp || send1>208
+state || 195 || ! || up map=0 e0=t1210sc e1=t1110ss || drop>209
+state || 196 || ! || down map=1 e0=t1210sc e1=t1110ss || head0>209,reconnect>208
+state || 197 || ! || down map=1 e0=t1210sc e1=t1110ss || reconnect>208
+state || 198 || ! || up map=0 e0=d1001sc e1=t1210sc || -
+state || 199 || ! || up map=0 e0=d1001sc e1=t1110sc || -
+state || 200 || ! || up map=1 e0=t1110sc e1=s1100sp || send1>210
+state || 201 || ! || up map=0 e0=t1110ss e1=t1110ss || restart>202
+state || 202 || ! || up map=0 e0=t1110ss e1=t1110ss || -
+state || 203 || ! || up map=0 e0=t1110ss e1=t1210sc || head0>211
+state || 204 || ! || down map=0 e0=t1110ss e1=t1210sc || reconnect>211
+state || 205 || ! || up map=0 e0=t1110ss e1=t1110sc || -
+state || 206 || ! || up map=0 e0=t1210sc e1=t1110sc || head0>212
+state || 207 || ! || down map=0 e0=t1210sc e1=t1110sc || reconnect>212
+state || 208 || ! || up map=1 e0=t1210sc e1=t1110ss || head0>213
+state || 209 || ! || down map=0 e0=t1210sc e1=t1110ss || reconnect>213
+state || 210 || ! || up map=1 e0=t1110sc e1=t1110ss || head0>214
+state || 211 || ! || up map=0 e0=t1110ss e1=t1210sc || -
+state || 212 || ! || up map=0 e0=t1210sc e1=t1110sc || -
+state || 213 || ! || up map=0 e0=t1210sc e1=t1110ss || -
+state || 214 || ! || up map=0 e0=t1110sc e1=t1110ss || -
+world || two entries on one line and one on another || entries=0k,0k,1k discards=0 drops=0 restarts=0 online=true
+state || 0 || ! || up map=0 e0=-0000-- e1=-0000-- e2=-0000-- || enqueue0>1
+state || 1 || ! || up map=0 e0=-1000pp e1=-0000-- e2=-0000-- || insert0>2,enqueue1>3
+state || 2 || ! || up map=0 e0=s1100sp e1=-0000-- e2=-0000-- || send0>4,enqueue1>5
+state || 3 || ! || up map=0 e0=-1000pp e1=-0000pp e2=-0000-- || insert0>5,enqueue2>6
+state || 4 || ! || up map=0 e0=t1110ss e1=-0000-- e2=-0000-- || enqueue1>7,head0>8
+state || 5 || ! || up map=0 e0=s1100sp e1=-1000pp e2=-0000-- || send0>7,insert1>9,enqueue2>10
+state || 6 || ! || up map=0 e0=-1000pp e1=-0000pp e2=-1000pp || insert0>10,insert2>11
+state || 7 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000-- || insert1>12,enqueue2>13,head0>14
+state || 8 || ! || up map=0 e0=t1110ss e1=-0000-- e2=-0000-- || enqueue1>14
+state || 9 || ! || up map=0 e0=s1100sp e1=q1000sp e2=-0000-- || send0>12,enqueue2>15
+state || 10 || ! || up map=0 e0=s1100sp e1=-1000pp e2=-1000pp || send0>13,insert1>15,insert2>16
+state || 11 || ! || up map=0 e0=-1000pp e1=-0000pp e2=s1100sp || insert0>16,send2>17
+state || 12 || ! || up map=0 e0=t1110ss e1=q1000sp e2=-0000-- || enqueue2>18,head0>19
+state || 13 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-1000pp || insert1>18,insert2>20,head0>21
+state || 14 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000-- || insert1>19,enqueue2>21
+state || 15 || ! || up map=0 e0=s1100sp e1=q1000sp e2=-1000pp || send0>18,insert2>22
+state || 16 || ! || up map=0 e0=s1100sp e1=-1000pp e2=s1100sp || send0>20,insert1>22,send2>23
+state || 17 || ! || up map=0 e0=-1000pp e1=-0000pp e2=t1110ss || insert0>23,head1>24
+state || 18 || ! || up map=0 e0=t1110ss e1=q1000sp e2=-1000pp || insert2>25,head0>26
+state || 19 || ! || up map=0 e0=t1110ss e1=s1100sp e2=-0000-- || send1>27,enqueue2>26
+state || 20 || ! || up map=0 e0=t1110ss e1=-1000pp e2=s1100sp || insert1>25,send2>28,head0>29
+state || 21 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-1000pp || insert1>26,insert2>29
+state || 22 || ! || up map=0 e0=s1100sp e1=q1000sp e2=s1100sp || send0>25,send2>30
+state || 23 || ! || up map=0 e0=s1100sp e1=-1000pp e2=t1110ss || send0>28,insert1>30,head1>31
+state || 24 || ! || up map=0 e0=-1000pp e1=-0000pp e2=t1110ss || insert0>31
+state || 25 || ! || up map=0 e0=t1110ss e1=q1000sp e2=s1100sp || send2>32,head0>33
+state || 26 || ! || up map=0 e0=t1110ss e1=s1100sp e2=-1000pp || send1>34,insert2>33
+state || 27 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>34,head0>35
+state || 28 || ! || up map=0 e0=t1110ss e1=-1000pp e2=t1110ss || insert1>32,head0>36,head1>37
+state || 29 || ! || up map=0 e0=t1110ss e1=-1000pp e2=s1100sp || insert1>33,send2>36
+state || 30 || ! || up map=0 e0=s1100sp e1=q1000sp e2=t1110ss || send0>32,head1>38
+state || 31 || ! || up map=0 e0=s1100sp e1=-1000pp e2=t1110ss || send0>37,insert1>38
+state || 32 || ! || up map=0 e0=t1110ss e1=q1000sp e2=t1110ss || head0>39,head1>40
+state || 33 || ! || up map=0 e0=t1110ss e1=s1100sp e2=s1100sp || send1>41,send2>39
+state || 34 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>41,head0>42
+state || 35 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>42
+state || 36 || ! || up map=0 e0=t1110ss e1=-1000pp e2=t1110ss || insert1>39,head1>43
+state || 37 || ! || up map=0 e0=t1110ss e1=-1000pp e2=t1110ss || insert1>40,head0>43
+state || 38 || ! || up map=0 e0=s1100sp e1=q1000sp e2=t1110ss || send0>40
+state || 39 || ! || up map=0 e0=t1110ss e1=s1100sp e2=t1110ss || send1>44,head1>45
+state || 40 || ! || up map=0 e0=t1110ss e1=q1000sp e2=t1110ss || head0>45
+state || 41 || ! || up map=0 e0=t1110ss e1=t1110ss e2=s1100sp || send2>44,head0>46
+state || 42 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>46
+state || 43 || ! || up map=0 e0=t1110ss e1=-1000pp e2=t1110ss || insert1>45
+state || 44 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss || head0>47,head1>48
+state || 45 || ! || up map=0 e0=t1110ss e1=s1100sp e2=t1110ss || send1>48
+state || 46 || ! || up map=0 e0=t1110ss e1=t1110ss e2=s1100sp || send2>47
+state || 47 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss || head1>49
+state || 48 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss || head0>49
+state || 49 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss || -
+world || three superseding entries with a network drop, a discard and a restart || entries=0s,0s,0s discards=1 drops=1 restarts=1 online=true
+state || 0 || ! || up map=0 e0=-0000-- e1=-0000-- e2=-0000-- || enqueue0>1,drop>2,restart>3
+state || 1 || ! || up map=0 e0=-1000pp e1=-0000-- e2=-0000-- || insert0>4,enqueue1>5,drop>6
+state || 2 || ! || down map=0 e0=-0000-- e1=-0000-- e2=-0000-- || enqueue0>6,reconnect>7,restart>8
+state || 3 || ! || up map=0 e0=-0000-- e1=-0000-- e2=-0000-- || enqueue0>9,drop>8
+state || 4 || ! || up map=1 e0=s1100sp e1=-0000-- e2=-0000-- || send0>10,enqueue1>11,drop>12,restart>13
+state || 5 || ! || up map=0 e0=-1000pp e1=-0000pp e2=-0000-- || insert0>11,enqueue2>14,drop>15
+state || 6 || ! || down map=0 e0=-1000pp e1=-0000-- e2=-0000-- || insert0>16,enqueue1>15,reconnect>17
+state || 7 || ! || up map=0 e0=-0000-- e1=-0000-- e2=-0000-- || enqueue0>17,restart>18
+state || 8 || ! || down map=0 e0=-0000-- e1=-0000-- e2=-0000-- || enqueue0>19,reconnect>18
+state || 9 || ! || up map=0 e0=-1000pp e1=-0000-- e2=-0000-- || insert0>20,enqueue1>21,drop>19
+state || 10 || ! || up map=1 e0=t1110ss e1=-0000-- e2=-0000-- || enqueue1>22,head0>23,drop>24,restart>25
+state || 11 || ! || up map=1 e0=s1100sp e1=-1000pp e2=-0000-- || send0>22,insert1>26,enqueue2>27,drop>28
+state || 12 || ! || down map=1 e0=s1100sp e1=-0000-- e2=-0000-- || send0>29,enqueue1>28,reconnect>30,restart>31
+state || 13 || ! || up map=0 e0=s1200sc e1=-0000-- e2=-0000-- || send0>32,enqueue1>33,drop>34
+state || 14 || ! || up map=0 e0=-1000pp e1=-0000pp e2=-0000pp || insert0>27,drop>35
+state || 15 || ! || down map=0 e0=-1000pp e1=-0000pp e2=-0000-- || insert0>36,enqueue2>35,reconnect>37
+state || 16 || ! || down map=1 e0=q1000sp e1=-0000-- e2=-0000-- || discard0>38,enqueue1>36,reconnect>30,restart>39
+state || 17 || ! || up map=0 e0=-1000pp e1=-0000-- e2=-0000-- || insert0>30,enqueue1>37
+state || 18 || ! || up map=0 e0=-0000-- e1=-0000-- e2=-0000-- || enqueue0>40
+state || 19 || ! || down map=0 e0=-1000pp e1=-0000-- e2=-0000-- || insert0>41,enqueue1>42,reconnect>40
+state || 20 || ! || up map=1 e0=s1100sp e1=-0000-- e2=-0000-- || send0>43,enqueue1>44,drop>45
+state || 21 || ! || up map=0 e0=-1000pp e1=-0000pp e2=-0000-- || insert0>44,enqueue2>46,drop>42
+state || 22 || ! || up map=1 e0=t1110ss e1=-1000pp e2=-0000-- || insert1>47,enqueue2>48,head0>49,drop>50
+state || 23 || ! || up map=0 e0=t1110ss e1=-0000-- e2=-0000-- || enqueue1>49,drop>51,restart>25
+state || 24 || ! || down map=1 e0=t1110ss e1=-0000-- e2=-0000-- || enqueue1>50,head0>51,reconnect>52,restart>53
+state || 25 || ! || up map=0 e0=t1110ss e1=-0000-- e2=-0000-- || enqueue1>54,drop>53
+state || 26 || ! || up map=1 e0=s1100sp e1=q1000sp e2=-0000-- || send0>47,discard1>55,enqueue2>56,drop>57,restart>58
+state || 27 || ! || up map=1 e0=s1100sp e1=-1000pp e2=-0000pp || send0>48,insert1>56,drop>59
+state || 28 || ! || down map=1 e0=s1100sp e1=-1000pp e2=-0000-- || send0>60,insert1>57,enqueue2>59,reconnect>61
+state || 29 || ! || down map=1 e0=t1110ss e1=-0000-- e2=-0000-- || enqueue1>60,reconnect>52,restart>62
+state || 30 || ! || up map=1 e0=s1100sp e1=-0000-- e2=-0000-- || send0>52,enqueue1>61,restart>63
+state || 31 || ! || down map=0 e0=s1100sc e1=-0000-- e2=-0000-- || enqueue1>64,reconnect>63
+state || 32 || ! || up map=0 e0=t1210sc e1=-0000-- e2=-0000-- || enqueue1>65,head0>66,drop>67
+state || 33 || ! || up map=0 e0=s1200sc e1=-1000pp e2=-0000-- || send0>65,insert1>68,enqueue2>69,drop>70
+state || 34 || ! || down map=0 e0=s1200sc e1=-0000-- e2=-0000-- || send0>71,enqueue1>70,reconnect>63
+state || 35 || ! || down map=0 e0=-1000pp e1=-0000pp e2=-0000pp || insert0>72,reconnect>73
+state || 36 || ! || down map=1 e0=q1000sp e1=-1000pp e2=-0000-- || discard0>74,insert1>75,enqueue2>72,reconnect>61
+state || 37 || ! || up map=0 e0=-1000pp e1=-0000pp e2=-0000-- || insert0>61,enqueue2>73
+state || 38 || ! || down map=1 e0=d1001sc e1=-0000-- e2=-0000-- || enqueue1>74,reconnect>76,restart>77
+state || 39 || ! || down map=0 e0=q1000sc e1=-0000-- e2=-0000-- || enqueue1>78,reconnect>79
+state || 40 || ! || up map=0 e0=-1000pp e1=-0000-- e2=-0000-- || insert0>80,enqueue1>81
+state || 41 || ! || down map=1 e0=q1000sp e1=-0000-- e2=-0000-- || discard0>82,enqueue1>83,reconnect>80
+state || 42 || ! || down map=0 e0=-1000pp e1=-0000pp e2=-0000-- || insert0>83,enqueue2>84,reconnect>81
+state || 43 || ! || up map=1 e0=t1110ss e1=-0000-- e2=-0000-- || enqueue1>85,head0>25,drop>86
+state || 44 || ! || up map=1 e0=s1100sp e1=-1000pp e2=-0000-- || send0>85,insert1>87,enqueue2>88,drop>89
+state || 45 || ! || down map=1 e0=s1100sp e1=-0000-- e2=-0000-- || send0>90,enqueue1>89,reconnect>80
+state || 46 || ! || up map=0 e0=-1000pp e1=-0000pp e2=-0000pp || insert0>88,drop>84
+state || 47 || ! || up map=1 e0=t1110ss e1=q1000sp e2=-0000-- || discard1>91,enqueue2>92,head0>93,drop>94,restart>95
+state || 48 || ! || up map=1 e0=t1110ss e1=-1000pp e2=-0000pp || insert1>92,head0>96,drop>97
+state || 49 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000-- || insert1>93,enqueue2>96,drop>98
+state || 50 || ! || down map=1 e0=t1110ss e1=-1000pp e2=-0000-- || insert1>94,enqueue2>97,head0>98,reconnect>99
+state || 51 || ! || down map=0 e0=t1110ss e1=-0000-- e2=-0000-- || enqueue1>98,reconnect>100,restart>53
+state || 52 || ! || up map=1 e0=t1110ss e1=-0000-- e2=-0000-- || enqueue1>99,head0>100,restart>101
+state || 53 || ! || down map=0 e0=t1110ss e1=-0000-- e2=-0000-- || enqueue1>102,reconnect>101
+state || 54 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000-- || insert1>103,enqueue2>104,drop>102
+state || 55 || ! || up map=1 e0=s1100sp e1=d1001sc e2=-0000-- || send0>105,enqueue2>106,drop>107,restart>108
+state || 56 || ! || up map=1 e0=s1100sp e1=q1000sp e2=-1000pp || send0>92,discard1>106,insert2>109,drop>110
+state || 57 || ! || down map=1 e0=s1100sp e1=q1000sp e2=-0000-- || send0>111,discard1>107,enqueue2>110,reconnect>112,restart>113
+state || 58 || ! || up map=0 e0=s1200sc e1=q1000sc e2=-0000-- || send0>114,enqueue2>115,drop>116
+state || 59 || ! || down map=1 e0=s1100sp e1=-1000pp e2=-0000pp || send0>117,insert1>110,reconnect>118
+state || 60 || ! || down map=1 e0=t1110ss e1=-1000pp e2=-0000-- || insert1>111,enqueue2>117,reconnect>99
+state || 61 || ! || up map=1 e0=s1100sp e1=-1000pp e2=-0000-- || send0>99,insert1>112,enqueue2>118
+state || 62 || ! || down map=0 e0=t1110ss e1=-0000-- e2=-0000-- || enqueue1>119,reconnect>120
+state || 63 || ! || up map=0 e0=s1200sc e1=-0000-- e2=-0000-- || send0>121,enqueue1>122
+state || 64 || ! || down map=0 e0=s1100sc e1=-1000pp e2=-0000-- || insert1>123,enqueue2>124,reconnect>122
+state || 65 || ! || up map=0 e0=t1210sc e1=-1000pp e2=-0000-- || insert1>125,enqueue2>126,head0>127,drop>128
+state || 66 || ! || up map=0 e0=t1210sc e1=-0000-- e2=-0000-- || enqueue1>127,drop>129
+state || 67 || ! || down map=0 e0=t1210sc e1=-0000-- e2=-0000-- || enqueue1>128,head0>129,reconnect>121
+state || 68 || ! || up map=1 e0=s1200sc e1=q1000sp e2=-0000-- || send0>125,discard1>130,enqueue2>131,drop>132
+state || 69 || ! || up map=0 e0=s1200sc e1=-1000pp e2=-0000pp || send0>126,insert1>131,drop>133
+state || 70 || ! || down map=0 e0=s1200sc e1=-1000pp e2=-0000-- || send0>134,insert1>132,enqueue2>133,reconnect>122
+state || 71 || ! || down map=0 e0=t1210sc e1=-0000-- e2=-0000-- || enqueue1>134,reconnect>121
+state || 72 || ! || down map=1 e0=q1000sp e1=-1000pp e2=-0000pp || discard0>135,insert1>136,reconnect>118
+state || 73 || ! || up map=0 e0=-1000pp e1=-0000pp e2=-0000pp || insert0>118
+state || 74 || ! || down map=1 e0=d1001sc e1=-1000pp e2=-0000-- || insert1>137,enqueue2>135,reconnect>138
+state || 75 || ! || down map=1 e0=d1001sc e1=q1000sp e2=-0000-- || discard1>139,enqueue2>136,reconnect>140,restart>141
+state || 76 || ! || up map=0 e0=d1001sc e1=-0000-- e2=-0000-- || enqueue1>138,restart>142
+state || 77 || ! || down map=0 e0=d1001sc e1=-0000-- e2=-0000-- || enqueue1>143,reconnect>142
+state || 78 || ! || down map=0 e0=q1000sc e1=-1000pp e2=-0000-- || insert1>144,enqueue2>145,reconnect>146
+state || 79 || ! || up map=0 e0=s1100sc e1=-0000-- e2=-0000-- || send0>147,enqueue1>146
+state || 80 || ! || up map=1 e0=s1100sp e1=-0000-- e2=-0000-- || send0>148,enqueue1>149
+state || 81 || ! || up map=0 e0=-1000pp e1=-0000pp e2=-0000-- || insert0>149,enqueue2>150
+state || 82 || ! || down map=1 e0=d1001sc e1=-0000-- e2=-0000-- || enqueue1>151,reconnect>142
+state || 83 || ! || down map=1 e0=q1000sp e1=-1000pp e2=-0000-- || discard0>151,insert1>152,enqueue2>153,reconnect>149
+state || 84 || ! || down map=0 e0=-1000pp e1=-0000pp e2=-0000pp || insert0>153,reconnect>150
+state || 85 || ! || up map=1 e0=t1110ss e1=-1000pp e2=-0000-- || insert1>154,enqueue2>155,head0>54,drop>156
+state || 86 || ! || down map=1 e0=t1110ss e1=-0000-- e2=-0000-- || enqueue1>156,head0>53,reconnect>148
+state || 87 || ! || up map=1 e0=s1100sp e1=q1000sp e2=-0000-- || send0>154,discard1>157,enqueue2>158,drop>159
+state || 88 || ! || up map=1 e0=s1100sp e1=-1000pp e2=-0000pp || send0>155,insert1>158,drop>160
+state || 89 || ! || down map=1 e0=s1100sp e1=-1000pp e2=-0000-- || send0>161,insert1>159,enqueue2>160,reconnect>149
+state || 90 || ! || down map=1 e0=t1110ss e1=-0000-- e2=-0000-- || enqueue1>161,reconnect>148
+state || 91 || ! || up map=1 e0=t1110ss e1=d1001sc e2=-0000-- || enqueue2>162,head0>163,drop>164,restart>165
+state || 92 || ! || up map=1 e0=t1110ss e1=q1000sp e2=-1000pp || discard1>162,insert2>166,head0>167,drop>168
+state || 93 || ! || up map=1 e0=t1110ss e1=s1100sp e2=-0000-- || send1>169,enqueue2>167,drop>170,restart>171
+state || 94 || ! || down map=1 e0=t1110ss e1=q1000sp e2=-0000-- || discard1>164,enqueue2>168,head0>172,reconnect>173,restart>174
+state || 95 || ! || up map=0 e0=t1110ss e1=s1100sc e2=-0000-- || send1>175,enqueue2>176,drop>177
+state || 96 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000pp || insert1>167,drop>178
+state || 97 || ! || down map=1 e0=t1110ss e1=-1000pp e2=-0000pp || insert1>168,head0>178,reconnect>179
+state || 98 || ! || down map=0 e0=t1110ss e1=-1000pp e2=-0000-- || insert1>172,enqueue2>178,reconnect>180
+state || 99 || ! || up map=1 e0=t1110ss e1=-1000pp e2=-0000-- || insert1>173,enqueue2>179,head0>180
+state || 100 || ! || up map=0 e0=t1110ss e1=-0000-- e2=-0000-- || enqueue1>180,restart>101
+state || 101 || ! || up map=0 e0=t1110ss e1=-0000-- e2=-0000-- || enqueue1>181
+state || 102 || ! || down map=0 e0=t1110ss e1=-1000pp e2=-0000-- || insert1>182,enqueue2>183,reconnect>181
+state || 103 || ! || up map=1 e0=t1110ss e1=s1100sp e2=-0000-- || send1>184,enqueue2>185,drop>186
+state || 104 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000pp || insert1>185,drop>183
+state || 105 || ! || up map=1 e0=t1110ss e1=d1001sc e2=-0000-- || enqueue2>187,head0>163,drop>188,restart>165
+state || 106 || ! || up map=1 e0=s1100sp e1=d1001sc e2=-1000pp || send0>187,insert2>189,drop>190
+state || 107 || ! || down map=1 e0=s1100sp e1=d1001sc e2=-0000-- || send0>191,enqueue2>190,reconnect>192,restart>193
+state || 108 || ! || up map=0 e0=s1200sc e1=d1001sc e2=-0000-- || send0>194,enqueue2>195,drop>196
+state || 109 || ! || up map=1 e0=s1100sp e1=d1001sc e2=q1000sp || send0>166,discard2>197,drop>198,restart>199
+state || 110 || ! || down map=1 e0=s1100sp e1=q1000sp e2=-1000pp || send0>200,discard1>190,insert2>198,reconnect>201
+state || 111 || ! || down map=1 e0=t1110ss e1=q1000sp e2=-0000-- || discard1>191,enqueue2>200,reconnect>173,restart>202
+state || 112 || ! || up map=1 e0=s1100sp e1=q1000sp e2=-0000-- || send0>173,discard1>192,enqueue2>201,restart>203
+state || 113 || ! || down map=0 e0=s1100sc e1=q1000sc e2=-0000-- || enqueue2>204,reconnect>203
+state || 114 || ! || up map=0 e0=t1210sc e1=q1000sc e2=-0000-- || enqueue2>205,head0>206,drop>207
+state || 115 || ! || up map=0 e0=s1200sc e1=q1000sc e2=-1000pp || send0>205,insert2>208,drop>209
+state || 116 || ! || down map=0 e0=s1200sc e1=q1000sc e2=-0000-- || send0>210,enqueue2>209,reconnect>203
+state || 117 || ! || down map=1 e0=t1110ss e1=-1000pp e2=-0000pp || insert1>200,reconnect>179
+state || 118 || ! || up map=1 e0=s1100sp e1=-1000pp e2=-0000pp || send0>179,insert1>201
+state || 119 || ! || down map=0 e0=t1110ss e1=-1000pp e2=-0000-- || insert1>211,enqueue2>212,reconnect>213
+state || 120 || ! || up map=0 e0=t1110ss e1=-0000-- e2=-0000-- || enqueue1>213
+state || 121 || ! || up map=0 e0=t1210sc e1=-0000-- e2=-0000-- || enqueue1>214,head0>215
+state || 122 || ! || up map=0 e0=s1200sc e1=-1000pp e2=-0000-- || send0>214,insert1>216,enqueue2>217
+state || 123 || ! || down map=1 e0=s1100sc e1=q1000sp e2=-0000-- || discard1>218,enqueue2>219,reconnect>216
+state || 124 || ! || down map=0 e0=s1100sc e1=-1000pp e2=-0000pp || insert1>219,reconnect>217
+state || 125 || ! || up map=1 e0=t1210sc e1=q1000sp e2=-0000-- || discard1>220,enqueue2>221,head0>222,drop>223
+state || 126 || ! || up map=0 e0=t1210sc e1=-1000pp e2=-0000pp || insert1>221,head0>224,drop>225
+state || 127 || ! || up map=0 e0=t1210sc e1=-1000pp e2=-0000-- || insert1>222,enqueue2>224,drop>226
+state || 128 || ! || down map=0 e0=t1210sc e1=-1000pp e2=-0000-- || insert1>223,enqueue2>225,head0>226,reconnect>214
+state || 129 || ! || down map=0 e0=t1210sc e1=-0000-- e2=-0000-- || enqueue1>226,reconnect>215
+state || 130 || ! || up map=1 e0=s1200sc e1=d1001sc e2=-0000-- || send0>227,enqueue2>228,drop>229
+state || 131 || ! || up map=1 e0=s1200sc e1=q1000sp e2=-1000pp || send0>221,discard1>228,insert2>230,drop>231
+state || 132 || ! || down map=1 e0=s1200sc e1=q1000sp e2=-0000-- || send0>232,discard1>229,enqueue2>231,reconnect>216
+state || 133 || ! || down map=0 e0=s1200sc e1=-1000pp e2=-0000pp || send0>233,insert1>231,reconnect>217
+state || 134 || ! || down map=0 e0=t1210sc e1=-1000pp e2=-0000-- || insert1>232,enqueue2>233,reconnect>214
+state || 135 || ! || down map=1 e0=d1001sc e1=-1000pp e2=-0000pp || insert1>234,reconnect>235
+state || 136 || ! || down map=1 e0=d1001sc e1=q1000sp e2=-1000pp || discard1>236,insert2>237,reconnect>238
+state || 137 || ! || down map=1 e0=d1001sc e1=q1000sp e2=-0000-- || enqueue2>234,reconnect>239,restart>240
+state || 138 || ! || up map=0 e0=d1001sc e1=-1000pp e2=-0000-- || insert1>239,enqueue2>235
+state || 139 || ! || down map=1 e0=d1001sc e1=d1001sc e2=-0000-- || enqueue2>236,reconnect>241,restart>242
+state || 140 || ! || up map=1 e0=d1001sc e1=s1100sp e2=-0000-- || send1>243,enqueue2>238,restart>244
+state || 141 || ! || down map=0 e0=d1001sc e1=q1000sc e2=-0000-- || enqueue2>245,reconnect>246
+state || 142 || ! || up map=0 e0=d1001sc e1=-0000-- e2=-0000-- || enqueue1>247
+state || 143 || ! || down map=0 e0=d1001sc e1=-1000pp e2=-0000-- || insert1>248,enqueue2>249,reconnect>247
+state || 144 || ! || down map=1 e0=q1000sc e1=q1000sp e2=-0000-- || discard1>250,enqueue2>251,reconnect>252
+state || 145 || ! || down map=0 e0=q1000sc e1=-1000pp e2=-0000pp || insert1>251,reconnect>253
+state || 146 || ! || up map=0 e0=s1100sc e1=-1000pp e2=-0000-- || send0>254,insert1>252,enqueue2>253
+state || 147 || ! || up map=0 e0=t1110sc e1=-0000-- e2=-0000-- || enqueue1>254,head0>255
+state || 148 || ! || up map=1 e0=t1110ss e1=-0000-- e2=-0000-- || enqueue1>256,head0>101
+state || 149 || ! || up map=1 e0=s1100sp e1=-1000pp e2=-0000-- || send0>256,insert1>257,enqueue2>258
+state || 150 || ! || up map=0 e0=-1000pp e1=-0000pp e2=-0000pp || insert0>258
+state || 151 || ! || down map=1 e0=d1001sc e1=-1000pp e2=-0000-- || insert1>248,enqueue2>259,reconnect>247
+state || 152 || ! || down map=1 e0=d1001sc e1=q1000sp e2=-0000-- || discard1>260,enqueue2>261,reconnect>262
+state || 153 || ! || down map=1 e0=q1000sp e1=-1000pp e2=-0000pp || discard0>259,insert1>261,reconnect>258
+state || 154 || ! || up map=1 e0=t1110ss e1=q1000sp e2=-0000-- || discard1>263,enqueue2>264,head0>103,drop>265
+state || 155 || ! || up map=1 e0=t1110ss e1=-1000pp e2=-0000pp || insert1>264,head0>104,drop>266
+state || 156 || ! || down map=1 e0=t1110ss e1=-1000pp e2=-0000-- || insert1>265,enqueue2>266,head0>102,reconnect>256
+state || 157 || ! || up map=1 e0=s1100sp e1=d1001sc e2=-0000-- || send0>267,enqueue2>268,drop>269
+state || 158 || ! || up map=1 e0=s1100sp e1=q1000sp e2=-1000pp || send0>264,discard1>268,insert2>270,drop>271
+state || 159 || ! || down map=1 e0=s1100sp e1=q1000sp e2=-0000-- || send0>211,discard1>269,enqueue2>271,reconnect>257
+state || 160 || ! || down map=1 e0=s1100sp e1=-1000pp e2=-0000pp || send0>272,insert1>271,reconnect>258
+state || 161 || ! || down map=1 e0=t1110ss e1=-1000pp e2=-0000-- || insert1>211,enqueue2>272,reconnect>256
+state || 162 || ! || up map=1 e0=t1110ss e1=d1001sc e2=-1000pp || insert2>273,head0>274,drop>275
+state || 163 || ! || up map=0 e0=t1110ss e1=d1001sc e2=-0000-- || enqueue2>274,drop>276,restart>165
+state || 164 || ! || down map=1 e0=t1110ss e1=d1001sc e2=-0000-- || enqueue2>275,head0>277,reconnect>278,restart>279
+state || 165 || ! || up map=0 e0=t1110ss e1=d1001sc e2=-0000-- || enqueue2>280,drop>279
+state || 166 || ! || up map=1 e0=t1110ss e1=d1001sc e2=q1000sp || discard2>281,head0>282,drop>283,restart>284
+state || 167 || ! || up map=1 e0=t1110ss e1=s1100sp e2=-1000pp || send1>285,insert2>286,drop>287
+state || 168 || ! || down map=1 e0=t1110ss e1=q1000sp e2=-1000pp || discard1>275,insert2>283,head0>288,reconnect>289
+state || 169 || ! || up map=1 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>285,head0>290,drop>291,restart>292
+state || 170 || ! || down map=1 e0=t1110ss e1=s1100sp e2=-0000-- || send1>293,enqueue2>287,reconnect>294,restart>295
+state || 171 || ! || up map=0 e0=t1110ss e1=s1200sc e2=-0000-- || send1>296,enqueue2>297,drop>298
+state || 172 || ! || down map=1 e0=t1110ss e1=q1000sp e2=-0000-- || discard1>277,enqueue2>288,reconnect>294,restart>174
+state || 173 || ! || up map=1 e0=t1110ss e1=q1000sp e2=-0000-- || discard1>278,enqueue2>289,head0>294,restart>299
+state || 174 || ! || down map=0 e0=t1110ss e1=q1000sc e2=-0000-- || enqueue2>300,reconnect>299
+state || 175 || ! || up map=0 e0=t1110ss e1=t1110sc e2=-0000-- || enqueue2>301,head0>302,drop>303
+state || 176 || ! || up map=0 e0=t1110ss e1=s1100sc e2=-1000pp || send1>301,insert2>304,drop>305
+state || 177 || ! || down map=0 e0=t1110ss e1=s1100sc e2=-0000-- || send1>306,enqueue2>305,reconnect>299
+state || 178 || ! || down map=0 e0=t1110ss e1=-1000pp e2=-0000pp || insert1>288,reconnect>307
+state || 179 || ! || up map=1 e0=t1110ss e1=-1000pp e2=-0000pp || insert1>289,head0>307
+state || 180 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000-- || insert1>294,enqueue2>307
+state || 181 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000-- || insert1>308,enqueue2>309
+state || 182 || ! || down map=1 e0=t1110ss e1=q1000sp e2=-0000-- || discard1>310,enqueue2>311,reconnect>308
+state || 183 || ! || down map=0 e0=t1110ss e1=-1000pp e2=-0000pp || insert1>311,reconnect>309
+state || 184 || ! || up map=1 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>312,head0>292,drop>313
+state || 185 || ! || up map=1 e0=t1110ss e1=s1100sp e2=-1000pp || send1>312,insert2>314,drop>315
+state || 186 || ! || down map=1 e0=t1110ss e1=s1100sp e2=-0000-- || send1>316,enqueue2>315,reconnect>308
+state || 187 || ! || up map=1 e0=t1110ss e1=d1001sc e2=-1000pp || insert2>273,head0>274,drop>317
+state || 188 || ! || down map=1 e0=t1110ss e1=d1001sc e2=-0000-- || enqueue2>317,head0>276,reconnect>278,restart>279
+state || 189 || ! || up map=1 e0=s1100sp e1=d1001sc e2=q1000sp || send0>273,drop>318,restart>199
+state || 190 || ! || down map=1 e0=s1100sp e1=d1001sc e2=-1000pp || send0>319,insert2>318,reconnect>320
+state || 191 || ! || down map=1 e0=t1110ss e1=d1001sc e2=-0000-- || enqueue2>319,reconnect>278,restart>321
+state || 192 || ! || up map=1 e0=s1100sp e1=d1001sc e2=-0000-- || send0>278,enqueue2>320,restart>322
+state || 193 || ! || down map=0 e0=s1100sc e1=d1001sc e2=-0000-- || enqueue2>323,reconnect>322
+state || 194 || ! || up map=0 e0=t1210sc e1=d1001sc e2=-0000-- || enqueue2>324,head0>325,drop>326
+state || 195 || ! || up map=0 e0=s1200sc e1=d1001sc e2=-1000pp || send0>324,insert2>327,drop>328
+state || 196 || ! || down map=0 e0=s1200sc e1=d1001sc e2=-0000-- || send0>329,enqueue2>328,reconnect>322
+state || 197 || ! || up map=1 e0=s1100sp e1=d1001sc e2=d1001sc || send0>330,drop>331,restart>332
+state || 198 || ! || down map=1 e0=s1100sp e1=d1001sc e2=q1000sp || send0>333,discard2>331,reconnect>334,restart>335
+state || 199 || ! || up map=0 e0=s1200sc e1=d1001sc e2=q1000sc || send0>336,drop>337
+state || 200 || ! || down map=1 e0=t1110ss e1=q1000sp e2=-1000pp || discard1>319,insert2>333,reconnect>289
+state || 201 || ! || up map=1 e0=s1100sp e1=q1000sp e2=-1000pp || send0>289,discard1>320,insert2>334
+state || 202 || ! || down map=0 e0=t1110ss e1=q1000sc e2=-0000-- || enqueue2>338,reconnect>339
+state || 203 || ! || up map=0 e0=s1200sc e1=q1000sc e2=-0000-- || send0>340,enqueue2>341
+state || 204 || ! || down map=0 e0=s1100sc e1=q1000sc e2=-1000pp || insert2>342,reconnect>341
+state || 205 || ! || up map=0 e0=t1210sc e1=q1000sc e2=-1000pp || insert2>343,head0>344,drop>345
+state || 206 || ! || up map=0 e0=t1210sc e1=s1100sc e2=-0000-- || send1>346,enqueue2>344,drop>347
+state || 207 || ! || down map=0 e0=t1210sc e1=q1000sc e2=-0000-- || enqueue2>345,head0>348,reconnect>340
+state || 208 || ! || up map=1 e0=s1200sc e1=q1000sc e2=q1000sp || send0>343,discard2>349,drop>350
+state || 209 || ! || down map=0 e0=s1200sc e1=q1000sc e2=-1000pp || send0>351,insert2>350,reconnect>341
+state || 210 || ! || down map=0 e0=t1210sc e1=q1000sc e2=-0000-- || enqueue2>351,reconnect>340
+state || 211 || ! || down map=1 e0=t1110ss e1=q1000sp e2=-0000-- || discard1>352,enqueue2>353,reconnect>354
+state || 212 || ! || down map=0 e0=t1110ss e1=-1000pp e2=-0000pp || insert1>353,reconnect>355
+state || 213 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000-- || insert1>354,enqueue2>355
+state || 214 || ! || up map=0 e0=t1210sc e1=-1000pp e2=-0000-- || insert1>356,enqueue2>357,head0>358
+state || 215 || ! || up map=0 e0=t1210sc e1=-0000-- e2=-0000-- || enqueue1>358
+state || 216 || ! || up map=1 e0=s1200sc e1=q1000sp e2=-0000-- || send0>356,discard1>359,enqueue2>360
+state || 217 || ! || up map=0 e0=s1200sc e1=-1000pp e2=-0000pp || send0>357,insert1>360
+state || 218 || ! || down map=1 e0=s1100sc e1=d1001sc e2=-0000-- || enqueue2>361,reconnect>359
+state || 219 || ! || down map=1 e0=s1100sc e1=q1000sp e2=-1000pp || discard1>361,insert2>362,reconnect>360
+state || 220 || ! || up map=1 e0=t1210sc e1=d1001sc e2=-0000-- || enqueue2>363,head0>325,drop>364
+state || 221 || ! || up map=1 e0=t1210sc e1=q1000sp e2=-1000pp || discard1>363,insert2>365,head0>366,drop>367
+state || 222 || ! || up map=1 e0=t1210sc e1=s1100sp e2=-0000-- || send1>368,enqueue2>366,drop>369
+state || 223 || ! || down map=1 e0=t1210sc e1=q1000sp e2=-0000-- || discard1>364,enqueue2>367,head0>370,reconnect>356
+state || 224 || ! || up map=0 e0=t1210sc e1=-1000pp e2=-0000pp || insert1>366,drop>371
+state || 225 || ! || down map=0 e0=t1210sc e1=-1000pp e2=-0000pp || insert1>367,head0>371,reconnect>357
+state || 226 || ! || down map=0 e0=t1210sc e1=-1000pp e2=-0000-- || insert1>370,enqueue2>371,reconnect>358
+state || 227 || ! || up map=1 e0=t1210sc e1=d1001sc e2=-0000-- || enqueue2>372,head0>325,drop>373
+state || 228 || ! || up map=1 e0=s1200sc e1=d1001sc e2=-1000pp || send0>372,insert2>327,drop>374
+state || 229 || ! || down map=1 e0=s1200sc e1=d1001sc e2=-0000-- || send0>375,enqueue2>374,reconnect>359
+state || 230 || ! || up map=1 e0=s1200sc e1=d1001sc e2=q1000sp || send0>365,discard2>376,drop>377
+state || 231 || ! || down map=1 e0=s1200sc e1=q1000sp e2=-1000pp || send0>378,discard1>374,insert2>377,reconnect>360
+state || 232 || ! || down map=1 e0=t1210sc e1=q1000sp e2=-0000-- || discard1>375,enqueue2>378,reconnect>356
+state || 233 || ! || down map=0 e0=t1210sc e1=-1000pp e2=-0000pp || insert1>378,reconnect>357
+state || 234 || ! || down map=1 e0=d1001sc e1=q1000sp e2=-1000pp || insert2>379,reconnect>380
+state || 235 || ! || up map=0 e0=d1001sc e1=-1000pp e2=-0000pp || insert1>380
+state || 236 || ! || down map=1 e0=d1001sc e1=d1001sc e2=-1000pp || insert2>379,reconnect>381
+state || 237 || ! || down map=1 e0=d1001sc e1=d1001sc e2=q1000sp || discard2>382,reconnect>383,restart>384
+state || 238 || ! || up map=1 e0=d1001sc e1=s1100sp e2=-1000pp || send1>385,insert2>386
+state || 239 || ! || up map=1 e0=d1001sc e1=s1100sp e2=-0000-- || send1>387,enqueue2>380,restart>388
+state || 240 || ! || down map=0 e0=d1001sc e1=q1000sc e2=-0000-- || enqueue2>389,reconnect>390
+state || 241 || ! || up map=0 e0=d1001sc e1=d1001sc e2=-0000-- || enqueue2>381,restart>391
+state || 242 || ! || down map=0 e0=d1001sc e1=d1001sc e2=-0000-- || enqueue2>392,reconnect>391
+state || 243 || ! || up map=1 e0=d1001sc e1=t1110ss e2=-0000-- || enqueue2>385,head0>393,restart>394
+state || 244 || ! || up map=0 e0=d1001sc e1=s1200sc e2=-0000-- || send1>395,enqueue2>396
+state || 245 || ! || down map=0 e0=d1001sc e1=q1000sc e2=-1000pp || insert2>397,reconnect>398
+state || 246 || ! || up map=0 e0=d1001sc e1=s1100sc e2=-0000-- || send1>399,enqueue2>398
+state || 247 || ! || up map=0 e0=d1001sc e1=-1000pp e2=-0000-- || insert1>400,enqueue2>401
+state || 248 || ! || down map=1 e0=d1001sc e1=q1000sp e2=-0000-- || enqueue2>402,reconnect>400
+state || 249 || ! || down map=0 e0=d1001sc e1=-1000pp e2=-0000pp || insert1>402,reconnect>401
+state || 250 || ! || down map=1 e0=q1000sc e1=d1001sc e2=-0000-- || enqueue2>403,reconnect>404
+state || 251 || ! || down map=1 e0=q1000sc e1=q1000sp e2=-1000pp || discard1>403,insert2>405,reconnect>406
+state || 252 || ! || up map=1 e0=s1100sc e1=q1000sp e2=-0000-- || send0>407,discard1>404,enqueue2>406
+state || 253 || ! || up map=0 e0=s1100sc e1=-1000pp e2=-0000pp || send0>408,insert1>406
+state || 254 || ! || up map=0 e0=t1110sc e1=-1000pp e2=-0000-- || insert1>407,enqueue2>408,head0>409
+state || 255 || ! || up map=0 e0=t1110sc e1=-0000-- e2=-0000-- || enqueue1>409
+state || 256 || ! || up map=1 e0=t1110ss e1=-1000pp e2=-0000-- || insert1>354,enqueue2>410,head0>181
+state || 257 || ! || up map=1 e0=s1100sp e1=q1000sp e2=-0000-- || send0>354,discard1>411,enqueue2>412
+state || 258 || ! || up map=1 e0=s1100sp e1=-1000pp e2=-0000pp || send0>410,insert1>412
+state || 259 || ! || down map=1 e0=d1001sc e1=-1000pp e2=-0000pp || insert1>402,reconnect>401
+state || 260 || ! || down map=1 e0=d1001sc e1=d1001sc e2=-0000-- || enqueue2>413,reconnect>391
+state || 261 || ! || down map=1 e0=d1001sc e1=q1000sp e2=-1000pp || discard1>413,insert2>414,reconnect>415
+state || 262 || ! || up map=1 e0=d1001sc e1=s1100sp e2=-0000-- || send1>416,enqueue2>415
+state || 263 || ! || up map=1 e0=t1110ss e1=d1001sc e2=-0000-- || enqueue2>417,head0>165,drop>418
+state || 264 || ! || up map=1 e0=t1110ss e1=q1000sp e2=-1000pp || discard1>417,insert2>419,head0>185,drop>420
+state || 265 || ! || down map=1 e0=t1110ss e1=q1000sp e2=-0000-- || discard1>418,enqueue2>420,head0>182,reconnect>354
+state || 266 || ! || down map=1 e0=t1110ss e1=-1000pp e2=-0000pp || insert1>420,head0>183,reconnect>410
+state || 267 || ! || up map=1 e0=t1110ss e1=d1001sc e2=-0000-- || enqueue2>421,head0>165,drop>422
+state || 268 || ! || up map=1 e0=s1100sp e1=d1001sc e2=-1000pp || send0>421,insert2>423,drop>424
+state || 269 || ! || down map=1 e0=s1100sp e1=d1001sc e2=-0000-- || send0>352,enqueue2>424,reconnect>411
+state || 270 || ! || up map=1 e0=s1100sp e1=d1001sc e2=q1000sp || send0>419,discard2>425,drop>426
+state || 271 || ! || down map=1 e0=s1100sp e1=q1000sp e2=-1000pp || send0>353,discard1>424,insert2>426,reconnect>412
+state || 272 || ! || down map=1 e0=t1110ss e1=-1000pp e2=-0000pp || insert1>353,reconnect>410
+state || 273 || ! || up map=1 e0=t1110ss e1=d1001sc e2=q1000sp || head0>282,drop>427,restart>284
+state || 274 || ! || up map=0 e0=t1110ss e1=d1001sc e2=-1000pp || insert2>282,drop>428
+state || 275 || ! || down map=1 e0=t1110ss e1=d1001sc e2=-1000pp || insert2>427,head0>429,reconnect>430
+state || 276 || ! || down map=0 e0=t1110ss e1=d1001sc e2=-0000-- || enqueue2>428,reconnect>431,restart>279
+state || 277 || ! || down map=1 e0=t1110ss e1=d1001sc e2=-0000-- || enqueue2>429,reconnect>431,restart>279
+state || 278 || ! || up map=1 e0=t1110ss e1=d1001sc e2=-0000-- || enqueue2>430,head0>431,restart>432
+state || 279 || ! || down map=0 e0=t1110ss e1=d1001sc e2=-0000-- || enqueue2>433,reconnect>432
+state || 280 || ! || up map=0 e0=t1110ss e1=d1001sc e2=-1000pp || insert2>434,drop>433
+state || 281 || ! || up map=1 e0=t1110ss e1=d1001sc e2=d1001sc || head0>435,drop>436,restart>437
+state || 282 || ! || up map=1 e0=t1110ss e1=d1001sc e2=s1100sp || send2>438,drop>439,restart>440
+state || 283 || ! || down map=1 e0=t1110ss e1=d1001sc e2=q1000sp || discard2>436,head0>441,reconnect>442,restart>443
+state || 284 || ! || up map=0 e0=t1110ss e1=d1001sc e2=s1100sc || send2>444,drop>445
+state || 285 || ! || up map=1 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>446,head0>447,drop>448
+state || 286 || ! || up map=1 e0=t1110ss e1=s1100sp e2=q1000sp || send1>446,discard2>449,drop>450,restart>451
+state || 287 || ! || down map=1 e0=t1110ss e1=s1100sp e2=-1000pp || send1>452,insert2>450,reconnect>453
+state || 288 || ! || down map=1 e0=t1110ss e1=q1000sp e2=-1000pp || discard1>429,insert2>441,reconnect>453
+state || 289 || ! || up map=1 e0=t1110ss e1=q1000sp e2=-1000pp || discard1>430,insert2>442,head0>453
+state || 290 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>447,drop>454,restart>292
+state || 291 || ! || down map=1 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>448,head0>454,reconnect>455,restart>456
+state || 292 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>457,drop>456
+state || 293 || ! || down map=1 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>452,reconnect>455,restart>458
+state || 294 || ! || up map=1 e0=t1110ss e1=s1100sp e2=-0000-- || send1>455,enqueue2>453,restart>459
+state || 295 || ! || down map=0 e0=t1110ss e1=s1100sc e2=-0000-- || enqueue2>460,reconnect>459
+state || 296 || ! || up map=0 e0=t1110ss e1=t1210sc e2=-0000-- || enqueue2>461,head0>462,drop>463
+state || 297 || ! || up map=0 e0=t1110ss e1=s1200sc e2=-1000pp || send1>461,insert2>464,drop>465
+state || 298 || ! || down map=0 e0=t1110ss e1=s1200sc e2=-0000-- || send1>466,enqueue2>465,reconnect>459
+state || 299 || ! || up map=0 e0=t1110ss e1=s1100sc e2=-0000-- || send1>467,enqueue2>468
+state || 300 || ! || down map=0 e0=t1110ss e1=q1000sc e2=-1000pp || insert2>469,reconnect>468
+state || 301 || ! || up map=0 e0=t1110ss e1=t1110sc e2=-1000pp || insert2>470,head0>471,drop>472
+state || 302 || ! || up map=0 e0=t1110ss e1=t1110sc e2=-0000-- || enqueue2>471,drop>473
+state || 303 || ! || down map=0 e0=t1110ss e1=t1110sc e2=-0000-- || enqueue2>472,head0>473,reconnect>467
+state || 304 || ! || up map=1 e0=t1110ss e1=s1100sc e2=q1000sp || send1>470,discard2>474,drop>475
+state || 305 || ! || down map=0 e0=t1110ss e1=s1100sc e2=-1000pp || send1>476,insert2>475,reconnect>468
+state || 306 || ! || down map=0 e0=t1110ss e1=t1110sc e2=-0000-- || enqueue2>476,reconnect>467
+state || 307 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000pp || insert1>453
+state || 308 || ! || up map=1 e0=t1110ss e1=s1100sp e2=-0000-- || send1>477,enqueue2>478
+state || 309 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000pp || insert1>478
+state || 310 || ! || down map=1 e0=t1110ss e1=d1001sc e2=-0000-- || enqueue2>479,reconnect>432
+state || 311 || ! || down map=1 e0=t1110ss e1=q1000sp e2=-1000pp || discard1>479,insert2>480,reconnect>478
+state || 312 || ! || up map=1 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>481,head0>457,drop>482
+state || 313 || ! || down map=1 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>482,head0>456,reconnect>477
+state || 314 || ! || up map=1 e0=t1110ss e1=s1100sp e2=q1000sp || send1>481,discard2>483,drop>484
+state || 315 || ! || down map=1 e0=t1110ss e1=s1100sp e2=-1000pp || send1>485,insert2>484,reconnect>478
+state || 316 || ! || down map=1 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>485,reconnect>477
+state || 317 || ! || down map=1 e0=t1110ss e1=d1001sc e2=-1000pp || insert2>427,head0>428,reconnect>430
+state || 318 || ! || down map=1 e0=s1100sp e1=d1001sc e2=q1000sp || send0>486,reconnect>487,restart>335
+state || 319 || ! || down map=1 e0=t1110ss e1=d1001sc e2=-1000pp || insert2>486,reconnect>430
+state || 320 || ! || up map=1 e0=s1100sp e1=d1001sc e2=-1000pp || send0>430,insert2>487
+state || 321 || ! || down map=0 e0=t1110ss e1=d1001sc e2=-0000-- || enqueue2>488,reconnect>489
+state || 322 || ! || up map=0 e0=s1200sc e1=d1001sc e2=-0000-- || send0>490,enqueue2>491
+state || 323 || ! || down map=0 e0=s1100sc e1=d1001sc e2=-1000pp || insert2>492,reconnect>491
+state || 324 || ! || up map=0 e0=t1210sc e1=d1001sc e2=-1000pp || insert2>493,head0>494,drop>495
+state || 325 || ! || up map=0 e0=t1210sc e1=d1001sc e2=-0000-- || enqueue2>494,drop>496
+state || 326 || ! || down map=0 e0=t1210sc e1=d1001sc e2=-0000-- || enqueue2>495,head0>496,reconnect>490
+state || 327 || ! || up map=1 e0=s1200sc e1=d1001sc e2=q1000sp || send0>493,drop>497
+state || 328 || ! || down map=0 e0=s1200sc e1=d1001sc e2=-1000pp || send0>498,insert2>497,reconnect>491
+state || 329 || ! || down map=0 e0=t1210sc e1=d1001sc e2=-0000-- || enqueue2>498,reconnect>490
+state || 330 || ! || up map=1 e0=t1110ss e1=d1001sc e2=d1001sc || head0>435,drop>499,restart>437
+state || 331 || ! || down map=1 e0=s1100sp e1=d1001sc e2=d1001sc || send0>500,reconnect>501,restart>502
+state || 332 || ! || up map=0 e0=s1200sc e1=d1001sc e2=d1001sc || send0>503,drop>504
+state || 333 || ! || down map=1 e0=t1110ss e1=d1001sc e2=q1000sp || discard2>500,reconnect>442,restart>505
+state || 334 || ! || up map=1 e0=s1100sp e1=d1001sc e2=q1000sp || send0>442,discard2>501,restart>506
+state || 335 || ! || down map=0 e0=s1100sc e1=d1001sc e2=q1000sc || reconnect>506
+state || 336 || ! || up map=0 e0=t1210sc e1=d1001sc e2=q1000sc || head0>507,drop>508
+state || 337 || ! || down map=0 e0=s1200sc e1=d1001sc e2=q1000sc || send0>509,reconnect>506
+state || 338 || ! || down map=0 e0=t1110ss e1=q1000sc e2=-1000pp || insert2>510,reconnect>511
+state || 339 || ! || up map=0 e0=t1110ss e1=q1000sc e2=-0000-- || enqueue2>511,head0>299
+state || 340 || ! || up map=0 e0=t1210sc e1=q1000sc e2=-0000-- || enqueue2>512,head0>513
+state || 341 || ! || up map=0 e0=s1200sc e1=q1000sc e2=-1000pp || send0>512,insert2>514
+state || 342 || ! || down map=1 e0=s1100sc e1=q1000sc e2=q1000sp || discard2>515,reconnect>514
+state || 343 || ! || up map=1 e0=t1210sc e1=q1000sc e2=q1000sp || discard2>516,head0>517,drop>518
+state || 344 || ! || up map=0 e0=t1210sc e1=s1100sc e2=-1000pp || send1>519,insert2>517,drop>520
+state || 345 || ! || down map=0 e0=t1210sc e1=q1000sc e2=-1000pp || insert2>518,head0>521,reconnect>512
+state || 346 || ! || up map=0 e0=t1210sc e1=t1110sc e2=-0000-- || enqueue2>519,head0>522,drop>523
+state || 347 || ! || down map=0 e0=t1210sc e1=s1100sc e2=-0000-- || send1>524,enqueue2>520,reconnect>513
+state || 348 || ! || down map=0 e0=t1210sc e1=q1000sc e2=-0000-- || enqueue2>521,reconnect>513
+state || 349 || ! || up map=1 e0=s1200sc e1=q1000sc e2=d1001sc || send0>516,drop>525
+state || 350 || ! || down map=1 e0=s1200sc e1=q1000sc e2=q1000sp || send0>526,discard2>525,reconnect>514
+state || 351 || ! || down map=0 e0=t1210sc e1=q1000sc e2=-1000pp || insert2>526,reconnect>512
+state || 352 || ! || down map=1 e0=t1110ss e1=d1001sc e2=-0000-- || enqueue2>527,reconnect>528
+state || 353 || ! || down map=1 e0=t1110ss e1=q1000sp e2=-1000pp || discard1>527,insert2>529,reconnect>530
+state || 354 || ! || up map=1 e0=t1110ss e1=q1000sp e2=-0000-- || discard1>528,enqueue2>530,head0>308
+state || 355 || ! || up map=0 e0=t1110ss e1=-1000pp e2=-0000pp || insert1>530
+state || 356 || ! || up map=1 e0=t1210sc e1=q1000sp e2=-0000-- || discard1>531,enqueue2>532,head0>533
+state || 357 || ! || up map=0 e0=t1210sc e1=-1000pp e2=-0000pp || insert1>532,head0>534
+state || 358 || ! || up map=0 e0=t1210sc e1=-1000pp e2=-0000-- || insert1>533,enqueue2>534
+state || 359 || ! || up map=1 e0=s1200sc e1=d1001sc e2=-0000-- || send0>531,enqueue2>535
+state || 360 || ! || up map=1 e0=s1200sc e1=q1000sp e2=-1000pp || send0>532,discard1>535,insert2>536
+state || 361 || ! || down map=1 e0=s1100sc e1=d1001sc e2=-1000pp || insert2>492,reconnect>535
+state || 362 || ! || down map=1 e0=s1100sc e1=d1001sc e2=q1000sp || discard2>537,reconnect>536
+state || 363 || ! || up map=1 e0=t1210sc e1=d1001sc e2=-1000pp || insert2>493,head0>494,drop>538
+state || 364 || ! || down map=1 e0=t1210sc e1=d1001sc e2=-0000-- || enqueue2>538,head0>539,reconnect>531
+state || 365 || ! || up map=1 e0=t1210sc e1=d1001sc e2=q1000sp || discard2>540,head0>541,drop>542
+state || 366 || ! || up map=1 e0=t1210sc e1=s1100sp e2=-1000pp || send1>543,insert2>544,drop>545
+state || 367 || ! || down map=1 e0=t1210sc e1=q1000sp e2=-1000pp || discard1>538,insert2>542,head0>546,reconnect>532
+state || 368 || ! || up map=1 e0=t1210sc e1=t1110ss e2=-0000-- || enqueue2>543,head0>547,drop>548
+state || 369 || ! || down map=1 e0=t1210sc e1=s1100sp e2=-0000-- || send1>549,enqueue2>545,reconnect>533
+state || 370 || ! || down map=1 e0=t1210sc e1=q1000sp e2=-0000-- || discard1>539,enqueue2>546,reconnect>533
+state || 371 || ! || down map=0 e0=t1210sc e1=-1000pp e2=-0000pp || insert1>546,reconnect>534
+state || 372 || ! || up map=1 e0=t1210sc e1=d1001sc e2=-1000pp || insert2>493,head0>494,drop>550
+state || 373 || ! || down map=1 e0=t1210sc e1=d1001sc e2=-0000-- || enqueue2>550,head0>496,reconnect>531
+state || 374 || ! || down map=1 e0=s1200sc e1=d1001sc e2=-1000pp || send0>551,insert2>497,reconnect>535
+state || 375 || ! || down map=1 e0=t1210sc e1=d1001sc e2=-0000-- || enqueue2>551,reconnect>531
+state || 376 || ! || up map=1 e0=s1200sc e1=d1001sc e2=d1001sc || send0>552,drop>553
+state || 377 || ! || down map=1 e0=s1200sc e1=d1001sc e2=q1000sp || send0>554,discard2>553,reconnect>536
+state || 378 || ! || down map=1 e0=t1210sc e1=q1000sp e2=-1000pp || discard1>551,insert2>554,reconnect>532
+state || 379 || ! || down map=1 e0=d1001sc e1=d1001sc e2=q1000sp || reconnect>383,restart>384
+state || 380 || ! || up map=1 e0=d1001sc e1=s1100sp e2=-1000pp || send1>555,insert2>556
+state || 381 || ! || up map=0 e0=d1001sc e1=d1001sc e2=-1000pp || insert2>383
+state || 382 || ! || down map=1 e0=d1001sc e1=d1001sc e2=d1001sc || reconnect>557,restart>558
+state || 383 || ! || up map=1 e0=d1001sc e1=d1001sc e2=s1100sp || send2>559,restart>560
+state || 384 || ! || down map=0 e0=d1001sc e1=d1001sc e2=q1000sc || reconnect>561
+state || 385 || ! || up map=1 e0=d1001sc e1=t1110ss e2=-1000pp || insert2>562,head0>563
+state || 386 || ! || up map=1 e0=d1001sc e1=s1100sp e2=q1000sp || send1>562,discard2>564,restart>565
+state || 387 || ! || up map=1 e0=d1001sc e1=t1110ss e2=-0000-- || enqueue2>555,head0>393,restart>394
+state || 388 || ! || up map=0 e0=d1001sc e1=s1200sc e2=-0000-- || send1>566,enqueue2>567
+state || 389 || ! || down map=0 e0=d1001sc e1=q1000sc e2=-1000pp || insert2>568,reconnect>569
+state || 390 || ! || up map=0 e0=d1001sc e1=s1100sc e2=-0000-- || send1>570,enqueue2>569
+state || 391 || ! || up map=0 e0=d1001sc e1=d1001sc e2=-0000-- || enqueue2>571
+state || 392 || ! || down map=0 e0=d1001sc e1=d1001sc e2=-1000pp || insert2>572,reconnect>571
+state || 393 || ! || up map=0 e0=d1001sc e1=t1110ss e2=-0000-- || enqueue2>563,restart>394
+state || 394 || ! || up map=0 e0=d1001sc e1=t1110ss e2=-0000-- || enqueue2>573
+state || 395 || ! || up map=0 e0=d1001sc e1=t1210sc e2=-0000-- || enqueue2>574,head0>575
+state || 396 || ! || up map=0 e0=d1001sc e1=s1200sc e2=-1000pp || send1>574,insert2>576
+state || 397 || ! || down map=1 e0=d1001sc e1=q1000sc e2=q1000sp || discard2>577,reconnect>578
+state || 398 || ! || up map=0 e0=d1001sc e1=s1100sc e2=-1000pp || send1>579,insert2>578
+state || 399 || ! || up map=0 e0=d1001sc e1=t1110sc e2=-0000-- || enqueue2>579,head0>580
+state || 400 || ! || up map=1 e0=d1001sc e1=s1100sp e2=-0000-- || send1>581,enqueue2>582
+state || 401 || ! || up map=0 e0=d1001sc e1=-1000pp e2=-0000pp || insert1>582
+state || 402 || ! || down map=1 e0=d1001sc e1=q1000sp e2=-1000pp || insert2>572,reconnect>582
+state || 403 || ! || down map=1 e0=q1000sc e1=d1001sc e2=-1000pp || insert2>583,reconnect>584
+state || 404 || ! || up map=1 e0=s1100sc e1=d1001sc e2=-0000-- || send0>585,enqueue2>584
+state || 405 || ! || down map=1 e0=q1000sc e1=d1001sc e2=q1000sp || discard2>586,reconnect>587
+state || 406 || ! || up map=1 e0=s1100sc e1=q1000sp e2=-1000pp || send0>588,discard1>584,insert2>587
+state || 407 || ! || up map=1 e0=t1110sc e1=q1000sp e2=-0000-- || discard1>585,enqueue2>588,head0>589
+state || 408 || ! || up map=0 e0=t1110sc e1=-1000pp e2=-0000pp || insert1>588,head0>590
+state || 409 || ! || up map=0 e0=t1110sc e1=-1000pp e2=-0000-- || insert1>589,enqueue2>590
+state || 410 || ! || up map=1 e0=t1110ss e1=-1000pp e2=-0000pp || insert1>530,head0>309
+state || 411 || ! || up map=1 e0=s1100sp e1=d1001sc e2=-0000-- || send0>528,enqueue2>591
+state || 412 || ! || up map=1 e0=s1100sp e1=q1000sp e2=-1000pp || send0>530,discard1>591,insert2>592
+state || 413 || ! || down map=1 e0=d1001sc e1=d1001sc e2=-1000pp || insert2>572,reconnect>571
+state || 414 || ! || down map=1 e0=d1001sc e1=d1001sc e2=q1000sp || discard2>593,reconnect>594
+state || 415 || ! || up map=1 e0=d1001sc e1=s1100sp e2=-1000pp || send1>595,insert2>596
+state || 416 || ! || up map=1 e0=d1001sc e1=t1110ss e2=-0000-- || enqueue2>595,head0>394
+state || 417 || ! || up map=1 e0=t1110ss e1=d1001sc e2=-1000pp || insert2>597,head0>280,drop>598
+state || 418 || ! || down map=1 e0=t1110ss e1=d1001sc e2=-0000-- || enqueue2>598,head0>310,reconnect>528
+state || 419 || ! || up map=1 e0=t1110ss e1=d1001sc e2=q1000sp || discard2>599,head0>434,drop>600
+state || 420 || ! || down map=1 e0=t1110ss e1=q1000sp e2=-1000pp || discard1>598,insert2>600,head0>311,reconnect>530
+state || 421 || ! || up map=1 e0=t1110ss e1=d1001sc e2=-1000pp || insert2>597,head0>280,drop>601
+state || 422 || ! || down map=1 e0=t1110ss e1=d1001sc e2=-0000-- || enqueue2>601,head0>279,reconnect>528
+state || 423 || ! || up map=1 e0=s1100sp e1=d1001sc e2=q1000sp || send0>597,drop>602
+state || 424 || ! || down map=1 e0=s1100sp e1=d1001sc e2=-1000pp || send0>527,insert2>602,reconnect>591
+state || 425 || ! || up map=1 e0=s1100sp e1=d1001sc e2=d1001sc || send0>603,drop>604
+state || 426 || ! || down map=1 e0=s1100sp e1=d1001sc e2=q1000sp || send0>529,discard2>604,reconnect>592
+state || 427 || ! || down map=1 e0=t1110ss e1=d1001sc e2=q1000sp || head0>605,reconnect>606,restart>443
+state || 428 || ! || down map=0 e0=t1110ss e1=d1001sc e2=-1000pp || insert2>605,reconnect>607
+state || 429 || ! || down map=1 e0=t1110ss e1=d1001sc e2=-1000pp || insert2>605,reconnect>607
+state || 430 || ! || up map=1 e0=t1110ss e1=d1001sc e2=-1000pp || insert2>606,head0>607
+state || 431 || ! || up map=0 e0=t1110ss e1=d1001sc e2=-0000-- || enqueue2>607,restart>432
+state || 432 || ! || up map=0 e0=t1110ss e1=d1001sc e2=-0000-- || enqueue2>608
+state || 433 || ! || down map=0 e0=t1110ss e1=d1001sc e2=-1000pp || insert2>609,reconnect>608
+state || 434 || ! || up map=1 e0=t1110ss e1=d1001sc e2=s1100sp || send2>610,drop>611
+state || 435 || ! || up map=0 e0=t1110ss e1=d1001sc e2=d1001sc || drop>612,restart>437
+state || 436 || ! || down map=1 e0=t1110ss e1=d1001sc e2=d1001sc || head0>613,reconnect>614,restart>615
+state || 437 || ! || up map=0 e0=t1110ss e1=d1001sc e2=d1001sc || drop>615
+state || 438 || ! || up map=1 e0=t1110ss e1=d1001sc e2=t1110ss || head0>616,drop>617,restart>618
+state || 439 || ! || down map=1 e0=t1110ss e1=d1001sc e2=s1100sp || send2>619,reconnect>620,restart>621
+state || 440 || ! || up map=0 e0=t1110ss e1=d1001sc e2=s1200sc || send2>622,drop>623
+state || 441 || ! || down map=1 e0=t1110ss e1=d1001sc e2=q1000sp || discard2>613,reconnect>620,restart>443
+state || 442 || ! || up map=1 e0=t1110ss e1=d1001sc e2=q1000sp || discard2>614,head0>620,restart>624
+state || 443 || ! || down map=0 e0=t1110ss e1=d1001sc e2=q1000sc || reconnect>624
+state || 444 || ! || up map=0 e0=t1110ss e1=d1001sc e2=t1110sc || head0>625,drop>626
+state || 445 || ! || down map=0 e0=t1110ss e1=d1001sc e2=s1100sc || send2>627,reconnect>624
+state || 446 || ! || up map=1 e0=t1110ss e1=t1110ss e2=q1000sp || discard2>628,head0>629,drop>630,restart>631
+state || 447 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>629,drop>632
+state || 448 || ! || down map=1 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>630,head0>632,reconnect>633
+state || 449 || ! || up map=1 e0=t1110ss e1=s1100sp e2=d1001sc || send1>634,drop>635,restart>636
+state || 450 || ! || down map=1 e0=t1110ss e1=s1100sp e2=q1000sp || send1>637,discard2>635,reconnect>638,restart>639
+state || 451 || ! || up map=0 e0=t1110ss e1=s1200sc e2=q1000sc || send1>640,drop>641
+state || 452 || ! || down map=1 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>637,reconnect>633
+state || 453 || ! || up map=1 e0=t1110ss e1=s1100sp e2=-1000pp || send1>633,insert2>638
+state || 454 || ! || down map=0 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>632,reconnect>642,restart>456
+state || 455 || ! || up map=1 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>633,head0>642,restart>643
+state || 456 || ! || down map=0 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>644,reconnect>643
+state || 457 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>645,drop>644
+state || 458 || ! || down map=0 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>646,reconnect>647
+state || 459 || ! || up map=0 e0=t1110ss e1=s1200sc e2=-0000-- || send1>648,enqueue2>649
+state || 460 || ! || down map=0 e0=t1110ss e1=s1100sc e2=-1000pp || insert2>650,reconnect>649
+state || 461 || ! || up map=0 e0=t1110ss e1=t1210sc e2=-1000pp || insert2>651,head0>652,drop>653
+state || 462 || ! || up map=0 e0=t1110ss e1=t1210sc e2=-0000-- || enqueue2>652,drop>654
+state || 463 || ! || down map=0 e0=t1110ss e1=t1210sc e2=-0000-- || enqueue2>653,head0>654,reconnect>648
+state || 464 || ! || up map=1 e0=t1110ss e1=s1200sc e2=q1000sp || send1>651,discard2>655,drop>656
+state || 465 || ! || down map=0 e0=t1110ss e1=s1200sc e2=-1000pp || send1>657,insert2>656,reconnect>649
+state || 466 || ! || down map=0 e0=t1110ss e1=t1210sc e2=-0000-- || enqueue2>657,reconnect>648
+state || 467 || ! || up map=0 e0=t1110ss e1=t1110sc e2=-0000-- || enqueue2>658,head0>659
+state || 468 || ! || up map=0 e0=t1110ss e1=s1100sc e2=-1000pp || send1>658,insert2>660
+state || 469 || ! || down map=1 e0=t1110ss e1=q1000sc e2=q1000sp || discard2>661,reconnect>660
+state || 470 || ! || up map=1 e0=t1110ss e1=t1110sc e2=q1000sp || discard2>662,head0>663,drop>664
+state || 471 || ! || up map=0 e0=t1110ss e1=t1110sc e2=-1000pp || insert2>663,drop>665
+state || 472 || ! || down map=0 e0=t1110ss e1=t1110sc e2=-1000pp || insert2>664,head0>665,reconnect>658
+state || 473 || ! || down map=0 e0=t1110ss e1=t1110sc e2=-0000-- || enqueue2>665,reconnect>659
+state || 474 || ! || up map=1 e0=t1110ss e1=s1100sc e2=d1001sc || send1>666,drop>667
+state || 475 || ! || down map=1 e0=t1110ss e1=s1100sc e2=q1000sp || send1>668,discard2>667,reconnect>660
+state || 476 || ! || down map=0 e0=t1110ss e1=t1110sc e2=-1000pp || insert2>668,reconnect>658
+state || 477 || ! || up map=1 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>669,head0>643
+state || 478 || ! || up map=1 e0=t1110ss e1=s1100sp e2=-1000pp || send1>669,insert2>670
+state || 479 || ! || down map=1 e0=t1110ss e1=d1001sc e2=-1000pp || insert2>609,reconnect>608
+state || 480 || ! || down map=1 e0=t1110ss e1=d1001sc e2=q1000sp || discard2>671,reconnect>672
+state || 481 || ! || up map=1 e0=t1110ss e1=t1110ss e2=q1000sp || discard2>673,head0>645,drop>674
+state || 482 || ! || down map=1 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>674,head0>644,reconnect>669
+state || 483 || ! || up map=1 e0=t1110ss e1=s1100sp e2=d1001sc || send1>675,drop>676
+state || 484 || ! || down map=1 e0=t1110ss e1=s1100sp e2=q1000sp || send1>677,discard2>676,reconnect>670
+state || 485 || ! || down map=1 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>677,reconnect>669
+state || 486 || ! || down map=1 e0=t1110ss e1=d1001sc e2=q1000sp || reconnect>606,restart>505
+state || 487 || ! || up map=1 e0=s1100sp e1=d1001sc e2=q1000sp || send0>606,restart>506
+state || 488 || ! || down map=0 e0=t1110ss e1=d1001sc e2=-1000pp || insert2>678,reconnect>679
+state || 489 || ! || up map=0 e0=t1110ss e1=d1001sc e2=-0000-- || enqueue2>679
+state || 490 || ! || up map=0 e0=t1210sc e1=d1001sc e2=-0000-- || enqueue2>680,head0>681
+state || 491 || ! || up map=0 e0=s1200sc e1=d1001sc e2=-1000pp || send0>680,insert2>682
+state || 492 || ! || down map=1 e0=s1100sc e1=d1001sc e2=q1000sp || reconnect>682
+state || 493 || ! || up map=1 e0=t1210sc e1=d1001sc e2=q1000sp || head0>541,drop>683
+state || 494 || ! || up map=0 e0=t1210sc e1=d1001sc e2=-1000pp || insert2>541,drop>684
+state || 495 || ! || down map=0 e0=t1210sc e1=d1001sc e2=-1000pp || insert2>683,head0>684,reconnect>680
+state || 496 || ! || down map=0 e0=t1210sc e1=d1001sc e2=-0000-- || enqueue2>684,reconnect>681
+state || 497 || ! || down map=1 e0=s1200sc e1=d1001sc e2=q1000sp || send0>685,reconnect>682
+state || 498 || ! || down map=0 e0=t1210sc e1=d1001sc e2=-1000pp || insert2>685,reconnect>680
+state || 499 || ! || down map=1 e0=t1110ss e1=d1001sc e2=d1001sc || head0>612,reconnect>614,restart>615
+state || 500 || ! || down map=1 e0=t1110ss e1=d1001sc e2=d1001sc || reconnect>614,restart>615
+state || 501 || ! || up map=1 e0=s1100sp e1=d1001sc e2=d1001sc || send0>614,restart>686
+state || 502 || ! || down map=0 e0=s1100sc e1=d1001sc e2=d1001sc || reconnect>686
+state || 503 || ! || up map=0 e0=t1210sc e1=d1001sc e2=d1001sc || head0>687,drop>688
+state || 504 || ! || down map=0 e0=s1200sc e1=d1001sc e2=d1001sc || send0>689,reconnect>686
+state || 505 || ! || down map=0 e0=t1110ss e1=d1001sc e2=q1000sc || reconnect>690
+state || 506 || ! || up map=0 e0=s1200sc e1=d1001sc e2=q1000sc || send0>691
+state || 507 || ! || up map=0 e0=t1210sc e1=d1001sc e2=s1100sc || send2>692,drop>693
+state || 508 || ! || down map=0 e0=t1210sc e1=d1001sc e2=q1000sc || head0>694,reconnect>691
+state || 509 || ! || down map=0 e0=t1210sc e1=d1001sc e2=q1000sc || reconnect>691
+state || 510 || ! || down map=1 e0=t1110ss e1=q1000sc e2=q1000sp || discard2>695,reconnect>696
+state || 511 || ! || up map=0 e0=t1110ss e1=q1000sc e2=-1000pp || insert2>696,head0>468
+state || 512 || ! || up map=0 e0=t1210sc e1=q1000sc e2=-1000pp || insert2>697,head0>698
+state || 513 || ! || up map=0 e0=t1210sc e1=s1100sc e2=-0000-- || send1>699,enqueue2>698
+state || 514 || ! || up map=1 e0=s1200sc e1=q1000sc e2=q1000sp || send0>697,discard2>700
+state || 515 || ! || down map=1 e0=s1100sc e1=q1000sc e2=d1001sc || reconnect>700
+state || 516 || ! || up map=1 e0=t1210sc e1=q1000sc e2=d1001sc || head0>701,drop>702
+state || 517 || ! || up map=1 e0=t1210sc e1=s1100sc e2=q1000sp || send1>703,discard2>701,drop>704
+state || 518 || ! || down map=1 e0=t1210sc e1=q1000sc e2=q1000sp || discard2>702,head0>705,reconnect>697
+state || 519 || ! || up map=0 e0=t1210sc e1=t1110sc e2=-1000pp || insert2>703,head0>706,drop>707
+state || 520 || ! || down map=0 e0=t1210sc e1=s1100sc e2=-1000pp || send1>708,insert2>704,reconnect>698
+state || 521 || ! || down map=0 e0=t1210sc e1=q1000sc e2=-1000pp || insert2>705,reconnect>698
+state || 522 || ! || up map=0 e0=t1210sc e1=t1110sc e2=-0000-- || enqueue2>706,drop>709
+state || 523 || ! || down map=0 e0=t1210sc e1=t1110sc e2=-0000-- || enqueue2>707,head0>709,reconnect>699
+state || 524 || ! || down map=0 e0=t1210sc e1=t1110sc e2=-0000-- || enqueue2>708,reconnect>699
+state || 525 || ! || down map=1 e0=s1200sc e1=q1000sc e2=d1001sc || send0>710,reconnect>700
+state || 526 || ! || down map=1 e0=t1210sc e1=q1000sc e2=q1000sp || discard2>710,reconnect>697
+state || 527 || ! || down map=1 e0=t1110ss e1=d1001sc e2=-1000pp || insert2>678,reconnect>711
+state || 528 || ! || up map=1 e0=t1110ss e1=d1001sc e2=-0000-- || enqueue2>711,head0>432
+state || 529 || ! || down map=1 e0=t1110ss e1=d1001sc e2=q1000sp || discard2>712,reconnect>713
+state || 530 || ! || up map=1 e0=t1110ss e1=q1000sp e2=-1000pp || discard1>711,insert2>713,head0>478
+state || 531 || ! || up map=1 e0=t1210sc e1=d1001sc e2=-0000-- || enqueue2>714,head0>681
+state || 532 || ! || up map=1 e0=t1210sc e1=q1000sp e2=-1000pp || discard1>714,insert2>715,head0>716
+state || 533 || ! || up map=1 e0=t1210sc e1=s1100sp e2=-0000-- || send1>717,enqueue2>716
+state || 534 || ! || up map=0 e0=t1210sc e1=-1000pp e2=-0000pp || insert1>716
+state || 535 || ! || up map=1 e0=s1200sc e1=d1001sc e2=-1000pp || send0>714,insert2>682
+state || 536 || ! || up map=1 e0=s1200sc e1=d1001sc e2=q1000sp || send0>715,discard2>718
+state || 537 || ! || down map=1 e0=s1100sc e1=d1001sc e2=d1001sc || reconnect>718
+state || 538 || ! || down map=1 e0=t1210sc e1=d1001sc e2=-1000pp || insert2>683,head0>719,reconnect>714
+state || 539 || ! || down map=1 e0=t1210sc e1=d1001sc e2=-0000-- || enqueue2>719,reconnect>681
+state || 540 || ! || up map=1 e0=t1210sc e1=d1001sc e2=d1001sc || head0>687,drop>720
+state || 541 || ! || up map=1 e0=t1210sc e1=d1001sc e2=s1100sp || send2>721,drop>722
+state || 542 || ! || down map=1 e0=t1210sc e1=d1001sc e2=q1000sp || discard2>720,head0>723,reconnect>715
+state || 543 || ! || up map=1 e0=t1210sc e1=t1110ss e2=-1000pp || insert2>724,head0>725,drop>726
+state || 544 || ! || up map=1 e0=t1210sc e1=s1100sp e2=q1000sp || send1>724,discard2>727,drop>728
+state || 545 || ! || down map=1 e0=t1210sc e1=s1100sp e2=-1000pp || send1>729,insert2>728,reconnect>716
+state || 546 || ! || down map=1 e0=t1210sc e1=q1000sp e2=-1000pp || discard1>719,insert2>723,reconnect>716
+state || 547 || ! || up map=0 e0=t1210sc e1=t1110ss e2=-0000-- || enqueue2>725,drop>730
+state || 548 || ! || down map=1 e0=t1210sc e1=t1110ss e2=-0000-- || enqueue2>726,head0>730,reconnect>717
+state || 549 || ! || down map=1 e0=t1210sc e1=t1110ss e2=-0000-- || enqueue2>729,reconnect>717
+state || 550 || ! || down map=1 e0=t1210sc e1=d1001sc e2=-1000pp || insert2>683,head0>684,reconnect>714
+state || 551 || ! || down map=1 e0=t1210sc e1=d1001sc e2=-1000pp || insert2>685,reconnect>714
+state || 552 || ! || up map=1 e0=t1210sc e1=d1001sc e2=d1001sc || head0>687,drop>731
+state || 553 || ! || down map=1 e0=s1200sc e1=d1001sc e2=d1001sc || send0>732,reconnect>718
+state || 554 || ! || down map=1 e0=t1210sc e1=d1001sc e2=q1000sp || discard2>732,reconnect>715
+state || 555 || ! || up map=1 e0=d1001sc e1=t1110ss e2=-1000pp || insert2>733,head0>563
+state || 556 || ! || up map=1 e0=d1001sc e1=s1100sp e2=q1000sp || send1>733,restart>565
+state || 557 || ! || up map=0 e0=d1001sc e1=d1001sc e2=d1001sc || restart>734
+state || 558 || ! || down map=0 e0=d1001sc e1=d1001sc e2=d1001sc || reconnect>734
+state || 559 || ! || up map=1 e0=d1001sc e1=d1001sc e2=t1110ss || head0>735,restart>736
+state || 560 || ! || up map=0 e0=d1001sc e1=d1001sc e2=s1200sc || send2>737
+state || 561 || ! || up map=0 e0=d1001sc e1=d1001sc e2=s1100sc || send2>738
+state || 562 || ! || up map=1 e0=d1001sc e1=t1110ss e2=q1000sp || discard2>739,head0>740,restart>741
+state || 563 || ! || up map=0 e0=d1001sc e1=t1110ss e2=-1000pp || insert2>740
+state || 564 || ! || up map=1 e0=d1001sc e1=s1100sp e2=d1001sc || send1>739,restart>742
+state || 565 || ! || up map=0 e0=d1001sc e1=s1200sc e2=q1000sc || send1>743
+state || 566 || ! || up map=0 e0=d1001sc e1=t1210sc e2=-0000-- || enqueue2>744,head0>575
+state || 567 || ! || up map=0 e0=d1001sc e1=s1200sc e2=-1000pp || send1>744,insert2>745
+state || 568 || ! || down map=1 e0=d1001sc e1=q1000sc e2=q1000sp || reconnect>746
+state || 569 || ! || up map=0 e0=d1001sc e1=s1100sc e2=-1000pp || send1>747,insert2>746
+state || 570 || ! || up map=0 e0=d1001sc e1=t1110sc e2=-0000-- || enqueue2>747,head0>580
+state || 571 || ! || up map=0 e0=d1001sc e1=d1001sc e2=-1000pp || insert2>594
+state || 572 || ! || down map=1 e0=d1001sc e1=d1001sc e2=q1000sp || reconnect>594
+state || 573 || ! || up map=0 e0=d1001sc e1=t1110ss e2=-1000pp || insert2>748
+state || 574 || ! || up map=0 e0=d1001sc e1=t1210sc e2=-1000pp || insert2>749,head0>750
+state || 575 || ! || up map=0 e0=d1001sc e1=t1210sc e2=-0000-- || enqueue2>750
+state || 576 || ! || up map=1 e0=d1001sc e1=s1200sc e2=q1000sp || send1>749,discard2>751
+state || 577 || ! || down map=1 e0=d1001sc e1=q1000sc e2=d1001sc || reconnect>752
+state || 578 || ! || up map=1 e0=d1001sc e1=s1100sc e2=q1000sp || send1>753,discard2>752
+state || 579 || ! || up map=0 e0=d1001sc e1=t1110sc e2=-1000pp || insert2>753,head0>754
+state || 580 || ! || up map=0 e0=d1001sc e1=t1110sc e2=-0000-- || enqueue2>754
+state || 581 || ! || up map=1 e0=d1001sc e1=t1110ss e2=-0000-- || enqueue2>755,head0>394
+state || 582 || ! || up map=1 e0=d1001sc e1=s1100sp e2=-1000pp || send1>755,insert2>756
+state || 583 || ! || down map=1 e0=q1000sc e1=d1001sc e2=q1000sp || reconnect>757
+state || 584 || ! || up map=1 e0=s1100sc e1=d1001sc e2=-1000pp || send0>758,insert2>757
+state || 585 || ! || up map=1 e0=t1110sc e1=d1001sc e2=-0000-- || enqueue2>758,head0>759
+state || 586 || ! || down map=1 e0=q1000sc e1=d1001sc e2=d1001sc || reconnect>760
+state || 587 || ! || up map=1 e0=s1100sc e1=d1001sc e2=q1000sp || send0>761,discard2>760
+state || 588 || ! || up map=1 e0=t1110sc e1=q1000sp e2=-1000pp || discard1>758,insert2>761,head0>762
+state || 589 || ! || up map=1 e0=t1110sc e1=s1100sp e2=-0000-- || send1>763,enqueue2>762
+state || 590 || ! || up map=0 e0=t1110sc e1=-1000pp e2=-0000pp || insert1>762
+state || 591 || ! || up map=1 e0=s1100sp e1=d1001sc e2=-1000pp || send0>711,insert2>764
+state || 592 || ! || up map=1 e0=s1100sp e1=d1001sc e2=q1000sp || send0>713,discard2>765
+state || 593 || ! || down map=1 e0=d1001sc e1=d1001sc e2=d1001sc || reconnect>734
+state || 594 || ! || up map=1 e0=d1001sc e1=d1001sc e2=s1100sp || send2>766
+state || 595 || ! || up map=1 e0=d1001sc e1=t1110ss e2=-1000pp || insert2>767,head0>573
+state || 596 || ! || up map=1 e0=d1001sc e1=s1100sp e2=q1000sp || send1>767,discard2>768
+state || 597 || ! || up map=1 e0=t1110ss e1=d1001sc e2=q1000sp || head0>434,drop>769
+state || 598 || ! || down map=1 e0=t1110ss e1=d1001sc e2=-1000pp || insert2>769,head0>479,reconnect>711
+state || 599 || ! || up map=1 e0=t1110ss e1=d1001sc e2=d1001sc || head0>437,drop>770
+state || 600 || ! || down map=1 e0=t1110ss e1=d1001sc e2=q1000sp || discard2>770,head0>480,reconnect>713
+state || 601 || ! || down map=1 e0=t1110ss e1=d1001sc e2=-1000pp || insert2>769,head0>433,reconnect>711
+state || 602 || ! || down map=1 e0=s1100sp e1=d1001sc e2=q1000sp || send0>678,reconnect>764
+state || 603 || ! || up map=1 e0=t1110ss e1=d1001sc e2=d1001sc || head0>437,drop>771
+state || 604 || ! || down map=1 e0=s1100sp e1=d1001sc e2=d1001sc || send0>712,reconnect>765
+state || 605 || ! || down map=1 e0=t1110ss e1=d1001sc e2=q1000sp || reconnect>620,restart>443
+state || 606 || ! || up map=1 e0=t1110ss e1=d1001sc e2=q1000sp || head0>620,restart>624
+state || 607 || ! || up map=0 e0=t1110ss e1=d1001sc e2=-1000pp || insert2>620
+state || 608 || ! || up map=0 e0=t1110ss e1=d1001sc e2=-1000pp || insert2>672
+state || 609 || ! || down map=1 e0=t1110ss e1=d1001sc e2=q1000sp || reconnect>672
+state || 610 || ! || up map=1 e0=t1110ss e1=d1001sc e2=t1110ss || head0>618,drop>772
+state || 611 || ! || down map=1 e0=t1110ss e1=d1001sc e2=s1100sp || send2>773,reconnect>672
+state || 612 || ! || down map=0 e0=t1110ss e1=d1001sc e2=d1001sc || reconnect>774,restart>615
+state || 613 || ! || down map=1 e0=t1110ss e1=d1001sc e2=d1001sc || reconnect>774,restart>615
+state || 614 || ! || up map=1 e0=t1110ss e1=d1001sc e2=d1001sc || head0>774,restart>775
+state || 615 || ! || down map=0 e0=t1110ss e1=d1001sc e2=d1001sc || reconnect>775
+state || 616 || ! || up map=0 e0=t1110ss e1=d1001sc e2=t1110ss || drop>776,restart>618
+state || 617 || ! || down map=1 e0=t1110ss e1=d1001sc e2=t1110ss || head0>776,reconnect>777,restart>778
+state || 618 || ! || up map=0 e0=t1110ss e1=d1001sc e2=t1110ss || drop>778
+state || 619 || ! || down map=1 e0=t1110ss e1=d1001sc e2=t1110ss || reconnect>777,restart>778
+state || 620 || ! || up map=1 e0=t1110ss e1=d1001sc e2=s1100sp || send2>777,restart>779
+state || 621 || ! || down map=0 e0=t1110ss e1=d1001sc e2=s1100sc || reconnect>779
+state || 622 || ! || up map=0 e0=t1110ss e1=d1001sc e2=t1210sc || head0>780,drop>781
+state || 623 || ! || down map=0 e0=t1110ss e1=d1001sc e2=s1200sc || send2>782,reconnect>779
+state || 624 || ! || up map=0 e0=t1110ss e1=d1001sc e2=s1100sc || send2>783
+state || 625 || ! || up map=0 e0=t1110ss e1=d1001sc e2=t1110sc || drop>784
+state || 626 || ! || down map=0 e0=t1110ss e1=d1001sc e2=t1110sc || head0>784,reconnect>783
+state || 627 || ! || down map=0 e0=t1110ss e1=d1001sc e2=t1110sc || reconnect>783
+state || 628 || ! || up map=1 e0=t1110ss e1=t1110ss e2=d1001sc || head0>785,drop>786,restart>787
+state || 629 || ! || up map=1 e0=t1110ss e1=t1110ss e2=s1100sp || send2>788,drop>789,restart>790
+state || 630 || ! || down map=1 e0=t1110ss e1=t1110ss e2=q1000sp || discard2>786,head0>791,reconnect>792,restart>793
+state || 631 || ! || up map=0 e0=t1110ss e1=t1110ss e2=s1100sc || send2>794,drop>795
+state || 632 || ! || down map=0 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>791,reconnect>796
+state || 633 || ! || up map=1 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>792,head0>796
+state || 634 || ! || up map=1 e0=t1110ss e1=t1110ss e2=d1001sc || head0>785,drop>797,restart>787
+state || 635 || ! || down map=1 e0=t1110ss e1=s1100sp e2=d1001sc || send1>798,reconnect>799,restart>800
+state || 636 || ! || up map=0 e0=t1110ss e1=s1200sc e2=d1001sc || send1>801,drop>802
+state || 637 || ! || down map=1 e0=t1110ss e1=t1110ss e2=q1000sp || discard2>798,reconnect>792,restart>803
+state || 638 || ! || up map=1 e0=t1110ss e1=s1100sp e2=q1000sp || send1>792,discard2>799,restart>804
+state || 639 || ! || down map=0 e0=t1110ss e1=s1100sc e2=q1000sc || reconnect>804
+state || 640 || ! || up map=0 e0=t1110ss e1=t1210sc e2=q1000sc || head0>805,drop>806
+state || 641 || ! || down map=0 e0=t1110ss e1=s1200sc e2=q1000sc || send1>807,reconnect>804
+state || 642 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>796,restart>643
+state || 643 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>808
+state || 644 || ! || down map=0 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>809,reconnect>808
+state || 645 || ! || up map=1 e0=t1110ss e1=t1110ss e2=s1100sp || send2>810,drop>811
+state || 646 || ! || down map=0 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>677,reconnect>812
+state || 647 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-0000-- || enqueue2>812
+state || 648 || ! || up map=0 e0=t1110ss e1=t1210sc e2=-0000-- || enqueue2>813,head0>814
+state || 649 || ! || up map=0 e0=t1110ss e1=s1200sc e2=-1000pp || send1>813,insert2>815
+state || 650 || ! || down map=1 e0=t1110ss e1=s1100sc e2=q1000sp || discard2>816,reconnect>815
+state || 651 || ! || up map=1 e0=t1110ss e1=t1210sc e2=q1000sp || discard2>817,head0>818,drop>819
+state || 652 || ! || up map=0 e0=t1110ss e1=t1210sc e2=-1000pp || insert2>818,drop>820
+state || 653 || ! || down map=0 e0=t1110ss e1=t1210sc e2=-1000pp || insert2>819,head0>820,reconnect>813
+state || 654 || ! || down map=0 e0=t1110ss e1=t1210sc e2=-0000-- || enqueue2>820,reconnect>814
+state || 655 || ! || up map=1 e0=t1110ss e1=s1200sc e2=d1001sc || send1>821,drop>822
+state || 656 || ! || down map=1 e0=t1110ss e1=s1200sc e2=q1000sp || send1>823,discard2>822,reconnect>815
+state || 657 || ! || down map=0 e0=t1110ss e1=t1210sc e2=-1000pp || insert2>823,reconnect>813
+state || 658 || ! || up map=0 e0=t1110ss e1=t1110sc e2=-1000pp || insert2>824,head0>825
+state || 659 || ! || up map=0 e0=t1110ss e1=t1110sc e2=-0000-- || enqueue2>825
+state || 660 || ! || up map=1 e0=t1110ss e1=s1100sc e2=q1000sp || send1>824,discard2>826
+state || 661 || ! || down map=1 e0=t1110ss e1=q1000sc e2=d1001sc || reconnect>826
+state || 662 || ! || up map=1 e0=t1110ss e1=t1110sc e2=d1001sc || head0>827,drop>828
+state || 663 || ! || up map=1 e0=t1110ss e1=t1110sc e2=s1100sp || send2>829,drop>830
+state || 664 || ! || down map=1 e0=t1110ss e1=t1110sc e2=q1000sp || discard2>828,head0>831,reconnect>824
+state || 665 || ! || down map=0 e0=t1110ss e1=t1110sc e2=-1000pp || insert2>831,reconnect>825
+state || 666 || ! || up map=1 e0=t1110ss e1=t1110sc e2=d1001sc || head0>827,drop>832
+state || 667 || ! || down map=1 e0=t1110ss e1=s1100sc e2=d1001sc || send1>833,reconnect>826
+state || 668 || ! || down map=1 e0=t1110ss e1=t1110sc e2=q1000sp || discard2>833,reconnect>824
+state || 669 || ! || up map=1 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>834,head0>808
+state || 670 || ! || up map=1 e0=t1110ss e1=s1100sp e2=q1000sp || send1>834,discard2>835
+state || 671 || ! || down map=1 e0=t1110ss e1=d1001sc e2=d1001sc || reconnect>775
+state || 672 || ! || up map=1 e0=t1110ss e1=d1001sc e2=s1100sp || send2>836
+state || 673 || ! || up map=1 e0=t1110ss e1=t1110ss e2=d1001sc || head0>787,drop>837
+state || 674 || ! || down map=1 e0=t1110ss e1=t1110ss e2=q1000sp || discard2>837,head0>809,reconnect>834
+state || 675 || ! || up map=1 e0=t1110ss e1=t1110ss e2=d1001sc || head0>787,drop>838
+state || 676 || ! || down map=1 e0=t1110ss e1=s1100sp e2=d1001sc || send1>839,reconnect>835
+state || 677 || ! || down map=1 e0=t1110ss e1=t1110ss e2=q1000sp || discard2>839,reconnect>834
+state || 678 || ! || down map=1 e0=t1110ss e1=d1001sc e2=q1000sp || reconnect>840
+state || 679 || ! || up map=0 e0=t1110ss e1=d1001sc e2=-1000pp || insert2>840
+state || 680 || ! || up map=0 e0=t1210sc e1=d1001sc e2=-1000pp || insert2>841,head0>842
+state || 681 || ! || up map=0 e0=t1210sc e1=d1001sc e2=-0000-- || enqueue2>842
+state || 682 || ! || up map=1 e0=s1200sc e1=d1001sc e2=q1000sp || send0>841
+state || 683 || ! || down map=1 e0=t1210sc e1=d1001sc e2=q1000sp || head0>843,reconnect>841
+state || 684 || ! || down map=0 e0=t1210sc e1=d1001sc e2=-1000pp || insert2>843,reconnect>842
+state || 685 || ! || down map=1 e0=t1210sc e1=d1001sc e2=q1000sp || reconnect>841
+state || 686 || ! || up map=0 e0=s1200sc e1=d1001sc e2=d1001sc || send0>844
+state || 687 || ! || up map=0 e0=t1210sc e1=d1001sc e2=d1001sc || drop>845
+state || 688 || ! || down map=0 e0=t1210sc e1=d1001sc e2=d1001sc || head0>845,reconnect>844
+state || 689 || ! || down map=0 e0=t1210sc e1=d1001sc e2=d1001sc || reconnect>844
+state || 690 || ! || up map=0 e0=t1110ss e1=d1001sc e2=q1000sc || head0>624
+state || 691 || ! || up map=0 e0=t1210sc e1=d1001sc e2=q1000sc || head0>846
+state || 692 || ! || up map=0 e0=t1210sc e1=d1001sc e2=t1110sc || head0>847,drop>848
+state || 693 || ! || down map=0 e0=t1210sc e1=d1001sc e2=s1100sc || send2>849,reconnect>846
+state || 694 || ! || down map=0 e0=t1210sc e1=d1001sc e2=q1000sc || reconnect>846
+state || 695 || ! || down map=1 e0=t1110ss e1=q1000sc e2=d1001sc || reconnect>850
+state || 696 || ! || up map=1 e0=t1110ss e1=q1000sc e2=q1000sp || discard2>850,head0>660
+state || 697 || ! || up map=1 e0=t1210sc e1=q1000sc e2=q1000sp || discard2>851,head0>852
+state || 698 || ! || up map=0 e0=t1210sc e1=s1100sc e2=-1000pp || send1>853,insert2>852
+state || 699 || ! || up map=0 e0=t1210sc e1=t1110sc e2=-0000-- || enqueue2>853,head0>854
+state || 700 || ! || up map=1 e0=s1200sc e1=q1000sc e2=d1001sc || send0>851
+state || 701 || ! || up map=1 e0=t1210sc e1=s1100sc e2=d1001sc || send1>855,drop>856
+state || 702 || ! || down map=1 e0=t1210sc e1=q1000sc e2=d1001sc || head0>857,reconnect>851
+state || 703 || ! || up map=1 e0=t1210sc e1=t1110sc e2=q1000sp || discard2>858,head0>859,drop>860
+state || 704 || ! || down map=1 e0=t1210sc e1=s1100sc e2=q1000sp || send1>861,discard2>856,reconnect>852
+state || 705 || ! || down map=1 e0=t1210sc e1=q1000sc e2=q1000sp || discard2>857,reconnect>852
+state || 706 || ! || up map=0 e0=t1210sc e1=t1110sc e2=-1000pp || insert2>859,drop>862
+state || 707 || ! || down map=0 e0=t1210sc e1=t1110sc e2=-1000pp || insert2>860,head0>862,reconnect>853
+state || 708 || ! || down map=0 e0=t1210sc e1=t1110sc e2=-1000pp || insert2>861,reconnect>853
+state || 709 || ! || down map=0 e0=t1210sc e1=t1110sc e2=-0000-- || enqueue2>862,reconnect>854
+state || 710 || ! || down map=1 e0=t1210sc e1=q1000sc e2=d1001sc || reconnect>851
+state || 711 || ! || up map=1 e0=t1110ss e1=d1001sc e2=-1000pp || insert2>840,head0>608
+state || 712 || ! || down map=1 e0=t1110ss e1=d1001sc e2=d1001sc || reconnect>863
+state || 713 || ! || up map=1 e0=t1110ss e1=d1001sc e2=q1000sp || discard2>863,head0>672
+state || 714 || ! || up map=1 e0=t1210sc e1=d1001sc e2=-1000pp || insert2>841,head0>842
+state || 715 || ! || up map=1 e0=t1210sc e1=d1001sc e2=q1000sp || discard2>864,head0>865
+state || 716 || ! || up map=1 e0=t1210sc e1=s1100sp e2=-1000pp || send1>866,insert2>867
+state || 717 || ! || up map=1 e0=t1210sc e1=t1110ss e2=-0000-- || enqueue2>866,head0>868
+state || 718 || ! || up map=1 e0=s1200sc e1=d1001sc e2=d1001sc || send0>864
+state || 719 || ! || down map=1 e0=t1210sc e1=d1001sc e2=-1000pp || insert2>843,reconnect>842
+state || 720 || ! || down map=1 e0=t1210sc e1=d1001sc e2=d1001sc || head0>869,reconnect>864
+state || 721 || ! || up map=1 e0=t1210sc e1=d1001sc e2=t1110ss || head0>870,drop>871
+state || 722 || ! || down map=1 e0=t1210sc e1=d1001sc e2=s1100sp || send2>872,reconnect>865
+state || 723 || ! || down map=1 e0=t1210sc e1=d1001sc e2=q1000sp || discard2>869,reconnect>865
+state || 724 || ! || up map=1 e0=t1210sc e1=t1110ss e2=q1000sp || discard2>873,head0>874,drop>875
+state || 725 || ! || up map=0 e0=t1210sc e1=t1110ss e2=-1000pp || insert2>874,drop>876
+state || 726 || ! || down map=1 e0=t1210sc e1=t1110ss e2=-1000pp || insert2>875,head0>876,reconnect>866
+state || 727 || ! || up map=1 e0=t1210sc e1=s1100sp e2=d1001sc || send1>877,drop>878
+state || 728 || ! || down map=1 e0=t1210sc e1=s1100sp e2=q1000sp || send1>879,discard2>878,reconnect>867
+state || 729 || ! || down map=1 e0=t1210sc e1=t1110ss e2=-1000pp || insert2>879,reconnect>866
+state || 730 || ! || down map=0 e0=t1210sc e1=t1110ss e2=-0000-- || enqueue2>876,reconnect>868
+state || 731 || ! || down map=1 e0=t1210sc e1=d1001sc e2=d1001sc || head0>845,reconnect>864
+state || 732 || ! || down map=1 e0=t1210sc e1=d1001sc e2=d1001sc || reconnect>864
+state || 733 || ! || up map=1 e0=d1001sc e1=t1110ss e2=q1000sp || head0>740,restart>741
+state || 734 || ! || up map=0 e0=d1001sc e1=d1001sc e2=d1001sc || -
+state || 735 || ! || up map=0 e0=d1001sc e1=d1001sc e2=t1110ss || restart>736
+state || 736 || ! || up map=0 e0=d1001sc e1=d1001sc e2=t1110ss || -
+state || 737 || ! || up map=0 e0=d1001sc e1=d1001sc e2=t1210sc || head0>880
+state || 738 || ! || up map=0 e0=d1001sc e1=d1001sc e2=t1110sc || head0>881
+state || 739 || ! || up map=1 e0=d1001sc e1=t1110ss e2=d1001sc || head0>882,restart>883
+state || 740 || ! || up map=1 e0=d1001sc e1=t1110ss e2=s1100sp || send2>884,restart>885
+state || 741 || ! || up map=0 e0=d1001sc e1=t1110ss e2=s1100sc || send2>886
+state || 742 || ! || up map=0 e0=d1001sc e1=s1200sc e2=d1001sc || send1>887
+state || 743 || ! || up map=0 e0=d1001sc e1=t1210sc e2=q1000sc || head0>888
+state || 744 || ! || up map=0 e0=d1001sc e1=t1210sc e2=-1000pp || insert2>889,head0>750
+state || 745 || ! || up map=1 e0=d1001sc e1=s1200sc e2=q1000sp || send1>889
+state || 746 || ! || up map=1 e0=d1001sc e1=s1100sc e2=q1000sp || send1>890
+state || 747 || ! || up map=0 e0=d1001sc e1=t1110sc e2=-1000pp || insert2>890,head0>754
+state || 748 || ! || up map=1 e0=d1001sc e1=t1110ss e2=s1100sp || send2>891
+state || 749 || ! || up map=1 e0=d1001sc e1=t1210sc e2=q1000sp || discard2>892,head0>893
+state || 750 || ! || up map=0 e0=d1001sc e1=t1210sc e2=-1000pp || insert2>893
+state || 751 || ! || up map=1 e0=d1001sc e1=s1200sc e2=d1001sc || send1>892
+state || 752 || ! || up map=1 e0=d1001sc e1=s1100sc e2=d1001sc || send1>894
+state || 753 || ! || up map=1 e0=d1001sc e1=t1110sc e2=q1000sp || discard2>894,head0>895
+state || 754 || ! || up map=0 e0=d1001sc e1=t1110sc e2=-1000pp || insert2>895
+state || 755 || ! || up map=1 e0=d1001sc e1=t1110ss e2=-1000pp || insert2>896,head0>573
+state || 756 || ! || up map=1 e0=d1001sc e1=s1100sp e2=q1000sp || send1>896
+state || 757 || ! || up map=1 e0=s1100sc e1=d1001sc e2=q1000sp || send0>897
+state || 758 || ! || up map=1 e0=t1110sc e1=d1001sc e2=-1000pp || insert2>897,head0>898
+state || 759 || ! || up map=0 e0=t1110sc e1=d1001sc e2=-0000-- || enqueue2>898
+state || 760 || ! || up map=1 e0=s1100sc e1=d1001sc e2=d1001sc || send0>899
+state || 761 || ! || up map=1 e0=t1110sc e1=d1001sc e2=q1000sp || discard2>899,head0>900
+state || 762 || ! || up map=1 e0=t1110sc e1=s1100sp e2=-1000pp || send1>901,insert2>902
+state || 763 || ! || up map=1 e0=t1110sc e1=t1110ss e2=-0000-- || enqueue2>901,head0>903
+state || 764 || ! || up map=1 e0=s1100sp e1=d1001sc e2=q1000sp || send0>840
+state || 765 || ! || up map=1 e0=s1100sp e1=d1001sc e2=d1001sc || send0>863
+state || 766 || ! || up map=1 e0=d1001sc e1=d1001sc e2=t1110ss || head0>736
+state || 767 || ! || up map=1 e0=d1001sc e1=t1110ss e2=q1000sp || discard2>904,head0>748
+state || 768 || ! || up map=1 e0=d1001sc e1=s1100sp e2=d1001sc || send1>904
+state || 769 || ! || down map=1 e0=t1110ss e1=d1001sc e2=q1000sp || head0>609,reconnect>840
+state || 770 || ! || down map=1 e0=t1110ss e1=d1001sc e2=d1001sc || head0>671,reconnect>863
+state || 771 || ! || down map=1 e0=t1110ss e1=d1001sc e2=d1001sc || head0>615,reconnect>863
+state || 772 || ! || down map=1 e0=t1110ss e1=d1001sc e2=t1110ss || head0>778,reconnect>836
+state || 773 || ! || down map=1 e0=t1110ss e1=d1001sc e2=t1110ss || reconnect>836
+state || 774 || ! || up map=0 e0=t1110ss e1=d1001sc e2=d1001sc || restart>775
+state || 775 || ! || up map=0 e0=t1110ss e1=d1001sc e2=d1001sc || -
+state || 776 || ! || down map=0 e0=t1110ss e1=d1001sc e2=t1110ss || reconnect>905,restart>778
+state || 777 || ! || up map=1 e0=t1110ss e1=d1001sc e2=t1110ss || head0>905,restart>906
+state || 778 || ! || down map=0 e0=t1110ss e1=d1001sc e2=t1110ss || reconnect>906
+state || 779 || ! || up map=0 e0=t1110ss e1=d1001sc e2=s1200sc || send2>907
+state || 780 || ! || up map=0 e0=t1110ss e1=d1001sc e2=t1210sc || drop>908
+state || 781 || ! || down map=0 e0=t1110ss e1=d1001sc e2=t1210sc || head0>908,reconnect>907
+state || 782 || ! || down map=0 e0=t1110ss e1=d1001sc e2=t1210sc || reconnect>907
+state || 783 || ! || up map=0 e0=t1110ss e1=d1001sc e2=t1110sc || head0>909
+state || 784 || ! || down map=0 e0=t1110ss e1=d1001sc e2=t1110sc || reconnect>909
+state || 785 || ! || up map=0 e0=t1110ss e1=t1110ss e2=d1001sc || drop>910,restart>787
+state || 786 || ! || down map=1 e0=t1110ss e1=t1110ss e2=d1001sc || head0>911,reconnect>912,restart>913
+state || 787 || ! || up map=0 e0=t1110ss e1=t1110ss e2=d1001sc || drop>913
+state || 788 || ! || up map=1 e0=t1110ss e1=t1110ss e2=t1110ss || head0>914,drop>915,restart>916
+state || 789 || ! || down map=1 e0=t1110ss e1=t1110ss e2=s1100sp || send2>917,reconnect>918,restart>919
+state || 790 || ! || up map=0 e0=t1110ss e1=t1110ss e2=s1200sc || send2>920,drop>921
+state || 791 || ! || down map=1 e0=t1110ss e1=t1110ss e2=q1000sp || discard2>911,reconnect>918,restart>793
+state || 792 || ! || up map=1 e0=t1110ss e1=t1110ss e2=q1000sp || discard2>912,head0>918,restart>922
+state || 793 || ! || down map=0 e0=t1110ss e1=t1110ss e2=q1000sc || reconnect>922
+state || 794 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110sc || head0>923,drop>924
+state || 795 || ! || down map=0 e0=t1110ss e1=t1110ss e2=s1100sc || send2>925,reconnect>922
+state || 796 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>918
+state || 797 || ! || down map=1 e0=t1110ss e1=t1110ss e2=d1001sc || head0>910,reconnect>912,restart>913
+state || 798 || ! || down map=1 e0=t1110ss e1=t1110ss e2=d1001sc || reconnect>912,restart>913
+state || 799 || ! || up map=1 e0=t1110ss e1=s1100sp e2=d1001sc || send1>912,restart>926
+state || 800 || ! || down map=0 e0=t1110ss e1=s1100sc e2=d1001sc || reconnect>926
+state || 801 || ! || up map=0 e0=t1110ss e1=t1210sc e2=d1001sc || head0>927,drop>928
+state || 802 || ! || down map=0 e0=t1110ss e1=s1200sc e2=d1001sc || send1>929,reconnect>926
+state || 803 || ! || down map=0 e0=t1110ss e1=t1110ss e2=q1000sc || reconnect>930
+state || 804 || ! || up map=0 e0=t1110ss e1=s1200sc e2=q1000sc || send1>931
+state || 805 || ! || up map=0 e0=t1110ss e1=t1210sc e2=s1100sc || send2>932,drop>933
+state || 806 || ! || down map=0 e0=t1110ss e1=t1210sc e2=q1000sc || head0>934,reconnect>931
+state || 807 || ! || down map=0 e0=t1110ss e1=t1210sc e2=q1000sc || reconnect>931
+state || 808 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>935
+state || 809 || ! || down map=1 e0=t1110ss e1=t1110ss e2=q1000sp || discard2>936,reconnect>935
+state || 810 || ! || up map=1 e0=t1110ss e1=t1110ss e2=t1110ss || head0>916,drop>937
+state || 811 || ! || down map=1 e0=t1110ss e1=t1110ss e2=s1100sp || send2>938,reconnect>935
+state || 812 || ! || up map=0 e0=t1110ss e1=t1110ss e2=-1000pp || insert2>834
+state || 813 || ! || up map=0 e0=t1110ss e1=t1210sc e2=-1000pp || insert2>939,head0>940
+state || 814 || ! || up map=0 e0=t1110ss e1=t1210sc e2=-0000-- || enqueue2>940
+state || 815 || ! || up map=1 e0=t1110ss e1=s1200sc e2=q1000sp || send1>939,discard2>941
+state || 816 || ! || down map=1 e0=t1110ss e1=s1100sc e2=d1001sc || reconnect>941
+state || 817 || ! || up map=1 e0=t1110ss e1=t1210sc e2=d1001sc || head0>927,drop>942
+state || 818 || ! || up map=1 e0=t1110ss e1=t1210sc e2=s1100sp || send2>943,drop>944
+state || 819 || ! || down map=1 e0=t1110ss e1=t1210sc e2=q1000sp || discard2>942,head0>945,reconnect>939
+state || 820 || ! || down map=0 e0=t1110ss e1=t1210sc e2=-1000pp || insert2>945,reconnect>940
+state || 821 || ! || up map=1 e0=t1110ss e1=t1210sc e2=d1001sc || head0>927,drop>946
+state || 822 || ! || down map=1 e0=t1110ss e1=s1200sc e2=d1001sc || send1>947,reconnect>941
+state || 823 || ! || down map=1 e0=t1110ss e1=t1210sc e2=q1000sp || discard2>947,reconnect>939
+state || 824 || ! || up map=1 e0=t1110ss e1=t1110sc e2=q1000sp || discard2>948,head0>949
+state || 825 || ! || up map=0 e0=t1110ss e1=t1110sc e2=-1000pp || insert2>949
+state || 826 || ! || up map=1 e0=t1110ss e1=s1100sc e2=d1001sc || send1>948
+state || 827 || ! || up map=0 e0=t1110ss e1=t1110sc e2=d1001sc || drop>950
+state || 828 || ! || down map=1 e0=t1110ss e1=t1110sc e2=d1001sc || head0>951,reconnect>948
+state || 829 || ! || up map=1 e0=t1110ss e1=t1110sc e2=t1110ss || head0>952,drop>953
+state || 830 || ! || down map=1 e0=t1110ss e1=t1110sc e2=s1100sp || send2>954,reconnect>949
+state || 831 || ! || down map=1 e0=t1110ss e1=t1110sc e2=q1000sp || discard2>951,reconnect>949
+state || 832 || ! || down map=1 e0=t1110ss e1=t1110sc e2=d1001sc || head0>950,reconnect>948
+state || 833 || ! || down map=1 e0=t1110ss e1=t1110sc e2=d1001sc || reconnect>948
+state || 834 || ! || up map=1 e0=t1110ss e1=t1110ss e2=q1000sp || discard2>955,head0>935
+state || 835 || ! || up map=1 e0=t1110ss e1=s1100sp e2=d1001sc || send1>955
+state || 836 || ! || up map=1 e0=t1110ss e1=d1001sc e2=t1110ss || head0>906
+state || 837 || ! || down map=1 e0=t1110ss e1=t1110ss e2=d1001sc || head0>936,reconnect>955
+state || 838 || ! || down map=1 e0=t1110ss e1=t1110ss e2=d1001sc || head0>913,reconnect>955
+state || 839 || ! || down map=1 e0=t1110ss e1=t1110ss e2=d1001sc || reconnect>955
+state || 840 || ! || up map=1 e0=t1110ss e1=d1001sc e2=q1000sp || head0>672
+state || 841 || ! || up map=1 e0=t1210sc e1=d1001sc e2=q1000sp || head0>865
+state || 842 || ! || up map=0 e0=t1210sc e1=d1001sc e2=-1000pp || insert2>865
+state || 843 || ! || down map=1 e0=t1210sc e1=d1001sc e2=q1000sp || reconnect>865
+state || 844 || ! || up map=0 e0=t1210sc e1=d1001sc e2=d1001sc || head0>956
+state || 845 || ! || down map=0 e0=t1210sc e1=d1001sc e2=d1001sc || reconnect>956
+state || 846 || ! || up map=0 e0=t1210sc e1=d1001sc e2=s1100sc || send2>957
+state || 847 || ! || up map=0 e0=t1210sc e1=d1001sc e2=t1110sc || drop>958
+state || 848 || ! || down map=0 e0=t1210sc e1=d1001sc e2=t1110sc || head0>958,reconnect>957
+state || 849 || ! || down map=0 e0=t1210sc e1=d1001sc e2=t1110sc || reconnect>957
+state || 850 || ! || up map=1 e0=t1110ss e1=q1000sc e2=d1001sc || head0>826
+state || 851 || ! || up map=1 e0=t1210sc e1=q1000sc e2=d1001sc || head0>959
+state || 852 || ! || up map=1 e0=t1210sc e1=s1100sc e2=q1000sp || send1>960,discard2>959
+state || 853 || ! || up map=0 e0=t1210sc e1=t1110sc e2=-1000pp || insert2>960,head0>961
+state || 854 || ! || up map=0 e0=t1210sc e1=t1110sc e2=-0000-- || enqueue2>961
+state || 855 || ! || up map=1 e0=t1210sc e1=t1110sc e2=d1001sc || head0>962,drop>963
+state || 856 || ! || down map=1 e0=t1210sc e1=s1100sc e2=d1001sc || send1>964,reconnect>959
+state || 857 || ! || down map=1 e0=t1210sc e1=q1000sc e2=d1001sc || reconnect>959
+state || 858 || ! || up map=1 e0=t1210sc e1=t1110sc e2=d1001sc || head0>962,drop>965
+state || 859 || ! || up map=1 e0=t1210sc e1=t1110sc e2=s1100sp || send2>966,drop>967
+state || 860 || ! || down map=1 e0=t1210sc e1=t1110sc e2=q1000sp || discard2>965,head0>968,reconnect>960
+state || 861 || ! || down map=1 e0=t1210sc e1=t1110sc e2=q1000sp || discard2>964,reconnect>960
+state || 862 || ! || down map=0 e0=t1210sc e1=t1110sc e2=-1000pp || insert2>968,reconnect>961
+state || 863 || ! || up map=1 e0=t1110ss e1=d1001sc e2=d1001sc || head0>775
+state || 864 || ! || up map=1 e0=t1210sc e1=d1001sc e2=d1001sc || head0>956
+state || 865 || ! || up map=1 e0=t1210sc e1=d1001sc e2=s1100sp || send2>969
+state || 866 || ! || up map=1 e0=t1210sc e1=t1110ss e2=-1000pp || insert2>970,head0>971
+state || 867 || ! || up map=1 e0=t1210sc e1=s1100sp e2=q1000sp || send1>970,discard2>972
+state || 868 || ! || up map=0 e0=t1210sc e1=t1110ss e2=-0000-- || enqueue2>971
+state || 869 || ! || down map=1 e0=t1210sc e1=d1001sc e2=d1001sc || reconnect>956
+state || 870 || ! || up map=0 e0=t1210sc e1=d1001sc e2=t1110ss || drop>973
+state || 871 || ! || down map=1 e0=t1210sc e1=d1001sc e2=t1110ss || head0>973,reconnect>969
+state || 872 || ! || down map=1 e0=t1210sc e1=d1001sc e2=t1110ss || reconnect>969
+state || 873 || ! || up map=1 e0=t1210sc e1=t1110ss e2=d1001sc || head0>974,drop>975
+state || 874 || ! || up map=1 e0=t1210sc e1=t1110ss e2=s1100sp || send2>976,drop>977
+state || 875 || ! || down map=1 e0=t1210sc e1=t1110ss e2=q1000sp || discard2>975,head0>978,reconnect>970
+state || 876 || ! || down map=0 e0=t1210sc e1=t1110ss e2=-1000pp || insert2>978,reconnect>971
+state || 877 || ! || up map=1 e0=t1210sc e1=t1110ss e2=d1001sc || head0>974,drop>979
+state || 878 || ! || down map=1 e0=t1210sc e1=s1100sp e2=d1001sc || send1>980,reconnect>972
+state || 879 || ! || down map=1 e0=t1210sc e1=t1110ss e2=q1000sp || discard2>980,reconnect>970
+state || 880 || ! || up map=0 e0=d1001sc e1=d1001sc e2=t1210sc || -
+state || 881 || ! || up map=0 e0=d1001sc e1=d1001sc e2=t1110sc || -
+state || 882 || ! || up map=0 e0=d1001sc e1=t1110ss e2=d1001sc || restart>883
+state || 883 || ! || up map=0 e0=d1001sc e1=t1110ss e2=d1001sc || -
+state || 884 || ! || up map=1 e0=d1001sc e1=t1110ss e2=t1110ss || head0>981,restart>982
+state || 885 || ! || up map=0 e0=d1001sc e1=t1110ss e2=s1200sc || send2>983
+state || 886 || ! || up map=0 e0=d1001sc e1=t1110ss e2=t1110sc || head0>984
+state || 887 || ! || up map=0 e0=d1001sc e1=t1210sc e2=d1001sc || head0>985
+state || 888 || ! || up map=0 e0=d1001sc e1=t1210sc e2=s1100sc || send2>986
+state || 889 || ! || up map=1 e0=d1001sc e1=t1210sc e2=q1000sp || head0>893
+state || 890 || ! || up map=1 e0=d1001sc e1=t1110sc e2=q1000sp || head0>895
+state || 891 || ! || up map=1 e0=d1001sc e1=t1110ss e2=t1110ss || head0>982
+state || 892 || ! || up map=1 e0=d1001sc e1=t1210sc e2=d1001sc || head0>985
+state || 893 || ! || up map=1 e0=d1001sc e1=t1210sc e2=s1100sp || send2>987
+state || 894 || ! || up map=1 e0=d1001sc e1=t1110sc e2=d1001sc || head0>988
+state || 895 || ! || up map=1 e0=d1001sc e1=t1110sc e2=s1100sp || send2>989
+state || 896 || ! || up map=1 e0=d1001sc e1=t1110ss e2=q1000sp || head0>748
+state || 897 || ! || up map=1 e0=t1110sc e1=d1001sc e2=q1000sp || head0>900
+state || 898 || ! || up map=0 e0=t1110sc e1=d1001sc e2=-1000pp || insert2>900
+state || 899 || ! || up map=1 e0=t1110sc e1=d1001sc e2=d1001sc || head0>990
+state || 900 || ! || up map=1 e0=t1110sc e1=d1001sc e2=s1100sp || send2>991
+state || 901 || ! || up map=1 e0=t1110sc e1=t1110ss e2=-1000pp || insert2>992,head0>993
+state || 902 || ! || up map=1 e0=t1110sc e1=s1100sp e2=q1000sp || send1>992,discard2>994
+state || 903 || ! || up map=0 e0=t1110sc e1=t1110ss e2=-0000-- || enqueue2>993
+state || 904 || ! || up map=1 e0=d1001sc e1=t1110ss e2=d1001sc || head0>883
+state || 905 || ! || up map=0 e0=t1110ss e1=d1001sc e2=t1110ss || restart>906
+state || 906 || ! || up map=0 e0=t1110ss e1=d1001sc e2=t1110ss || -
+state || 907 || ! || up map=0 e0=t1110ss e1=d1001sc e2=t1210sc || head0>995
+state || 908 || ! || down map=0 e0=t1110ss e1=d1001sc e2=t1210sc || reconnect>995
+state || 909 || ! || up map=0 e0=t1110ss e1=d1001sc e2=t1110sc || -
+state || 910 || ! || down map=0 e0=t1110ss e1=t1110ss e2=d1001sc || reconnect>996,restart>913
+state || 911 || ! || down map=1 e0=t1110ss e1=t1110ss e2=d1001sc || reconnect>996,restart>913
+state || 912 || ! || up map=1 e0=t1110ss e1=t1110ss e2=d1001sc || head0>996,restart>997
+state || 913 || ! || down map=0 e0=t1110ss e1=t1110ss e2=d1001sc || reconnect>997
+state || 914 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss || drop>998,restart>916
+state || 915 || ! || down map=1 e0=t1110ss e1=t1110ss e2=t1110ss || head0>998,reconnect>999,restart>1000
+state || 916 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss || drop>1000
+state || 917 || ! || down map=1 e0=t1110ss e1=t1110ss e2=t1110ss || reconnect>999,restart>1000
+state || 918 || ! || up map=1 e0=t1110ss e1=t1110ss e2=s1100sp || send2>999,restart>1001
+state || 919 || ! || down map=0 e0=t1110ss e1=t1110ss e2=s1100sc || reconnect>1001
+state || 920 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1210sc || head0>1002,drop>1003
+state || 921 || ! || down map=0 e0=t1110ss e1=t1110ss e2=s1200sc || send2>1004,reconnect>1001
+state || 922 || ! || up map=0 e0=t1110ss e1=t1110ss e2=s1100sc || send2>1005
+state || 923 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110sc || drop>1006
+state || 924 || ! || down map=0 e0=t1110ss e1=t1110ss e2=t1110sc || head0>1006,reconnect>1005
+state || 925 || ! || down map=0 e0=t1110ss e1=t1110ss e2=t1110sc || reconnect>1005
+state || 926 || ! || up map=0 e0=t1110ss e1=s1200sc e2=d1001sc || send1>1007
+state || 927 || ! || up map=0 e0=t1110ss e1=t1210sc e2=d1001sc || drop>1008
+state || 928 || ! || down map=0 e0=t1110ss e1=t1210sc e2=d1001sc || head0>1008,reconnect>1007
+state || 929 || ! || down map=0 e0=t1110ss e1=t1210sc e2=d1001sc || reconnect>1007
+state || 930 || ! || up map=0 e0=t1110ss e1=t1110ss e2=q1000sc || head0>922
+state || 931 || ! || up map=0 e0=t1110ss e1=t1210sc e2=q1000sc || head0>1009
+state || 932 || ! || up map=0 e0=t1110ss e1=t1210sc e2=t1110sc || head0>1010,drop>1011
+state || 933 || ! || down map=0 e0=t1110ss e1=t1210sc e2=s1100sc || send2>1012,reconnect>1009
+state || 934 || ! || down map=0 e0=t1110ss e1=t1210sc e2=q1000sc || reconnect>1009
+state || 935 || ! || up map=1 e0=t1110ss e1=t1110ss e2=s1100sp || send2>1013
+state || 936 || ! || down map=1 e0=t1110ss e1=t1110ss e2=d1001sc || reconnect>997
+state || 937 || ! || down map=1 e0=t1110ss e1=t1110ss e2=t1110ss || head0>1000,reconnect>1013
+state || 938 || ! || down map=1 e0=t1110ss e1=t1110ss e2=t1110ss || reconnect>1013
+state || 939 || ! || up map=1 e0=t1110ss e1=t1210sc e2=q1000sp || discard2>1014,head0>1015
+state || 940 || ! || up map=0 e0=t1110ss e1=t1210sc e2=-1000pp || insert2>1015
+state || 941 || ! || up map=1 e0=t1110ss e1=s1200sc e2=d1001sc || send1>1014
+state || 942 || ! || down map=1 e0=t1110ss e1=t1210sc e2=d1001sc || head0>1016,reconnect>1014
+state || 943 || ! || up map=1 e0=t1110ss e1=t1210sc e2=t1110ss || head0>1017,drop>1018
+state || 944 || ! || down map=1 e0=t1110ss e1=t1210sc e2=s1100sp || send2>1019,reconnect>1015
+state || 945 || ! || down map=1 e0=t1110ss e1=t1210sc e2=q1000sp || discard2>1016,reconnect>1015
+state || 946 || ! || down map=1 e0=t1110ss e1=t1210sc e2=d1001sc || head0>1008,reconnect>1014
+state || 947 || ! || down map=1 e0=t1110ss e1=t1210sc e2=d1001sc || reconnect>1014
+state || 948 || ! || up map=1 e0=t1110ss e1=t1110sc e2=d1001sc || head0>1020
+state || 949 || ! || up map=1 e0=t1110ss e1=t1110sc e2=s1100sp || send2>1021
+state || 950 || ! || down map=0 e0=t1110ss e1=t1110sc e2=d1001sc || reconnect>1020
+state || 951 || ! || down map=1 e0=t1110ss e1=t1110sc e2=d1001sc || reconnect>1020
+state || 952 || ! || up map=0 e0=t1110ss e1=t1110sc e2=t1110ss || drop>1022
+state || 953 || ! || down map=1 e0=t1110ss e1=t1110sc e2=t1110ss || head0>1022,reconnect>1021
+state || 954 || ! || down map=1 e0=t1110ss e1=t1110sc e2=t1110ss || reconnect>1021
+state || 955 || ! || up map=1 e0=t1110ss e1=t1110ss e2=d1001sc || head0>997
+state || 956 || ! || up map=0 e0=t1210sc e1=d1001sc e2=d1001sc || -
+state || 957 || ! || up map=0 e0=t1210sc e1=d1001sc e2=t1110sc || head0>1023
+state || 958 || ! || down map=0 e0=t1210sc e1=d1001sc e2=t1110sc || reconnect>1023
+state || 959 || ! || up map=1 e0=t1210sc e1=s1100sc e2=d1001sc || send1>1024
+state || 960 || ! || up map=1 e0=t1210sc e1=t1110sc e2=q1000sp || discard2>1024,head0>1025
+state || 961 || ! || up map=0 e0=t1210sc e1=t1110sc e2=-1000pp || insert2>1025
+state || 962 || ! || up map=0 e0=t1210sc e1=t1110sc e2=d1001sc || drop>1026
+state || 963 || ! || down map=1 e0=t1210sc e1=t1110sc e2=d1001sc || head0>1026,reconnect>1024
+state || 964 || ! || down map=1 e0=t1210sc e1=t1110sc e2=d1001sc || reconnect>1024
+state || 965 || ! || down map=1 e0=t1210sc e1=t1110sc e2=d1001sc || head0>1027,reconnect>1024
+state || 966 || ! || up map=1 e0=t1210sc e1=t1110sc e2=t1110ss || head0>1028,drop>1029
+state || 967 || ! || down map=1 e0=t1210sc e1=t1110sc e2=s1100sp || send2>1030,reconnect>1025
+state || 968 || ! || down map=1 e0=t1210sc e1=t1110sc e2=q1000sp || discard2>1027,reconnect>1025
+state || 969 || ! || up map=1 e0=t1210sc e1=d1001sc e2=t1110ss || head0>1031
+state || 970 || ! || up map=1 e0=t1210sc e1=t1110ss e2=q1000sp || discard2>1032,head0>1033
+state || 971 || ! || up map=0 e0=t1210sc e1=t1110ss e2=-1000pp || insert2>1033
+state || 972 || ! || up map=1 e0=t1210sc e1=s1100sp e2=d1001sc || send1>1032
+state || 973 || ! || down map=0 e0=t1210sc e1=d1001sc e2=t1110ss || reconnect>1031
+state || 974 || ! || up map=0 e0=t1210sc e1=t1110ss e2=d1001sc || drop>1034
+state || 975 || ! || down map=1 e0=t1210sc e1=t1110ss e2=d1001sc || head0>1035,reconnect>1032
+state || 976 || ! || up map=1 e0=t1210sc e1=t1110ss e2=t1110ss || head0>1036,drop>1037
+state || 977 || ! || down map=1 e0=t1210sc e1=t1110ss e2=s1100sp || send2>1038,reconnect>1033
+state || 978 || ! || down map=1 e0=t1210sc e1=t1110ss e2=q1000sp || discard2>1035,reconnect>1033
+state || 979 || ! || down map=1 e0=t1210sc e1=t1110ss e2=d1001sc || head0>1034,reconnect>1032
+state || 980 || ! || down map=1 e0=t1210sc e1=t1110ss e2=d1001sc || reconnect>1032
+state || 981 || ! || up map=0 e0=d1001sc e1=t1110ss e2=t1110ss || restart>982
+state || 982 || ! || up map=0 e0=d1001sc e1=t1110ss e2=t1110ss || -
+state || 983 || ! || up map=0 e0=d1001sc e1=t1110ss e2=t1210sc || head0>1039
+state || 984 || ! || up map=0 e0=d1001sc e1=t1110ss e2=t1110sc || -
+state || 985 || ! || up map=0 e0=d1001sc e1=t1210sc e2=d1001sc || -
+state || 986 || ! || up map=0 e0=d1001sc e1=t1210sc e2=t1110sc || head0>1040
+state || 987 || ! || up map=1 e0=d1001sc e1=t1210sc e2=t1110ss || head0>1041
+state || 988 || ! || up map=0 e0=d1001sc e1=t1110sc e2=d1001sc || -
+state || 989 || ! || up map=1 e0=d1001sc e1=t1110sc e2=t1110ss || head0>1042
+state || 990 || ! || up map=0 e0=t1110sc e1=d1001sc e2=d1001sc || -
+state || 991 || ! || up map=1 e0=t1110sc e1=d1001sc e2=t1110ss || head0>1043
+state || 992 || ! || up map=1 e0=t1110sc e1=t1110ss e2=q1000sp || discard2>1044,head0>1045
+state || 993 || ! || up map=0 e0=t1110sc e1=t1110ss e2=-1000pp || insert2>1045
+state || 994 || ! || up map=1 e0=t1110sc e1=s1100sp e2=d1001sc || send1>1044
+state || 995 || ! || up map=0 e0=t1110ss e1=d1001sc e2=t1210sc || -
+state || 996 || ! || up map=0 e0=t1110ss e1=t1110ss e2=d1001sc || restart>997
+state || 997 || ! || up map=0 e0=t1110ss e1=t1110ss e2=d1001sc || -
+state || 998 || ! || down map=0 e0=t1110ss e1=t1110ss e2=t1110ss || reconnect>1046,restart>1000
+state || 999 || ! || up map=1 e0=t1110ss e1=t1110ss e2=t1110ss || head0>1046,restart>1047
+state || 1000 || ! || down map=0 e0=t1110ss e1=t1110ss e2=t1110ss || reconnect>1047
+state || 1001 || ! || up map=0 e0=t1110ss e1=t1110ss e2=s1200sc || send2>1048
+state || 1002 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1210sc || drop>1049
+state || 1003 || ! || down map=0 e0=t1110ss e1=t1110ss e2=t1210sc || head0>1049,reconnect>1048
+state || 1004 || ! || down map=0 e0=t1110ss e1=t1110ss e2=t1210sc || reconnect>1048
+state || 1005 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110sc || head0>1050
+state || 1006 || ! || down map=0 e0=t1110ss e1=t1110ss e2=t1110sc || reconnect>1050
+state || 1007 || ! || up map=0 e0=t1110ss e1=t1210sc e2=d1001sc || head0>1051
+state || 1008 || ! || down map=0 e0=t1110ss e1=t1210sc e2=d1001sc || reconnect>1051
+state || 1009 || ! || up map=0 e0=t1110ss e1=t1210sc e2=s1100sc || send2>1052
+state || 1010 || ! || up map=0 e0=t1110ss e1=t1210sc e2=t1110sc || drop>1053
+state || 1011 || ! || down map=0 e0=t1110ss e1=t1210sc e2=t1110sc || head0>1053,reconnect>1052
+state || 1012 || ! || down map=0 e0=t1110ss e1=t1210sc e2=t1110sc || reconnect>1052
+state || 1013 || ! || up map=1 e0=t1110ss e1=t1110ss e2=t1110ss || head0>1047
+state || 1014 || ! || up map=1 e0=t1110ss e1=t1210sc e2=d1001sc || head0>1051
+state || 1015 || ! || up map=1 e0=t1110ss e1=t1210sc e2=s1100sp || send2>1054
+state || 1016 || ! || down map=1 e0=t1110ss e1=t1210sc e2=d1001sc || reconnect>1051
+state || 1017 || ! || up map=0 e0=t1110ss e1=t1210sc e2=t1110ss || drop>1055
+state || 1018 || ! || down map=1 e0=t1110ss e1=t1210sc e2=t1110ss || head0>1055,reconnect>1054
+state || 1019 || ! || down map=1 e0=t1110ss e1=t1210sc e2=t1110ss || reconnect>1054
+state || 1020 || ! || up map=0 e0=t1110ss e1=t1110sc e2=d1001sc || -
+state || 1021 || ! || up map=1 e0=t1110ss e1=t1110sc e2=t1110ss || head0>1056
+state || 1022 || ! || down map=0 e0=t1110ss e1=t1110sc e2=t1110ss || reconnect>1056
+state || 1023 || ! || up map=0 e0=t1210sc e1=d1001sc e2=t1110sc || -
+state || 1024 || ! || up map=1 e0=t1210sc e1=t1110sc e2=d1001sc || head0>1057
+state || 1025 || ! || up map=1 e0=t1210sc e1=t1110sc e2=s1100sp || send2>1058
+state || 1026 || ! || down map=0 e0=t1210sc e1=t1110sc e2=d1001sc || reconnect>1057
+state || 1027 || ! || down map=1 e0=t1210sc e1=t1110sc e2=d1001sc || reconnect>1057
+state || 1028 || ! || up map=0 e0=t1210sc e1=t1110sc e2=t1110ss || drop>1059
+state || 1029 || ! || down map=1 e0=t1210sc e1=t1110sc e2=t1110ss || head0>1059,reconnect>1058
+state || 1030 || ! || down map=1 e0=t1210sc e1=t1110sc e2=t1110ss || reconnect>1058
+state || 1031 || ! || up map=0 e0=t1210sc e1=d1001sc e2=t1110ss || -
+state || 1032 || ! || up map=1 e0=t1210sc e1=t1110ss e2=d1001sc || head0>1060
+state || 1033 || ! || up map=1 e0=t1210sc e1=t1110ss e2=s1100sp || send2>1061
+state || 1034 || ! || down map=0 e0=t1210sc e1=t1110ss e2=d1001sc || reconnect>1060
+state || 1035 || ! || down map=1 e0=t1210sc e1=t1110ss e2=d1001sc || reconnect>1060
+state || 1036 || ! || up map=0 e0=t1210sc e1=t1110ss e2=t1110ss || drop>1062
+state || 1037 || ! || down map=1 e0=t1210sc e1=t1110ss e2=t1110ss || head0>1062,reconnect>1061
+state || 1038 || ! || down map=1 e0=t1210sc e1=t1110ss e2=t1110ss || reconnect>1061
+state || 1039 || ! || up map=0 e0=d1001sc e1=t1110ss e2=t1210sc || -
+state || 1040 || ! || up map=0 e0=d1001sc e1=t1210sc e2=t1110sc || -
+state || 1041 || ! || up map=0 e0=d1001sc e1=t1210sc e2=t1110ss || -
+state || 1042 || ! || up map=0 e0=d1001sc e1=t1110sc e2=t1110ss || -
+state || 1043 || ! || up map=0 e0=t1110sc e1=d1001sc e2=t1110ss || -
+state || 1044 || ! || up map=1 e0=t1110sc e1=t1110ss e2=d1001sc || head0>1063
+state || 1045 || ! || up map=1 e0=t1110sc e1=t1110ss e2=s1100sp || send2>1064
+state || 1046 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss || restart>1047
+state || 1047 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110ss || -
+state || 1048 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1210sc || head0>1065
+state || 1049 || ! || down map=0 e0=t1110ss e1=t1110ss e2=t1210sc || reconnect>1065
+state || 1050 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1110sc || -
+state || 1051 || ! || up map=0 e0=t1110ss e1=t1210sc e2=d1001sc || -
+state || 1052 || ! || up map=0 e0=t1110ss e1=t1210sc e2=t1110sc || head0>1066
+state || 1053 || ! || down map=0 e0=t1110ss e1=t1210sc e2=t1110sc || reconnect>1066
+state || 1054 || ! || up map=1 e0=t1110ss e1=t1210sc e2=t1110ss || head0>1067
+state || 1055 || ! || down map=0 e0=t1110ss e1=t1210sc e2=t1110ss || reconnect>1067
+state || 1056 || ! || up map=0 e0=t1110ss e1=t1110sc e2=t1110ss || -
+state || 1057 || ! || up map=0 e0=t1210sc e1=t1110sc e2=d1001sc || -
+state || 1058 || ! || up map=1 e0=t1210sc e1=t1110sc e2=t1110ss || head0>1068
+state || 1059 || ! || down map=0 e0=t1210sc e1=t1110sc e2=t1110ss || reconnect>1068
+state || 1060 || ! || up map=0 e0=t1210sc e1=t1110ss e2=d1001sc || -
+state || 1061 || ! || up map=1 e0=t1210sc e1=t1110ss e2=t1110ss || head0>1069
+state || 1062 || ! || down map=0 e0=t1210sc e1=t1110ss e2=t1110ss || reconnect>1069
+state || 1063 || ! || up map=0 e0=t1110sc e1=t1110ss e2=d1001sc || -
+state || 1064 || ! || up map=1 e0=t1110sc e1=t1110ss e2=t1110ss || head0>1070
+state || 1065 || ! || up map=0 e0=t1110ss e1=t1110ss e2=t1210sc || -
+state || 1066 || ! || up map=0 e0=t1110ss e1=t1210sc e2=t1110sc || -
+state || 1067 || ! || up map=0 e0=t1110ss e1=t1210sc e2=t1110ss || -
+state || 1068 || ! || up map=0 e0=t1210sc e1=t1110sc e2=t1110ss || -
+state || 1069 || ! || up map=0 e0=t1210sc e1=t1110ss e2=t1110ss || -
+state || 1070 || ! || up map=0 e0=t1110sc e1=t1110ss e2=t1110ss || -
+cover || a newer entry superseded a waiting one || 530
+cover || a send in flight outlived a newer entry || 148
+cover || the caller discarded an entry || 944
+cover || a drain holds an empty read beside a waiting row || 143
+cover || a drain holds a read of a row that was discarded since || 104
+cover || a line keeps its superseding entry while offline with nothing waiting || 217
+cover || a call was rejected while the holder's call was in flight || 64
+cover || a call was rejected for a stored row || 43
+cover || a call was accepted after the holder was sent || 83
+cover || a send was cut off and started again || 802
+cover || an entry from the last owner waits beside a newer one || 25
+cover || two lines have a send in flight || 10
+total || 1698

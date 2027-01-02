@@ -250,3 +250,5 @@ The module's own tests double as examples:
 - [Delete with undo](src/commonTest/kotlin/dev/zacsweers/fieldspottr/data/core/examples/DeleteWithUndo.kt) keeps the undo window local and rebuilds hidden notes from queued deletes after restart. The test reuses the same in-memory store to model a durable queue.
 
 Run `./gradlew :data-core:jvmTest :data-core:testAndroidHostTest :data-core:compileKotlinIosSimulatorArm64 :data-core-testing:check` from the repository root. You can build and test the two modules without building the application.
+
+Three concurrency rules also have [Lean models](lean/README.md): the optimistic projection, the query group and the outbox's lines. `OptimisticProjectionModelTest`, `QueryGroupModelTest` and `OutboxLinesModelTest` replay each model's cases on the engine from files that are checked in, so the tests need no Lean install.
