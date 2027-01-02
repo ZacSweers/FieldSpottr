@@ -61,7 +61,11 @@ import kotlinx.coroutines.withTimeout
  * a string or a data class of strings. Lincheck gives an object without one, like a listener, a
  * plain token or an enum entry, the hash 0 in the actors and the property and its real hash in
  * [scenario]. A hash map or set that [scenario] put such a key in can't find it later. If the
- * engine keys a map that way, make that call in an actor.
+ * engine keys a map that way, make that call in an actor. A query does: it orders its commands by a
+ * plain key. So an actor's command never finds one that [scenario] left queued or running on the
+ * same query, and the two run side by side. Start both in actors. A command that [scenario] starts
+ * still settles when an actor lets it, but its cleanup can't find the key either, so the runner
+ * keeps the key. Start one there only when nothing later runs on that query.
  *
  * Work that [scenario] starts runs at once under the model checker and on other threads in the
  * rounds. If a later setup step builds on it, like a second command that must queue behind a
